@@ -2,6 +2,7 @@ import {createServer,request as httpRequest} from 'node:http'
 import {randomUUID,createHash} from 'node:crypto'
 import {readFileSync as read,writeFileSync,existsSync,mkdirSync,renameSync} from 'node:fs'
 import {join,dirname,resolve} from 'node:path'
+import {setImmediate as yieldTurn} from 'node:timers/promises'
 import {fileURLToPath} from 'node:url'
 import {analyze,built} from './vision/features.mjs'
 import {offerFilter} from './public/appearance.mjs'
@@ -66,14 +67,22 @@ export function createApp(dir=join(root,'data'),{pushBoard=pushLocalBoard}={}){
   mkdirSync(dir,{recursive:true})
   const db=join(dir,'index.json')
   const sampleFile=id=>join(root,'samples',id+'.png')
-  const rows=existsSync(db)?JSON.parse(read(db)):JSON.parse(read(join(root,'samples/index.json'))).map(row=>({
-    ...row,...analyze(read(sampleFile(row.id)),{sample:true}),source:'AI 合成模拟抓拍图',review:statuses[0],notice
-  }))
-  function save(){
-    writeFileSync(db+'.tmp',JSON.stringify(rows,null,2),{mode:0o600})
+  let rows=existsSync(db)?JSON.parse(read(db)):null
+  let loading
+  function save(records=rows){
+    writeFileSync(db+'.tmp',JSON.stringify(records,null,2),{mode:0o600})
     renameSync(db+'.tmp',db)
   }
-  if(!existsSync(db))save()
+  // 先让页面和输入框可用。首批查询共享一次建库，逐张分析时让出事件循环。
+  async function indexSamples(){
+    const records=[]
+    for(const row of JSON.parse(read(join(root,'samples/index.json')))){
+      await yieldTurn()
+      records.push({...row,...analyze(read(sampleFile(row.id)),{sample:true}),source:'AI 合成模拟抓拍图',review:statuses[0],notice})
+    }
+    save(records)
+    rows=records
+  }
   const syncing=new Map()
   const image=r=>read(r.id.startsWith('S')?sampleFile(r.id):join(dir,r.id+'.png'))
   function search(body){
@@ -101,6 +110,7 @@ export function createApp(dir=join(root,'data'),{pushBoard=pushLocalBoard}={}){
       const file=assets.get(path)
       return [read(join(root,'public',file)),(file.endsWith('html')?'text/html':file.endsWith('css')?'text/css':'text/javascript')+'; charset=utf-8']
     }
+    if(!rows)await (loading??=indexSamples().finally(()=>{loading=null}))
     if(key==='GET /api/health')return [{ok:true,service:'saig-09-snapshot-search',offline:true,aiSocket:Boolean(process.env.SAIG_AI_SOCKET),total:rows.length,visionBuilt:built(),notice}]
     if(key==='POST /api/search')return [search(body)]
     if(key==='POST /api/ai/judge'){
