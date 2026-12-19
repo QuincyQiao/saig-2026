@@ -587,6 +587,7 @@
   }
 
   function readLocalFiles(fileList) {
+    talk?.stop();
     var files = Array.from(fileList || []);
     if (!files.length) return;
     var photos=files.filter(function(f){return f.type.startsWith('image/')})
@@ -1220,6 +1221,7 @@
   function adoptRecord(rec, usedDefaults, pendingBubble) {
     state.answers = clone(rec.answers || state.answers);
     state.localOnly = !!rec.localOnly;
+    if(state.localOnly)talk?.stop();
     state.metrics=rec.result.metrics;state.isSample=!!rec.sample;state.strict=!!rec.strict
     dom.welcome.hidden=true
     state.result = rec.result;
@@ -1543,7 +1545,10 @@
   /* ---------- 8. 语音输入与事件绑定 ---------- */
   function setupSpeech() {
     talk=window.SaigDialogue?.setup({input:dom.textarea,mic:dom.voiceBtn,notice:showNotice,
-      send:text=>handleUserSubmit(text),authorize:()=>!state.busy})
+      send:text=>handleUserSubmit(text),authorize:()=>{
+        if(state.localOnly||state.attachments.length){showNotice('带有本机材料时请使用文字，通话不会读取附件。');return false}
+        return !state.busy
+      }})
   }
 
   function bindEvents() {

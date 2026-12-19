@@ -334,3 +334,11 @@ test('一段话多规格归入同一商品，售罄答复标明规格',()=>{
   assert.match(answer(shop,'粗陶杯小号多少钱'),/小号.*48 元/)
   assert.match(answer(shop,'有什么推荐'),/粗陶杯（小号）/)
 })
+
+test('营业时间与单位有空格时，时间字段仍完整，贴士只保留摊主的提醒',()=>{
+  for(const [hours,tip] of [['10-18 点',''],['10 点到下午 6 点半','自带布袋'],['10:00–18:00','自带布袋']]){
+    const {shop}=generate(['「巷口陶坊」手捏粗陶','粗陶杯大号68元小号48元，茶托18元','黎黄陂路 A08，周末 '+hours+(tip?'，'+tip:'')],{brief:true})
+    assert.equal(shop.hours,'周末 '+hours)
+    assert.equal(shop.tip,tip?tip+'。':'')
+  }
+})

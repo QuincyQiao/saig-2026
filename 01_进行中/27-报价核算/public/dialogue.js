@@ -15,7 +15,7 @@
   }
   const newBtn=()=>document.createElement('button')
   const clean=s=>String(s||'').replace(/\b[a-f0-9]{48,}\b/ig,'').replace(/\b[A-Z]{2,}_[A-Z_]+\b/g,'').replace(/(?:deepseek|gpt|gemini|qwen|astra|local-reasoning|byok|claude)[\s_.\w-]*|\d+\s*(?:ms|毫秒)|模型|引擎/gi,'').replace(/[\x00-\x1f*_#`]/g,' ').trim()
-  function setup({input,mic,before,notice,send,authorize,group}){
+  function setup({input,mic,before,notice,send,authorize,group,onCall}){
     if(!input)return null
     const parent=group||mic?.parentElement||before?.parentElement
     if(!parent)return null
@@ -26,6 +26,7 @@
     const call=newBtn(),sound=newBtn(),hint=document.createElement('span')
     hint.setAttribute('role','status');hint.className='talk-hint';hint.hidden=true
     voice.append(mic,call,sound,hint)
+    let callSession=null
     let muted=false,live=false,rec=null,waiting=false,writing=false,turn=0,down=null,next=null
     let active=false,parts='',speaking=0,last=''
     const sr=window.SpeechRecognition||window.webkitSpeechRecognition
@@ -46,6 +47,7 @@
     function resume(){
       clearTimeout(next)
       if(!live||rec||waiting||speaking||writing||document.hidden)return
+      if(callSession){callSession.ready();return}
       next=setTimeout(()=>{if(live&&!rec&&!waiting&&!speaking)listen('call')},290)
     }
     function speak(sentence){
@@ -73,14 +75,15 @@
     const start=()=>{silence();writing=true}
     const finish=text=>write(text,true)
     function stop(){
-      clearTimeout(next);live=false;down=null;waiting=false;writing=false
+      const current=callSession;callSession=null
+      clearTimeout(next);live=false;current?.end();down=null;waiting=false;writing=false
       silence()
       if(rec){rec.cancelled=true;try{rec.abort()}catch{}rec=null}
       status('');buttons()
     }
     async function dispatch(text){
       waiting=true;status('正在处理…')
-      try{await send(text)}
+      try{await (live&&onCall?onCall(text):send(text))}
       catch(e){notice(e.message||'发送未完成，请重试')}
       finally{waiting=false;if(!live)status('');resume()}
     }
@@ -119,6 +122,7 @@
     }
     mic.addEventListener('pointerdown',e=>{
       if(e.button!==0||waiting)return
+      if(callSession){e.preventDefault();callSession.interrupt();return}
       e.preventDefault()
       if(rec&&!live){rec.finish('dictate');return}
       if(rec){rec.cancelled=true;try{rec.abort()}catch{}rec=null}
@@ -151,15 +155,34 @@
       rec.finish(mode==='dictateEnd'?'dictate':mode)
     }
     mic.addEventListener('pointerup',release);mic.addEventListener('pointercancel',release)
-    mic.addEventListener('click',e=>{if(e.detail===0&&!rec)listen('dictate')})
+    mic.addEventListener('click',e=>{if(e.detail===0&&!rec){if(callSession)callSession.interrupt();else listen('dictate')}})
     mic.addEventListener('contextmenu',e=>e.preventDefault())
     call.onclick=()=>{
       if(live){stop();return}
-      stop();live=true;buttons();listen('call')
+      stop()
+      if(authorize&&!authorize())return
+      live=true;muted=false;buttons()
+      if(window.SaigVoiceCall?.openBusinessCall){
+        callSession=window.SaigVoiceCall.openBusinessCall({
+          status,present:()=>call.isConnected&&live,
+          busy:()=>waiting,ownsPlayback:()=>!!(speaking||writing||waiting),
+          interrupt:silence,
+          onWords:async text=>{
+            if(authorize&&!authorize()){stop();return}
+            if(!onCall)return dispatch(text)
+            waiting=true
+            try{await onCall(text)}
+            finally{waiting=false;resume()}
+          },
+          onEnd:line=>{if(live){callSession=null;stop();if(line)notice(line)}}
+        })
+      }
+      if(!callSession)listen('call')
     }
     sound.onclick=()=>{muted=!muted;if(muted)silence();buttons();resume()}
     document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
     window.addEventListener('pagehide',stop)
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&live)stop()})
     const out={write,start,finish,stop}
     parent._conversation=out;buttons()
     return out

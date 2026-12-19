@@ -109,7 +109,7 @@ function parsePlace(line,who,products) {
   const stallRe=/(?:摊位号?|摊号|编号|摊点)\s*[:：]?\s*([A-Za-z]?-?\d{1,4})|([A-Za-z]-?\d{1,4})(?!\d)|(\d{1,3})号摊/
   const stall=(line.match(stallRe)||who.match(stallRe))?.slice(1).find(Boolean)||''
   if(stall)line=line.replace(new RegExp('(?:(?:摊位号?|摊号|编号|摊点)\\s*[:：]?\\s*)?'+stall+'(?:\\s*(?:号摊位?|号位|号档|号))?'),'')
-  const time=line.match(/(?:上午|中午|下午|晚上|早上|晚|早)?\s*[\d零一二两三四五六七八九十]{1,3}(?:点半|[:：点时]\d{0,2}分?)?\s*(?:[-—–~至到～])\s*(?:下午|晚上|晚)?[\d零一二两三四五六七八九十]{1,3}(?:点半|[:：点时]\d{0,2}分?)?/)
+  const time=line.match(/(?:上午|中午|下午|晚上|早上|晚|早)?\s*[\d零一二两三四五六七八九十]{1,3}(?:\s*(?:点半|[:：点时]\d{0,2}分?))?\s*(?:[-—–~至到～])\s*(?:下午|晚上|晚)?\s*[\d零一二两三四五六七八九十]{1,3}(?:\s*(?:点半|[:：点时]\d{0,2}分?))?/)
   const day=line.match(/每?(?:周|星期)[周星期一二三四五六七日天末、至到和与\-~–—]+|每天|每日|节假日|工作日/)
   const hours=[day?.[0],time?.[0].trim()].filter(Boolean).join(' ')
   if(time)line=line.replace(time[0],'，')
