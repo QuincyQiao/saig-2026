@@ -2249,8 +2249,30 @@ def transcribe_asr(data):
         'latency_ms': int((time.time() - t0) * 1000),
     }
 
+def _load_byok_video():
+    import importlib.util
+    spec=importlib.util.spec_from_file_location('byok_video',Path(__file__).with_name('byok_video.py'))
+    if not spec or not Path(spec.origin).is_file():return None
+    mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod);return mod
+byok_video=_load_byok_video()  # python -I 不把脚本目录加入 sys.path，按同目录文件显式加载
+BYOK_VIDEO=byok_video.ByokVideoService() if byok_video else None
+BYOK_PATH_RE=re.compile(r'^/video/byok/([a-f0-9]{16,32})(/media)?$')
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
+    def byok_get(self,req_path):
+        m=BYOK_PATH_RE.match(req_path)
+        if not m or not BYOK_VIDEO:return self.reply(404 if not m else 503,{'ok':False,'error':'自带密钥视频演练暂未开启。'})
+        q=urllib.parse.parse_qs(self.path.partition('?')[2]).get('token',[''])[0]
+        token=q or self.headers.get('X-Byok-Token','')
+        if not m.group(2):return self.reply(*BYOK_VIDEO.get_job(m.group(1),token))
+        res=BYOK_VIDEO.get_media(m.group(1),token)
+        if not isinstance(res[0],bytes):return self.reply(*res)
+        code,headers,body=byok_video.media_response(res[0],self.headers.get('Range'))
+        self.send_response(code)
+        for k,v in headers.items():self.send_header(k,v)
+        self.end_headers()
+        self.wfile.write(body)
     def reply(self,code,obj):
         blob=json.dumps(obj,ensure_ascii=False).encode()
         self.send_response(code)
@@ -2318,8 +2340,17 @@ class Handler(BaseHTTPRequestHandler):
             provs=[f'{r["provider"]}:{r["model"]}' for r in IMG_ROUTES]
             cached=len(list(IMG_CACHE_DIR.glob('*.img'))) if IMG_CACHE_DIR.is_dir() else 0
             return self.reply(200,{'ok':True,'available':bool(IMG_ROUTES),'primary_model':'gpt-image-2','providers':provs,'routes':routes,'cache':cached})
+        if req_path.startswith('/video/byok/'):return self.byok_get(req_path)
         return self.reply(404,{})
     def do_POST(self):
+        if self.path=='/video/byok':
+            if not BYOK_VIDEO:return self.reply(503,{'ok':False,'error':'自带密钥视频演练暂未开启。'})
+            try:n=int(self.headers.get('Content-Length','0'))
+            except ValueError:return self.reply(400,{'ok':False,'error':'请求长度无效。'})
+            if not 0<n<=8192:return self.reply(413,{'ok':False,'error':'请求内容过长。'})
+            try:data=json.loads(self.rfile.read(n))
+            except (json.JSONDecodeError,UnicodeDecodeError,ValueError):return self.reply(400,{'ok':False,'error':'请求格式错误。'})
+            return self.reply(*BYOK_VIDEO.create_job(data,self.headers.get('X-Byok-Key','')))
         if self.path=='/image':
             try:n=int(self.headers.get('Content-Length','0'))
             except ValueError:return self.reply(400,{})

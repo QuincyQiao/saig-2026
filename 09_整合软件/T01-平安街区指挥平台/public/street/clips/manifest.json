@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "syntheticOnly": true,
+  "aigcLabel": "AI 生成 · 合成演练",
+  "clips": [
+    {
+      "id": "tie-shoe",
+      "scene": "tie_shoe",
+      "title": "蹲下系鞋带后起身",
+      "place": "巴公房子",
+      "summary": "验证短暂低姿后恢复直立，区分正常动作避免误报",
+      "file": "./street/clips/tie-shoe.mp4",
+      "durationSec": 6.0,
+      "bytes": 555977,
+      "sha256": "cf5f9fd79877ef4299a090df541fbdb7175516fa998a88b036aee06ff5cafb8f"
+    },
+    {
+      "id": "fall",
+      "scene": "fall",
+      "title": "行人跌坐持续低姿",
+      "place": "黎黄陂路",
+      "summary": "验证持续低姿停留与周边路人靠近过程",
+      "file": "./street/clips/fall.mp4",
+      "durationSec": 6.0,
+      "bytes": 631068,
+      "sha256": "07a89ca4b842355cc6aba08af5e23c51c7cf7077ad4f2f1684ba243b08e06180"
+    },
+    {
+      "id": "traffic",
+      "scene": "traffic",
+      "title": "路口车流与穿行",
+      "place": "老租界路口",
+      "summary": "验证汽车、自行车与行人动态交汇连续检测",
+      "file": "./street/clips/traffic.mp4",
+      "durationSec": 6.0,
+      "bytes": 1059857,
+      "sha256": "b6d69857e83d3675f03d0320b23205cd9aadcdabbe82803a442b5d3003848ba7"
+    },
+    {
+      "id": "crowd",
+      "scene": "crowd",
+      "title": "街区广场人流汇聚",
+      "place": "巴公房子广场",
+      "summary": "验证多方向客流持续进入时的密度变化",
+      "file": "./street/clips/crowd.mp4",
+      "durationSec": 6.0,
+      "bytes": 638898,
+      "sha256": "f4490fbec612a211dbad384531412fbe5a90ae416c10b07c97b232fc3c28b568"
+    }
+  ]
+}

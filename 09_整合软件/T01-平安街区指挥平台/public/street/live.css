@@ -40,3 +40,26 @@
   .st-stage b {top:6px;left:6px;font-size:10px;padding:3px 6px}
   .st-rail .panel {padding:14px}
 }
+.st-grid [hidden] {display:none!important}
+.st-grid,.st-rail,.st-settings,.st-settings label {min-width:0}
+.st-rail,.st-settings {grid-template-columns:minmax(0,1fr)}
+.st-left .panel-head {display:flex;flex-wrap:wrap;gap:8px;height:auto}
+#st-title {margin-right:auto}
+#st-controls {display:flex;align-items:center;gap:8px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--text-2)}
+#st-clips {gap:8px}
+#st-clips button {text-align:left;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font-weight:600;line-height:1.5}
+#st-clips small {display:block;font-size:12px;font-weight:400;color:var(--text-2);margin-top:3px}
+#st-clips button:is(:hover,.st-match,[aria-pressed=true]) {border-color:var(--brand-line);background:var(--brand-bg);color:var(--brand)}
+#st-clips button[aria-pressed=true] {border-color:var(--brand)}
+.st-byok {background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.st-byok summary {cursor:pointer;font-weight:600;color:var(--text)}
+.st-settings,.st-settings label {display:grid;gap:10px}
+.st-settings {margin-top:14px}
+.st-settings label {gap:5px;color:var(--text-2);font-size:13px;grid-template-columns:minmax(0,1fr)}
+.st-settings input {box-sizing:border-box;min-width:0;width:100%;padding:9px;border:1px solid var(--line-2);border-radius:7px;background:var(--surface);color:var(--text)}
+#st-byok-status:empty {display:none}
+@media(max-width:950px){
+  .st-grid {grid-template-columns:minmax(0,1fr)}
+  .st-left .panel-head {padding:10px 12px}
+  #st-controls {order:1;width:100%;justify-content:space-between}
+}

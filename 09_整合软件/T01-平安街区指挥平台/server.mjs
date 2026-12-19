@@ -9,6 +9,7 @@ import { listScenarios } from './lib/synth-engine.mjs'
 import { searchCaptures, traceByAppearance, exportClues, examples } from './lib/trace-search.mjs'
 import { judgeAlert, triageQueue, judgeScenarioResult, suggestFilter } from './lib/ai-judge.mjs'
 import { eventNumber } from './public/labels.mjs'
+import { startStreetVideo, getStreetVideoJob, fetchStreetVideoMedia } from './lib/street-video.mjs'
 import { generateStreet } from './lib/street-image.mjs'
 import { renderShotSvg } from './lib/shot-svg.mjs'
 import { inspect, safeText, manual, fail, keys, object, uploadError, one, num, category, point } from './lib/core.mjs'
@@ -18,8 +19,9 @@ const suite = JSON.parse(fs.readFileSync(path.join(here, 'suite.json')))
 if (suite.syntheticOnly !== true) throw Error('指挥平台仅允许合成模式')
 const pkg = JSON.parse(fs.readFileSync(path.join(here, 'package.json')))
 const CSP =
-  "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-ancestors 'self'"
+  "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-ancestors 'self'"
 const mime = {
+  '.mp4': 'video/mp4',
   '.html': 'text/html',
   '.js': 'text/javascript',
   '.mjs': 'text/javascript',
@@ -76,7 +78,7 @@ function route(req) {
   if (pathname.split('/').some((k) => k.startsWith('.'))) fail('路径无效')
   return pathname.replace(/^\/saig26\/(?:suite\/T01|run\/(?:0[1-9]|10))(?:\/~[\w-]+)?(?=\/|$)/, '') || '/'
 }
-function staticFile(res, dir, pathname) {
+function staticFile(req, res, dir, pathname) {
   const relative = pathname === '/' ? 'index.html' : pathname.slice(1)
   const type = mime[path.extname(relative)]
   const file = path.resolve(dir, relative)
@@ -88,7 +90,27 @@ function staticFile(res, dir, pathname) {
     !fs.statSync(file).isFile()
   )
     fail('资源不存在', 404)
-  send(res, fs.readFileSync(file), type)
+  const { size } = fs.statSync(file)
+  const headers = { 'Content-Type': type, 'Accept-Ranges': 'bytes' }
+  let start = 0, end = size - 1
+  const range = req.headers.range
+  if (range !== undefined) {
+    const match = /^bytes=(\d*)-(\d*)$/i.exec(range)
+    if (match) {
+      start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]))
+      if (match[1] && match[2]) end = Math.min(end, Number(match[2]))
+    }
+    if (!match || start > end) {
+      res.writeHead(416, { ...headers, 'Content-Range': 'bytes */' + size, 'Content-Length': 0 })
+      return res.end()
+    }
+    headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + size
+  }
+  res.writeHead(range ? 206 : 200, { ...headers, 'Content-Length': end - start + 1 })
+  if (req.method === 'HEAD' || !size) return res.end()
+  const stream = fs.createReadStream(file, { start, end })
+  res.once('close', () => stream.destroy())
+  stream.on('error', () => res.destroy()).pipe(res)
 }
 const find = (rows, id) => rows.find((r) => r.id === id) ?? fail('未找到指定记录', 404)
 function filterAlerts(rows, query) {
@@ -271,7 +293,13 @@ export function createServerApp({ dataDir, publicDir = path.join(here, 'public')
     const pathname = route(req)
     const url = new URL(req.url, 'http://localhost')
     const q = Object.fromEntries(url.searchParams)
-    inspect(q)
+    const job = /^\/api\/street\/video\/jobs\/([a-f0-9]{16,32})$/.exec(pathname)
+    const media = /^\/api\/street\/video\/jobs\/([a-f0-9]{16,32})\/media$/.exec(pathname)
+    // Only the bounded hex ticket on a video read may resemble encoded media.
+    if (!write && (job || media) && /^[a-f0-9]{16,64}$/.test(q.token)) {
+      const { token, ...other } = q
+      inspect(other)
+    } else inspect(q)
     if (pathname.startsWith('/api/')) checkLogout(req, method === 'POST' && pathname === '/api/enterprise/logout')
     if (pathname.startsWith('/api/enterprise/')) {
       if (pathname === '/api/enterprise/config' && method === 'PUT' &&
@@ -321,6 +349,19 @@ export function createServerApp({ dataDir, publicDir = path.join(here, 'public')
       const shared = method === 'GET' && /^\/api\/(state|events|alerts(?:\/[\w-]+)?|shot\/[\w-]+\.svg)$/.test(pathname)
       if (!enterpriseKit.enforceRole(req, res, shared ? suite.roles : patrolWrite ? ['patrol'] : commander).allowed) return
       if (staff && patrolWrite && staff.id !== body.unitId) fail('仅能处理本组任务', 403)
+    }
+    if (!write && !pathname.startsWith('/api/')) return staticFile(req, res, dir, pathname)
+    if (method === 'POST' && pathname === '/api/street/video/generate') {
+      if (!enterpriseKit.enforceRole(req, res, commander).allowed) return
+      const job = await startStreetVideo(body, req.headers['x-byok-key'])
+      return send(res, job, 'application/json', 202)
+    }
+    const token = q.token || req.headers['x-byok-token']
+    if (method === 'GET' && job) return send(res, await getStreetVideoJob(job[1], token))
+    if (!write && media) {
+      const result = await fetchStreetVideoMedia(media[1], token, req.headers.range)
+      res.writeHead(result.status, result.headers)
+      return res.end(method === 'HEAD' ? undefined : result.body)
     }
     const state = store.state
     const json = (v) => send(res, { ok: true, ...manual, ...v })
@@ -395,7 +436,6 @@ export function createServerApp({ dataDir, publicDir = path.join(here, 'public')
             : num(Number(q.frame), 0, (record.timelineFrames?.length ?? 0) - 1, true)
         return send(res, renderShotSvg(record, frame), 'image/svg+xml')
       }
-      if (!pathname.startsWith('/api/')) return staticFile(res, dir, pathname)
     }
     if (method === 'POST') {
       if (pathname === webhookPath) {
