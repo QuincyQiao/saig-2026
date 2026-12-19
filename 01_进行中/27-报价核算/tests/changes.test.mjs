@@ -72,3 +72,25 @@ test('自由描述按物料原句校验，模型不能跨行拿数量、价格�
   assert.equal(d.rows.length,1)
   assert.equal(d.rows[0].id,'P08')
 })
+
+test('本机预览之后的在线比对可独立返回，历史资料与审价不得借此放宽',async t=>{
+  const {createServer}=await import('node:http')
+  const calls=[]
+  const server=createServer(async(req,res)=>{
+    let raw=''
+    for await(const b of req)raw+=b
+    calls.push(JSON.parse(raw))
+    setTimeout(()=>res.end(JSON.stringify({ok:true,data:{rows:[{id:'P03',material:'M03',name:'导视立牌',qty:3}]}})),1500)
+  })
+  await new Promise(r=>server.listen(0,'127.0.0.1',r))
+  t.after(()=>{server.closeAllConnections();server.close()})
+  const env={SAIG_AI_WORK_URL:'http://127.0.0.1:'+server.address().port}
+  const options={useAI:true,comparePreview:true}
+  const result=await assist(base,{...options,text:'导视立牌三个，每个138元'},env)
+  assert.equal(result.source,'model')
+  assert.equal(result.rows[0].unitCents,15800)
+  await assist(base,{...options,text:'去年的历史报价单，导视立牌三个'},env)
+  assert.equal(calls.length,1)
+  assert.equal(calls[0].action,'parse_materials')
+  assert.deepEqual(Object.keys(calls[0].input).filter(k=>k!=='budgetSummary'),['text'])
+})

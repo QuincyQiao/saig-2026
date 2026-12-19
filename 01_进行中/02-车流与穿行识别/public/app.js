@@ -1450,21 +1450,22 @@ async function reviewMetrics(input) {
   box.replaceChildren();
   if (!payload) return;
   const marker = document.createElement('span');
-  marker.textContent = '正在核对观测数据…';
+  const sample=`本帧 ${input.vehicleCount} 辆车，其中 ${input.intrusions} 辆触及限制区域。请对照区域边界。`;
+  marker.textContent = sample+' 正在补充复核建议…';
   box.append(marker);
   try {
     const res = await fetch('./api/ai/judge', {method:'POST', headers:{'Content-Type':'application/json'},
-      body:payload, signal:AbortSignal.timeout(1500)});
+      body:payload, signal:AbortSignal.timeout(12000)});
     const advice = await res.json();
     if (!res.ok || !advice.needs_human_review || advice.auto_executed !== false || !advice.syntheticOnly) throw Error();
     if (!box.contains(marker)) return;
     const label = document.createElement('b');
-    label.textContent = '复核提示　';
+    label.textContent = advice.model_source==='local-reasoning-engine'?'本机复核提示　':'观测与 AI 建议　';
     box.replaceChildren(label,document.createTextNode([advice.reasoning,advice.suggested_action].filter(Boolean).join(' ')));
   } catch {
     if (!box.contains(marker)) return;
     box.requestBody = null;
-    marker.textContent = '研判暂不可用，可直接查看原始统计。';
+    marker.textContent = sample+' 暂未取得补充建议。';
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.textContent = '重试';
@@ -1500,4 +1501,36 @@ if (typeof window !== 'undefined' && window.self === window.top &&
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
   else mountExhibitGuide();
+}
+
+function frameAnswer(text){
+  const frames=state.bootstrap?.captures||[];
+  const cap=frames.find(f=>f.id===state.activeCaptureId)||frames[0];
+  if(!cap)return '请先选一张合成抓拍。';
+  const n=cap.counts;
+  const crossing=cap.detections.filter(d=>['motor_intrusion','non_motor_intrusion'].includes(d.intrusionType));
+  const motor=crossing.filter(d=>d.intrusionType==='motor_intrusion').length;
+  if(/速度|时速|超速|多快|高速/.test(text))
+    return '单帧不能核定速度。请在穿行序列中对照位移、时间间隔和周围行人。';
+  if(/最多|最忙|最挤/.test(text)){
+    const group=getFilteredCaptures();
+    const count=f=>f.counts.motor_vehicle+f.counts.non_motor_vehicle;
+    const peak=group.reduce((best,f)=>count(f)>count(best)?f:best,group[0]);
+    if(peak)return `当前范围共 ${group.length} 帧，最高单帧 ${count(peak)} 辆，出现在 ${peak.cameraName}。同一辆车可能反复入镜，不能相加作为通过量。`;
+  }
+  return `当前帧有 ${n.motor_vehicle} 辆机动车、${n.non_motor_vehicle} 辆非机动车和 ${n.pedestrian} 名行人。`+
+    (crossing.length?`触及限制区域的有 ${motor} 辆机动车和 ${crossing.length-motor} 辆非机动车。请逐一核对落点与边界。`:'当前没有目标触发区域提示。');
+}
+
+// 共享通话控件按需挂载。只读当前合成样例，换图后重新取值。
+{
+  const panel=document.querySelector('#view-monitor .alert-panel');
+  function linkQuestion() {
+    const field=panel?.querySelector('.saig-alert-question :is(textarea,input)');
+    if(field)field.saigAnswer=frameAnswer;
+  }
+  if(panel){
+    new MutationObserver(linkQuestion).observe(panel,{childList:true});
+    linkQuestion();
+  }
 }
