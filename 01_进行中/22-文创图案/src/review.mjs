@@ -4,7 +4,8 @@ function socketReview(input) {
   return new Promise((resolve,reject)=>{
     const body=JSON.stringify({consent:true,scenario:'纹样主题适配与印刷载体工艺评审',input,
       context:{choices:['PROOF','REVIEW'],scope:'仅作小样建议，禁止授权量产或免除版权复核'}});
-    const limit=Number(process.env.SAIG_AI_TIMEOUT_MS || process.env.SAIG_AI_WORK_TIMEOUT_MS || 5500);
+    // 套版已可预览。工艺复核在后台单独完成，不延迟设计操作。
+    const limit=Number(process.env.SAIG_AI_TIMEOUT_MS || process.env.SAIG_AI_WORK_TIMEOUT_MS || 11000);
     const timeout=Math.min(12000,Math.max(1,Math.trunc(limit)||1250));
     const req=http.request({socketPath:process.env.SAIG_AI_SOCKET,path:'/judge/22',method:'POST',
       signal:AbortSignal.timeout(timeout),headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)}},res=>{

@@ -106,8 +106,8 @@ async function judge(message, qa, preview = false) {
     fallbackJudge: () => ({ ...local, decision: 'UNCLASSIFIED' }),
     skipRemote: !process.env.SAIG_AI_SOCKET || qa.progress!==undefined || qa.sourceType==='desk',
     // 紧急求助和明确的单条指南尽快返回，开放式咨询才等待较长的意图复核。
-    timeoutMs: local.ticket_priority === 'P1' ? 650 : qa.matchedIds?.length===1 ? 400 :
-      preview ? Number(process.env.SAIG_AI_TIMEOUT_MS || process.env.SAIG_AI_WORK_TIMEOUT_MS || 4200) : 1250,
+    timeoutMs: local.ticket_priority === 'P1' ? 650 : (qa.transferPreview || qa.matchedIds?.length===1) ? 400 :
+      preview ? Number(process.env.SAIG_AI_TIMEOUT_MS || process.env.SAIG_AI_WORK_TIMEOUT_MS || 6500) : 1250,
   });
   const { decision, reasoning, evidence, risk_flags, confidence, latency_ms } = result;
   if (decision === 'REDLINE_BLOCKED') return { ...privacyVerdict(), model_source: result.model_source, latency_ms };

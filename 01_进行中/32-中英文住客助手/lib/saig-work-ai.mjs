@@ -31,7 +31,7 @@ export async function callWorkAI(orderId, {
   env = process.env,
 } = {}) {
   const t0 = Date.now();
-  timeoutMs = Math.min(1250, Math.max(1, Math.trunc(Number(timeoutMs)) || 1250));
+  timeoutMs = Math.min(12000, Math.max(1, Math.trunc(Number(timeoutMs)) || 1250));
   if (env.SAIG_AI_OFFLINE === '1' || env.SAIG_AI_OFFLINE === 'true') {
     return { ok: false, latencyMs: 0, reason: 'offline-mode' };
   }
@@ -101,7 +101,7 @@ export async function callWorkAI(orderId, {
         try {
           const parsed = JSON.parse(raw);
           if (parsed && parsed.ok && parsed.data && typeof parsed.data === 'object') {
-            return done({ ok: true, data: parsed.data, model: parsed.model || 'deepseek-flash' });
+            return done({ ok: true, data: parsed.data, model: parsed.model || 'gateway' });
           }
           return done({ ok: false, reason: 'invalid-payload' });
         } catch {
