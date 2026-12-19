@@ -35,7 +35,8 @@ export async function chatWithWorkAI(message, {
     input:{message:topics.join(' · '),lang:local.lang,bilingual},
     context:{kbEntries},
     schema:{matchedIds:['只排列 matched=true 的条目，紧急服务优先，其次按行程先后。不得遗漏、增补或生成正文。']},
-    timeoutMs:ids.length===1 ? 400 : Number(env.SAIG_AI_WORK_TIMEOUT_MS || 1250),env,
+    // 只给多条已核实的指南留出排序时间，单条直答沿用短时限。
+    timeoutMs:ids.length===1 ? 400 : Number(env.SAIG_AI_WORK_TIMEOUT_MS || env.SAIG_AI_TIMEOUT_MS || 6500),env,
   }).catch(()=>({ok:false}));
   const order = result.data?.matchedIds;
   if (!result.ok || !Array.isArray(order) || order.length!==ids.length ||
@@ -48,6 +49,6 @@ export async function chatWithWorkAI(message, {
     const answer = bilingual ? [answerZh, ranked.map(e=>e.titleEn).join(' · '),answerEn].join('\n\n') : rendered.answer;
     qa = {...local,answer,answerZh,answerEn,title,entryId,category,source,sourceType,sources,matchedIds:order};
   }
-  const model = result.model || 'deepseek-flash';
+  const model = result.model || 'gateway';
   return {...qa,model_source:model,aiMode:model,aiModel:model};
 }
