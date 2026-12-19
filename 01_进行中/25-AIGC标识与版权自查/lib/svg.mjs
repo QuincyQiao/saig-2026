@@ -3,7 +3,17 @@
 const EXPLICIT_AI_TEXT_RE =
   /(?:^|[\s·•|/([【（\-_：:])(?:AIGC|AI\s*MADE|AI[\s-]*GENERATED|AI\s*ART|AI\s*SYNTHESIZED|AI\s*(?:辅助|智能)?(?:生成合成内容|生成|合成|创作|绘制|绘图|出图|制作)(?:矢量图案标识|内容)?|人工智能(?:生成|合成)|由\s*AI\s*(?:生成|合成|制作|创作|绘制)|Generated\s+(?:by|with)\s+AI|Made\s+(?:by|with)\s+AI|Synthetic\s+Media)(?:$|[\s·•|/)\]】）!！。.,，\-_])/i
 
-const NEGATED_AI_TEXT_RE = /非\s*AI|无\s*AI|非人工智能|纯手绘|原创手绘|实拍非\s*AI|non[-\s]?ai|human[-\s]?drawn|not\s+ai/i
+// Decide each caption clause separately. One work can combine a hand-drawn
+// foreground and a generated background. Questions and denials are not labels.
+const NEGATED_AI_TEXT_RE = /(?:并非|非|无|未曾?|没有|不)(?:由|使用|用|采用|经|借助|通过)?\s*(?:AI|人工智能)|纯手绘|原创手绘|\b(?:not|never|without|no|non)\b|non[-\s]?ai|human[-\s]?drawn/i
+function hasDisclosure(text,isCorner) {
+  return text.normalize('NFKC').split(/[，,。;；·•|]/u).some(part=>{
+    const s=part.trim()
+    if (!s || NEGATED_AI_TEXT_RE.test(s) || /[?？]|是否|教程|展览|\b(?:tutorial|exhibition)\b/i.test(s)) return false
+    if (EXPLICIT_AI_TEXT_RE.test(s) || (isCorner && /^AI$/i.test(s))) return true
+    return /^(?:(?:本|该|此)?(?:图(?:片|像)?|作品|画面|海报|插画|背景|前景|人物|内容|素材))?(?:部分|全部)?(?:为|由|使用|采用|经)?(?:AI|人工智能)(?:辅助|智能)?(?:生成合成|生成|合成|创作|绘制|制作)(?:的?(?:图像|图片|插画|作品|内容))?[!！.]?$/i.test(s.replace(/\s+/g,''))
+  })
+}
 
 function decodeXmlEntities(s) {
   return String(s || '')
@@ -120,7 +130,6 @@ function paintedText(xml,openTag,w,h) {
       const content=decodeXmlEntities(parts.join('')).replace(/\s+/g,' ').trim()
       if(!content)continue
       allTexts.push(content)
-      if (NEGATED_AI_TEXT_RE.test(content))continue
       const coordinate=(key,span)=>{
         const val=attrs.match(new RegExp('(?:^|\\s)'+key+'\\s*=\\s*["\\x27]([^"\\x27]+)','i'))?.[1]
         return val?.endsWith('%')?parseFloat(val)*span/100:parseFloat(val || '0')
@@ -128,7 +137,7 @@ function paintedText(xml,openTag,w,h) {
       const x=(state.tx+state.sx*coordinate('x',width)-left)*w/width
       const y=(state.ty+state.sy*coordinate('y',height)-top)*h/height
       const isCorner=(y<h*.36||y>h*.64)&&(x<w*.45||x>w*.55)
-      if(!EXPLICIT_AI_TEXT_RE.test(content) && !(/^AI$/i.test(content)&&isCorner))continue
+      if(!hasDisclosure(content,isCorner))continue
       if(state.uncertain) {uncertain=true;continue}
       if(box || !(x>=0&&x<=w&&y>0&&y<=h))continue
       const fontSize=(parseCoord(attrs,'font-size',14)||14)*Math.abs(state.sy)*h/height

@@ -123,8 +123,19 @@ export function maskContact(contact) {
 /**
  * 计算联系方式的局部作用域哈希（含 activityId 加盐，防跨活动碰撞关联用户身份）
  */
-export function computeScopedContactHash(activityId, contact) {
-  const normalized = String(contact || '').trim().toLowerCase().replace(/\s+/g, '');
+// 同一号码的不同写法（空格、短横线、括号、+86/0086 前缀）视为同一人，防止换写法重复占位
+function normalizeContact(contact, { legacy = false } = {}) {
+  const original = String(contact || '').trim().toLowerCase().replace(/\s+/g, '');
+  if (legacy) return original;
+  const compact = original.normalize('NFKC');
+  if (!/^\+?[\d()-]+$/.test(compact)) return original;
+  const digits = compact.replace(/\D/g, '');
+  const cn = digits.match(/^(?:0086|86)(1[3-9]\d{9})$/);
+  return cn ? cn[1] : digits;
+}
+
+export function computeScopedContactHash(activityId, contact, options) {
+  const normalized = normalizeContact(contact, options);
   return crypto
     .createHmac('sha256', `${SCOPE_SECRET}:contact:${activityId}`)
     .update(normalized)

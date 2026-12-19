@@ -72,7 +72,7 @@ const intents = {
   stay_laundry: /洗衣|洗.{0,3}衣服|烘衣|熨|\b(?:wash\w* (?:my )?clothes|laundromat|iron\w*|laundry)\b/,
   stay_nonsmoking: /烟味|吸烟|抽烟|\b(?:vaping|smok\w*|vapes?)\b/,
   stay_pet_policy:/带.{0,3}(?:狗|猫|犬)|宠物|小狗|小猫|犬只|\b(?:puppy|kitten|dog|dogs|pets?|cats?|service animal)\b/,
-  stay_payment:/万事达|万事通卡|维萨卡|银联卡|境外卡|\b(?:master ?card|union ?pay|credit cards?|visa card)\b/,
+  stay_payment:/万事达|万事通卡|维萨卡|银联卡|境外卡|\b(?:master ?card|union ?pay|credit cards?|visa card|(?:which|what) (?:payment )?cards? (?:do|can) (?:you accept|i use))\b/,
   nearby_hankou_jiangtan:/汉口江滩|\b(?:hankou )?(?:river[ -]?beach|riverside park|riverfront park)\b/,
   stay_taxi_concierge: /叫.{0,4}车|\b(?:cab|book a ride)\b/,
   nearby_jiqing_shanhaiguan:
@@ -91,7 +91,7 @@ const intents = {
   bagong_location:
     /(?:巴公房子|酒店|你们|这里|旅馆)(?:的|具体|到底|是)?(?:在哪|位置|地址|坐落)|\bwhere (?:exactly )?(?:is (?:the hotel|bagong)|are you)|\blocated\b/,
   bagong_hotel_transformation:
-    /改成|(?:原来|从前|以前|之前|最初).{0,4}(?:干|做|用途|用来)|现在.{0,5}(?:什么酒店|用途)|\b(?:used to be|used for before|what (?:is it now|was (?:bagong house|it|this building) (?:used for|before))|original purpose|converted)\b/,
+    /改成|(?:原来|从前|以前|之前|最初).{0,4}(?:干|做|用途|用来)|现在.{0,5}(?:什么酒店|用途)|\b(?:used to be|used for before|what (?:is it now|was (?:bagong house|it|this (?:building|house|place)) (?:originally |first |once )?(?:used for|used as|before))|what did (?:it|this (?:building|house|place)) used to be|original purpose|converted)\b/,
   bagong_architecture: /像.{0,4}船|楔形|三角|建筑特点|建筑样式|\b(?:wedge|shape|architectural|facade)\b/,
   bagong_overview:
     /^(?:巴公房子|bagong house)[?？!。 ]*$|哪年|哪一?年建|什么时候盖|啥时候盖|哪年盖|谁出资|何时.{0,4}(?:建|盖)|兴建|建于|建成|建造|落成|哪位建|什么年代|什么时候修建|何年建|年头|名字的由来|谁.{0,6}(?:建|盖)|谁的房子|多少年|多久了|历史|来头|由来|典故|故事|出处|资料来源|史料|参考文献|巴公是|1910|\b(?:history|backstory|historical|built|founded|how old|year was|russian tea merchants?|who (?:commissioned|paid for|financed|funded|sponsored)|construction (?:of (?:the )?(?:bagong house|building) )?(?:start|begin|end|finish)|when (?:did|was) (?:the )?(?:house|building|bagong house) (?:start|completed|finished)|sources?|citation|references?|where did .* information|panov|panoff|banov|story of)\b/,

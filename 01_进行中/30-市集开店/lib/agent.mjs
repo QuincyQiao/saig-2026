@@ -134,6 +134,8 @@ function priceRequest(shop,question,previous,last) {
     const {p,word}=one
     const before=text.slice(end,at)
     end=at+word.length
+    const variant=compact(p.spec)
+    if(variant&&variant!=='一份'&&text.startsWith(variant,end)&&end+variant.length<=next)end+=variant.length
     if(i>0&&targets.at(-1)===p&&before===''&&word)continue
     const after=text.slice(end,next)
     if(/(?:不是|不要|不用|不想要|不想买|没打算买|不买|不算|去掉|取消|除了|不选)[^,。;但和再]*$/.test(before)||/^(?:就)?(?:不要了|不买了|去掉|取消)/.test(after)){
@@ -142,7 +144,7 @@ function priceRequest(shop,question,previous,last) {
       continue
     }
     const left=qtys.filter(v=>!consumed.has(v.index)&&v.index>=at-before.length&&v.index<at).at(-1)
-    const right=qtys.filter(v=>v.index>=end&&v.index<next&&(v.index===end||/改为|改成|换成|只要|各要|各来|要|留/.test(text.slice(end,v.index))||!word)).at(-1)
+    const right=qtys.filter(v=>v.index>=end&&v.index<next&&(v.index===end||text.slice(end,v.index)==='来'||/改为|改成|换成|只要|各要|各来|要|留/.test(text.slice(end,v.index))||!word)).at(-1)
     const v=right&&/改为|改成|换成|只要/.test(after)?right:left||right
     if(v)consumed.add(v.index)
     const n=v?amountNumber(v[1]):1
@@ -197,6 +199,15 @@ export function ask(shop,question,previous=null) {
   const shopping=priceRequest(shop,question,previous,last)
   if(shopping)return shopping
   let found=matchProducts(shop,q)
+  if(!found.length){
+    const size=q.match(/^(?:那|请问)?((?:超大|特大|大|中|小|迷你)(?:号|杯|份|码|瓶|盒|袋))(?:的)?(?:多少钱|怎么卖|有货吗|还有吗|还有货吗|卖完了吗|呢)$/)?.[1]
+    if(size){
+      const variants=shop.products.filter(p=>compact(p.spec)===size)
+      const related=last?variants.filter(p=>p.name===last.name):variants
+      if(related.length===1)found=related
+      else if(variants.length)return response('请告诉我想问哪件商品的'+size+'，我再核对。')
+    }
+  }
   if(!found.length&&!/自备|自带|带杯|刻字服务|压印服务/.test(q)&&templates.some(t=>t.slug!==shop.slug&&matchProducts(t,q).length))return response(fallback)
   const index=q.match(/第([一二三四五六123456])(?:款|个|件|杯|张)/)?.[1]
   if(index&&!found.length){
@@ -249,19 +260,26 @@ export function ask(shop,question,previous=null) {
     if(text&&!lines.includes(text))lines.push(text)
     else if(!text)missing=true
   }
+  // 同名多规格时标注规格，避免“粗陶杯已售罄”被理解为所有规格都卖完。
+  const who=p=>p.name+(shop.products.filter(x=>x.name===p.name).length>1?'（'+p.spec+'）':'')
   function fact(key,targets=found){
     intent=key
     if(targets.length){
       for(const p of targets){
         const source=p[key]?p:null
-        if(!source&&!shop[key]){missing=true;continue}
-        add((source?p.name+' · ':'')+labels[key]+'：'+cite(key,source))
+        if(!source&&!shop[key]){
+          if(key==='stock'&&targets.some(other=>other.name===p.name&&other.stock))
+            add(who(p)+' · 库存未登记，请向摊主确认')
+          else missing=true
+          continue
+        }
+        add((source?who(p)+' · ':'')+labels[key]+'：'+cite(key,source))
       }
     }else if(shop[key])add(labels[key]+'：'+cite(key))
     else {
       const list=shop.products.filter(p=>p[key])
       if(!list.length)missing=true
-      for(const p of list)add(p.name+' · '+labels[key]+'：'+cite(key,p))
+      for(const p of list)add(who(p)+' · '+labels[key]+'：'+cite(key,p))
     }
   }
   const customQ=custom.test(q.replace(/木刻/g,'木'))&&!/叫什么名|老板名字|摊主名字/.test(q)

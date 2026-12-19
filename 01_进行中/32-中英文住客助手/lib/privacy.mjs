@@ -26,8 +26,25 @@ const blocked = (category) => ({
   alert: PRIVACY_ALERT,
 });
 
+// "Can I pay with Visa?" asks which payment methods are accepted, not for card details.
+// Remove card brand names only when no number, transmission or document wording is present.
+const cardBrand = /\bvisa\b|master\s*card|union\s*pay|\b(?:credit|debit|bank)\s*cards?\b|信用卡|银行卡|借记卡|外卡/i;
+const cardBrands = new RegExp(cardBrand.source, 'gi');
+const payVerb = /\b(?:pay|paying|payment|accept|accepted|accepts|take|takes|use)\b|刷|支付|付款|付钱|结账|买单|能用|可以用|收不收|收吗/i;
+function paymentQuestion(text) {
+  if (!cardBrand.test(text) || !payVerb.test(text)) return false;
+  // Visa is also a travel document. Only treat a bare brand as a payment
+  // question when the phrasing actually identifies the payment method.
+  if (/\bvisa\b/i.test(text) &&
+      (!/\b(?:visa\s+cards?|pay(?:ing)?\s+(?:by|with)\s+(?:my\s+)?visa|(?:accepts?|takes?)\s+visa|visa\s+accepted)\b|刷\s*visa|visa\s*(?:支付|付款|卡)/i.test(text) ||
+       /\b(?:travel|tourist|entry|immigration|check[- ]?in|passport|permit|border|enter|country|china|invitation)\b|入境|出境|入住|旅行/i.test(text))) return false;
+  return !/\d|number|\bno\.|号|签证|簽證|details?|security code|cvv|cvc|\bpin\b|expir|密码|有效期|验证码|卡面|卡片信息/i.test(text) &&
+    !transmit.test(text) && !doc.test(text.replace(cardBrands, ' '));
+}
+
 export function inspectPrivacyText(raw, strict = false) {
-  const text = normalize(raw);
+  const original = normalize(raw);
+  const text = paymentQuestion(original) ? original.replace(cardBrands, ' card ') : original;
   const compact = text.replace(/[\s\p{P}\p{S}]/gu, '');
   if (
     /data\s*:(?:image|application)|;\s*base64|\/9j\/|iVBORw0KGgo|[a-z0-9+/]{96,}|\.(?:png|jpe?g|heic|webp|pdf)\b/i

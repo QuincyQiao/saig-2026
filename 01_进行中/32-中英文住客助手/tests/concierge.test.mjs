@@ -270,3 +270,24 @@ test('前端无外部依赖，HTTP 主页和健康状态可读，允许监听时
     }
   });
 });
+
+test('问支付方式不误判为证件泄露，带卡号/照片/上传仍拦截；“原来做什么用”命中史实', () => {
+  for (const q of ['Can I pay with Visa?', 'Do you accept Visa?', 'Which cards do you accept?', 'Do you accept credit cards?', '前台可以刷信用卡吗？', '外卡能用吗']) {
+    assert.equal(inspectPrivacyText(q, true).blocked, false, q);
+    const r = answerQuestion(q);
+    assert.equal(r.entryId, 'stay_payment', q);
+    assert.match(r.answer, /Visa/);
+  }
+  for (const q of ['credit card', 'Can I send you my credit card photo?', 'My Visa card number is 4111 1111 1111 1111',
+    'Do I need a visa?', 'Can I pay with visa, here is my passport', 'Can I use my visa to enter China?',
+    'Do you accept a tourist visa?', 'Is my visa accepted for check-in?', 'Do you accept credit card details?', '刷信用卡，卡号是6222000000000000']) {
+    assert.equal(inspectPrivacyText(q, true).blocked, true, q);
+    assert.equal(answerQuestion(q).blocked, true, q);
+  }
+  for (const q of ['What was this building originally used for?', 'What was this place used as before it became a hotel?']) {
+    const r = answerQuestion(q);
+    assert.equal(r.entryId, 'bagong_hotel_transformation', q);
+    assert.equal(r.sourceType, 'official');
+    assert.match(r.answer, /1910/);
+  }
+});
