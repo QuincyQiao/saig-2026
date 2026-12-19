@@ -1,5 +1,5 @@
 import { requireThat, str, strings, number, cents, lookup, oneOf, maskPII } from './compliance.mjs';
-import { parseSpokenNumber } from './kitchen-forecast.mjs';
+import { mealIntent,mealContext,unknownAvoidance,mealSchema,spiceCorrection } from './meal-intent.mjs';
 // 陶仙居忌口与过敏原映射引擎：菜单元数据 + 菜名/配料/描述自动推理双重兜底，确保忌口硬过滤零违背。
 
 export const DIETARY_CATALOG = {
@@ -135,27 +135,61 @@ export function parseDietaryConstraints(query, explicit = []) {
   if (/开车|司机|孕妇|哺乳|戒酒|不沾酒|酒不能喝/.test(q)) keys.add('alcohol');
   if (/素食|吃素|全素|纯素|不吃肉/.test(q)) ['pork','beef','seafood'].forEach(k => keys.add(k));
   if (/纯素|全素/.test(q)) { keys.add('egg'); keys.add('dairy'); }
-  if (/一点辣都不|不能吃辣|不辣|免辣|不要辣|零辣|怕辣|不吃辣|辣的不要/.test(q)) keys.add('spicy');
+  if (/清淡|不放辣|吃不了辣|一点辣都不|不能吃辣|不辣|免辣|不要辣|零辣|怕辣|不吃辣|辣的不要/.test(q)) keys.add('spicy');
   return [...keys];
 }
 
-const digits = '[零〇一二两俩三四五六七八九十百千0-9]+';
-export function parseQuery(body) {
-  const q = str(body.query, 500, true).normalize('NFKC').replace(/\s/g, '');
-  const people = q.match(new RegExp('(' + digits + ')(?:个)?(?:人|位|口)'));
-  const diners = number(body.diners ?? parseSpokenNumber(people?.[1]) ?? 1, 1, 50);
-  const price = q.match(new RegExp('(?:预算|人均|不超过|不超|限额|最多|每人|控制在)(?:是|为|约|在|有|共|:|¥)*('+digits+'(?:[.点]'+digits+')?)')) ||
-    q.match(new RegExp('('+digits+'(?:[.点]'+digits+')?)(?:元|块)'));
-  const spoken = price ? parseSpokenNumber(price[1]) * (/人均|每人/.test(q) ? diners : 1) : null;
-  const budgetYuan = body.budgetYuan ?? (spoken === null ? null : Math.round(spoken * 100)/100);
-  if (budgetYuan !== null) cents(budgetYuan);
-  const avoided = parseDietaryConstraints(q, body.avoid);
-  if (body.spice === 'none' && !avoided.includes('spicy')) avoided.push('spicy');
-  const spice = avoided.includes('spicy') ? 'none' :
-    oneOf(body.spice ?? (/微辣|小辣|少辣|别太辣|不要太辣/.test(q) ? 'mild' : 'medium'), ['none','mild','medium']);
-  const diningType = oneOf(body.diningType ?? (/外带|打包|带走|外卖/.test(q) ? 'takeout' : 'dine_in'), ['dine_in','takeout']);
-  return { diners, budgetYuan, avoided, avoidedLabels: avoided.map(k => DIETARY_CATALOG[k].label),
-    spice, diningType, softPreferred: body.elderlyMode === true || /老人|长辈|软|好嚼|牙口/.test(q) };
+export function parseQuery(body,menu=[],hints) {
+  const raw=str(body.query,500,true).normalize('NFKC').replace(/\s/g,'');
+  const correction=spiceCorrection(raw);
+  const q=correction?.query??raw;
+  const manual=strings(body.notes,12,80).join('，');
+  const saved=/重新开始|重来|重新点|另开一单|重新选|清空条件/.test(q)?{}:body.context||body.previous||{};
+  const prev=correction&&!saved.allergy?{...saved,spiceMax:null,avoid:normalizeAllergens(saved.avoid).filter(k=>k!=='spicy')}:saved;
+  const elderly=body.elderlyMode===true||/老人|长辈|爷爷|奶奶|父母|老年/.test(q);
+  const intent=mealIntent(q,menu,{previous:prev,hints,people:body.diners,
+    child:/孩子|小孩|小朋友|宝宝|儿童|娃|伢/.test(q),elder:elderly,
+    mode:oneOf(body.diningType??'dine_in',['takeout','dine_in'])==='takeout'?'takeaway':'dine',
+    budgetCents:body.budgetYuan==null?null:cents(body.budgetYuan)});
+  const diners=intent.clarification?intent.people:number(intent.people,1,50);
+  const budgetYuan=intent.budgetCents==null?null:intent.budgetCents/100;
+  const diningType=intent.mode==='takeaway'?'takeout':'dine_in';
+  const spokenAvoid=parseDietaryConstraints(q,prev.avoid);
+  const known=[];
+  let unknownLabel=false;
+  for(const label of strings(body.avoid)){
+    try{known.push(...normalizeAllergens([label]));}
+    catch(e){if(e.status!==422)throw e;unknownLabel=true;}
+  }
+  const keys=new Set([...spokenAvoid,...parseDietaryConstraints(manual,known)]);
+  if(intent.kid || elderly)keys.add('alcohol');
+  if(body.spice==='none'||prev.spiceMax===0||intent.kid)keys.add('spicy');
+  const avoided=[...keys];
+  const spice=keys.has('spicy')?'none':body.spice==='mild'||prev.spiceMax===1||/微辣|小辣|少辣|别太辣|不要太辣/.test(q+manual)?
+    'mild':oneOf(body.spice??'medium',['none','mild','medium']);
+  const softPreferred=elderly||prev.soft===true||intent.soft||/软|好嚼|牙口/.test(q);
+  const soup=prev.soup===true||intent.soup||/想喝汤|汤面|热汤|汤的|要汤/.test(q);
+  const allergy=/过敏|不耐受/.test([q,manual,...strings(body.avoid)].join(',').replace(/(?:没有|没|无|不存在|不)(?:任何|什么)?(?:过敏史?|不耐受)(?=$|[，,。;!?])/g,''))||prev.allergy===true;
+  if(unknownLabel||prev.unknownAvoidance||unknownAvoidance(q+'，'+manual,parseDietaryConstraints)){
+    intent.unknownAvoidance=true;
+    intent.clarification='有食材无法从菜单核实，请向店员确认配料和制作环境。';
+  }
+  if (Array.isArray(body.manualFields) && body.manualFields.some(k=>Object.hasOwn({diners,budgetYuan,diningType},k)&&
+    body[k]!=null&&body[k]!==({diners,budgetYuan,diningType})[k]))intent.clarification='口述与手填条件不同，请确认人数、预算和用餐方式。';
+  const context=mealContext({...intent,spiceMax:['none','mild','medium'].indexOf(spice),spokenAvoid,wantSoft:softPreferred,wantSoup:soup,allergy});
+  return {diners,mainCount:intent.mainCount,budgetYuan,perPersonYuan:intent.perPersonCents==null?null:intent.perPersonCents/100,
+    avoided,avoidedLabels:avoided.map(k=>DIETARY_CATALOG[k].label),spice,diningType,softPreferred,soup,
+    allergy,kid:intent.kid,children:intent.children,groups:intent.groups,requested:intent.requested,excluded:intent.excluded,
+    clarification:intent.clarification,spoken:intent.spoken,usedHints:intent.usedHints,context};
+}
+
+export function mealWork(menu,body,result) {
+  const input={question:maskPII(str(body.query,500,true))};
+  const context={constraints:{...result.parsed.context,avoid:result.parsed.avoided},
+    menu:menu.filter(d=>!d.hidden).map(d=>({id:d.id,name:d.name,category:d.category,priceCents:d.priceCents,
+      soldOut:d.soldOut||d.stock===0,spice:d.spice,soft:!!d.soft,soup:!!d.soup,needsBox:!!d.box,allergens:getItemAllergens(d)}))};
+  return {input,context,action:'recommend_menu',schema:mealSchema,
+    resolve:d=>recommend(menu,body,d.fields)};
 }
 function line(d, qty, reason) {
   return { itemId:d.id, name:d.name, qty, unitPriceCents:d.priceCents, subtotalCents:d.priceCents*qty, reason };
@@ -163,61 +197,91 @@ function line(d, qty, reason) {
 function packaging(menu, diningType, items) {
   const boxQty = diningType === 'takeout' ? items.reduce((n, i) => n + (lookup(menu, i.itemId).box ? i.qty : 0), 0) : 0;
   const box = lookup(menu, 'box');
-  requireThat(!boxQty || !box.soldOut, '打包盒已售罄', 409);
+  requireThat(!boxQty || (!box.soldOut && (box.stock==null || boxQty<=box.stock)), '打包盒已售罄', 409);
   const boxTotalCents = boxQty * box.priceCents;
   return { boxQty, boxTotalCents, totalCents: items.reduce((n,i) => n+i.subtotalCents, boxTotalCents) };
 }
-export function recommend(menu, body) {
-  const parsed = parseQuery(body);
-  const { diners, avoided, budgetYuan, diningType, spice, softPreferred } = parsed;
-  const box = lookup(menu, 'box'), excludedItems = [], candidates = [];
-  const limit = budgetYuan === null ? Infinity : cents(budgetYuan);
-  let minimum=Infinity;
-  for (const d of menu) {
-    if (d.system) continue;
-    const reasons = getItemAllergens(d).filter(k => avoided.includes(k)).map(k => '含' + DIETARY_CATALOG[k].label);
-    if (d.soldOut) reasons.push('已售罄');
-    if (d.spice > ['none','mild','medium'].indexOf(spice)) reasons.push('辣度超限');
-    const pack = diningType === 'takeout' && d.box;
-    if (pack && box.soldOut) reasons.push('打包盒已售罄');
-    const cost = d.priceCents + (pack ? box.priceCents : 0);
-    if (!reasons.length && ['noodle','wonton'].includes(d.category)) minimum=Math.min(minimum,cost*diners);
-    if (cost > limit) reasons.push('超出预算');
-    if (reasons.length) { excludedItems.push({ id:d.id, name:d.name, reasons }); continue; }
-    const named = [d.name, ...d.aliases || []].some(n => body.query?.includes(n));
-    const score = 10 + 25*named + 4*!!d.signature + 12*(softPreferred && d.soft) +
-      3*(spice === 'mild' && d.spice === 1) + 5*(d.soup && /汤/.test(body.query));
-    candidates.push({ d, cost, score, reason: named ? '符合点名偏好' :
-      softPreferred && d.soft ? '口感偏软，方便咀嚼' : d.signature ? '门店招牌，符合忌口' : '符合口味与预算' });
-  }
-  // 多选背包，每人一份主食。按总价保留评分上升的方案，避免逐份贪心挤占后续预算。
-  let plans = [{ cost:0, score:0, items:[] }];
-  for (let i=0; i<diners && plans.length; i++) {
-    const next = [];
-    for (const plan of plans) for (const c of candidates) {
-      if (!['noodle','wonton'].includes(c.d.category) || plan.cost+c.cost>limit) continue;
-      const variety = plan.items.includes(c) ? 0 : 3;
-      next.push({ cost:plan.cost+c.cost, score:plan.score+c.score+variety, items:[...plan.items,c] });
+export function recommend(menu, body, hints) {
+  const parsed = parseQuery(body,menu,hints);
+  const {diners,avoided,budgetYuan,diningType,spice,softPreferred}=parsed;
+  const box=lookup(menu,'box'), excludedItems=[], candidates=[];
+  const limit=budgetYuan===null||parsed.clarification?Infinity:cents(budgetYuan);
+  const notes=[];
+  if(softPreferred)notes.push('面煮软一点');
+  if(spice!=='medium')notes.push(spice==='none'?'免辣':'微辣');
+  if(avoided.length)notes.push('避开'+parsed.avoidedLabels.join('、'));
+  if(parsed.kid)notes.push('有儿童，主食统一按免辣筛选');
+  if(parsed.allergy)notes.push('有过敏情况，先向店员核实配料和交叉接触风险，再手动选菜。');
+  const isMain=d=>['noodle','wonton'].includes(d.category);
+  const requests=new Map(parsed.requested.map(r=>[r.id,r]));
+  for(const d of menu) {
+    if(d.system||d.hidden)continue;
+    const reasons=getItemAllergens(d).filter(k=>avoided.includes(k)).map(k=>'含'+DIETARY_CATALOG[k].label);
+    const req=requests.get(d.id);
+    if(d.soldOut || d.stock===0)reasons.push('已售罄');
+    if(d.stock!=null&&req?.qty>d.stock)reasons.push('库存不足');
+    if(parsed.excluded.includes(d.id))reasons.push('已明确排除');
+    if(d.spice>['none','mild','medium'].indexOf(spice))reasons.push('辣度超限');
+    const pack=diningType==='takeout' && !!d.box;
+    if(pack&&(box.soldOut||box.stock===0))reasons.push('打包盒已售罄');
+    if(reasons.length) {
+      excludedItems.push({id:d.id,name:d.name,reasons});
+      if(req?.exact)parsed.clarification='点名的菜品与库存或忌口有冲突，请确认是否换菜。';
+      else if(req)notes.push(d.name+'不符合条件，已另选替代。');
+      continue;
     }
-    let best = -Infinity;
-    plans = next.sort((a,b)=>a.cost-b.cost || b.score-a.score).filter(p=> {
-      if (p.score <= best) return false;
-      best = p.score;
-      return true;
-    });
+    const cost=d.priceCents+(pack?box.priceCents:0);
+    const score=10+4*!!d.signature+12*(softPreferred&&!!d.soft)+3*(spice==='mild'&&d.spice===1)+6*(parsed.soup&&!!d.soup);
+    candidates.push({d,pack,cost,score,req,reason:req?'符合点名偏好':softPreferred&&d.soft?'口感偏软，方便咀嚼':
+      parsed.soup&&d.soup?'带汤主食':d.signature?'门店招牌，符合所选条件':'符合口味与预算'});
   }
-  const plan = plans.at(-1);
-  const notes = softPreferred ? ['面煮软一点'] : [];
-  if (avoided.length) notes.push('避开' + parsed.avoidedLabels.join('、'));
-  if (!plan) notes.push(Number.isFinite(minimum)?'当前预算无法配齐主食，按忌口至少需要'+minimum/100+'元':'没有满足条件的在售主食，请咨询店员');
-  if (plan) for (const [category, intent] of [['side',/小菜|卤蛋|配菜|套餐/],['drink',/饮料|饮品|喝|豆汤|米酒|套餐/]]) {
-    if (!intent.test((body.query||'').replace(/(?:不能|不要|不想|不|别|免)(?:喝|吃)?(?:酒精|米酒|酒|饮料|卤蛋|小菜)/g,''))) continue;
-    const c = candidates.filter(c => c.d.category===category && plan.cost+c.cost<=limit).sort((a,b)=>b.score-a.score)[0];
-    if (c) { plan.items.push(c); plan.cost+=c.cost; }
+  const finish=(plan,minimumCents=null)=>{
+    const items=plan?[...new Set(plan)].map(c=>line(c.d,plan.filter(i=>i===c).length,c.reason)):[];
+    const totals=packaging(menu,diningType,items);
+    return {ok:true,parsed,context:parsed.context,minimumCents,recommendation:{items,...totals,budgetFit:!!plan,
+      notes,excludedItems,groups:parsed.groups,clarification:parsed.clarification,requiresConfirmation:!!(parsed.allergy||parsed.clarification)}};
+  };
+  if(parsed.clarification){notes.push(parsed.clarification);return finish(null);}
+  // 固定点名份数。每次挑选前按真实库存预留其余主食及其包装，避免高分菜挤掉唯一可行的低价组合。
+  const selected=candidates.filter(c=>c.req).flatMap(c=>Array(c.req.qty).fill(c));
+  const mains=candidates.filter(c=>isMain(c.d)).sort((a,b)=>a.cost-b.cost);
+  const remaining=parsed.mainCount-selected.filter(c=>isMain(c.d)).length;
+  const maxBoxes=box.stock??Infinity;
+  const cost=list=>list.reduce((sum,c)=>sum+c.cost,0);
+  function cheapest(list,n) {
+    let freeBoxes=maxBoxes-list.filter(c=>c.pack).length, amount=cost(list);
+    if(freeBoxes<0||n<0)return Infinity;
+    for(const c of mains){
+      if(!n)break;
+      const stock=(c.req?.exact?c.req.qty:c.d.stock??parsed.mainCount)-list.filter(x=>x===c).length;
+      const count=Math.min(n,stock,c.pack?freeBoxes:Infinity);
+      if(count<1)continue;
+      n-=count;
+      amount+=c.cost*count;
+      if(c.pack)freeBoxes-=count;
+    }
+    return n?Infinity:amount;
   }
-  const items = plan ? [...new Set(plan.items)].map(c=>line(c.d, plan.items.filter(i=>i===c).length,c.reason)) : [];
-  const totals = packaging(menu,diningType,items);
-  return { ok:true, parsed, recommendation:{ items,...totals,budgetFit:!!plan && totals.totalCents<=limit,notes,excludedItems } , minimumCents:Number.isFinite(minimum)?minimum:null };
+  const minimum=cheapest(selected,remaining);
+  if(!Number.isFinite(minimum)||minimum>limit) {
+    notes.push(Number.isFinite(minimum)?'按所选条件至少需要'+minimum/100+'元，请调整预算。':'在售菜品、打包盒或合适的主食不足，请与店员核对。');
+    return finish(null,Number.isFinite(minimum)?minimum:null);
+  }
+  for(let i=remaining;i>0;i--){
+    const rank=c=>c.score+(selected.includes(c)?0:3);
+    const next=[...mains].sort((a,b)=>rank(b)-rank(a)||a.cost-b.cost).find(c=>
+      selected.filter(x=>x===c).length<(c.req?.exact?c.req.qty:c.d.stock??parsed.mainCount) &&
+      cheapest([...selected,c],i-1)<=limit);
+    if(!next){notes.push('所选份数超过余量，请确认是否换菜。');return finish(null);}
+    selected.push(next);
+  }
+  const query=(body.query||'').replace(/(?:不能|不要|不想|不|别|免)(?:喝|吃)?(?:酒精|米酒|酒|饮料|卤蛋|小菜|套餐)/g,'');
+  for(const [cat,wants] of [['side',/小菜|配菜|套餐/],['drink',/饮料|饮品|想喝|套餐/]]) {
+    if(!wants.test(query)||selected.some(c=>c.d.category===cat))continue;
+    const extra=candidates.filter(c=>c.d.category===cat).sort((a,b)=>b.score-a.score||a.cost-b.cost).find(c=>cheapest([...selected,c],0)<=limit);
+    if(extra)selected.push(extra);
+  }
+  return finish(selected,minimum);
 }
 
 export function priceOrder(menu, b) {
@@ -225,14 +289,18 @@ export function priceOrder(menu, b) {
   requireThat(/^[\p{L}\p{N} -]+$/u.test(tableNo) && maskPII(tableNo) === tableNo, '桌号无效');
   const diningType = oneOf(b.diningType, ['dine_in','takeout']);
   const notes = strings(b.notes, 12, 80).map(maskPII);
-  const dietaryAvoid = parseDietaryConstraints(notes.join('，'), b.dietaryAvoid);
+  const noteText=notes.join('，');
+  requireThat(!b.splitRequired&&!b.groups?.length&&!b.requiresConfirmation,'请先确认分单和忌口要求',422);
+  requireThat(!/过敏|不耐受/.test([noteText,...strings(b.dietaryAvoid)].join('，'))&&!unknownAvoidance(noteText,parseDietaryConstraints),'请先向店员核实配料',422);
+  const dietaryAvoid = parseDietaryConstraints(noteText, b.dietaryAvoid);
   requireThat(Array.isArray(b.items) && b.items.length && b.items.length <= menu.length, '请选择菜品');
   const seen = new Set();
   const items = b.items.map(i => {
     const d = lookup(menu,i?.itemId);
     requireThat(!seen.has(d.id) && !d.system, '不能重复提交菜品或手动添加包装');
     seen.add(d.id);
-    requireThat(!d.soldOut, '菜品已售罄',409);
+    requireThat(!d.hidden && !d.soldOut && d.stock!==0, '菜品已售罄',409);
+    requireThat(d.stock==null || i.qty<=d.stock, d.name+'仅余 '+d.stock+' 份，请调整份数',409);
     requireThat(!getItemAllergens(d).some(k=>dietaryAvoid.includes(k)), '菜品与忌口冲突',422);
     requireThat(i.unitPriceCents === undefined || i.unitPriceCents === d.priceCents,'菜单价格有变，请重新确认',409);
     return line(d, number(i.qty,1,99));

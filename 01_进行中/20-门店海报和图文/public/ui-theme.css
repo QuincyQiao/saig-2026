@@ -197,6 +197,23 @@ html[data-saig-appearance] fieldset.sa-appearance .sa-window i:nth-child(4) {wid
 :where(html[data-saig-appearance="dark"]) .lb-bleed-label{color:var(--ui-on-action)}
 :where(html[data-saig-appearance="dark"]) .pv-sticky-bar{background:color-mix(in srgb,var(--ui-panel) 96%,transparent)}
 :where(html[data-saig-appearance="dark"]) img.codex-icon{box-shadow:0 2px 8px color-mix(in srgb,#020509 16%,transparent)}
+:where(html[data-saig-appearance="dark"]) .owner-door{background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel));color:var(--ui-ink)}
+:where(html[data-saig-appearance="dark"]) .owner-panel{background:var(--ui-panel);box-shadow:0 16px 40px color-mix(in srgb,var(--ui-accent) 9%,transparent);border:1px solid var(--ui-edge);border-top:4px solid var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .owner-panel>div{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .owner-panel input,:where(html[data-saig-appearance="dark"]) .owner-panel button{background:var(--ui-panel);border:1px solid var(--ui-outline)}
+:where(html[data-saig-appearance="dark"]) .owner-panel p{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .owner-panel button{color:var(--ui-on-action)}
+:where(html[data-saig-appearance="dark"]) .owner-panel a{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) #ai-photo-studio{background:linear-gradient(112deg,var(--ui-panel),var(--ui-well));box-shadow:0 4px 18px color-mix(in srgb,var(--ui-accent) 3%,transparent)}
+:where(html[data-saig-appearance="dark"]) .photo-studio-head .judge-sub{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .photo-stage-frame{background:#0a111a;border-color:var(--ui-outline)}
+:where(html[data-saig-appearance="dark"]) .photo-stage-frame canvas{box-shadow:0 3px 18px color-mix(in srgb,#020509 47%,transparent)}
+:where(html[data-saig-appearance="dark"]) .photo-thumb-cap span{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .photo-hint{border-top:1px solid var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .photo-hint p{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .photo-hint button,:where(html[data-saig-appearance="dark"]) #img-download-png{color:var(--ui-on-action);border-color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) #edit-price{background:var(--ui-panel);color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) button:focus-visible,:where(html[data-saig-appearance="dark"]) a:focus-visible{outline:3px solid var(--ui-accent)}
 }
 
 @media screen {

@@ -1,15 +1,15 @@
 :root{--saig-paper:#faf6ee;--saig-card:#fffdf9;--saig-soft:#f4eee2;--saig-border:#e6dec8;--saig-border-strong:#d6cab0;--saig-hairline:#efe8d8;--saig-ink:#1e1b18;--saig-ink-2:#574c43;--saig-ink-3:#8b7f72;--saig-brick:#b84327;--saig-brick-hover:#963520;--saig-brick-soft:#fbf1ec;--saig-brick-border:#ecc9bb;--saig-brass:#b88635;--saig-brass-dark:#8f6624;--saig-brass-soft:#f8f0e0;--saig-brass-border:#e8d5ae;--saig-indigo:#1e1b18;--saig-indigo-soft:#f1ebe0;--saig-jade:#2f6b53;--saig-jade-soft:#edf5f0;--saig-jade-border:#c6e0d2;--saig-amber:#a8701f;--saig-amber-soft:#fbf3e4;--saig-danger:#b3261e;--saig-danger-soft:#fdf1ef;--saig-shadow:0 1px 2px rgba(30,27,24,0.04),0 14px 32px -20px rgba(30,27,24,0.22);--saig-ease:cubic-bezier(0.22,1,0.36,1)}
 .saig-i{width:15px;height:15px;flex-shrink:0;display:inline-block;vertical-align:-3px}
 .saig-mode-bar{position:fixed;top:10px;right:20px;z-index:2147482900;display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:rgba(255,253,249,0.94);border:1px solid var(--saig-border);box-shadow:0 10px 28px -14px rgba(30,27,24,0.28);backdrop-filter:saturate(1.2) blur(10px);-webkit-backdrop-filter:saturate(1.2) blur(10px);max-width:calc(100vw - 16px)}
-body:not (.saig-mode-simple) .saig-mode-bar{display:none !important}
+body:not(.saig-mode-simple) .saig-mode-bar{display:none !important}
 .saig-assistant-trigger{gap:6px}
-body:not (.saig-mode-simple) .saig-simple-shell{display:none !important}
+body:not(.saig-mode-simple) .saig-simple-shell{display:none !important}
 .saig-mode-btn{appearance:none;border:none;background:transparent;color:var(--saig-ink-2);display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:6px 16px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
 .saig-mode-btn:hover{color:var(--saig-ink);background:var(--saig-soft)}
 .saig-mode-btn.is-active{background:var(--saig-ink);color:#fffdf9}
 .saig-mode-btn.is-active .saig-i{color:#e8c98d}
 body.saig-mode-simple{background:radial-gradient(1200px 420px at 50% -120px,rgba(184,134,53,0.09),transparent 70%),var(--saig-paper) !important;color:var(--saig-ink);min-height:100vh;overflow-y:auto}
-body.saig-mode-simple>*:not (.saig-mode-bar):not (.saig-simple-shell):not (#saig-demo-bar):not (.saig-demo-toast):not (#saig-demo-spotlight):not (#saig-demo-cursor):not (#saig-demo-dock):not (dialog){display:none !important}
+body.saig-mode-simple>*:not(.saig-mode-bar):not(.saig-simple-shell):not(#saig-demo-bar):not(.saig-demo-toast):not(#saig-demo-spotlight):not(#saig-demo-cursor):not(#saig-demo-dock):not(dialog){display:none !important}
 .saig-simple-shell{min-height:100vh;padding:72px 18px 42px}
 .saig-simple-stage{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
 .saig-welcome-card{position:relative;overflow:hidden;background:var(--saig-card);border:1px solid var(--saig-border);border-radius:18px;padding:26px 28px 20px;box-shadow:var(--saig-shadow);animation:saig-rise 220ms var(--saig-ease) both}
@@ -118,17 +118,17 @@ body.saig-mode-simple>*:not (.saig-mode-bar):not (.saig-simple-shell):not (#saig
 .saig-btn-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .saig-result-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:14px;border-top:1px solid var(--saig-hairline)}
 .saig-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;border:1px solid var(--saig-border);background:var(--saig-card);color:var(--saig-ink);border-radius:9px;padding:7px 13px;font:inherit;font-size:12.5px;font-weight:600;line-height:1.3;cursor:pointer;text-decoration:none;transition:transform 150ms var(--saig-ease),opacity 150ms var(--saig-ease)}
-.saig-btn:hover:not (:disabled){border-color:var(--saig-border-strong);background:var(--saig-soft)}
-.saig-btn:active:not (:disabled){transform:scale(0.98)}
+.saig-btn:hover:not(:disabled){border-color:var(--saig-border-strong);background:var(--saig-soft)}
+.saig-btn:active:not(:disabled){transform:scale(0.98)}
 .saig-btn:disabled{opacity:0.5;cursor:not-allowed}
 .saig-btn-sm{min-height:30px;padding:5px 10px;font-size:12px;border-radius:8px}
 .saig-btn-primary{background:var(--saig-brick);border-color:var(--saig-brick);color:#fffdf9}
-.saig-btn-primary:hover:not (:disabled){background:var(--saig-brick-hover);border-color:var(--saig-brick-hover)}
+.saig-btn-primary:hover:not(:disabled){background:var(--saig-brick-hover);border-color:var(--saig-brick-hover)}
 .saig-btn-jade{background:var(--saig-jade);border-color:var(--saig-jade);color:#fffdf9}
-.saig-btn-jade:hover:not (:disabled){background:#245541;border-color:#245541}
+.saig-btn-jade:hover:not(:disabled){background:#245541;border-color:#245541}
 .saig-btn-indigo{background:var(--saig-ink);border-color:var(--saig-ink);color:#fffdf9;min-height:38px;padding:8px 16px;font-size:13px}
 .saig-btn-indigo .saig-i:first-child{color:#e8c98d}
-.saig-btn-indigo:hover:not (:disabled){background:#35302b;border-color:#35302b}
+.saig-btn-indigo:hover:not(:disabled){background:#35302b;border-color:#35302b}
 .saig-composer-wrap{position:sticky;bottom:14px;z-index:20}
 .saig-composer-card{position:relative;background:var(--saig-card);border:1px solid var(--saig-border);border-radius:16px;padding:14px 16px;box-shadow:0 18px 40px -22px rgba(30,27,24,0.35)}
 .saig-composer-card.is-dragover{border-color:var(--saig-brick);box-shadow:0 0 0 4px rgba(184,67,39,0.14)}
@@ -145,7 +145,7 @@ body.saig-mode-simple>*:not (.saig-mode-bar):not (.saig-simple-shell):not (#saig
 .saig-composer-actions{margin-top:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .saig-composer-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .saig-composer-tools .saig-btn{border-color:transparent;background:transparent;color:var(--saig-ink-2)}
-.saig-composer-tools .saig-btn:hover:not (:disabled){background:var(--saig-soft);border-color:var(--saig-border)}
+.saig-composer-tools .saig-btn:hover:not(:disabled){background:var(--saig-soft);border-color:var(--saig-border)}
 .saig-btn-voice.is-recording{background:var(--saig-brick-soft) !important;border-color:var(--saig-brick) !important;color:var(--saig-brick) !important}
 .saig-btn-voice.is-recording .saig-i{animation:saig-pulse 1.2s ease-in-out infinite}
 @keyframes saig-pulse{0%,100%{opacity:1}
@@ -196,3 +196,52 @@ body:not(.saig-mode-simple) .saig-mode-bar,body:not(.saig-mode-simple) .saig-sim
 .codex-brand-icon::after, img.codex-icon::after { display: none !important; }
 img.saig-brand-seal.codex-brand-icon{box-shadow:0 2px 10px rgba(150,53,30,.28) !important;border-radius:10px;}
 
+
+.saig-draft-guide{font-size:.91rem;line-height:1.65;margin:6px 0;color:var(--muted,#684f43)}
+
+body:not(.saig-mode-simple){padding-top:0!important;--topbar-offset:0px}
+body:not(.saig-mode-simple)::before{display:none!important}
+body [hidden],body .stage-guide-strip,.saig-simple-shell [hidden],.saig-box-panel:has([data-sandbox=enroll]) .saig-field{display:none!important}
+.saig-qr-grid:has(.is-primary-qr){grid-template-columns:1fr!important;max-width:470px;margin-inline:auto}
+.preview-note{padding:12px;font-size:14px;line-height:1.5;color:#694734;background:#fbf1dd;border-radius:12px}
+.card-preview .reply-form{display:none!important}
+
+body .card-preview .btn-use-in-pos,body.card-preview .btn-use-in-pos,body.card-preview #phoneReplyInput,body.card-preview #btnSendPhoneReply,body.card-preview #btnQuickReplyTd,body.card-preview .btn-msg-unsub{display:none!important}
+body .topbar-actions{flex-wrap:wrap}
+body .saig-qr-card code[hidden]{display:none!important}
+@media(max-width:720px){
+body .merchant-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;overflow:visible;top:0}
+body .merchant-tabs .tab-btn{display:flex;flex-direction:column;min-height:56px;justify-content:center;text-align:center;padding:5px 0;gap:3px;font-size:13px}
+body .merchant-tabs .tab-badge{font-size:12px;padding:1px 5px}
+body .topbar .brand-text{gap:4px}body .topbar-actions .btn{min-height:44px}
+body .phone-subtab,body .phone-body select,body .phone-body button{min-height:44px}
+body .topbar .brand-subtitle{display:none}
+body .fields input,body .h5-form input,body .h5-form select,body .h5-form .btn{font-size:16px;min-height:44px}
+}
+
+/* Input-area controls share the current conversation, validation and permissions. */
+.talk-tools{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-top:7px;max-width:100%;font-weight:500;min-width:0}
+.talk-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:6px;max-width:100%}
+.talk-tools .talk-buttons button,.talk-tools .talk-buttons button:hover{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:40px;min-width:40px;padding:5px 10px;font:inherit;font-size:13px;line-height:1.25;border:1px solid #b7987b;border-radius:10px;background:#fffaf1;color:#603929;box-shadow:none;cursor:pointer}
+.talk-tools .talk-buttons button:hover{border-color:#823626;background:#f7ead9}
+.talk-tools .talk-buttons button[aria-pressed=true][data-talk=call],button.talk-active{background:#8b2717!important;color:white!important;border-color:#752011!important}
+.talk-buttons svg{height:17px;width:17px;flex-shrink:0}
+.talk-tools button:focus-visible{outline:3px solid #92402b;outline-offset:3px}
+[data-talk=mic]{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.talk-tip{font-size:13px;line-height:1.4;color:#75391a;max-width:100%}
+.talk-tip:empty,.talk-answer:empty{display:none}
+.talk-answer{line-height:1.7;font-size:15px;color:#482f23;background:#fbf4e9;border-left:3px solid #a64525;padding:9px 14px;margin:.45em 0;border-radius:2px 10px 10px 2px}
+@media (max-width:620px){
+ .talk-tools .talk-buttons button{font-size:13px;min-height:44px;padding:6px 9px}.talk-tools{gap:6px}
+}
+@media print{.talk-tools,.talk-answer{display:none!important}}
+
+
+.saig-composer-card .talk-tools{padding:3px 0;justify-content:flex-start;margin-top:4px}
+.saig-steps-card,.saig-msg-agent .saig-steps{display:none!important}
+.saig-msg-agent:not(:has(.talk-answer)) .saig-steps-card,.saig-msg-agent:not(:has(.talk-answer)) .saig-steps{display:block!important}
+.saig-msg-agent:not(:has(.talk-answer)) :is(.saig-steps-card,.saig-steps)>*{display:none!important}
+.saig-msg-agent:not(:has(.talk-answer)) :is(.saig-steps-card,.saig-steps)::before{content:"正在核对门店记录…";font-size:14px}
+
+
+@media print{#saig-ai-hub,.ex-ai-btn,#ex-ai-sheet{display:none!important}}

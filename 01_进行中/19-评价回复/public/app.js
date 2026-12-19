@@ -1,3 +1,5 @@
+import './dialogue.js';
+import {apiRequest,StoreEvents,allowView,enableWorkspace,freshKey,rememberCard} from './store-session.mjs';
 const urlParams = new URLSearchParams(window.location.search);
 const IS_EMBED = urlParams.get('embed') === '1';
 
@@ -49,7 +51,7 @@ const AUDIT_LABELS = {
   REVIEW_INGESTED: '评价入库',
   DRAFT_GENERATED: '生成草稿',
   DRAFT_EDITED: '修改草稿',
-  REPLY_SENT_CONFIRMED: '店主确认发出',
+  REPLY_SENT_CONFIRMED: '店主确认店内回复',
   COMPLIANCE_BLOCKED: '红线拦截 422',
   COMPLIANCE_BLOCKED_ON_SEND: '发送前拦截 422',
   COMPLIANCE_BLOCKED_CHECK: '校验拦截 422',
@@ -66,10 +68,10 @@ const AUDIT_LABELS = {
 };
 
 const JUDGE_DECISION_META = {
-  REPLY_APPROVED: { badge: 'REPLY_APPROVED · 合规通过', cls: 'is-approved' },
-  REWRITE_REQUIRED: { badge: 'REWRITE_REQUIRED · 建议改写', cls: 'is-rewrite' },
-  ESCALATE_OWNER: { badge: 'ESCALATE_OWNER · 升级店主核实', cls: 'is-escalate' },
-  REDLINE_BLOCKED: { badge: 'REDLINE_BLOCKED · 红线拦截', cls: 'is-blocked' }
+  REPLY_APPROVED: { badge: '合规通过', cls: 'is-approved' },
+  REWRITE_REQUIRED: { badge: '建议改写', cls: 'is-rewrite' },
+  ESCALATE_OWNER: { badge: '升级店主核实', cls: 'is-escalate' },
+  REDLINE_BLOCKED: { badge: '红线拦截', cls: 'is-blocked' }
 };
 
 const RISK_FLAG_LABELS = {
@@ -183,7 +185,7 @@ function playAlertChime() {
 
 // 所有接口一律用相对路径（api/...），在根路径与网关子路径 /saig26/run/19/~<room>/ 下都能正确解析
 async function api(url, options = {}) {
-  const resp = await fetch(url, {
+  const resp = await apiRequest(url, {
     headers: { 'Content-Type': 'application/json' },
     credentials: 'same-origin',
     ...options
@@ -249,7 +251,7 @@ function copyText(text, successMsg) {
    视图 1：双端联演指挥台（/?view=stage）
    ===================================================================== */
 function initStageView() {
-  document.title = '陶仙居鱼籽炸酱面 · 双端实时联演';
+  document.title = '陶仙居鱼籽炸酱面 · 评价与回复';
   const frameCust = $('frameCustomer');
   const frameMerch = $('frameMerchant');
   const autodemoFlag = urlParams.get('autodemo') === '1' ? '&autodemo=1' : '';
@@ -268,17 +270,17 @@ function initStageView() {
     const targetUrl = customerUrlFor(currentBase);
     const draw = typeof window.SAIG_QR_SVG === 'function' ? window.SAIG_QR_SVG : null;
     if (draw) {
-      $('miniQrBtn').innerHTML = draw(targetUrl, { border: 2, label: '扫码体验顾客评价' });
-      $('qrModalSvg').innerHTML = draw(targetUrl, { border: 2, label: '手机扫码体验顾客发差评' });
+      $('miniQrBtn').innerHTML = draw(targetUrl, { border: 2, label: '扫码填写顾客评价' });
+      $('qrModalSvg').innerHTML = draw(targetUrl, { border: 2, label: '手机扫码填写用餐评价' });
     }
-    $('qrModalUrl').textContent = targetUrl;
+    $('qrModalUrl').textContent = '扫码填写评价，或复制链接在手机上打开';
     $('openCustomerTabLink').setAttribute('href', './?view=customer');
   }
 
   renderStageQr();
-  api('api/lan').then(({ ok, data }) => {
+  if (location.pathname==='/' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) api('api/lan').then(({ ok, data }) => {
     if (!ok || !Array.isArray(data?.urls) || data.urls.length === 0) return;
-    if (/localhost|127\.0\.0\.1/.test(window.location.hostname)) {
+    if (location.pathname==='/' && /localhost|127\.0\.0\.1/.test(window.location.hostname)) {
       currentBase = data.urls[0];
     }
     const sel = $('qrLanSelect');
@@ -301,7 +303,7 @@ function initStageView() {
   };
   $('qrBtn').addEventListener('click', openQr);
   $('miniQrBtn').addEventListener('click', openQr);
-  $('copyQrUrlBtn').addEventListener('click', () => copyText($('qrModalUrl').textContent, '已复制顾客端扫码链接'));
+  $('copyQrUrlBtn').addEventListener('click', () => copyText(customerUrlFor(currentBase), '已复制顾客端扫码链接'));
   $('stageSimpleBtn').addEventListener('click', () => {
     if (typeof window.__SAIG_OPEN_SIMPLE__ === 'function') {
       window.__SAIG_OPEN_SIMPLE__();
@@ -322,17 +324,17 @@ function initStageView() {
   const txt = $('stageSseText');
   const dot = pill.querySelector('.sse-dot');
   try {
-    const es = new EventSource('api/events?role=merchant');
+    const es = new StoreEvents('api/events?role=merchant');
     es.addEventListener('hello', () => {
       dot.classList.add('is-on');
       dot.classList.remove('is-off');
-      txt.textContent = '已同步';
+      txt.textContent = '已连接';
     });
     es.addEventListener('review_created', (ev) => {
       try {
         const d = JSON.parse(ev.data);
         if (d.review?.isUrgentAlert) {
-          showToast(`顾客发来新差评（${d.review.id}），右屏已触发即时预警`);
+          showToast(`顾客发来新差评（${d.review.id}），已列入优先处理`);
         }
       } catch {
         // 忽略解析异常
@@ -342,7 +344,7 @@ function initStageView() {
       try {
         const d = JSON.parse(ev.data);
         if (d.review?.id) {
-          showToast(`店主已确认发出（${d.review.id}），左屏顾客端已秒级收到回复`);
+          showToast(`已发布回复（${d.review.id}），顾客可在原评价下查看`);
         }
       } catch {
         // 忽略解析异常
@@ -365,12 +367,12 @@ function initCustomerView() {
   document.title = '陶仙居鱼籽炸酱面 · 订单评价页';
   let selectedPlatform = '美团外卖';
   let selectedRating = null;
-  let selectedDishes = ['招牌鱼籽炸酱面', '五香卤蛋'];
+  let selectedDishes = [];
   const memMine = [];
 
   function getMyIds() {
     try {
-      const raw = window.sessionStorage.getItem('txj_cust_my_ids');
+      const raw = window.sessionStorage.getItem(new URL('./',location.href).pathname+'txj_cust_my_ids');
       const parsed = raw ? JSON.parse(raw) : [];
       return Array.isArray(parsed) ? parsed : memMine;
     } catch {
@@ -384,7 +386,7 @@ function initCustomerView() {
     try {
       const list = getMyIds().filter((x) => x !== id);
       list.unshift(id);
-      window.sessionStorage.setItem('txj_cust_my_ids', JSON.stringify(list.slice(0, 20)));
+      window.sessionStorage.setItem(new URL('./',location.href).pathname+'txj_cust_my_ids', JSON.stringify(list.slice(0, 20)));
     } catch {
       // 忽略存储异常
     }
@@ -419,7 +421,7 @@ function initCustomerView() {
     if (!btn) return;
     const dish = btn.dataset.dish;
     if (selectedDishes.includes(dish)) {
-      if (selectedDishes.length > 1) selectedDishes = selectedDishes.filter((d) => d !== dish);
+      if (selectedDishes.length) selectedDishes = selectedDishes.filter((d) => d !== dish);
     } else {
       selectedDishes = [...selectedDishes, dish];
     }
@@ -523,7 +525,7 @@ function initCustomerView() {
     const btn = $('custSubmitBtn');
     btn.disabled = true;
 
-    const res = await api('api/reviews', {
+    const res = await api('api/reviews?role=customer', {
       method: 'POST',
       body: JSON.stringify({
         platform: selectedPlatform,
@@ -557,7 +559,7 @@ function initCustomerView() {
   const sseDot = $('custSseBadge').querySelector('.sse-dot');
   const sseText = $('custSseText');
   try {
-    const es = new EventSource('api/events?role=customer');
+    const es = new StoreEvents('api/events?role=customer');
     es.addEventListener('hello', () => {
       sseDot.classList.add('is-on');
       sseDot.classList.remove('is-off');
@@ -684,7 +686,7 @@ function renderReviewList() {
           </div>
           <span class="item-time">${r.rating ? `<span class="item-rating" aria-label="${r.rating} 星"><svg class="star on" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${STAR_PATH}</svg>${r.rating}</span>` : ''}${formatTime(r.createdAt)}</span>
         </div>
-        <p class="item-excerpt">${escapeHtml(r.displayContent)}</p>
+        <p class="item-excerpt">${escapeHtml(r.displayContent.replace(/太治愈了|包治百病|治疗功效/g,'…'))}</p>
         <div class="item-foot">
           <span class="item-dishes">${escapeHtml(r.dishesOrdered.join(' · '))}</span>
           <span>${escapeHtml(r.author)}</span>
@@ -744,10 +746,9 @@ function renderSelectedDetail() {
   const ratingEl = $('detailRating');
   ratingEl.innerHTML = renderStars(review.rating);
   ratingEl.setAttribute('aria-label', review.rating ? `${review.rating} 星` : '未标星');
-  const confPct = Math.round(review.classification.confidence * 100);
-  $('detailConfidence').textContent = `置信度 ${confPct}%`;
+  $('detailConfidence').textContent = '可核对细节 '+(review.classification.aspects?.length||0)+' 项';
   const confBar = $('detailConfidenceBar');
-  if (confBar) confBar.style.transform = `scaleX(${Math.max(0, Math.min(1, review.classification.confidence || 0))})`;
+  if(confBar)confBar.parentElement.hidden=true;
   $('detailBody').textContent = review.displayContent;
 
   const sarcasmBox = $('detailSarcasmBox');
@@ -804,10 +805,10 @@ function renderAiJudgeLoading(review) {
   $('aiJudgeModelPill').textContent = '裁决中…';
   $('aiJudgeModelPill').classList.remove('is-remote');
   $('aiJudgeDecisionBadge').textContent = '分析中';
-  $('aiJudgeVerdictLabel').textContent = `正在对评价 ${review.id} 执行差评情绪归因与合规回复定稿裁决…`;
-  $('aiJudgeConfidence').textContent = '置信度 --';
+  $('aiJudgeVerdictLabel').textContent = `正在核对评价内容与回复…`;
+  $('aiJudgeConfidence').textContent = '待核对';
   $('aiJudgeReviewState').textContent = '分析中';
-  $('aiJudgeLatency').textContent = '-- ms';
+  $('aiJudgeLatency').textContent = '待复核';
   $('aiJudgeRecommendedReply').textContent = '正在生成安全合规推荐回复…';
   $('adoptAiReplyBtn').disabled = true;
   $('toggleOverrideBtn').disabled = true;
@@ -827,15 +828,14 @@ function renderAiJudgeResult(result) {
 
   const isRemote = result.model_source && result.model_source !== 'local-reasoning-engine';
   const modelPill = $('aiJudgeModelPill');
-  modelPill.textContent = isRemote ? 'AI 生成 · 请核对' : '店内规则核对';
+  modelPill.textContent = isRemote ? '在线分析' : '店内规则复核';
   modelPill.classList.toggle('is-remote', Boolean(isRemote));
 
-  const confPct = Math.round((Number(result.confidence) || 0.9) * 100);
-  $('aiJudgeConfidence').textContent = `置信度 ${confPct}%`;
+  $('aiJudgeConfidence').textContent='依据 '+(result.evidence?.length||0)+' 项';
   $('aiJudgeReviewState').textContent = result.overridden
     ? '人工已覆写留痕'
     : (result.needs_human_review ? '需店主人工复核' : (result.auto_executed ? '已自动定稿待确认' : '待店主审阅'));
-  $('aiJudgeLatency').textContent = '';
+  $('aiJudgeLatency').textContent = '已完成复核';
 
   const sent = result.sentiment || {};
   const intensityScore = Number.isFinite(Number(sent.intensity_score)) ? Number(sent.intensity_score) : 50;
@@ -859,7 +859,7 @@ function renderAiJudgeResult(result) {
   if (flags.length > 0) {
     flagEl.innerHTML = flags.map((f) => {
       const warnOnly = ['cliche_template_reply', 'reply_too_brief', 'pain_point_unaddressed', 'sarcasm_negative_detected', 'incoming_review_pii_masked'].includes(f);
-      return `<span class="ai-flag-pill${warnOnly ? ' is-warn' : ''}">${escapeHtml(RISK_FLAG_LABELS[f] || f)}</span>`;
+      return `<span class="ai-flag-pill${warnOnly ? ' is-warn' : ''}">${escapeHtml(RISK_FLAG_LABELS[f] || '建议复核')}</span>`;
     }).join('');
     flagEl.classList.remove('hidden');
   } else {
@@ -883,7 +883,7 @@ function renderAiJudgeResult(result) {
     actEl.classList.add('hidden');
   }
 
-  $('aiJudgeIdTag').textContent = result.id || '';
+  $('aiJudgeIdTag').textContent = result.id ? '已留存' : '';
   $('aiJudgeRecommendedReply').textContent = result.recommended_reply || '';
 
   const currentReview = state.reviews.find((r) => r.id === state.selectedId);
@@ -895,7 +895,7 @@ function renderAiJudgeResult(result) {
   const overrides = Array.isArray(result.overrides) ? result.overrides : [];
   if (overrides.length > 0) {
     const latest = overrides[overrides.length - 1];
-    ovLog.innerHTML = `<strong>已人工覆写留痕（共 ${overrides.length} 次）：</strong>${escapeHtml(latest.operator)} 于 ${escapeHtml(formatTime(latest.at))} 将裁决由 <code>${escapeHtml(latest.from)}</code> 调整为 <code>${escapeHtml(latest.to)}</code>，理由：${escapeHtml(latest.reason)}`;
+    ovLog.innerHTML = `<strong>已人工覆写留痕（共 ${overrides.length} 次）：</strong>${escapeHtml(latest.operator)} 于 ${escapeHtml(formatTime(latest.at))} 将裁决由 <code>${escapeHtml(JUDGE_DECISION_META[latest.from]?.badge || '继续核对')}</code> 调整为 <code>${escapeHtml(JUDGE_DECISION_META[latest.to]?.badge || '继续核对')}</code>，理由：${escapeHtml(latest.reason)}`;
     ovLog.classList.remove('hidden');
   } else {
     ovLog.classList.add('hidden');
@@ -934,7 +934,7 @@ async function runAiJudgeForSelected(forceRun = false) {
     state.judgeByReviewId[review.id] = res.data;
     renderAiJudgeResult(res.data);
     if (forceRun) {
-      showToast(`AI 裁决完成：${res.data.decision}`);
+      showToast(`核对完成，${JUDGE_DECISION_META[res.data.decision]?.badge || '请店主查看'}`);
     }
     return res.data;
   } finally {
@@ -966,7 +966,7 @@ async function handleAdoptAiReply() {
   const judged = review ? state.judgeByReviewId[review.id] : null;
   if (!review || !judged || !judged.recommended_reply) return;
   if (review.status === 'sent') {
-    showToast('该评价已由店主确认发出，无需再采纳');
+    showToast('该评价已由店主确认店内回复，无需再采纳');
     return;
   }
   $('draftTextarea').value = judged.recommended_reply;
@@ -975,7 +975,7 @@ async function handleAdoptAiReply() {
   updateDraftCounterAndCheck();
   const saved = await handleSaveDraft();
   if (saved) {
-    showToast('已采纳 AI 合规推荐回复，请核对后点击「店主确认发出」');
+    showToast('已采纳 AI 合规推荐回复，请核对后点击「店主确认店内回复」');
   }
 }
 
@@ -1009,7 +1009,7 @@ async function handleSubmitOverride() {
       })
     });
     if (!res.ok) {
-      errBox.textContent = `[HTTP ${res.status}] ${res.data?.error || '人工覆写失败'}`;
+      errBox.textContent = `${res.data?.error || '人工覆写失败'}`;
       errBox.classList.remove('hidden');
       return;
     }
@@ -1081,13 +1081,13 @@ function renderDraftSourcePill(review, meta = null) {
     pill.textContent = '待保存（手动微调）';
     pill.classList.remove('is-remote');
   } else if (source && source !== 'local-reply-engine') {
-    pill.textContent = 'AI 生成 · 请核对';
+    pill.textContent = '在线拟稿';
     pill.classList.add('is-remote');
   } else if (fallbackReason === 'socket_unavailable') {
-    pill.textContent = '按店内话术拟稿';
+    pill.textContent = '离线拟稿 · 待核对';
     pill.classList.remove('is-remote');
   } else {
-    pill.textContent = '店内话术';
+    pill.textContent = '店内拟稿';
     pill.classList.remove('is-remote');
   }
   pill.classList.remove('hidden');
@@ -1114,13 +1114,16 @@ async function handleGenerateDraft(tone, regenerate = false) {
   const reqSeq = ++state.draftRequestSeq;
   const currentDraft = $('draftTextarea') ? $('draftTextarea').value.trim() : '';
 
+  const original=state.reviews.find(r=>r.id===targetId);
+  if(currentDraft&&(state.draftDirty||original?.draftModelSource==='owner-manual')&&
+      !window.confirm('生成新草稿会替换手改文字，确定继续？'))return;
   state.activeTone = tone;
   syncToneButtons();
   setDraftGeneratingState(true, regenerate);
   try {
     const res = await api(`api/reviews/${encodeURIComponent(targetId)}/draft`, {
       method: 'POST',
-      body: JSON.stringify({ tone, regenerate, currentDraft })
+      body: JSON.stringify({ tone, regenerate, currentDraft, expectedHash:original?.draftHash })
     });
     if (reqSeq !== state.draftRequestSeq) return;
     if (!res.ok) {
@@ -1130,6 +1133,12 @@ async function handleGenerateDraft(tone, regenerate = false) {
     const meta = res.data?.meta || {};
     const updatedReview = res.data?.review;
     if (updatedReview && state.selectedId === targetId) {
+      if($('draftTextarea').value.trim()!==currentDraft){
+        state.draftDirty=true;
+        if(original)original.draftHash=updatedReview.draftHash;
+        showToast('保留了生成期间的手动修改，请核对后保存。');
+        return;
+      }
       $('draftTextarea').value = updatedReview.draft || '';
       state.draftDirty = false;
       $('ownerConfirmStrip').classList.add('hidden');
@@ -1138,9 +1147,9 @@ async function handleGenerateDraft(tone, regenerate = false) {
     }
     const actionText = regenerate ? '换一种说法生成' : '生成';
     if (meta.usedAi) {
-      showToast(`AI 已${actionText}「${meta.toneLabel}」草稿（待店主确认）`);
+      showToast(`已在线${actionText}「${meta.toneLabel}」草稿（待店主确认）`);
     } else if (meta.fallbackReason === 'socket_unavailable') {
-      showToast(`已用店内话术${actionText}「${meta.toneLabel}」草稿（待店主确认）`);
+      showToast(`已按店内规则${actionText}「${meta.toneLabel}」草稿（待店主确认）`);
     } else {
       showToast(`已${actionText}「${meta.toneLabel}」草稿（待店主确认）`);
     }
@@ -1161,19 +1170,19 @@ async function handleSaveDraft() {
   }
   const res = await api(`api/reviews/${encodeURIComponent(state.selectedId)}/draft`, {
     method: 'PUT',
-    body: JSON.stringify({ draft, tone: state.activeTone })
+    body: JSON.stringify({ draft, tone: state.activeTone, expectedHash:state.reviews.find(r=>r.id===state.selectedId)?.draftHash })
   });
   if (!res.ok) {
-    $('complianceAlertBox').textContent = `[HTTP ${res.status}] ${res.data.error || '保存被拦截'}`;
+    $('complianceAlertBox').textContent = `${res.data.error || '保存被拦截'}`;
     $('complianceAlertBox').classList.remove('hidden');
     $('complianceLiveStatus').className = 'compliance-pill compliance-fail';
-    $('complianceLiveStatus').textContent = `后端拦截 (HTTP ${res.status})`;
-    showToast(`红线拦截 (HTTP ${res.status})：草稿未保存`);
+    $('complianceLiveStatus').textContent = `已拦截`;
+    showToast(`红线拦截：草稿未保存`);
     return false;
   }
   state.draftDirty = false;
   $('complianceAlertBox').classList.add('hidden');
-  showToast('草稿已合规保存，等待店主确认发出');
+  showToast('草稿已合规保存，等待店主确认店内回复');
   await refreshAll(state.selectedId);
   return true;
 }
@@ -1190,12 +1199,20 @@ async function handleRequestConfirm() {
     const saved = await handleSaveDraft();
     if (!saved) return;
   }
+  const visible=state.reviews.find(r=>r.id===state.selectedId);
+  if (!visible || visible.id!==review.id || visible.draft!==text || $('draftTextarea').value.trim()!==text) return;
+  $('ownerConfirmStrip').dataset.receipt=visible.id+'|'+visible.draftHash;
   $('ownerConfirmStrip').classList.remove('hidden');
 }
 
 async function handleFinalSend() {
   const review = state.reviews.find((r) => r.id === state.selectedId);
   if (!review) return;
+  const strip=$('ownerConfirmStrip');
+  if (strip.classList.contains('hidden') || strip.dataset.receipt!==review.id+'|'+review.draftHash || $('draftTextarea').value.trim()!==review.draft) {
+    strip.classList.add('hidden');showToast('内容已变更，请重新核对');return;
+  }
+  strip.classList.add('hidden');
   const res = await api(`api/reviews/${encodeURIComponent(review.id)}/send`, {
     method: 'POST',
     body: JSON.stringify({
@@ -1205,9 +1222,9 @@ async function handleFinalSend() {
     })
   });
   if (!res.ok) {
-    $('complianceAlertBox').textContent = `[HTTP ${res.status}] ${res.data.error || '发送失败'}`;
+    $('complianceAlertBox').textContent = `${res.data.error || '发送失败'}`;
     $('complianceAlertBox').classList.remove('hidden');
-    showToast(`拦截 (HTTP ${res.status})：${res.data.error}`);
+    showToast(`拦截：${res.data.error}`);
     return;
   }
   $('ownerConfirmStrip').classList.add('hidden');
@@ -1257,7 +1274,7 @@ async function renderAuditList() {
   $('auditList').innerHTML = res.data.items.map((a) => `
     <li class="${/BLOCKED/.test(a.action) ? 'audit-blocked' : ''}">
       <time>${formatTime(a.at)}</time>
-      <strong>${escapeHtml(AUDIT_LABELS[a.action] || a.action)}</strong>
+      <strong>${escapeHtml(AUDIT_LABELS[a.action] || '评价处理')}</strong>
       <span>${escapeHtml(a.reviewId || '')}</span>
     </li>
   `).join('');
@@ -1380,7 +1397,7 @@ async function runAutoDemo() {
     $('draftTextarea').value = `${keep}有问题请拨打13800138099，或加微信 txj_demo_2026。`;
     state.draftDirty = true;
     await handleSaveDraft();
-    await demoStep(4, total, '红线拦截：草稿带手机号、微信号 → 内容未通过核对，已记入审计');
+    await demoStep(4, total, '红线拦截：草稿带手机号、微信号 → 服务端 422，已记入审计');
     await refreshAll(state.selectedId);
 
     await handleRequestConfirm();
@@ -1538,7 +1555,7 @@ function bindMerchantEvents() {
       body: JSON.stringify(payload)
     });
     if (!res.ok) {
-      $('addFormError').textContent = `[HTTP ${res.status}] ${res.data.error || '提交失败'}`;
+      $('addFormError').textContent = `${res.data.error || '提交失败'}`;
       $('addFormError').classList.remove('hidden');
       return;
     }
@@ -1598,7 +1615,7 @@ async function initMerchantView() {
 
   // 订阅商家 SSE 实时流：新差评即时响铃并置顶
   try {
-    const es = new EventSource('api/events?role=merchant');
+    const es = new StoreEvents('api/events?role=merchant');
     es.addEventListener('review_created', async (ev) => {
       let created = null;
       try {
@@ -1651,9 +1668,7 @@ async function initMerchantView() {
       await handleGenerateDraft(rev.tone || 'sincere', false);
     }
   }
-  if (urlParams.get('confirm') === '1') {
-    $('ownerConfirmStrip').classList.remove('hidden');
-  }
+
   const modal = urlParams.get('modal');
   if (modal === 'add') {
     $('addModal').classList.remove('hidden');
@@ -1669,25 +1684,22 @@ async function initMerchantView() {
   } else if (modal === 'guardrail') {
     await renderGuardrailModal();
     $('guardrailModal').classList.remove('hidden');
-    const demoKind = urlParams.get('demo');
-    if (demoKind === 'all') {
-      await runRedlineSuite();
-    } else if (demoKind) {
-      await runRedlineDemo(demoKind);
-    }
+
   }
 
-  if (urlParams.get('autodemo') === '1') {
-    runAutoDemo();
-  }
+  // 评价处理由店主本人操作，网址参数不触发写入。
 }
 
+if (await allowView(ACTIVE_VIEW,'','./?view=customer')) {
 if (ACTIVE_VIEW === 'stage') {
   initStageView();
 } else if (ACTIVE_VIEW === 'customer') {
   initCustomerView();
 } else {
   initMerchantView();
+}
+
+enableWorkspace();
 }
 
 // 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。

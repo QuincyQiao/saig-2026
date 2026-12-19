@@ -1,3 +1,4 @@
+import {ownerSession,digest} from './src/room-owner.mjs';
 import { exportCsv } from './src/csv.mjs';
 import { shopMonth, shopYear } from './src/time.mjs';
 import http from 'node:http';
@@ -21,10 +22,11 @@ import {
   handleCustomerReply,
   issueBirthdayCouponsForMonth,
   resubscribeMember,
-  sendReminder, sendBatch, sendEligibility,
+  memberFacts,sendReminder,sendBatch,sendEligibility,
   unsubscribeMember,
   verifyCoupon
 } from './src/domain.mjs';
+import {messageProblem} from './lib/member-facts.mjs';
 import { JudgeAuditStore, judgeRepurchase } from './lib/ai-judge.mjs';
 import { isWorkAiAvailable } from './lib/saig-work-ai.mjs';
 import { generatePersonalizedOutreach } from './lib/ai-copy.mjs';
@@ -243,15 +245,24 @@ function getLanAddresses() {
 export function createAppServer({
   dataDir = process.env.DATA_DIR || path.join(__dirname, 'data'),
   judgeAuditFile = process.env.JUDGE_AUDIT_FILE || null,
-  nowFn = () => new Date()
+  nowFn = () => new Date(),
+  ownerPin = process.env.SAIG_21_OWNER_PIN
 } = {}) {
+  const access=ownerSession(ownerPin);
   const store = new StoreManager({ dataDir, nowFn });
   const auditFile = judgeAuditFile || path.join(dataDir, 'judge-audit.json');
   const judgeStore = new JudgeAuditStore({ auditFile });
   const sseClients = new Set();
+  function stillAllowed(client) {
+    if (!client.authorized || client.authorized()) return true;
+    sseClients.delete(client);
+    client.res.end();
+    return false;
+  }
   let sseSeq = 0;
 
   function sendSse(client, event, payload) {
+    if(!stillAllowed(client))return;
     if (!client.res || client.res.destroyed || client.res.writableEnded) {
       sseClients.delete(client);
       return;
@@ -320,9 +331,73 @@ export function createAppServer({
       }
       const body = method === 'POST' ? await readJsonBody(req) : {};
       const now = nowFn();
+      if (pathname==='/api/owner/session') {
+        const info=access.session(req,body);
+        if (method==='DELETE') for (const client of sseClients) stillAllowed(client);
+        return sendJson(res,info.status,info);
+      }
+      const roleHint=req.headers['x-store-role'] || '';
+      const queryRole=urlObj.searchParams.get('role');
+      const isGuest=['customer','enroll'].includes(queryRole)||['customer','enroll'].includes(roleHint);
+      const cardKey=String(req.headers['x-member-key'] || '');
+      const validCard=/^[a-zA-Z0-9_-]{32,128}$/.test(cardKey);
+      const digestKey=validCard ? digest(cardKey) : '';
+      const enroll=method==='POST'&&pathname==='/api/members/enroll';
+      const ownPath=pathname.match(/^\/api\/members\/([^/]+)(?:\/(unsubscribe|resubscribe|reply))?$/);
+      const ownEvent=method==='GET' && pathname==='/api/events' && queryRole==='customer';
+      const ownRead=method==='GET' && queryRole==='customer' && ownPath && !ownPath[2];
+      const ownWrite=method==='POST' && ownPath?.[2];
+      const publicRead=method==='GET' && (['/api/health','/api/enroll-meta'].includes(pathname) ||
+                         (pathname==='/api/events' && queryRole==='enroll'));
+      const denied=(reason='仅可访问自己的会员卡，请在入会设备上打开') =>
+        sendJson(res,403,{ok:false,code:'FORBIDDEN_ROLE',reason});
+      const merchant=['stage','merchant'].includes(roleHint) || Boolean(req.headers.authorization);
+      if(enroll) {
+        if (merchant) return denied('请顾客本人扫码入会并决定是否订阅');
+        if ((access.locked || isGuest || cardKey) && !validCard) return denied('请重新打开入会页');
+      } else if(ownRead || ownEvent || ownWrite) {
+        const member=ownEvent ? (urlObj.searchParams.get('member')||urlObj.searchParams.get('memberId')||'').trim()
+                              : decodeURIComponent(ownPath[1]);
+        const bound=store.getState().cardKeys?.[member];
+        const preview=!ownWrite && queryRole==='customer' && urlObj.searchParams.get('preview')==='1' &&
+                      roleHint==='stage' && access.active(req);
+        if (ownWrite && merchant) return denied('提醒授权及退订必须由顾客本人操作');
+        if (!preview && (access.locked || bound || cardKey || (ownWrite && isGuest)) && (!bound || bound!==digestKey))
+          return denied();
+      } else if(pathname.startsWith('/api/') && !publicRead) {
+        if(isGuest || cardKey) return denied('顾客端不能访问店内台账或执行店主操作');
+        if(!access.active(req)) return sendJson(res,401,{ok:false,reason:'请由店主解锁后操作'});
+        if(access.locked && pathname==='/api/admin/reset-demo')return denied('正式门店不提供重置');
+      }
+      // Commit the receipt in the same atomic write as the business operation.
       const commit = (change, onAfter) => {
-        const result = store.transaction(change);
-        if (onAfter) onAfter(result);
+        if(!ownWrite && !enroll && !access.active(req)) return sendJson(res,401,{ok:false,reason:'登录已失效，请重新解锁'});
+        let replayed=false;
+        const result = store.transaction((state,at)=>{
+          const key=req.headers['idempotency-key'];
+          const id=key && digest([digestKey||'owner',pathname,key].join('|'));
+          const fingerprint=id && digest(JSON.stringify(body));
+          const stored=id && state.receipts?.[id];
+          if(stored){
+            replayed=true;
+            return stored.digest===fingerprint?stored.result:{ok:false,status:409,reason:'提交的内容已变更，请重新核对'};
+          }
+          if(enroll && digestKey && Object.values(state.cardKeys||{}).includes(digestKey))
+            return {ok:false,status:409,reason:'请勿重复入会'};
+          const value=change(state,at);
+          if (enroll && value?.ok && digestKey) {
+            state.cardKeys??={};
+            state.cardKeys[value.member.id]=digestKey;
+          }
+          if (id && value?.ok){
+            state.receipts??={};
+            state.receipts[id]={digest:fingerprint,result:value};
+            const keys=Object.keys(state.receipts);
+            if(keys.length>256)delete state.receipts[keys[0]];
+          }
+          return value;
+        });
+        if (onAfter && !replayed) onAfter(result);
         return sendJson(res, result.status, result);
       };
       const csv = pathname.match(/^\/api\/export\/(members|redemptions|repurchase)\.csv$/);
@@ -355,18 +430,31 @@ export function createAppServer({
         });
       }
 
-      // --- AI 老客分层与合规触达自动决策闭环 ---
+      // 异步拟稿期间发生退订、消费或核销，旧快照不能再标为可用。
+      const unchangedMember=(before,id)=>{
+        if(!id||id==='SIM-EVAL')return true;
+        const card=state=>{
+          const member=state.members.find(m=>m.id===id);
+          return member&&[member,sendEligibility(state,member,nowFn()),memberFacts(state,member,nowFn())];
+        };
+        return JSON.stringify(card(before))===JSON.stringify(card(store.getState()));
+      };
+      const changed=()=>sendJson(res,409,{ok:false,canSend:false,code:'MEMBER_CHANGED',reason:'会员资料、权益或授权已变更，请重新核对。'});
       if (method === 'POST' && pathname === '/api/ai/judge') {
-        const verdict = await judgeRepurchase({
-          state: store.getState(),
-          body,
-          now,
-          auditStore: judgeStore
-        });
-        return sendJson(res, 200, verdict);
+        const state=store.getState();
+        const verdict=await judgeRepurchase({state,body,now});
+        if(!access.active(req))return denied();
+        if(!unchangedMember(state,verdict.member_id))return changed();
+        return sendJson(res,200,judgeStore.record(verdict));
       }
 
       if (method === 'POST' && pathname === '/api/ai/judge/override') {
+        const previous=judgeStore.get(body.id);
+        if(previous&&previous.member_id!=='SIM-EVAL'&&body.decision==='REACH_RECOMMENDED'){
+          const state=store.getState();
+          const member=state.members.find(m=>m.id===previous.member_id);
+          if(!member||!sendEligibility(state,member,now).allowed)return sendJson(res,403,{ok:false,code:'CONSENT_OVERRIDE_FORBIDDEN',reason:'当前授权或提醒频次不允许触达'});
+        }
         const result = judgeStore.applyOverride(body, now);
         if (!result.ok) {
           return sendJson(res, result.status, result);
@@ -410,10 +498,11 @@ export function createAppServer({
 
       // --- LAN IP Discovery for QR Code ---
       if (method === 'GET' && pathname === '/api/lan') {
+        const relay = room || req.headers['x-forwarded-proto'] || req.headers['x-forwarded-host'];
         const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '');
         const hostPortMatch = hostHeader.match(/:(\d+)$/);
-        const actualPort = server.address()?.port || (hostPortMatch ? Number(hostPortMatch[1]) : (Number(process.env.PORT) || 8821));
-        const ips = getLanAddresses();
+        const actualPort = server.address()?.port || (hostPortMatch ? Number(hostPortMatch[1]) : (Number(process.env.PORT || 8821)));
+        const ips = relay ? [] : getLanAddresses();
         return sendJson(res, 200, {
           ok: true,
           port: actualPort,
@@ -449,6 +538,7 @@ export function createAppServer({
           'X-Content-Type-Options': 'nosniff'
         });
         const client = { res, role, memberId };
+        if (access.locked && ((role!=='customer'&&role!=='enroll')||Boolean(req.headers.authorization))) client.authorized=()=>access.active(req);
         sseClients.add(client);
         req.on('close', () => sseClients.delete(client));
         res.on('close', () => sseClients.delete(client));
@@ -650,6 +740,13 @@ export function createAppServer({
       // --- Compliance Copy Check ---
       if (method === 'POST' && pathname === '/api/compliance/check') {
         const result = validateCopyCompliance(body.text);
+        if(result.ok&&body.memberId){
+          const state=store.getState();
+          const member=state.members.find(m=>m.id===body.memberId);
+          const guard=sendEligibility(state,member,now,body.channel);
+          const problem=guard.allowed?messageProblem(body.text,memberFacts(state,member,now)):guard.reason;
+          if(problem)Object.assign(result,{ok:false,message:problem,violations:[{category:'MEMBER_FACTS',label:problem}]});
+        }
         return sendJson(res, 200, result);
       }
 
@@ -677,11 +774,10 @@ export function createAppServer({
 
       // --- AI Personalized Outreach Copy & Wakeup Strategy Draft ---
       if (method === 'POST' && pathname === '/api/reminders/draft') {
-        const result = await generatePersonalizedOutreach({
-          state: store.getState(),
-          body,
-          now
-        });
+        const state=store.getState();
+        const result=await generatePersonalizedOutreach({state,body,now});
+        if(!access.active(req))return denied();
+        if(result.ok&&!unchangedMember(state,body.memberId))return changed();
         return sendJson(res, result.status || 200, result);
       }
 
@@ -694,7 +790,9 @@ export function createAppServer({
           const targetMember = snapshot.members.find((m) => m.id === body.memberId);
           const preGuard = targetMember ? sendEligibility(snapshot, targetMember, now, body.channel || null) : { allowed: false };
           if (preGuard.allowed) {
+            if(access.locked)return sendJson(res,409,{ok:false,code:'REVIEW_DRAFT_FIRST',reason:'请先拟稿，店主确认正文后再写入站内收件箱。'});
             const generated = await generatePersonalizedOutreach({ state: snapshot, body, now });
+            if(!unchangedMember(snapshot,body.memberId))return changed();
             if (generated.ok && generated.message) {
               effectiveBody = { ...body, customMessage: generated.message };
               aiMeta = {
@@ -795,7 +893,7 @@ export function createAppServer({
 }
 
 const host = process.env.HOST || '0.0.0.0';
-const port = Number(process.env.PORT) || 8821;
+const port = Number(process.env.PORT || 8821);
 if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === __filename) {
   const { server } = createAppServer();
   server.listen(port, host, () => {

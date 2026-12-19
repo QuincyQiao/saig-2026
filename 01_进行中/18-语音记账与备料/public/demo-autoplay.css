@@ -25,15 +25,15 @@ body.saig-demo-active.saig-demo-top-dock.saig-demo-compact{padding-top:84px !imp
 .saig-demo-title{font-size:12.5px;font-weight:600;color:#cbd5e1}
 .saig-demo-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .saig-demo-btn{appearance:none;border:1px solid rgba(148,163,184,0.28);background:rgba(255,255,255,0.08);color:#f1f5f9;font-size:12px;font-weight:500;padding:4px 9px;border-radius:8px;cursor:pointer;line-height:1.3;transition:background 0.15s ease,border-color 0.15s ease,color 0.15s ease}
-.saig-demo-btn:hover:not (:disabled){background:rgba(255,255,255,0.16)}
+.saig-demo-btn:hover:not(:disabled){background:rgba(255,255,255,0.16)}
 .saig-demo-btn:disabled{opacity:0.38;cursor:not-allowed}
 .saig-demo-btn.on{background:rgba(20,184,166,0.22);border-color:rgba(45,212,191,0.6);color:#99f6e4;font-weight:600}
 .saig-demo-btn-redline{border-color:rgba(248,113,113,0.5);background:rgba(185,28,28,0.28);color:#fecaca}
-.saig-demo-btn-redline:hover:not (:disabled){background:rgba(220,38,38,0.45);color:#ffffff}
+.saig-demo-btn-redline:hover:not(:disabled){background:rgba(220,38,38,0.45);color:#ffffff}
 .saig-demo-btn-stop{border-color:rgba(248,113,113,0.45);color:#fecaca}
-.saig-demo-btn-stop:hover:not (:disabled){background:rgba(239,68,68,0.24)}
+.saig-demo-btn-stop:hover:not(:disabled){background:rgba(239,68,68,0.24)}
 .saig-demo-btn-primary{background:#14b8a6;color:#042f2e;border-color:#14b8a6;font-weight:700}
-.saig-demo-btn-primary:hover:not (:disabled){background:#2dd4bf}
+.saig-demo-btn-primary:hover:not(:disabled){background:#2dd4bf}
 .saig-demo-speed{display:inline-flex;align-items:center;gap:3px;padding:2px 5px;border-radius:8px;border:1px solid rgba(148,163,184,0.28);background:rgba(255,255,255,0.06)}
 .saig-demo-speed-step{appearance:none;border:none;background:rgba(255,255,255,0.1);color:#e2e8f0;width:20px;height:20px;border-radius:5px;font-size:13px;font-weight:700;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
 .saig-demo-speed-step:hover{background:rgba(255,255,255,0.22)}

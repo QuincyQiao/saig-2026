@@ -1,9 +1,13 @@
+import './dialogue.js';
+import {apiRequest,StoreEvents,allowView,enableWorkspace,freshKey,rememberCard} from './store-session.mjs';
 import { qrSvg } from './qr.mjs';
 
 const urlParams = new URLSearchParams(window.location.search);
 const rawView = urlParams.get('view');
-const VIEW = ['stage', 'merchant', 'customer', 'enroll'].includes(rawView) ? rawView : 'stage';
+const VIEW = ['stage','merchant','customer','enroll'].includes(rawView) ? rawView
+  : (innerWidth<=680 && !urlParams.has('mode') ? 'enroll' : 'stage');
 const EMBED = urlParams.get('embed') === '1' || urlParams.has('embed');
+const PREVIEW = VIEW==='customer' && EMBED && urlParams.get('preview')==='1';
 const MEMBER_PARAM = (urlParams.get('member') || '').trim();
 
 document.body.dataset.view = VIEW;
@@ -116,7 +120,7 @@ async function api(url, options = {}) {
   if (init.body && typeof init.body !== 'string') {
     init.body = JSON.stringify(init.body);
   }
-  const resp = await fetch(url, init);
+  const resp = await apiRequest(url, init);
   const data = await resp.json().catch(() => ({ ok: false, reason: '响应解析失败' }));
   return { status: resp.status, ok: resp.ok, data };
 }
@@ -160,7 +164,7 @@ function connectSse(url, onEvent, onStatus) {
     if (es) es.close();
     clearTimeout(reconnectTimer);
     lastPing = Date.now();
-    es = new EventSource(url);
+    es = new StoreEvents(url);
     for (const evName of events) {
       es.addEventListener(evName, (ev) => {
         lastPing = Date.now();
@@ -261,13 +265,13 @@ function updateStageCustomerFrame(mode = appState.stagePhoneMode, memberId = app
   const targetSrc =
     mode === 'enroll'
       ? buildStageUrl('?view=enroll&embed=1')
-      : buildStageUrl(`?view=customer&member=${encodeURIComponent(memberId)}&embed=1`);
+      : buildStageUrl(`?view=customer&member=${encodeURIComponent(memberId)}&embed=1&preview=1`);
 
   if (frame.getAttribute('src') !== targetSrc) {
     frame.setAttribute('src', targetSrc);
   }
   if (tag) {
-    tag.textContent = mode === 'enroll' ? '?view=enroll' : `?view=customer&member=${memberId}`;
+    tag.textContent = mode === 'enroll' ? '自愿入会' : '会员卡预览 · 只读';
   }
   document.querySelectorAll('[data-stage-phone]').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.stagePhone === mode);
@@ -279,13 +283,13 @@ async function openQrModal() {
   const bodyEl = document.getElementById('qrDialogBody');
   if (!dialog || !bodyEl) return;
 
-  if (!appState.lanInfo) {
+  if (!appState.lanInfo && location.pathname==='/' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
     const lanRes = await api('./api/lan');
     if (lanRes.ok) appState.lanInfo = lanRes.data;
   }
 
   const basePath = getBaseAppPath();
-  const lanUrls = appState.lanInfo?.urls || [];
+  const lanUrls = basePath==='/' ? appState.lanInfo?.urls || [] : [];
   const defaultOrigin = lanUrls[0] || window.location.origin;
   const enrollUrl = `${defaultOrigin}${basePath}?view=enroll`;
   const customerUrl = `${defaultOrigin}${basePath}?view=customer&member=${encodeURIComponent(appState.stageMemberId)}`;
@@ -301,22 +305,22 @@ async function openQrModal() {
         </select>
       </div>
     `
-      : `<div class="qr-lan-bar"><span class="muted-line">当前地址：<code>${escapeHtml(window.location.origin)}</code></span></div>`;
+      : `<div class="qr-lan-bar"><span class="muted-line">扫一扫，在自己的手机上领卡</span></div>`;
 
   bodyEl.innerHTML = `
     ${lanOptionsHtml}
     <div class="saig-qr-grid" id="qrCardsGrid">
       <div class="saig-qr-card is-primary-qr">
-        <span class="pill pill-guard">主推 · 手机扫码直达</span>
+        <span class="pill pill-guard">手机扫码</span>
         <h4>顾客一步自愿入会</h4>
         <div class="qr-svg-box" id="qrSvgEnroll">${qrSvg(enrollUrl, { label: '扫码一步入会二维码' })}</div>
-        <code id="qrUrlEnroll">${escapeHtml(enrollUrl)}</code>
+        <code hidden id="qrUrlEnroll">${escapeHtml(enrollUrl)}</code>
         <div class="qr-card-actions">
           <button type="button" class="btn btn-secondary btn-sm" data-copy-target="qrUrlEnroll">复制入会链接</button>
           <a class="btn btn-ghost btn-sm" href="./?view=enroll" target="_blank" rel="noopener">新窗口打开</a>
         </div>
       </div>
-      <div class="saig-qr-card">
+      <div hidden class="saig-qr-card">
         <span class="pill pill-sim">当前演示熟客 · ${escapeHtml(appState.stageMemberId)}</span>
         <h4>顾客独立熟客卡</h4>
         <div class="qr-svg-box" id="qrSvgCustomer">${qrSvg(customerUrl, { label: '顾客熟客卡二维码' })}</div>
@@ -371,38 +375,38 @@ async function initStageView() {
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>陶仙居鱼籽炸酱面</h1>
-            <span class="brand-subtitle">老顾客复购助手 · 双端协同工作台</span>
+            <span class="brand-subtitle">熟客经营</span>
           </div>
           <div class="brand-meta">
-            <span class="pill pill-sim">全模拟数据 · 零真实隐私</span>
-            <span class="pill pill-live" id="stageSseBadge">实时联动</span>
+            <span class="pill pill-sim">含模拟会员</span>
+            <span class="pill pill-live" id="stageSseBadge">已连接</span>
           </div>
         </div>
       </div>
 
       <div class="stage-demo-controls" aria-label="指挥台外壳演示控制">
         <div class="stage-picker-wrap">
-          <label for="stageMemberSelect">切换演示熟客</label>
+          <label for="stageMemberSelect">查看会员卡</label>
           <select id="stageMemberSelect" class="input input-sm"></select>
         </div>
         <div class="saig-role-bar stage-phone-switch">
           <div class="role-pills">
-            <button type="button" class="is-active" data-stage-phone="card">演示熟客卡</button>
-            <button type="button" data-stage-phone="enroll">演示扫码入会</button>
+            <button type="button" class="is-active" data-stage-phone="card">会员卡预览</button>
+            <button type="button" data-stage-phone="enroll">顾客入会</button>
           </div>
         </div>
       </div>
 
       <div class="topbar-actions stage-actions">
         <button type="button" class="btn btn-primary saig-qr-btn" id="qrBtn" data-do="qr">${icon('qr')}手机扫码入会</button>
-        <button type="button" class="btn btn-ghost" id="stageResetBtn">重置模拟数据</button>
+        <button type="button" class="btn btn-ghost" hidden disabled id="stageResetBtn">重置模拟数据</button>
       </div>
     </header>
 
     <section class="stage-grid">
       <div class="stage-pane-left">
         <div class="stage-pane-head">
-          <span>店主营销收银后台 · <code>?view=merchant</code></span>
+          <span>店主工作台</span>
           <a class="stage-open-link" href="./?view=merchant" target="_blank" rel="noopener">独立窗口打开</a>
         </div>
         <iframe id="stageMerchantFrame" class="stage-frame stage-frame-merchant" title="店主营销收银后台"></iframe>
@@ -411,7 +415,7 @@ async function initStageView() {
       <aside class="stage-pane-right" aria-label="右侧顾客真机视角">
         <div class="saig-phone-shell stage-phone-shell">
           <div class="saig-phone-notch">
-            <span>9:41 · 顾客真机独立页</span>
+            <span>顾客会员卡</span>
             <span class="pill pill-sim" id="stagePhoneTag">?view=customer&amp;member=${escapeHtml(appState.stageMemberId)}</span>
           </div>
           <iframe id="stageCustomerFrame" class="stage-frame stage-frame-customer" title="顾客手机熟客卡"></iframe>
@@ -419,10 +423,10 @@ async function initStageView() {
       </aside>
     </section>
 
-    <section class="stage-guide-strip card" aria-label="双端协同联调说明">
+    <section hidden class="stage-guide-strip card" aria-label="双端协同联调说明">
       <div class="stage-guide-head">
         <h3>真机扫码与双端实时联动指引</h3>
-        <span class="pill pill-guard">前后端双重红线硬授权核对</span>
+        <span class="pill pill-guard">前后端双重红线硬门禁</span>
       </div>
       <div class="stage-guide-grid">
         <div class="stage-guide-step">
@@ -431,11 +435,11 @@ async function initStageView() {
         </div>
         <div class="stage-guide-step">
           <strong>2. 手机卡退订秒级锁死</strong>
-          <p>顾客点击「一键退订」或回复 <code>TD</code> 即可退订，店主会同步收到通知，此后不能再向该顾客发送提醒。</p>
+          <p>顾客手机端点击「一键退订」或回复 <code>TD</code>，SSE 毫秒级通知左侧店主后台，立即变红锁定禁发，再尝试发送将被服务端直接拦截并记录审计。</p>
         </div>
         <div class="stage-guide-step">
           <strong>3. 自主授权与隐私隔离</strong>
-          <p>顾客只能查看自己的会员资料和优惠券。</p>
+          <p>手机端内彻底移除全店会员下拉框，<code>?role=customer</code> 仅查本人档案与 SSE 事件，杜绝偷窥全店 36 位熟客隐私。</p>
         </div>
         <div class="stage-guide-step">
           <strong>4. 到店核销与合规自检</strong>
@@ -446,6 +450,7 @@ async function initStageView() {
   `;
 
   await loadStageMembers();
+  if (urlParams.get('enroll')==='1') document.getElementById('qrBtn').click();
 
   const merchantFrame = document.getElementById('stageMerchantFrame');
   merchantFrame.setAttribute('src', buildStageUrl('?view=merchant&embed=1'));
@@ -526,7 +531,7 @@ async function initStageView() {
     (online) => {
       const badge = document.getElementById('stageSseBadge');
       if (badge) {
-        badge.textContent = online ? '实时联动' : '重连中…';
+        badge.textContent = online ? '已连接' : '重连中…';
         badge.classList.toggle('is-offline', !online);
       }
     }
@@ -588,6 +593,7 @@ async function selectMember(memberId, { notifyParent = true } = {}) {
   document.getElementById('posCouponBanner')?.classList.add('hidden');
 
   await refreshSelectedMemberDetail();
+  if(memberId!==appState.selectedMemberId)return;
   renderPosMemberSection();
   renderMembersTable();
   renderComposer();
@@ -627,7 +633,7 @@ function renderAnalytics() {
   const { analytics } = appState.data;
   const { repurchase, aov, couponLift, unsubscribe, dormantRegulars, dailyTrend, rfm, cycle, windowDays } = analytics;
 
-  document.getElementById('analyticsWindowDesc').textContent = `${fmtDate(analytics.windowStart)} ~ ${fmtDate(analytics.windowEnd)}`;
+  document.getElementById('analyticsWindowDesc').textContent = `${fmtDate(analytics.windowStart)} ~ ${fmtDate(analytics.windowEnd)} · 现场登记 ${analytics.recordedOrders??0} 笔 · 模拟底账 ${analytics.exampleOrders??0} 笔`;
   document.getElementById('exportRepurchase').href = `./api/export/repurchase.csv?windowDays=${windowDays}`;
   document.getElementById('exportRepurchase').textContent = `近 ${windowDays} 天复购明细`;
   document.getElementById('cycleWindow').textContent = `近 ${windowDays} 天`;
@@ -635,7 +641,7 @@ function renderAnalytics() {
     ? `中位数 <b>${cycle.medianDays} 天</b>　平均 <b>${cycle.averageDays} 天</b>`
     : '暂无相邻订单';
   document.getElementById('rfmSummary').textContent =
-    `逐人核对 RFM · ${rfm.length} 位消费会员 · ${cycle.intervalCount} 个相邻订单间隔`;
+    `逐人核对 · ${rfm.length} 位消费会员 · ${cycle.intervalCount} 个相邻订单间隔`;
   document.getElementById('rfmRows').innerHTML =
     rfm
       .map(
@@ -669,7 +675,7 @@ function renderAnalytics() {
       key: 'couponLift',
       icon: 'ticket',
       label: '用券组复购差',
-      value: `${couponLift.liftPercentagePoints >= 0 ? '+' : ''}${couponLift.liftPercentagePoints} pp`,
+      value: `${couponLift.liftPercentagePoints >= 0 ? '+' : ''}${couponLift.liftPercentagePoints} 个百分点`,
       accent: 'accent-jade',
       ratio: `用券 ${couponLift.couponCohort.repeatRatePercent}% vs 未用券 ${couponLift.nonCouponCohort.repeatRatePercent}%`,
       formula: couponLift.formula
@@ -895,7 +901,7 @@ function renderDrilldown() {
                   <td class="mono">${fmtTime(m.unsubscribedAt)}</td>
                   <td>${m.visitCount} 次</td>
                   <td class="mono">${m.pointsBalance} 分</td>
-                  <td><span class="badge badge-danger">红线硬拦截 · 禁发</span></td>
+                  <td><span class="badge badge-danger">禁止发送</span></td>
                 </tr>
               `
                     )
@@ -997,7 +1003,7 @@ function renderDormantTable(dormantRegulars) {
           ${
             m.canSendReminder
               ? `<button type="button" class="btn btn-secondary btn-sm btn-wakeup" data-member="${m.memberId}">去提醒</button>`
-              : `<button type="button" class="btn btn-ghost btn-sm btn-wakeup" data-member="${m.memberId}" title="该顾客未授权或已退订，点击可查看授权核对拦截">禁发</button>`
+              : `<button type="button" class="btn btn-ghost btn-sm btn-wakeup" data-member="${m.memberId}" title="该顾客未授权或已退订，点击可查看门禁拦截">禁发</button>`
           }
         </td>
       </tr>
@@ -1235,7 +1241,7 @@ async function submitPosOrder() {
   if (!res.ok) {
     const banner = document.getElementById('posCouponBanner');
     banner.className = 'validation-banner err';
-    banner.innerHTML = `${icon('shieldX')}<span>后端原子拦截（HTTP ${res.status}）：${escapeHtml(res.data.reason)}</span>`;
+    banner.innerHTML = `${icon('shieldX')}<span>未能结算：${escapeHtml(res.data.reason)}</span>`;
     banner.classList.remove('hidden');
     toast(res.data.reason || '核销/收银失败', 'err');
     await refreshState(true);
@@ -1253,7 +1259,7 @@ async function submitPosOrder() {
   receiptBox.innerHTML = `
     <div><strong>${icon('check')} 结算成功 · 订单 ${escapeHtml(order.id)}</strong></div>
     <div>实付 <strong>${fmtMoney(order.finalAmount)}</strong>${
-      redeemedCoupon ? `（已原子核销 ${escapeHtml(redeemedCoupon.code)} 抵扣 ¥${order.discountAmount}）` : ''
+      redeemedCoupon ? `（已核销 ${escapeHtml(redeemedCoupon.code)} 抵扣 ¥${order.discountAmount}）` : ''
     } · 本次累计 <strong>+${order.pointsEarned} 分</strong>（当前余额 ${res.data.member.pointsBalance} 分）</div>
     ${extraCouponsHtml}
   `;
@@ -1332,23 +1338,47 @@ function renderTemplateMessageForMember(templateContent, member) {
     member.unusedCoupons && member.unusedCoupons.length > 0
       ? member.unusedCoupons
           .slice(0, 2)
-          .map((c) => `${c.title} ${c.code}`)
+          .map(c=>c.title)
           .join('、')
-      : '到店消费每 1 元积 1 分';
+      : '暂无可用券';
   return String(templateContent || '')
     .replaceAll('{name}', member.nickname)
-    .replaceAll('{favoriteDish}', member.favoriteDish)
+    .replaceAll('{favoriteDish}', member.favoriteDish||'店内菜品')
     .replaceAll('{points}', String(member.pointsBalance))
     .replaceAll('{couponSummary}', couponSummary);
 }
 
+let copySequence=0, judgingSequence=0;
+async function suggestCopy(member) {
+  if (!member?.canSendReminder)return;
+  const input=document.getElementById('composerMessageInput');
+  const meter=document.getElementById('composerComplianceMeter');
+  const turn=++copySequence;
+  const previous=input.value;
+  const variant=Number(input.dataset.variant || 0);
+  meter.textContent='正在按常点口味和可用权益拟稿…';
+  document.getElementById('btnSendReminder').disabled=true;
+  const res=await api('./api/reminders/draft',{method:'POST',body:{memberId:member.id,variant,previous,requireConsent:true}});
+  if(turn!==copySequence || member.id!==appState.selectedMemberId || previous!==input.value || !getSelectedMember()?.canSendReminder)return;
+  if(!res.ok || !res.data.canSend || !res.data.message){meter.textContent=res.data.reason || '请核对授权或手动填写';return;}
+  if(previous&&input.dataset.manual==='1'&&!confirm('采用这版候选文案，替换当前手写内容？\n'+res.data.message)){
+    await runLiveCopyCheck(previous);return;
+  }
+  input.value=res.data.message;
+  const basis=res.data.basis;
+  input.dataset.basis=basis?basis.source+' · 有效消费 '+basis.recordedOrders+' 笔 · 可用券 '+basis.validCoupons+' 张':'';
+  input.dataset.variant=String(variant+1);
+  input.dataset.manual='0';
+  document.getElementById('composerTemplateSelect').value='';
+  await runLiveCopyCheck(input.value);
+}
 function renderComposer() {
   const member = getSelectedMember();
   const { templates, recentReminders, meta } = appState.data;
 
   const tplSelect = document.getElementById('composerTemplateSelect');
-  const prevTplId = tplSelect.value || templates[0]?.id || '';
-  tplSelect.innerHTML = templates
+  const prevTplId = tplSelect.value || '';
+  tplSelect.innerHTML = '<option value="">按熟客偏好拟稿</option>'+templates
     .map((t) => `<option value="${t.id}" ${t.id === prevTplId ? 'selected' : ''}>[${escapeHtml(t.scene)}] ${escapeHtml(t.name)}</option>`)
     .join('');
 
@@ -1368,26 +1398,39 @@ function renderComposer() {
 
   if (member.canSendReminder) {
     gateBox.className = 'consent-gate-box allowed';
-    gateBox.innerHTML = `${icon('shield')}<span><strong>授权授权核对通过</strong>：顾客已明确同意通过「${escapeHtml(
+    gateBox.innerHTML = `${icon('shield')}<span><strong>顾客已授权</strong>：顾客已明确同意通过「${escapeHtml(
       meta.channelLabels[member.consentChannel]
     )}」接收提醒（频次上限：${escapeHtml(meta.frequencyLabels[member.frequencyCap] || '每两周最多1次')}）。</span>`;
     sendBtn.disabled = !appState.composerCompliance.ok;
-    sendBtn.textContent = `按${meta.channelLabels[member.consentChannel]}发送`;
+    sendBtn.textContent = '确认写入站内会员卡';
   } else {
     gateBox.className = 'consent-gate-box blocked';
-    gateBox.innerHTML = `${icon('lock')}<span><strong>红线 1 授权核对已锁定（禁发）</strong>：${escapeHtml(
+    gateBox.innerHTML = `${icon('lock')}<span><strong>暂停发送</strong>：${escapeHtml(
       member.sendBlockReason || '该顾客未授权或已退订，禁止发送任何消息'
     )}</span>`;
     sendBtn.disabled = true;
     sendBtn.textContent = '暂停发送';
   }
 
-  const selectedTpl = templates.find((t) => t.id === tplSelect.value) || templates[0];
-  if (selectedTpl && msgInput.dataset.boundMember !== member.id) {
-    msgInput.value = renderTemplateMessageForMember(selectedTpl.content, member);
-    msgInput.dataset.boundMember = member.id;
-    runLiveCopyCheck(msgInput.value);
+  const binding=[member.id,member.canSendReminder,member.consentChannel,member.status,member.frequencyCap,
+    member.pointsBalance,member.visitCount,member.unusedCoupons?.map(c=>c.code).join('+')].join('|');
+  const changed=msgInput.dataset.boundMember!==member.id;
+  if(changed || msgInput.dataset.binding!==binding){
+    msgInput.dataset.binding=binding;
+    msgInput.dataset.boundMember=member.id;
+    if(changed)msgInput.dataset.basis='';
+    if(changed || !member.canSendReminder || msgInput.dataset.manual!=='1'){
+      msgInput.value='';msgInput.dataset.manual='0';msgInput.dataset.variant='0';
+      if(member.canSendReminder) suggestCopy(member);
+      else {
+        copySequence++;sendBtn.disabled=true;
+        document.getElementById('composerComplianceMeter').textContent='暂停拟稿，顾客可以在本人会员卡中修改提醒设置。';
+      }
+    }
   }
+  document.getElementById('newCopy').disabled=!member.canSendReminder;
+  msgInput.disabled=tplSelect.disabled=!member.canSendReminder;
+  if(!msgInput.value.trim())sendBtn.disabled=true;
 
   const feedEl = document.getElementById('merchantReminderFeed');
   feedEl.innerHTML = recentReminders
@@ -1406,11 +1449,11 @@ function renderComposer() {
     .join('');
 }
 
-/* ==================== AI 老客分层与合规触达决策（后端真实 AI 裁决 + 留痕覆写） ==================== */
+/* ==================== 熟客回访建议（后端真实 AI 裁决 + 留痕覆写） ==================== */
 const DECISION_META = {
   REACH_RECOMMENDED: { label: '建议合规触达', pillCls: 'is-reach', sealCls: 'is-jade', icon: 'shield' },
   DEFER_COOLDOWN: { label: '延后防打扰', pillCls: 'is-defer', sealCls: 'is-brass', icon: 'clock' },
-  REDLINE_BLOCKED: { label: '红线硬拦截', pillCls: 'is-block', sealCls: 'is-danger', icon: 'lock' }
+  REDLINE_BLOCKED: { label: '禁止发送', pillCls: 'is-block', sealCls: 'is-danger', icon: 'lock' }
 };
 
 function recommendedTemplateForDecision(member, meta, judgement) {
@@ -1452,6 +1495,7 @@ async function fetchAiHistory() {
 async function fetchAiJudgement(memberId, { force = false } = {}) {
   if (!memberId) return;
   if (!force && appState.aiJudgementMemberId === memberId && appState.aiJudgement) return;
+  const turn=++judgingSequence;
   appState.aiJudgementLoading = true;
   appState.aiJudgementMemberId = memberId;
   appState.aiOverrideOpen = false;
@@ -1466,7 +1510,7 @@ async function fetchAiJudgement(memberId, { force = false } = {}) {
     fetchAiHistory()
   ]);
 
-  if (memberId !== appState.selectedMemberId) return;
+  if (turn!==judgingSequence || memberId !== appState.selectedMemberId) return;
   appState.aiJudgementLoading = false;
   if (judgeRes.ok && judgeRes.data?.ok) {
     appState.aiJudgement = judgeRes.data;
@@ -1506,7 +1550,7 @@ async function submitAiOverride(container) {
   appState.aiJudgement = res.data.judgement || res.data;
   appState.aiOverrideOpen = false;
   await fetchAiHistory();
-  toast(`人工覆写已保存留痕（${appState.aiJudgement.id}）`, 'ok');
+  toast(`已保存处理意见`, 'ok');
   renderTierDecision(getSelectedMember());
   renderAnalyticsAiJudgeCard();
 }
@@ -1518,34 +1562,37 @@ function buildAiDecisionHtml(member, { showApplyDraft = false } = {}) {
   if (appState.aiJudgementLoading && !j) {
     return `
       <div class="td-head">
-        <span class="td-verdict"><span class="td-seal is-brass">${icon('cpu')}</span>AI 老客分层与合规触达决策</span>
+        <span class="td-verdict"><span class="td-seal is-brass">${icon('cpu')}</span>熟客回访建议</span>
         <span class="td-source">${icon('clock', 'i i-sm')}正在推理评估…</span>
       </div>
-      <p class="td-reason">正在结合 RFM 消费特征、冷却防打扰周期、券额毛利护栏与授权红线生成裁决…</p>
+      <p class="td-reason">正在核对到店频次、授权与可用权益…</p>
     `;
   }
 
   if (!j) {
     return `
       <div class="td-head">
-        <span class="td-verdict"><span class="td-seal is-brass">${icon('cpu')}</span>AI 老客分层与合规触达决策</span>
+        <span class="td-verdict"><span class="td-seal is-brass">${icon('cpu')}</span>熟客回访建议</span>
         <button type="button" class="btn btn-secondary btn-sm" data-ai-action="refresh">${icon('cpu', 'i i-sm')}立即评估</button>
       </div>
-      <p class="td-reason">点击「立即评估」调用复购建议，自动输出老客分层、触达时机、安全券额与授权红线核验。</p>
+      <p class="td-reason">点击「更新建议」查看回访时机和可用优惠。</p>
     `;
   }
 
   const dm = DECISION_META[j.decision] || DECISION_META.DEFER_COOLDOWN;
-  const confPct = Math.round((Number(j.confidence) || 0) * 100);
+
   const coupon = j.recommended_coupon || {};
   const timing = j.recommended_timing || {};
   const rfm = j.rfm_summary || {};
-  const sourceLabel = j.model_source === 'local-reasoning-engine' ? '店内核对' : 'AI 辅助核对';
+  const sourceLabel = j.model_source === 'local-reasoning-engine' ? '店内复核' : '在线复核';
   const couponVal = coupon.discount_amount > 0 ? `¥${coupon.discount_amount}` : '不派券';
   const couponSub = coupon.title || '按门店规则执行';
-  const rfmText = `R ${rfm.recency_days ?? '—'}天 · F ${rfm.frequency ?? member.visitCount}次 · M ¥${Number(rfm.monetary ?? member.totalSpent ?? 0).toFixed(0)}`;
-  const riskFlags = Array.isArray(j.risk_flags) ? j.risk_flags : [];
-  const evidence = Array.isArray(j.evidence) ? j.evidence : [];
+  const rfmText = `距上次到店 ${rfm.recency_days ?? '—'}天 · ${rfm.frequency ?? member.visitCount}次 · ¥${Number(rfm.monetary ?? member.totalSpent ?? 0).toFixed(0)}`;
+  const riskFlags = Array.isArray(j.risk_flags) ? j.risk_flags.map(explainFlag) : [];
+  const evidence = Array.isArray(j.evidence) ? j.evidence.map(line=>{
+    if (/consent=|status=|channel=|门禁（/.test(line)) return member.status==='unsubscribed'?'顾客已退订，不再发送提醒。':member.consent?'依顾客授权的渠道和频次处理。':'仅使用积分权益，顾客未开通提醒。';
+    return String(line).replace('RFM 特征','到店记录').replace(/[A-Z]+(?:_[A-Z]+)+/g,explainFlag);
+  }) : [];
 
   const defaultOvDecision =
     j.decision === 'REACH_RECOMMENDED' ? 'DEFER_COOLDOWN' : j.consent_ok ? 'REACH_RECOMMENDED' : 'REDLINE_BLOCKED';
@@ -1557,9 +1604,9 @@ function buildAiDecisionHtml(member, { showApplyDraft = false } = {}) {
           <div class="form-row" style="margin-bottom:0">
             <label>覆写结论（未授权顾客受红线锁保护不可放行）</label>
             <select class="input input-sm" data-ov-field="decision">
-              <option value="DEFER_COOLDOWN" ${defaultOvDecision === 'DEFER_COOLDOWN' ? 'selected' : ''}>延后触达（DEFER_COOLDOWN）</option>
-              <option value="REACH_RECOMMENDED" ${defaultOvDecision === 'REACH_RECOMMENDED' ? 'selected' : ''}>建议合规触达（REACH_RECOMMENDED）</option>
-              <option value="REDLINE_BLOCKED" ${defaultOvDecision === 'REDLINE_BLOCKED' ? 'selected' : ''}>红线硬拦截（REDLINE_BLOCKED）</option>
+              <option value="DEFER_COOLDOWN" ${defaultOvDecision === 'DEFER_COOLDOWN' ? 'selected' : ''}>稍后再联系</option>
+              <option value="REACH_RECOMMENDED" ${defaultOvDecision === 'REACH_RECOMMENDED' ? 'selected' : ''}>建议按约定提醒</option>
+              <option value="REDLINE_BLOCKED" ${defaultOvDecision === 'REDLINE_BLOCKED' ? 'selected' : ''}>保持禁发</option>
             </select>
           </div>
           <div class="form-row" style="margin-bottom:0">
@@ -1568,11 +1615,11 @@ function buildAiDecisionHtml(member, { showApplyDraft = false } = {}) {
           </div>
         </div>
         <div class="form-row" style="margin-bottom:0">
-          <label>人工覆写原因（原子保存至 judge-audit.json，重启保留）</label>
+          <label>修改处理意见的原因</label>
           <input type="text" class="input input-sm" data-ov-field="reason" placeholder="例如：今日下雨客流偏少，延后至明日午市前提醒" maxlength="120" />
         </div>
         <div class="td-actions-btns">
-          <button type="button" class="btn btn-primary btn-sm" data-ai-action="submit-override">${icon('check', 'i i-sm')}确认覆写并保存</button>
+          <button type="button" class="btn btn-primary btn-sm" data-ai-action="submit-override">${icon('check', 'i i-sm')}确认覆写并落盘</button>
           <button type="button" class="btn btn-ghost btn-sm" data-ai-action="cancel-override">取消</button>
         </div>
       </div>
@@ -1583,7 +1630,7 @@ function buildAiDecisionHtml(member, { showApplyDraft = false } = {}) {
     appState.aiHistory.length > 0
       ? `
       <details class="td-history-details">
-        <summary>保存裁决台账（累计 ${appState.aiHistoryMeta.total} 条 · 人工覆写 ${appState.aiHistoryMeta.overrideCount} 条）</summary>
+        <summary>持久化裁决台账（累计 ${appState.aiHistoryMeta.total} 条 · 人工覆写 ${appState.aiHistoryMeta.overrideCount} 条）</summary>
         <div class="td-history-list">
           ${appState.aiHistory
             .slice(0, 6)
@@ -1613,7 +1660,7 @@ function buildAiDecisionHtml(member, { showApplyDraft = false } = {}) {
         ${j.overridden ? '<span class="badge badge-amber">人工已覆写</span>' : ''}
       </div>
       <div class="td-source-group">
-        <span class="td-source" title="核对方式">${icon('cpu', 'i i-sm')}${escapeHtml(sourceLabel)}</span>
+        <span class="td-source" title="复核方式">${icon('cpu', 'i i-sm')}${escapeHtml(sourceLabel)}</span>
       </div>
     </div>
 
@@ -1621,7 +1668,7 @@ function buildAiDecisionHtml(member, { showApplyDraft = false } = {}) {
 
     <div class="td-grid">
       <div class="td-cell">
-        <span class="td-cell-lbl">老客分层 · RFM</span>
+        <span class="td-cell-lbl">到店记录</span>
         <span class="td-cell-val">${escapeHtml(j.customer_tier || '—')}</span>
         <span class="td-cell-lbl" style="margin:2px 0 0">${escapeHtml(rfmText)}</span>
       </div>
@@ -1638,7 +1685,7 @@ function buildAiDecisionHtml(member, { showApplyDraft = false } = {}) {
       <div class="td-cell">
         <span class="td-cell-lbl">顾客授权红线状态</span>
         <span class="td-cell-val">${consentBadgeHtml(member)}</span>
-        <span class="td-cell-lbl" style="margin:2px 0 0">${j.consent_ok ? '红线放行 · 可按约触达' : '红线硬拦截 · 禁发任何消息'}</span>
+        <span class="td-cell-lbl" style="margin:2px 0 0">${j.consent_ok ? '按约定提醒' : '未获授权，不发送提醒'}</span>
       </div>
     </div>
 
@@ -1663,17 +1710,15 @@ function buildAiDecisionHtml(member, { showApplyDraft = false } = {}) {
     </div>
 
     <div class="td-meter">
-      <span>AI 置信度</span>
-      <span class="td-meter-bar"><span class="td-meter-fill" style="transform:scaleX(${(Number(j.confidence) || 0).toFixed(2)})"></span></span>
-      <span class="mono">${confPct}% · ${j.needs_human_review ? '建议人工复核' : j.auto_executed ? '已自动执行保存' : '人工覆写定稿'}</span>
+      <span>${j.needs_human_review?'请店主核对建议':'建议仅供参考，未发券或发送提醒'}</span>
     </div>
 
     ${
       j.overridden && j.override
         ? `<div class="td-override-badge"><strong>人工覆写留痕</strong>：由「${escapeHtml(
             j.override.operator
-          )}」将 ${escapeHtml(j.override.previous_decision)} 覆写为 <strong>${escapeHtml(
-            j.override.decision
+          )}」将 ${escapeHtml(DECISION_META[j.override.previous_decision]?.label||'待核对')} 覆写为 <strong>${escapeHtml(
+            DECISION_META[j.override.decision]?.label||'待核对'
           )}</strong>（原因：${escapeHtml(j.override.reason)} · ${fmtTime(j.override.at)}）</div>`
         : ''
     }
@@ -1687,7 +1732,7 @@ function buildAiDecisionHtml(member, { showApplyDraft = false } = {}) {
             : ''
         }
         <button type="button" class="btn btn-ghost btn-sm" data-ai-action="refresh">${icon('cpu', 'i i-sm')}重评</button>
-        <button type="button" class="btn btn-secondary btn-sm" data-ai-action="toggle-override">${icon('pen', 'i i-sm')}人工一键覆写并留痕</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-ai-action="toggle-override">${icon('pen', 'i i-sm')}调整建议</button>
       </div>
     </div>
 
@@ -1716,19 +1761,21 @@ function renderAnalyticsAiJudgeCard() {
 }
 
 async function runLiveCopyCheck(text) {
-  const res = await api('./api/compliance/check', { method: 'POST', body: { text } });
+  const id=appState.selectedMemberId;
+  document.getElementById('btnSendReminder').disabled=true;
+  const res = await api('./api/compliance/check', { method: 'POST', body: { text,memberId:id } });
   const meter = document.getElementById('composerComplianceMeter');
   const sendBtn = document.getElementById('btnSendReminder');
   const member = getSelectedMember();
 
-  if (document.getElementById('composerMessageInput').value !== text) return;
+  if (id!==appState.selectedMemberId || document.getElementById('composerMessageInput').value !== text) return;
   appState.composerCompliance = res.data;
   if (res.data.ok) {
     meter.className = 'compliance-meter pass';
-    meter.innerHTML = `${icon('check')}<span>红线 2 检测通过：${escapeHtml(res.data.message)}</span>`;
+    meter.innerHTML = `${icon('check')}<span>${escapeHtml(document.getElementById('composerMessageInput').dataset.basis||'已检查授权、权益与文案')} · 仅写入站内收件箱</span>`;
   } else {
     meter.className = 'compliance-meter fail';
-    meter.innerHTML = `${icon('shieldX')}<span><strong>红线 2 文案硬拦截</strong>：${escapeHtml(res.data.message)}</span>`;
+    meter.innerHTML = `${icon('shieldX')}<span><strong>请修改文案</strong>：${escapeHtml(res.data.message)}</span>`;
   }
 
   if (member && member.canSendReminder) {
@@ -1742,9 +1789,12 @@ async function sendReminderNow({ forceBackendTest = false, customMember = null, 
   const member = customMember || getSelectedMember();
   if (!member) return;
 
+  const input=document.getElementById('composerMessageInput');
+  if(!forceBackendTest && (input.dataset.boundMember!==member.id || !member.canSendReminder || !input.value.trim()))return;
   const customMessage = customText ?? document.getElementById('composerMessageInput').value;
   const resultBox = document.getElementById(resultTargetId);
 
+  document.getElementById('btnSendReminder').disabled=true;
   const res = await api('./api/reminders/send', {
     method: 'POST',
     body: {
@@ -1762,18 +1812,14 @@ async function sendReminderNow({ forceBackendTest = false, customMember = null, 
       resultBox.textContent = res.data.reason;
     } else if (res.ok && res.data.ok) {
       resultBox.className = 'composer-result ok';
-      resultBox.innerHTML = `${icon('check')} 已合规送达至「${escapeHtml(member.nickname)}」的手机端收件箱（渠道：${escapeHtml(
+      resultBox.innerHTML = `${icon('check')} 已写入「${escapeHtml(member.nickname)}」的会员卡收件箱（模拟渠道：${escapeHtml(
         appState.data.meta.channelLabels[res.data.reminder.channel]
       )}）。可在顾客端「消息盒子」实时查收或一键退订。`;
-      toast(`提醒已送达 ${member.nickname}`, 'ok');
+      toast(`已写入 ${member.nickname} 的演示收件箱`, 'ok');
     } else {
       resultBox.className = 'composer-result err';
-      resultBox.innerHTML = `<strong>${icon('shieldX')} 后端红线硬拦截（HTTP ${res.status} · ${escapeHtml(
-        res.data.code || 'BLOCKED'
-      )}）</strong>：${escapeHtml(res.data.reason)}${
-        forceBackendTest ? '（已自动记入下方「合规审计」留痕）' : ''
-      }`;
-      toast(`红线拦截生效：${res.data.code}`, 'err');
+      resultBox.textContent=res.data.reason || '本次提醒未发送';
+      toast('本次提醒未发送，请核对授权和文案', 'err');
     }
   }
 
@@ -1781,13 +1827,22 @@ async function sendReminderNow({ forceBackendTest = false, customMember = null, 
 }
 
 /* --- TAB 4: 合规审计 --- */
+function explainFlag(flag) {
+  const labels={QUIET_HOURS_DEFERRED:'免打扰时段',FREQUENCY_CAP_REACHED:'已达到约定频次',RECENT_CONTACT_COOLDOWN:'近期已联系',
+    JUST_VISITED_COOLDOWN:'刚到店，稍后再联系',CONSENT_REQUIRED_BLOCKED:'未授权',CONSENT_REQUIRED:'未授权',MEMBER_UNSUBSCRIBED:'顾客已退订',
+    FREQUENCY_LIMIT:'已达到约定频次',CHANNEL_MISMATCH:'不符合授权渠道',MARGIN_GUARDRAIL_TRIGGERED:'折扣超过门店上限',
+    LOSS_MAKING_DISCOUNT_REJECTED:'避免亏损',REAL_PHONE_BLOCKED:'请移除联系方式',ID_CARD_BLOCKED:'请移除身份信息',
+    FALSE_PROMOTION_BLOCKED:'优惠待核实',COPY_COMPLIANCE_VIOLATION:'文案需修改',COUPON_USED:'券已核销',COUPON_EXPIRED:'已过期',
+    wechat:'微信通知',sms:'短信',none:'不接收',COUPON_NOT_FOUND:'未找到券',COUPON_WRONG_OWNER:'非本人卡券'};
+  return labels[flag] || (/[\u4e00-\u9fff]/.test(flag)?flag:'需核对');
+}
 function renderComplianceLogs(logs, summary) {
   const pillsEl = document.getElementById('auditSummaryPills');
   pillsEl.innerHTML = `
     <span class="badge badge-danger">未授权禁发拦截 ${summary.blockedSendsCount}</span>
     <span class="badge badge-danger">违规文案拦截 ${summary.blockedCopyCount}</span>
     <span class="badge badge-amber">异常核销拦截 ${summary.blockedRedemptionsCount}</span>
-    <span class="badge badge-jade">合规送达提醒 ${summary.totalSentReminders}</span>
+    <span class="badge badge-jade">已写入模拟收件箱 ${summary.totalSentReminders} 条</span>
   `;
 
   const typeLabel = {
@@ -1805,10 +1860,10 @@ function renderComplianceLogs(logs, summary) {
       (l) => `
       <tr>
         <td class="mono">${fmtTime(l.createdAt)}</td>
-        <td>${typeLabel[l.type] || escapeHtml(l.type)}</td>
+        <td>${typeLabel[l.type] || '操作记录'}</td>
         <td><strong>${escapeHtml(l.memberName || '—')}</strong> <span class="mono text-muted">${escapeHtml(l.memberId || '')}</span></td>
-        <td class="mono">${escapeHtml(l.code || l.channel || '—')}</td>
-        <td>${escapeHtml(l.detail)}</td>
+        <td class="mono">${escapeHtml(explainFlag(l.code || l.channel || '—'))}</td>
+        <td>${l.type==='BLOCKED_COPY'?'文案已拦截，未向顾客发送。请核实优惠条件并删除夸大或功效描述。':escapeHtml(l.detail)}</td>
       </tr>
     `
     )
@@ -1912,23 +1967,30 @@ function bindMerchantEvents() {
     renderMembersTable();
   });
 
+  document.getElementById('newCopy').addEventListener('click',()=>suggestCopy(getSelectedMember()));
   document.getElementById('composerTemplateSelect').addEventListener('change', (e) => {
+    copySequence++;
+    if(!e.target.value){suggestCopy(getSelectedMember());return;}
+    document.getElementById('composerMessageInput').dataset.manual='1';
     const tpl = appState.data.templates.find((t) => t.id === e.target.value);
     const member = getSelectedMember();
     if (tpl && member) {
       const msg = renderTemplateMessageForMember(tpl.content, member);
-      document.getElementById('composerMessageInput').value = msg;
+      const field=document.getElementById('composerMessageInput');
+      if(field.value&&field.value!==msg&&!confirm('采用模板并替换当前文案？\n'+msg)){e.target.value='';return;}
+      field.dataset.basis='';
+      field.value=msg;
       runLiveCopyCheck(msg);
     }
   });
 
   document.getElementById('composerMessageInput').addEventListener('input', (e) => {
-    runLiveCopyCheck(e.target.value);
+    copySequence++;e.target.dataset.manual='1';e.target.dataset.basis='';runLiveCopyCheck(e.target.value);
   });
 
   document.getElementById('btnSendReminder').addEventListener('click', () => sendReminderNow());
 
-  // 分层决策卡与看板 AI 裁决卡共享交互（套用草稿 / 重新评估 / 人工一键覆写并留痕）
+  // 分层决策卡与看板 AI 裁决卡共享交互（套用草稿 / 重新评估 / 调整建议）
   const bindAiDecisionBox = (container) => {
     if (!container) return;
     container.addEventListener('click', async (e) => {
@@ -1940,7 +2002,7 @@ function bindMerchantEvents() {
         const tplSelect = document.getElementById('composerTemplateSelect');
         tplSelect.value = tpl.id;
         const msgInput = document.getElementById('composerMessageInput');
-        msgInput.value = renderTemplateMessageForMember(tpl.content, member);
+        copySequence++;msgInput.dataset.manual='1';msgInput.value = renderTemplateMessageForMember(tpl.content, member);
         runLiveCopyCheck(msgInput.value);
         msgInput.focus({ preventScroll: true });
         return;
@@ -2087,7 +2149,7 @@ async function initMerchantView() {
     (online) => {
       const badge = document.getElementById('merchantSseBadge');
       if (badge) {
-        badge.textContent = online ? '实时同步中' : '重连中…';
+        badge.textContent = online ? '已连接' : '重连中…';
         badge.classList.toggle('is-offline', !online);
       }
     }
@@ -2103,7 +2165,7 @@ function getCustomerMemberId() {
 
 async function loadCustomerDetail() {
   const id = getCustomerMemberId();
-  const res = await api(`./api/members/${encodeURIComponent(id)}?role=customer`);
+  const res = await api(`./api/members/${encodeURIComponent(id)}?role=customer${PREVIEW?'&preview=1':''}`);
   if (!res.ok) {
     document.getElementById('phoneCardView').innerHTML = `
       <div class="empty-state">
@@ -2332,6 +2394,13 @@ function renderCustomerCard() {
           )
           .join('');
 
+  if (PREVIEW) {
+    document.body.classList.add('card-preview');
+    document.querySelectorAll('#phoneCardView button:not(.phone-subtab),#phoneCardView input,#phoneCardView select').forEach(el=>el.disabled=true);
+    const note=document.createElement('p');note.className='preview-note';
+    note.textContent='会员卡预览。只有顾客本人可以修改提醒设置。';
+    consentBar.replaceChildren(note);
+  }
   const footerNote = document.getElementById('customerFooterNote');
   if (footerNote && !EMBED) {
     footerNote.innerHTML = `
@@ -2379,11 +2448,12 @@ async function initCustomerView() {
   });
 
   await loadCustomerDetail();
+  if (!appState.customerDetail) return;
 
   const memberId = getCustomerMemberId();
   let timer = null;
   connectSse(
-    `./api/events?role=customer&member=${encodeURIComponent(memberId)}`,
+    `./api/events?role=customer&member=${encodeURIComponent(memberId)}${PREVIEW?'&preview=1':''}`,
     (evName) => {
       if (evName === 'hello') return;
       clearTimeout(timer);
@@ -2433,6 +2503,7 @@ async function initEnrollView() {
     });
   });
 
+  const cardKey=freshKey();
   document.getElementById('enrollForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = document.getElementById('btnSubmitEnroll');
@@ -2448,7 +2519,7 @@ async function initEnrollView() {
       const frequencyCap = consent ? document.getElementById('enrollFreq').value : 'none';
 
       const res = await api('./api/members/enroll', {
-        method: 'POST',
+        method: 'POST', headers:{'Content-Type':'application/json','X-Member-Key':cardKey},
         body: {
           nickname,
           mockPhone,
@@ -2466,6 +2537,8 @@ async function initEnrollView() {
       }
 
       const newMember = res.data.member;
+      rememberCard(newMember.id,cardKey);
+      btn.dataset.completed='1';
       const bdNotice =
         res.data.newlyIssuedCoupons?.length > 0
           ? `，已自动发放本月生日券 ${res.data.newlyIssuedCoupons[0].code}`
@@ -2477,7 +2550,7 @@ async function initEnrollView() {
         window.location.href = nextUrl;
       }, 260);
     } finally {
-      btn.disabled = false;
+      if(!btn.dataset.completed)btn.disabled = false;
     }
   });
 }
@@ -2485,6 +2558,7 @@ async function initEnrollView() {
 /* ========================================================================
    启动分派
    ======================================================================== */
+if (await allowView(PREVIEW?'stage':VIEW,MEMBER_PARAM,'./?view=enroll')) {
 syncRootVisibility();
 if (VIEW === 'stage') {
   initStageView();
@@ -2494,6 +2568,9 @@ if (VIEW === 'stage') {
   initCustomerView();
 } else if (VIEW === 'enroll') {
   initEnrollView();
+}
+
+enableWorkspace();
 }
 
 // 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。

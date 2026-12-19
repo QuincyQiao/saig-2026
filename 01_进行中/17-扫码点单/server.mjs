@@ -1,6 +1,7 @@
 // 陶仙居扫码点单：零依赖 Node.js 原生 HTTP + SSE 服务。
 // 启动：node server.mjs（默认端口 8817，可用 PORT 覆盖；设置 ADMIN_PIN 后店主接口需要请求头 x-admin-pin）
 import http from 'node:http';
+import {handleTtsRequest} from './lib/tts-proxy.mjs';
 import { randomUUID, createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -8,8 +9,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { MenuStore, HttpError } from './lib/menu.mjs';
 import { OrderStore } from './lib/orders.mjs';
-import { enhance, recommend, recommendWithWorkAI } from './lib/assistant.mjs';
 import { isWorkAiAvailable } from './lib/saig-work-ai.mjs';
+import { recommend, recommendWithWorkAI } from './lib/assistant.mjs';
 import { JudgementStore, judgeOrder } from './lib/judge.mjs';
 import { sanitizeCopy, scanDeep } from './lib/redline.mjs';
 import { salesSummary, salesCsv } from './lib/sales.mjs';
@@ -35,7 +36,7 @@ const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   // 只允许本机资源：没有任何外网 CDN
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
 };
 
 function lanUrls(port) {
@@ -90,7 +91,7 @@ function checkSameOrigin(req) {
 }
 
 export async function startServer({
-  port = Number(process.env.PORT) || 8817,
+  port = Number(process.env.PORT || 8817),
   host = process.env.HOST || '0.0.0.0',
   dataDir = path.join(ROOT, 'data'),
   persist = false,
@@ -107,6 +108,14 @@ export async function startServer({
   const orders = new OrderStore({ stateFile: path.join(dataDir, 'orders.state.json'), persist });
   const judgements = new JudgementStore({ stateFile: path.join(dataDir, 'judgements.state.json'), persist });
   const judgeClients = new Map();
+  const hash = x => createHash('sha256').update(x).digest('hex');
+  const diner = req => {
+    const key = req.headers['x-diner-key'];
+    if (!key) return '';
+    if (!/^[a-f0-9-]{32,64}$/i.test(key)) throw new HttpError(403,'NEED_DEVICE','请在原设备操作');
+    return hash(key);
+  };
+  const publicOrder = ({deviceHash,requestHash,...order}) => order;
   const clients = new Set();
   const startedAt = Date.now();
   let seq = 0;
@@ -120,16 +129,32 @@ export async function startServer({
     return {
       menu: menu.get(),
       orders: orders.list({ includeOpen: true }),
+      requiresApproval: orders.requiresApproval,
       judgements: judgements.list(50),
       dayStart: today(),
       serverTime: Date.now(),
       reason,
     };
   }
+  async function recordJudge(body,verified) {
+    const verdict = await judgeOrder({
+      menu: menu.get(),
+      body,
+      popular: salesSummary(orders.list().filter((o) => !o.demo)).popular,
+      store: judgements, verified, skipRemote:!!verified,
+    });
+    if (typeof body.clientId === 'string' && body.clientId.trim()) {
+      judgeClients.set(verdict.id, body.clientId.trim().slice(0, 64));
+      if (judgeClients.size > 400) judgeClients.delete(judgeClients.keys().next().value);
+    }
+    broadcast('judgement', { kind: 'new', judgement: verdict });
+    return verdict;
+  }
+
   function matchCustomerJudgement(client, judgement) {
     if (!judgement) return false;
     const cid = judgeClients.get(judgement.id);
-    if (cid && client.cid && cid === client.cid) return true;
+    if (cid && client.cid) return cid === client.cid;
     const target = judgement.mode === 'takeaway' ? 'takeaway' : (judgement.table != null ? String(judgement.table) : '');
     return Boolean(target && client.table && target === String(client.table));
   }
@@ -143,10 +168,14 @@ export async function startServer({
         data = rest;
       }
     }
-    if (client.restricted) {
-      if (event === 'order' && data.order.id !== client.orderId) return;
-      if (data.orders) data = { ...data, restricted: true, orders: data.orders.filter(o => o.id === client.orderId) };
+    if (client.restricted || client.role==='customer') {
+      const owns = o => o.deviceHash ? o.deviceHash===client.deviceHash :
+        !client.deviceHash && (!client.restricted || o.id===client.orderId);
+      if (event==='order' && !owns(data.order)) return;
+      if (data.orders) data={...data,restricted:client.restricted,orders:data.orders.filter(owns)};
     }
+    if (data?.order) data={...data,order:publicOrder(data.order)};
+    if (data?.orders) data={...data,orders:data.orders.map(publicOrder)};
     if (client.res.writableLength > 2 * 1024 * 1024) return client.res.destroy();
     client.res.write(`id: ${seq}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   }
@@ -211,6 +240,13 @@ export async function startServer({
     const m = req.method;
     checkSameOrigin(req);
 
+    if(p.startsWith('/api/tts')) {
+      if(process.env.SAIG_AI_OFFLINE==='1'||!process.env.SAIG_AI_SOCKET) {
+        if(p==='/api/tts/status' && m==='GET')return send(res,200,{ok:true,available:false});
+        return send(res,503,{ok:false,fallback:true});
+      }
+      if(await handleTtsRequest(req,res,p,{extraHeaders:SECURITY_HEADERS}))return;
+    }
     if (p === '/api/staff/session' && m === 'POST') {
       requireAdmin(req);
       return send(res, 200, { ok: true }, adminPin ? {
@@ -230,6 +266,7 @@ export async function startServer({
         menuVersion: menu.version,
         sseClients: clients.size,
         orders: todayOrders.length,
+        liveOrders: todayOrders.filter(o=>!o.demo).length,
         judgements: judgements.count,
         lastAckMs: acked ? Math.max(0, acked.ackAt - acked.createdAt) : null,
         lastScanToAckMs: scanAcked ? Math.max(0, scanAcked.ackAt - scanAcked.scanAt) : null,
@@ -237,8 +274,9 @@ export async function startServer({
     }
     if (p === '/api/menu' && m === 'GET') return send(res, 200, menu.get());
     if (p === '/api/lan' && m === 'GET') {
+      const relay = url.pathname !== p || req.headers['x-forwarded-proto'] || req.headers['x-forwarded-host'];
       const port = server.address()?.port ?? 0;
-      return send(res, 200, { urls: lanUrls(port), local: `http://localhost:${port}` });
+      return send(res, 200, { urls: relay ? [] : lanUrls(port), local: relay ? './' : `http://localhost:${port}` });
     }
     if (p === '/api/redline/check' && m === 'POST') {
       const body = await readJson(req);
@@ -253,7 +291,12 @@ export async function startServer({
     let mm;
     if ((mm = /^\/api\/menu\/items\/([\w-]{1,40})$/.exec(p)) && m === 'PATCH') {
       requireAdmin(req);
-      const r = menu.updateItem(mm[1], await readJson(req));
+      const changes=await readJson(req);
+      const expected=changes.expectedPriceCents;
+      if(expected!==undefined && menu.get().items.find(x=>x.id===mm[1])?.priceCents!==expected)
+        throw new HttpError(409,'PRICE_CHANGED','菜价已有变化，请重新核对');
+      delete changes.expectedPriceCents;
+      const r = menu.updateItem(mm[1],changes);
       const synced = r.unchanged ? 0 : menuChanged({ type: 'item', id: r.item.id, version: r.version, fields: r.changes.map((c) => c.field) }, summarize(r.item, r.changes));
       return send(res, 200, { ...r, synced });
     }
@@ -282,27 +325,17 @@ export async function startServer({
     }
     if (p === '/api/assistant/recommend' && m === 'POST') {
       const body = await readJson(req);
-      const question = String(body.question ?? '').slice(0, 120);
+      const question = String(body.question ?? '');
+      if (question.length>240) throw new HttpError(400,'BAD_INPUT','请分几次说，保留完整的忌口信息');
       if (!question.trim()) throw new HttpError(400, 'EMPTY', '想吃点什么？可以直接说人数、辣度和预算');
       const t0 = process.hrtime.bigint();
       const popular = salesSummary(orders.list().filter(o => !o.demo)).popular;
       const explicitAvoid = Array.isArray(body.avoidAllergens) ? body.avoidAllergens : (Array.isArray(body.explicitAvoid) ? body.explicitAvoid : []);
-      const local = () => recommend(menu.get(), {
-        question, mode: body.mode, popular, explicitAvoid,
-      });
-      let r;
-      if (isWorkAiAvailable(ai)) {
-        r = await recommendWithWorkAI(menu.get(), {
-          question, mode: body.mode, popular, explicitAvoid, env: ai,
-        });
-      } else {
-        const enh = await enhance(local(), question, ai);
-        r = {
-          ...enh,
-          aiMode: enh.enhanced ? (ai.SAIG_AI_MODEL || 'external-ai') : 'local-fallback',
-          aiModel: enh.enhanced ? (ai.SAIG_AI_MODEL || 'external-ai') : 'local-fallback',
-        };
-      }
+      const options={question,mode:body.mode,popular,explicitAvoid,previous:body.context,
+        manualNotes:[...(Array.isArray(body.notes)?body.notes:[]),body.remark].filter(x=>typeof x==='string').slice(0,16),
+        people:body.people??body.diners,budgetCents:body.budgetCents??(Number.isFinite(body.budgetYuan)?Math.round(body.budgetYuan*100):null)};
+      const local=()=>recommend(menu.get(),options);
+      let r=await recommendWithWorkAI(menu.get(),{...options,env:ai});
       if (r.menuVersion !== menu.version) {
         r = { ...local(), aiMode: 'local-fallback', aiModel: 'local-fallback' };
       }
@@ -311,22 +344,14 @@ export async function startServer({
         r = { ...local(), aiMode: 'local-fallback', aiModel: 'local-fallback', fallbackReason: 'redline-guard' };
         if (scanDeep(r).length) throw new HttpError(500, 'REDLINE_LEAK', '推荐语未通过红线检查，已拦截');
       }
+      // 同一次配餐只求解一次。已核实的意图只在服务端传递，不能从请求注入。
+      if(body.includeJudge===true)r.judge=await recordJudge(body,r.intent?.avoidAllergens?r:undefined);
       const { intent, ...rest } = r;
       return send(res, 200, { ...rest, guard: { checked: true, questionFlagged: intent.redline }, elapsedMs: Number(process.hrtime.bigint() - t0) / 1e6 });
     }
     if (p === '/api/ai/judge' && m === 'POST') {
       const body = await readJson(req);
-      const verdict = await judgeOrder({
-        menu: menu.get(),
-        body,
-        popular: salesSummary(orders.list().filter((o) => !o.demo)).popular,
-        store: judgements,
-      });
-      if (typeof body.clientId === 'string' && body.clientId.trim()) {
-        judgeClients.set(verdict.id, body.clientId.trim().slice(0, 64));
-        if (judgeClients.size > 400) judgeClients.delete(judgeClients.keys().next().value);
-      }
-      broadcast('judgement', { kind: 'new', judgement: verdict });
+      const verdict = await recordJudge(body);
       return send(res, 200, verdict);
     }
     if (p === '/api/ai/judge/override' && m === 'POST') {
@@ -353,19 +378,33 @@ export async function startServer({
       const limit = Number(url.searchParams.get('limit') || 50);
       return send(res, 200, { ok: true, judgements: judgements.list(limit), total: judgements.count });
     }
+    if (p === '/api/settings/approval' && m === 'POST') {
+      requireAdmin(req);
+      const body=await readJson(req);
+      orders.setApproval(body.requiresApproval);
+      broadcast('hello',snapshot('approval'));
+      return send(res,200,{ok:true,requiresApproval:orders.requiresApproval});
+    }
     if (p === '/api/orders' && m === 'POST') {
       const body = await readJson(req);
       // 响应丢失时，顾客重试同一张单只补发回执，不再次入厨。
       let fingerprint;
-      if (body.requestId !== undefined) {
-        if (!/^[a-f0-9-]{32,36}$/i.test(body.requestId)) throw new HttpError(400, 'BAD_INPUT', '下单标识不正确');
-        fingerprint = createHash('sha256').update(JSON.stringify(body)).digest('hex');
-        const previous = orders.orders.find(o => o.fingerprint === fingerprint);
-        if (previous) return send(res, 200, { order: previous, replayed: true });
+      const deviceHash=diner(req), receipt=deviceHash?{deviceHash}:{};
+      const id=body.requestId??req.headers['idempotency-key'];
+      if (id !== undefined) {
+        if (!/^[a-f0-9-]{32,36}$/i.test(id)) throw new HttpError(400, 'BAD_INPUT', '下单标识不正确');
+        fingerprint = hash(JSON.stringify(body));
+        receipt.requestHash=hash(deviceHash+':'+id);
+        const previous = orders.orders.find(o => o.requestHash===receipt.requestHash ||
+          (!o.requestHash && !deviceHash && o.fingerprint===fingerprint));
+        if (previous) {
+          if(previous.fingerprint!==fingerprint)throw new HttpError(409,'BAD_INPUT','该订单已提交，请核对原订单');
+          return send(res, 200, { order: publicOrder(previous), replayed: true });
+        }
       }
-      const order = orders.create(body, menu.get(), fingerprint);
+      const order = orders.create(body, menu.get(), fingerprint,receipt);
       broadcast('order', { kind: 'new', order });
-      return send(res, 201, { order });
+      return send(res, 201, { order: publicOrder(order) });
     }
     if (p === '/api/orders/export.csv' && m === 'GET') {
       requireAdmin(req);
@@ -374,32 +413,38 @@ export async function startServer({
         ...SECURITY_HEADERS, 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store',
         'Content-Disposition': `attachment; filename="orders-${date}.csv"`,
       });
-      return res.end(salesCsv(orders.list()));
+      return res.end(salesCsv(orders.list().filter(o=>!o.demo)));
     }
     if (p === '/api/orders' && m === 'GET') {
       requireAdmin(req);
-      return send(res, 200, { orders: orders.list({ active: url.searchParams.get('active') === '1' }) });
+      return send(res, 200, { orders: orders.list({ active: url.searchParams.get('active') === '1' }).map(publicOrder) });
     }
     if ((mm = /^\/api\/orders\/([a-f0-9]{10})$/.exec(p)) && m === 'GET') {
       const o = orders.get(mm[1]);
       if (!o) throw new HttpError(404, 'NOT_FOUND', '没有这张单');
-      return send(res, 200, { order: o });
+      if(o.deviceHash && o.deviceHash!==diner(req) && !(adminPin&&req.headers['x-admin-pin']===adminPin))
+        throw new HttpError(403,'NEED_DEVICE','请在原下单设备查看');
+      return send(res, 200, { order: publicOrder(o) });
     }
     if ((mm = /^\/api\/orders\/([a-f0-9]{10})\/ack$/.exec(p)) && m === 'POST') {
       requireAdmin(req);
+      if(orders.get(mm[1])?.awaitingApproval) throw new HttpError(409,'NEED_APPROVAL','请先确认接单');
       const before = orders.get(mm[1])?.ackAt;
       const order = orders.ack(mm[1]);
       if (!before) broadcast('order', { kind: 'ack', order });
-      return send(res, 200, { order });
+      return send(res, 200, { order: publicOrder(order) });
     }
     if ((mm = /^\/api\/orders\/([a-f0-9]{10})\/status$/.exec(p)) && m === 'PATCH') {
       requireAdmin(req);
       const body = await readJson(req);
+      const previous=orders.get(mm[1]);
+      if (previous?.status===body.status) return send(res,200,{order:publicOrder(previous),replayed:true});
       const order = orders.setStatus(mm[1], String(body.status ?? ''));
       broadcast('order', { kind: 'status', order });
-      return send(res, 200, { order });
+      return send(res, 200, { order: publicOrder(order) });
     }
     if (p === '/api/events' && m === 'GET') {
+      const deviceHash=diner(req);
       res.writeHead(200, {
         'Content-Type': 'text/event-stream; charset=utf-8',
         'Cache-Control': 'no-store',
@@ -414,6 +459,7 @@ export async function startServer({
       const client = {
         res,
         restricted,
+        deviceHash,
         role,
         table: url.searchParams.get('table') || '',
         cid: url.searchParams.get('cid') || '',
@@ -447,6 +493,8 @@ export async function startServer({
     fs.readFile(file, (err, buf) => {
       if (err) return send(res, 404, { error: 'NOT_FOUND', message: '页面不存在' });
       res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache', ...SECURITY_HEADERS });
+      if(rel==='/index.html' && req.url.startsWith('/saig26/'))
+        buf=Buffer.from(buf.toString().replace('src="/app.js"','src="./app.js"'));
       res.end(req.method === 'HEAD' ? undefined : buf);
     });
   }
@@ -454,6 +502,9 @@ export async function startServer({
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
+      if (/^\/saig26\/run\/17(?:\/~[\w-]+)?$/.test(url.pathname)) {
+        res.writeHead(308,{Location:url.pathname+'/'+url.search});return res.end();
+      }
       const pathname = normalizePathname(url.pathname);
       if (pathname.startsWith('/api/')) await api(req, res, url, pathname);
       else if (req.method === 'GET' || req.method === 'HEAD') serveStatic(req, res, pathname);

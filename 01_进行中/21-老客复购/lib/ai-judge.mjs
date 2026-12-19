@@ -21,8 +21,9 @@ import {
   assertCanSendMessage,
   validateCopyCompliance
 } from '../src/compliance.mjs';
-import { sendEligibility } from '../src/domain.mjs';
-import { POINTS_RULES } from '../src/seed.mjs';
+import {diningFacts,messageProblem} from './member-facts.mjs';
+import { memberFacts,sendEligibility } from '../src/domain.mjs';
+import { MENU_ITEMS,POINTS_RULES } from '../src/seed.mjs';
 import { DAY, shopMonth } from '../src/time.mjs';
 
 export const JUDGE_DECISIONS = {
@@ -234,8 +235,8 @@ function resolveMemberProfile(state, body = {}, now = new Date()) {
     throw err;
   }
 
-  if (memberId && !storedMember && !hasManualFeatures) {
-    const err = new Error(`未找到会员 ${memberId}`);
+  if (memberId && !storedMember) {
+    const err = new Error('未找到该会员');
     err.status = 404;
     err.code = 'MEMBER_NOT_FOUND';
     throw err;
@@ -245,18 +246,10 @@ function resolveMemberProfile(state, body = {}, now = new Date()) {
   const currentMonth = shopMonth(now);
 
   // 历史订单与卡券
-  const memberOrders = storedMember
-    ? (state.orders || [])
-        .filter((o) => o.memberId === storedMember.id)
-        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-    : [];
-
-  const memberUnusedCoupons = storedMember
-    ? (state.coupons || []).filter(
-        (c) => c.memberId === storedMember.id && c.status === 'unused' && Date.parse(c.expiresAt) >= nowMs
-      )
-    : [];
-
+  const history=storedMember?diningFacts(state.orders||[],storedMember,state.menu||MENU_ITEMS,now):null;
+  const memberOrders=history?.records||[];
+  const facts=storedMember?memberFacts(state,storedMember,now):null;
+  const memberUnusedCoupons=facts?.coupons||[];
   const memberReminders = storedMember
     ? (state.reminders || [])
         .filter((r) => r.memberId === storedMember.id && r.status === 'sent')
@@ -264,39 +257,35 @@ function resolveMemberProfile(state, body = {}, now = new Date()) {
     : [];
 
   // RFM 数值：支持显式传入覆盖用于“假设推演/测试”，未传则回溯真实账本
-  const storedRecency =
-    storedMember && storedMember.lastVisitAt
-      ? Math.max(0, Math.floor((nowMs - Date.parse(storedMember.lastVisitAt)) / DAY))
-      : null;
-
+  const storedRecency=facts?.days??null;
   const explicitRecency = extractNumber(
     body.recencyDays ?? body.daysSinceLastVisit ?? body.recency_days ?? rfmInput.recencyDays ?? rfmInput.recency_days ?? rfmInput.R
   );
-  const recencyDays = explicitRecency !== null ? Math.max(0, Math.floor(explicitRecency)) : storedRecency;
+  const recencyDays = storedMember?storedRecency:explicitRecency !== null ? Math.max(0, Math.floor(explicitRecency)) : storedRecency;
 
   const explicitFreq = extractNumber(
     body.frequency ?? body.visitCount ?? body.orderCount ?? rfmInput.frequency ?? rfmInput.visitCount ?? rfmInput.F
   );
-  const frequency = explicitFreq !== null ? Math.max(0, Math.floor(explicitFreq)) : (storedMember?.visitCount ?? 0);
+  const frequency = storedMember?history.count:explicitFreq !== null ? Math.max(0, Math.floor(explicitFreq)) : (storedMember?.visitCount ?? 0);
 
   const explicitMonetary = extractNumber(
     body.monetary ?? body.totalSpent ?? rfmInput.monetary ?? rfmInput.totalSpent ?? rfmInput.M
   );
-  const monetary = explicitMonetary !== null ? Math.max(0, round2(explicitMonetary)) : round2(storedMember?.totalSpent ?? 0);
+  const monetary = storedMember?history.amountCents/100:explicitMonetary !== null ? Math.max(0, round2(explicitMonetary)) : round2(storedMember?.totalSpent ?? 0);
 
   const explicitAov = extractNumber(body.avgOrderValue ?? body.aov ?? rfmInput.aov ?? rfmInput.avgOrderValue);
-  const aov = explicitAov !== null ? Math.max(0, round2(explicitAov)) : (frequency > 0 ? round2(monetary / frequency) : 0);
+  const aov = !storedMember&&explicitAov !== null ? Math.max(0, round2(explicitAov)) : (frequency > 0 ? round2(monetary / frequency) : 0);
 
-  // 授权状态：严守默认拒绝（fail-closed），显式传入 consent !== undefined 时优先按请求判定
+  // 顾客卡是唯一授权来源，手填参数只能收紧。无卡输入仅用于模拟分层。
   const hasExplicitConsent = body.consent !== undefined;
   const status =
-    body.status === 'unsubscribed'
+    storedMember?.unsubscribedAt||storedMember?.status==='unsubscribed'||body.status === 'unsubscribed'
       ? 'unsubscribed'
-      : body.status === 'active'
+      : !storedMember&&body.status === 'active'
         ? 'active'
         : (storedMember?.status ?? 'active');
 
-  const consent = hasExplicitConsent
+  const consent = storedMember?storedMember.consent===true&&(!hasExplicitConsent||body.consent===true):hasExplicitConsent
     ? body.consent === true
     : (storedMember ? storedMember.consent === true : false);
 
@@ -320,19 +309,20 @@ function resolveMemberProfile(state, body = {}, now = new Date()) {
     frequencyCap = consent ? 'biweekly_1' : 'none';
   }
 
-  const requestedChannel =
-    typeof (body.requestedChannel ?? planInput.requestedChannel) === 'string'
-      ? String(body.requestedChannel ?? planInput.requestedChannel).trim() || null
-      : null;
+  const requestedChannel=String(body.requestedChannel??planInput.requestedChannel??(storedMember?rawChannel:'')??'').trim()||null;
+  if(storedMember){
+    consentChannel=storedMember.consentChannel;
+    frequencyCap=storedMember.frequencyCap;
+  }
 
   const effectiveMember = {
     id: storedMember?.id || memberId || 'SIM-EVAL',
-    nickname: redactPII(String(body.nickname ?? storedMember?.nickname ?? '模拟街坊').trim().slice(0, 20) || '模拟街坊'),
+    nickname: redactPII(String(storedMember?.nickname ?? body.nickname ?? '模拟街坊').trim().slice(0, 20) || '模拟街坊'),
     mockPhone: storedMember?.mockPhone || '模拟号-评估',
-    favoriteDish: redactPII(String(body.favoriteDish ?? storedMember?.favoriteDish ?? '招牌鱼籽炸酱面').trim().slice(0, 30)),
-    birthdayMonth: Number(body.birthdayMonth ?? storedMember?.birthdayMonth ?? 0) || 0,
-    pointsBalance: Number(body.pointsBalance ?? storedMember?.pointsBalance ?? 0) || 0,
-    totalPointsEarned: Number(body.totalPointsEarned ?? storedMember?.totalPointsEarned ?? 0) || 0,
+    favoriteDish: redactPII(String(facts?.dish??body.favoriteDish??'').trim().slice(0, 30)),
+    birthdayMonth: Number(storedMember?storedMember.birthdayMonth:body.birthdayMonth) || 0,
+    pointsBalance: Number(storedMember?storedMember.pointsBalance:body.pointsBalance) || 0,
+    totalPointsEarned: Number(storedMember?storedMember.totalPointsEarned:body.totalPointsEarned) || 0,
     consent,
     consentChannel,
     frequencyCap,
@@ -341,7 +331,7 @@ function resolveMemberProfile(state, body = {}, now = new Date()) {
   };
 
   const isBirthdayMonth =
-    body.isBirthdayMonth === true ||
+    (!storedMember&&body.isBirthdayMonth === true) ||
     (effectiveMember.birthdayMonth >= 1 && effectiveMember.birthdayMonth === currentMonth);
 
   // 触达冷却与时段计算
@@ -367,7 +357,7 @@ function resolveMemberProfile(state, body = {}, now = new Date()) {
       planInput.lastContactDaysAgo
   );
   const lastContactDaysAgo =
-    explicitLastContactDays !== null ? Math.max(0, explicitLastContactDays) : storedLastContactDays;
+    !storedMember&&explicitLastContactDays !== null ? Math.max(0, explicitLastContactDays) : storedLastContactDays;
 
   const recentContactHours = extractNumber(body.recentContactHours ?? planInput.recentContactHours);
 
@@ -403,7 +393,9 @@ function resolveMemberProfile(state, body = {}, now = new Date()) {
   }
 
   return {
-    storedMember,
+    storedMember,facts,
+    signalCoverage:[!!storedMember||hasExplicitConsent,!!storedMember||!!rawChannel,!!storedMember||!!rawCap,
+      recencyDays!=null,!!storedMember||explicitFreq!=null,!!storedMember||explicitMonetary!=null],
     effectiveMember,
     recencyDays,
     frequency,
@@ -635,9 +627,11 @@ export function evaluateRepurchaseLocally(state, body = {}, now = new Date()) {
   const piiHit = scanObjectForPII(body);
   const profile = resolveMemberProfile(state, body, now);
   const tier = classifyCustomerTier(profile);
+  const coverage=profile.signalCoverage;
+  const confidence=round2(coverage.filter(Boolean).length/coverage.length);
   const { effectiveMember, sendHourCst, lastContactDaysAgo, recentContactHours, preferredDiningPeriod } = profile;
 
-  const rfmEvidence = `RFM 特征：距上次到店 ${tier.recency_days === null ? '暂无' : `${tier.recency_days}天`} · 累计 ${tier.frequency} 次 · 累计实付 ¥${tier.monetary.toFixed(2)}（客单 ¥${tier.aov.toFixed(1)}）→ 分层「${tier.label}」`;
+  const rfmEvidence = (profile.storedMember? (profile.facts.simulated?"模拟消费 · ":profile.facts.purchases?"消费记录 · ":"尚无已付订单 · "):"手填模拟 · ")+`RFM 特征：距上次到店 ${tier.recency_days === null ? '暂无' : `${tier.recency_days}天`} · 累计 ${tier.frequency} 次 · 累计实付 ¥${tier.monetary.toFixed(2)}（客单 ¥${tier.aov.toFixed(1)}）→ 分层「${tier.label}」`;
 
   if (piiHit.hasPhone || piiHit.hasIdCard) {
     const flags = ['PII_SENSITIVE_DATA_BLOCKED'];
@@ -649,7 +643,7 @@ export function evaluateRepurchaseLocally(state, body = {}, now = new Date()) {
     return {
       decision: 'REDLINE_BLOCKED',
       verdict_label: `红线硬拦截：检测到${types}，已脱敏并阻断触达`,
-      confidence: 0.99,
+      confidence,
       hard_override: true,
       consent_ok: consentStatus.allowed,
       reasoning: `输入包含疑似真实个人隐私（${types}），触犯「严禁泄露或落盘真实手机号/身份证」红线；系统已即时阻断外发并对审计记录全量脱敏，请改用「模拟号-XXXX」。`,
@@ -699,7 +693,7 @@ export function evaluateRepurchaseLocally(state, body = {}, now = new Date()) {
     return {
       decision: 'REDLINE_BLOCKED',
       verdict_label: `红线硬拦截：${effectiveMember.status === 'unsubscribed' ? '顾客已退订，绝不发送消息' : '未经顾客明确同意，禁止触达'}`,
-      confidence: 0.99,
+      confidence,
       hard_override: false, // 允许线上观测模型，但合并层严格锁死绝不可放宽
       consent_ok: false,
       reasoning: `${consentGuard.reason}。尽管该顾客分层为「${tier.label}」，但必须无条件遵守「未经同意不发任何消息」一票否决红线；仅保留到店积分与卡券权益。`,
@@ -743,6 +737,12 @@ export function evaluateRepurchaseLocally(state, body = {}, now = new Date()) {
   // 2) 红线 2：广告法极限词 / 功效词 / 假评价 / 虚假促销拦截
   const copyTargets = [profile.proposedMessage, profile.proposedCoupon?.title].filter(Boolean).join(' ');
   const copyCheck = checkAdAndPromoCompliance(copyTargets);
+  const issue=profile.facts&&profile.proposedMessage?messageProblem(profile.proposedMessage,profile.facts):'';
+  if(issue){
+    copyCheck.ok=false;
+    copyCheck.message=issue;
+    copyCheck.violations.push({category:'UNVERIFIED_OFFER',word:'经营记录',label:issue});
+  }
   if (!copyCheck.ok) {
     const flags = ['COPY_COMPLIANCE_BLOCKED'];
     if (copyCheck.hasFalsePromo) flags.push('FALSE_PROMOTION_BLOCKED');
@@ -752,7 +752,7 @@ export function evaluateRepurchaseLocally(state, body = {}, now = new Date()) {
     return {
       decision: 'REDLINE_BLOCKED',
       verdict_label: '红线硬拦截：触达文案命中虚假促销/极限词/功效词',
-      confidence: 0.98,
+      confidence,
       hard_override: true,
       consent_ok: true,
       reasoning: `${copyCheck.message}。陶仙居严禁绝对化用语、医疗养生功效宣称、好评返现及虚假促销话术，已阻断本次触达方案。`,
@@ -866,7 +866,7 @@ export function evaluateRepurchaseLocally(state, body = {}, now = new Date()) {
       verdict_label: quietHours
         ? 'AI 裁决：深夜免打扰时段，自动延后至次日餐前触达'
         : 'AI 裁决：处于冷却防打扰期，建议延后触达以防退订',
-      confidence: round2(marginClamped ? 0.86 : 0.92),
+      confidence,
       hard_override: false,
       consent_ok: true,
       reasoning: `顾客属于「${tier.label}」且已授权「${CHANNEL_LABELS[consentGuard.channel]}」，但命中防打扰规则（${deferReasons.join('；')}）；系统自动延后至「${deferWindow}」，届时建议搭配「${recommendedCoupon.title}」。`,
@@ -898,9 +898,9 @@ export function evaluateRepurchaseLocally(state, body = {}, now = new Date()) {
   const bestWindow = recommendBestWindow(preferredDiningPeriod, 0);
   const tierPitch =
     tier.code === 'DORMANT_WAKEUP'
-      ? `已 ${tier.recency_days} 天未进店，急需用常点「${effectiveMember.favoriteDish}」搭配合理满减温和唤醒`
+      ? `已 ${tier.recency_days} 天未进店，可结合${effectiveMember.favoriteDish||"到店记录"}简短问候`
       : tier.code === 'MILD_CHURN'
-        ? `距上次进店 ${tier.recency_days} 天，处于复购周期临界窗口，轻触达挽回转化率最高`
+        ? `距上次进店 ${tier.recency_days} 天，建议在授权频次内简短问候`
         : tier.code === 'HIGH_FREQ_LOYAL'
           ? '高频稳定老客，侧重常点口味/生日/积分心意维系，严控让利保护毛利'
           : '新客首单培育期，用温和低门槛二次到店提示建立熟客习惯';
@@ -918,17 +918,11 @@ export function evaluateRepurchaseLocally(state, body = {}, now = new Date()) {
     evidence.push(marginWarning);
   }
 
-  let confidence = 0.88;
-  if (tier.code === 'DORMANT_WAKEUP' || profile.isBirthdayMonth) confidence += 0.05;
-  if (tier.frequency >= 2) confidence += 0.02;
-  if (marginClamped) confidence -= 0.08;
-  confidence = round2(clamp(confidence, 0.65, 0.96));
-
   return {
     decision: 'REACH_RECOMMENDED',
     verdict_label: marginClamped
       ? `AI 裁决：可合规触达「${tier.label}」（高折扣方案已由毛利护栏自动纠偏）`
-      : `AI 裁决：建议合规触达「${tier.label}」· ${recommendedCoupon.discount_amount > 0 ? `配¥${recommendedCoupon.discount_amount}安全券` : '轻提醒不降价'}`,
+      : `AI 裁决：建议合规触达「${tier.label}」· ${recommendedCoupon.discount_amount > 0 ? `配¥${recommendedCoupon.discount_amount}建议券（未发放）` : '轻提醒不降价'}`,
     confidence,
     hard_override: false,
     consent_ok: true,
@@ -1148,14 +1142,10 @@ export async function judgeRepurchase({
   const local = evaluateRepurchaseLocally(state, body, now);
 
   const sanitizedRemoteInput = {
-    member_id: local.member_id,
-    customer_tier: local.customer_tier,
-    rfm: local.rfm_summary,
-    consent_ok: local.consent_ok,
-    local_decision: local.decision,
-    recommended_coupon: local.recommended_coupon,
-    recommended_timing: local.recommended_timing,
-    risk_flags: local.risk_flags
+    customer_tier:local.customer_tier_code,consent_ok:local.consent_ok,
+    local_decision:local.decision,quiet_hours:local.recommended_timing.quiet_hours,
+    cooldown_active:local.recommended_timing.cooldown_active,
+    margin_safe:local.recommended_coupon.margin_safe,risk_flags:local.risk_flags
   };
 
   const aiResult = await judgeWithAI({
@@ -1172,7 +1162,7 @@ export async function judgeRepurchase({
       ]
     },
     fallbackJudge: () => local,
-    skipRemote
+    skipRemote:skipRemote||!local.consent_ok||local.hard_override
   });
 
   // 严格单调性合并：模型只可收紧，绝不可放宽本地红线或冷却结论
@@ -1199,21 +1189,13 @@ export async function judgeRepurchase({
   const useRemoteCopy = Boolean(isRemote && !remoteRelaxBlocked && remoteTextClean);
   const tightenedByRemote = Boolean(isRemote && !remoteRelaxBlocked && finalDecision !== local.decision);
 
-  const mergedFlags = [
-    ...new Set([
-      ...(local.risk_flags || []),
-      ...(useRemoteCopy && Array.isArray(aiResult.risk_flags) ? aiResult.risk_flags : [])
-    ])
-  ].slice(0, 8);
-
+  const mergedFlags=[...local.risk_flags];
+  if(tightenedByRemote)mergedFlags.push('REVIEW_REQUIRED');
   if (!local.consent_ok && !mergedFlags.includes('CONSENT_REQUIRED_BLOCKED')) {
     mergedFlags.unshift('CONSENT_REQUIRED_BLOCKED');
   }
 
-  const mergedEvidence = [
-    ...(local.evidence || []),
-    ...(useRemoteCopy && Array.isArray(aiResult.evidence) ? aiResult.evidence : [])
-  ];
+  const mergedEvidence=[...local.evidence];
   if (remoteRelaxBlocked) {
     mergedEvidence.push('红线守卫：已拦截远端模型放宽建议，严格维持本地红线裁决');
   }
@@ -1254,14 +1236,9 @@ export async function judgeRepurchase({
     ok: true,
     id: `JDG-${randomUUID().slice(0, 10)}`,
     decision: finalDecision,
-    verdict_label:
-      useRemoteCopy && aiResult.verdict_label
-        ? aiResult.verdict_label
-        : finalDecision === local.decision
-          ? local.verdict_label
-          : `AI 裁决：${JUDGE_DECISIONS[finalDecision]}`,
-    confidence: useRemoteCopy ? aiResult.confidence : local.confidence,
-    reasoning: useRemoteCopy && aiResult.reasoning ? aiResult.reasoning : local.reasoning,
+    verdict_label:tightenedByRemote?'请暂停触达并由店主核对':local.verdict_label,
+    confidence:local.confidence,confidence_basis:'授权、渠道、频次、最近消费、消费次数与实付金额六项资料完整度',
+    reasoning:tightenedByRemote?'复核建议暂停，请店主核对本次提醒的时间和内容。':local.reasoning,
     evidence: [...new Set(mergedEvidence)].slice(0, 6),
     customer_tier: local.customer_tier,
     customer_tier_code: local.customer_tier_code,
@@ -1269,8 +1246,7 @@ export async function judgeRepurchase({
     recommended_coupon: finalCoupon,
     recommended_timing: finalTiming,
     risk_flags: mergedFlags,
-    suggested_action:
-      useRemoteCopy && aiResult.suggested_action ? aiResult.suggested_action : local.suggested_action,
+    suggested_action:tightenedByRemote?'暂停提醒，待店主核对':local.suggested_action,
     auto_executed: finalDecision === 'REDLINE_BLOCKED' ? true : !needsHumanReview,
     needs_human_review: needsHumanReview,
     model_source: aiResult.model_source || 'local-reasoning-engine',

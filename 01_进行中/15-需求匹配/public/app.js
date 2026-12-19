@@ -459,7 +459,8 @@ function previewBinding(){
     go.disabled=true;info.hidden=false;info.textContent='正在识别，未发出邀请。'
     try{
       const r=await api('api/terms',{text})
-      if(signal?.aborted||id!==seq)return ''
+      if(id!==seq)return ''
+      if(signal?.aborted){clear();return ''}
       if(snapshot()!==initial)throw Error('表单已修改，请重新核对。')
       const v=r.parsed,w=v.window
       const fields=[v.category,v.building,w.start,w.end,v.points]
@@ -476,6 +477,7 @@ function previewBinding(){
   }
   ask.saigAnswer=check
   go.onclick=()=>check(ask.value)
+  go.disabled=false
   use.onclick=()=>{
     if(!pending)return
     if(snapshot()!==pending.initial){clear();info.hidden=false;info.textContent='表单已修改，请重新识别。';return}
@@ -1028,6 +1030,8 @@ function bind() {
     $('#reqText').value = S.meta.demoRequests[0];
     guardLive();
   });
+  $('#createBtn').disabled=$('#fillDemoBtn').disabled=false;
+  if($('#reqText').value.trim())guardLive();
   $('#stressBtn').addEventListener('click', runStress);
   $('#stressText').addEventListener('input', countLines);
   $('#demoLinesBtn').addEventListener('click', () => setLines(S.meta.demoRequests));

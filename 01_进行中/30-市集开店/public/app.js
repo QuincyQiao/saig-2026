@@ -372,7 +372,16 @@ function render(s,load=true){
     $('question').value=''
   }else if(context&&!s.products.some(p=>p.name===context.name&&p.spec===context.spec))context=null
   $('topic').textContent=context?'追问 · '+context.name:'仅依据本店登记资料'
+  const first=!current
   current=s
+  if(first){
+    $('question').disabled=false
+    $('service').inert=false
+    $('service').removeAttribute('aria-busy')
+    if($('toggleIntentForm'))$('toggleIntentForm').disabled=false
+    // 网站已将语音融入提问框，单独运行时复用本地输入区。
+    if(!window.__SAIG_AI_CHAT_MOUNTED__&&!$('question').closest('.saig-field'))mountTalk()
+  }
   revision++
   if(typeof s.revision==='number')serverRevision=Math.max(serverRevision,s.revision)
   shops.set(s.slug,s)
@@ -845,6 +854,7 @@ function setupCustomerIntentControls(){
 async function ask(question,callSignal){
   const q=question.trim()
   if(!q||asking)return
+  if(!current)return '正在读取摊位信息，请稍后再问。'
   const rev=revision
   asking=true
   $('chat').setAttribute('aria-busy','true')
@@ -862,7 +872,8 @@ async function ask(question,callSignal){
       log.querySelector('p:last-of-type').textContent=reply.answer
       if(!callSignal)$('question').saigReadReply?.(reply.answer)
     }
-    else window.ShopTalk.answer('market',reply.answer,log.querySelector('p:last-of-type'))
+    else if(window.ShopTalk.ready('market'))window.ShopTalk.answer('market',reply.answer,log.querySelector('p:last-of-type'))
+    else log.querySelector('p:last-of-type').textContent=reply.answer
     showDrafts(log,reply)
     log.scrollTop=log.scrollHeight
     if(!callSignal&&$('question').value.trim()===q)$('question').value=''
@@ -871,7 +882,7 @@ async function ask(question,callSignal){
   }catch(e){window.ShopTalk.end();throw e}finally{asking=false;$('chat').removeAttribute('aria-busy')}
 }
 $('question').saigAnswer=(text,signal)=>ask(text,signal)
-window.ShopTalk.mount('market',{field:$('question'),host:$('service'),send:()=>$('chat').requestSubmit(),busy:()=>asking})
+const mountTalk=()=>window.ShopTalk.mount('market',{field:$('question'),host:$('service'),send:()=>$('chat').requestSubmit(),busy:()=>asking})
 action($('chat'),()=>ask($('question').value))
 
 async function refreshShop(){

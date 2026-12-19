@@ -203,7 +203,7 @@ export function parseDietaryConstraints(text, explicitAvoid = []) {
   }
   if (/纯素|全素|严格素食/.test(raw)) {
     for (const k of ['pork', 'beef', 'seafood', 'shrimp', 'fish', 'egg', 'dairy']) avoided.add(k);
-  } else if (/素食|吃素/.test(raw)) {
+  } else if (/素食|吃素|不(?:想|能)?吃肉|不要肉|忌肉/.test(raw)) {
     for (const k of ['pork', 'beef', 'seafood', 'shrimp', 'fish']) avoided.add(k);
   }
   if (/开车|司机|孕妇|哺乳期?|不能喝酒|不喝酒|不含酒精|无酒精|酒精过敏/.test(raw)) {
@@ -233,7 +233,8 @@ export function parseDietaryConstraints(text, explicitAvoid = []) {
   }
 
   // 处理“对xx过敏”或通用“过敏”
-  const hasAllergy = /过敏|不耐受/.test(raw) || allergies.size > 0;
+  const hasAllergy = /过敏|不耐受/.test(raw.replace(/(?:没有|没|无|不存在|不)(?:任何|什么)?(?:过敏史?|不耐受)(?=$|[，,。;!?])/g,'')) ||
+    allergies.size>0||Array.isArray(explicitAvoid)&&explicitAvoid.some(s=>/过敏|不耐受/.test(String(s)));
   // 若显式传入中文短句到 explicitAvoid（例如 ["忌口蛋", "花生过敏"]）也一并解析
   for (const entry of Array.isArray(explicitAvoid) ? explicitAvoid : []) {
     const s = String(entry ?? '').trim();

@@ -7,7 +7,7 @@
   const PRESET_CHIPS = [
     {
       icon: 'gift',
-      label: '看看今天适合合规提醒哪些熟客 / 谁快过生日了',
+      label: '本月生日和回访建议',
       prompt: '看看今天适合合规提醒哪些熟客，以及本月谁快过生日了'
     },
     {
@@ -17,8 +17,8 @@
     },
     {
       icon: 'shield',
-      label: '体验一步入会与一步退订（演示红线保护）',
-      prompt: '体验一步入会与一步退订，演示红线门禁保护'
+      label: '顾客如何入会和退订',
+      prompt: '顾客如何一步入会与一步退订'
     }
   ];
 
@@ -126,7 +126,7 @@
 
   function getViewContext() {
     const p = new URLSearchParams(window.location.search || '');
-    const view = p.get('view') || 'stage';
+    const view = document.body.dataset.view || p.get('view') || 'stage';
     const embed = p.get('embed') === '1' || p.has('embed');
     return { view, embed };
   }
@@ -188,7 +188,7 @@
     if (init.body && typeof init.body !== 'string') {
       init.body = JSON.stringify(init.body);
     }
-    const res = await fetch(url, init);
+    const res = await window.saigStoreRequest(url, init);
     const data = await res.json().catch(() => ({ ok: false, reason: '响应解析失败' }));
     return { status: res.status, ok: res.ok, data };
   }
@@ -277,11 +277,11 @@
     const unused = member.unusedCoupons || [];
     const couponSummary =
       unused.length > 0
-        ? unused.slice(0, 2).map((c) => `${c.title} ${c.code}`).join('、')
-        : '到店消费每 1 元积 1 分';
+        ? unused.slice(0, 2).map(c=>c.title).join('、')
+        : '暂无可用券';
     return String(templateContent || '')
       .replaceAll('{name}', member.nickname)
-      .replaceAll('{favoriteDish}', member.favoriteDish)
+      .replaceAll('{favoriteDish}', member.favoriteDish||'店内菜品')
       .replaceAll('{points}', String(member.pointsBalance))
       .replaceAll('{couponSummary}', couponSummary);
   }
@@ -472,12 +472,13 @@
           ? tplBirthday : tplWakeup;
         let rawPreview = userSuppliedCustom;
         let aiDraftMeta = null;
+        const reviewRequest=apiJson('./api/ai/judge',{method:'POST',body:{memberId:item.member.id,...(rawPreview?{message:rawPreview}:{})}});
         if (!rawPreview) {
           const draftRes = await apiJson('./api/reminders/draft', {
             method: 'POST',
             body: {
               memberId: item.member.id,
-              templateId: tpl?.id || null,
+              requireConsent:true,
               scene: item.isBirthday ? 'birthday' : (item.daysSinceLastVisit >= 21 ? 'wakeup' : 'regular')
             }
           });
@@ -491,12 +492,9 @@
         const [checkRes, judgeRes] = await Promise.all([
           apiJson('./api/compliance/check', {
             method: 'POST',
-            body: { text: rawPreview }
+            body: { text: rawPreview,memberId:item.member.id }
           }),
-          apiJson('./api/ai/judge', {
-            method: 'POST',
-            body: { memberId: item.member.id, message: rawPreview }
-          })
+          reviewRequest
         ]);
         return {
           ...item,
@@ -537,7 +535,7 @@
           <div class="saig-result-badges">
             <span class="saig-tag saig-tag-jade">红线1：已过滤未授权/退订</span>
             <span class="saig-tag ${anyCopyFail ? 'saig-tag-brick' : 'saig-tag-jade'}">${anyCopyFail ? '红线2：话术需调整' : '红线2：话术检测通过'}</span>
-            <span class="saig-tag">等待店主人工确认</span>
+            <span class="saig-tag">等待店主确认，仅店内模拟</span>
           </div>
           <h2 class="saig-result-title">今日合规到店提醒 · 候选名单与话术预览</h2>
           <p class="saig-result-lead">
@@ -596,7 +594,7 @@
             const aj = item.aiJudge;
             const dm = item.aiDraftMeta;
             const guidance = dm ? [dm.strategy, dm.couponAdvice, dm.toneNote].filter(Boolean).map(escapeHtml).join(' · ') : '';
-            const origin = dm ? (dm.usedAi && dm.modelSource ? 'AI 生成' : '店内拟稿') : '自拟文案';
+            const origin = dm ? (dm.usedAi && dm.modelSource ? '在线拟稿' : '店内拟稿') : '自拟文案';
             const tierTag = aj?.customer_tier || tier.label;
             const couponTag = aj?.recommended_coupon?.discount_amount > 0
               ? `AI 建议券 ¥${aj.recommended_coupon.discount_amount}`
@@ -627,7 +625,7 @@
                   <div class="saig-btn-row">${reasonTags}</div>
                 </div>
                 ${guidance ? '<p class="saig-draft-guide">'+guidance+'</p>':''}
-                <textarea class="saig-preview-textarea" rows="2" data-cand-idx="${idx}">${escapeHtml(item.previewText)}</textarea>
+                <textarea class="saig-preview-textarea"  rows="2" data-cand-idx="${idx}">${escapeHtml(item.previewText)}</textarea>
                 <div class="saig-copy-status ${item.compliance.ok ? 'is-pass' : 'is-fail'}" data-role="copyStatus">
                   ${item.compliance.ok ? `${icon('check')}<span>${escapeHtml(item.compliance.message)}</span>` : `${icon('shieldX')}<span>${escapeHtml(item.compliance.message)}</span>`}
                 </div>
@@ -639,7 +637,7 @@
 
       <div class="saig-btn-row">
         <button type="button" class="saig-btn saig-btn-primary" data-action="confirm-send" ${anyCopyFail || prepared.length === 0 ? 'disabled' : ''}>
-          ${icon('send')}确认合规发送（仅向已勾选且已授权熟客发送）
+          ${icon('send')}确认写入已选会员的站内收件箱
         </button>
       </div>
 
@@ -685,10 +683,12 @@
       e.target.dataset.edited = 'yes';
       const itemEl = e.target.closest('.saig-candidate-item');
       const statusEl = itemEl?.querySelector('[data-role="copyStatus"]');
+      const current=e.target.value;
       const res = await apiJson('./api/compliance/check', {
         method: 'POST',
-        body: { text: e.target.value }
+        body: { text: current,memberId:itemEl.dataset.memberId }
       });
+      if(current!==e.target.value)return;
       if (statusEl) {
         statusEl.className = `saig-copy-status ${res.data.ok ? 'is-pass' : 'is-fail'}`;
         statusEl.innerHTML = res.data.ok
@@ -768,7 +768,7 @@
         const { data, status } = batch;
         report.className = batch.ok ? 'saig-jade-box' : 'saig-redline-box';
         if (!batch.ok) {
-          report.textContent = `HTTP ${status} · ${data.reason || '发送失败'} ` +
+          report.textContent = `${data.reason || '发送失败'} ` +
             (data.blocked || []).map(r => `${r.memberId} · ${r.reason}`).join('；');
           delete card.dataset.submitted;
           btn.textContent = '调整名单后重新确认';
@@ -801,7 +801,7 @@
 
     stepUi.setStep(2, 'active');
     await sleep(120);
-    stepUi.setStep(2, 'done', `两组复购率相差 ${a.couponLift.liftPercentagePoints} pp`);
+    stepUi.setStep(2, 'done', `两组复购率相差 ${a.couponLift.liftPercentagePoints} 个百分点`);
 
     stepUi.setStep(3, 'active');
     await syncProWorkbench({ windowDays: a.windowDays, tab: 'analytics', layout: 'split' });
@@ -842,7 +842,7 @@
           <span class="saig-kpi-sub">实付 ${fmtMoney(a.aov.totalRevenue)}（${a.aov.orderCount} 笔）</span>
         </div>
         <div class="saig-kpi-cell">
-          <span class="saig-kpi-val is-jade">${a.couponLift.liftPercentagePoints} pp</span>
+          <span class="saig-kpi-val is-jade">${a.couponLift.liftPercentagePoints} 个百分点</span>
           <span class="saig-kpi-lbl">用券与未用券复购率差</span>
           <span class="saig-kpi-sub">已核销 ${a.couponLift.totalCouponsUsed}/${a.couponLift.totalCouponsIssued} 张 · 抵扣 ${fmtMoney(a.couponLift.totalDiscountGranted)}</span>
         </div>
@@ -925,11 +925,11 @@
 
     stepUi.setStep(1, 'active');
     await sleep(100);
-    stepUi.setStep(1, 'done', '已生成一步自愿入会与授权选项沙盒');
+    stepUi.setStep(1, 'done', '已生成一步自愿入会与授权选项页面');
 
     stepUi.setStep(2, 'active');
     await sleep(100);
-    stepUi.setStep(2, 'done', '已挂载 403 未授权禁发 + 422 极限词硬拦截测试');
+    stepUi.setStep(2, 'done', '已开启授权与文案检查');
 
     stepUi.setStep(3, 'active');
     await syncProWorkbench({ tab: 'compliance', phoneMode: 'enroll', layout: 'split' });
@@ -949,20 +949,21 @@
       <div class="saig-result-head">
         <div>
           <div class="saig-result-badges">
-            <span class="saig-tag saig-tag-brick">红线1：未经同意禁发 403</span>
-            <span class="saig-tag saig-tag-brick">红线2：极限/功效词 422</span>
-            <span class="saig-tag saig-tag-jade">全部虚拟模拟号</span>
+            <span class="saig-tag saig-tag-brick">未经同意不发提醒</span>
+            <span class="saig-tag saig-tag-brick">宣传用语检查</span>
+            <span class="saig-tag saig-tag-jade">使用模拟编号</span>
           </div>
-          <h2 class="saig-result-title">一步自愿入会 & 一键退订红线保护演练台</h2>
+          <h2 class="saig-result-title">自愿入会与提醒管理</h2>
           <p class="saig-result-lead">
-            您可以在这里直接体验顾客<strong>「扫码一步自愿入会」</strong>与<strong>「一键退订立即锁定禁发」</strong>，并现场触发后端 <code>HTTP 403</code>（未授权/已退订硬拒绝）和 <code>HTTP 422</code>（极限词/养胃词/刷好评硬拦截），所有拦截均实时落盘审计。
+            仅在顾客本人同意后开启提醒，未同意也可以累积积分。退订立即生效。
           </p>
         </div>
       </div>
 
       <div class="saig-two-col">
         <div class="saig-box-panel">
-          <h3 class="saig-box-title">${icon('phone')}步骤 A：体验顾客一步自愿入会</h3>
+          <h3 class="saig-box-title">${icon('phone')}顾客扫码入会</h3>
+          <p class="saig-note-box">将入会码出示给顾客。由顾客本人填写昵称、选择口味和提醒方式，默认仅累积积分。</p>
           <div class="saig-field">
             <label>顾客称呼（虚构昵称）</label>
             <input type="text" class="saig-input" data-field="nickname" value="模拟熟客小周" maxlength="20" />
@@ -990,13 +991,13 @@
               <option value="none" selected>暂不接收任何消息（仅积分享券）</option>
             </select>
           </div>
-          <button type="button" class="saig-btn saig-btn-primary" data-sandbox="enroll">${icon('userPlus')}确认一步自愿入会</button>
+          <button type="button" class="saig-btn saig-btn-primary" data-sandbox="enroll">${icon('userPlus')}出示入会码，由顾客本人选择</button>
         </div>
 
         <div class="saig-box-panel">
-          <h3 class="saig-box-title">${icon('shield')}步骤 B：一步退订与红线硬拦截实测</h3>
+          <h3 class="saig-box-title">${icon('shield')}熟客授权状态</h3>
           <div class="saig-note-box" data-role="sandboxMemberBanner">
-            当前演示对象：<strong>${escapeHtml(activeDemoMember?.nickname || '—')}</strong>（${escapeHtml(activeDemoMember?.mockPhone || '')}）· 状态：<strong>${
+            选中熟客：<strong>${escapeHtml(activeDemoMember?.nickname || '—')}</strong>（${escapeHtml(activeDemoMember?.mockPhone || '')}）· 状态：<strong>${
       activeDemoMember?.status === 'unsubscribed'
         ? '已退订（禁发）'
         : activeDemoMember?.consent
@@ -1005,15 +1006,15 @@
     }</strong>
           </div>
           <div class="saig-btn-row">
-            <button type="button" class="saig-btn saig-btn-sm" data-sandbox="unsub">${icon('bellOff')}模拟顾客一键退订</button>
-            <button type="button" class="saig-btn saig-btn-sm" data-sandbox="resub">同意微信提醒 · 每两周最多一次</button>
+            <button type="button" class="saig-btn saig-btn-sm" hidden disabled data-sandbox="unsub">${icon('bellOff')}模拟顾客一键退订</button>
+            <button type="button" class="saig-btn saig-btn-sm" hidden disabled data-sandbox="resub">同意微信提醒 · 每两周最多一次</button>
           </div>
           <div class="saig-btn-row">
-            <button type="button" class="saig-btn saig-btn-sm saig-btn-primary" data-sandbox="test-403">${icon('lock')}试测向禁发顾客发消息（验 403）</button>
-            <button type="button" class="saig-btn saig-btn-sm saig-btn-primary" data-sandbox="test-422">${icon('ban')}试测违规文案拦截（验 422）</button>
+            <button type="button" class="saig-btn saig-btn-sm saig-btn-primary" hidden disabled data-sandbox="test-403">${icon('lock')}检查授权</button>
+            <button type="button" class="saig-btn saig-btn-sm saig-btn-primary" hidden disabled data-sandbox="test-422">${icon('ban')}检查文案</button>
           </div>
           <div class="saig-sandbox-log" data-role="sandboxLog">
-            <div>点击上方按钮即可调用真实后端接口，结果与合规审计日志实时同步到专业工作台。</div>
+            <div>顾客可以在自己的熟客卡里随时退订，退订后立即停止提醒。</div>
           </div>
         </div>
       </div>
@@ -1031,157 +1032,24 @@
 
     container.appendChild(card);
 
-    const logBox = card.querySelector('[data-role="sandboxLog"]');
-    const bannerEl = card.querySelector('[data-role="sandboxMemberBanner"]');
-
-    const appendLog = (html, isSuccess = false) => {
-      const entry = document.createElement('div');
-      entry.className = isSuccess ? 'saig-jade-box' : 'saig-redline-box';
-      entry.innerHTML = html;
-      logBox.prepend(entry);
+    // This is an owner preview. The visitor chooses every field on the enrolment page.
+    const previewFields=[
+      card.querySelector('[data-field="nickname"]'),card.querySelector('[data-field="dish"]'),
+      card.querySelector('[data-field="birthday"]'),card.querySelector('[data-field="channel"]')
+    ];
+    for(const field of previewFields){
+      field.disabled=true;
+      field.closest('.saig-field').hidden=true;
+    }
+    const open=card.querySelector('[data-sandbox="enroll"]');
+    open.onclick=()=>{
+      setMode('pro');
+      const qr=document.getElementById('qrBtn');
+      if(qr)qr.click();
+      else window.location.assign('./?view=stage&enroll=1');
     };
-
-    const updateBanner = (m) => {
-      activeDemoMember = m;
-      const statusTxt =
-        m.status === 'unsubscribed'
-          ? '已退订 · 红线1锁定禁发'
-          : m.consent
-            ? `已授权（${state.meta.channelLabels[m.consentChannel] || m.consentChannel}）`
-            : '仅积分未授权 · 红线1锁定禁发';
-      bannerEl.innerHTML = `当前演示对象：<strong>${escapeHtml(m.nickname)}</strong>（${escapeHtml(m.mockPhone)} · ${m.pointsBalance}分）· 状态：<strong>${escapeHtml(statusTxt)}</strong>`;
-      card.querySelectorAll('[data-member]').forEach((b) => {
-        b.dataset.member = m.id;
-      });
-    };
-
-    card.addEventListener('click', async (e) => {
-      const btn = e.target.closest('[data-sandbox]');
-      if (!btn) return;
-      const act = btn.dataset.sandbox;
-
-      if (act === 'enroll') {
-        const nickname = card.querySelector('[data-field="nickname"]').value.trim() || '模拟熟客小周';
-        const favoriteDish = card.querySelector('[data-field="dish"]').value;
-        const birthdayMonth = Number(card.querySelector('[data-field="birthday"]').value);
-        const consentChannel = card.querySelector('[data-field="channel"]').value;
-        const consent = consentChannel !== 'none';
-
-        const res = await apiJson('./api/members/enroll', {
-          method: 'POST',
-          body: {
-            nickname,
-            favoriteDish,
-            birthdayMonth,
-            consent,
-            consentChannel,
-            frequencyCap: consent ? 'biweekly_1' : 'none'
-          }
-        });
-        if (res.ok) {
-          const m = res.data.member;
-          card.querySelector('[data-field="channel"]').value = 'none';
-          const bdCoupons = res.data.newlyIssuedCoupons || [];
-          updateBanner(m);
-          appendLog(
-            `${icon('check')} <strong>一步入会成功</strong>：${escapeHtml(m.nickname)}（${escapeHtml(m.mockPhone)}）获赠 <strong>20 积分</strong>${
-              bdCoupons.length > 0 ? `，自动发放本月生日券 <code>${escapeHtml(bdCoupons[0].code)}</code>` : ''
-            }。授权状态：${consent ? '已明确同意' : '暂不接收任何消息（仅享积分）'}。`,
-            true
-          );
-          await refreshLiveContext(30);
-          await syncProWorkbench({ tab: 'members', memberId: m.id, phoneMode: 'card', layout: 'split' });
-        } else {
-          appendLog(`${icon('x')} 入会校验失败：${escapeHtml(res.data.reason || '请检查输入')}`);
-        }
-        return;
-      }
-
-      if (act === 'unsub') {
-        if (!activeDemoMember) return;
-        const res = await apiJson(`./api/members/${encodeURIComponent(activeDemoMember.id)}/unsubscribe`, {
-          method: 'POST',
-          body: { source: 'h5_one_click' }
-        });
-        if (res.ok) {
-          updateBanner(res.data.member);
-          appendLog(
-            `${icon('check')} <strong>一键退订已生效</strong>：「${escapeHtml(res.data.member.nickname)}」状态立即锁定为 <code>unsubscribed</code>，积分与可用券仍保留到店可用，但店主端已彻底禁发。`,
-            true
-          );
-          await refreshLiveContext(30);
-          await syncProWorkbench({ tab: 'compliance', memberId: res.data.member.id, phoneMode: 'card', layout: 'split' });
-        }
-        return;
-      }
-
-      if (act === 'resub') {
-        if (!activeDemoMember) return;
-        const res = await apiJson(`./api/members/${encodeURIComponent(activeDemoMember.id)}/resubscribe`, {
-          method: 'POST',
-          body: { consent: true, consentChannel: 'wechat', frequencyCap: 'biweekly_1' }
-        });
-        if (res.ok) {
-          updateBanner(res.data.member);
-          appendLog(
-            `${icon('check')} <strong>顾客主动重新授权</strong>：「${escapeHtml(res.data.member.nickname)}」已在手机端重新开启微信服务通知（每两周最多 1 次）。`,
-            true
-          );
-          await refreshLiveContext(30);
-          await syncProWorkbench({ tab: 'members', memberId: res.data.member.id, phoneMode: 'card', layout: 'split' });
-        }
-        return;
-      }
-
-      if (act === 'test-403') {
-        const fresh = await refreshLiveContext(30);
-        let target = fresh?.members?.find((m) => m.id === activeDemoMember?.id);
-        if (!target || target.canSendReminder) {
-          target = fresh?.members?.find((m) => m.status === 'unsubscribed' || !m.consent) || target;
-          if (target) updateBanner(target);
-        }
-        if (!target) return;
-        const sendRes = await apiJson('./api/reminders/send', {
-          method: 'POST',
-          body: {
-            memberId: target.id, checkOnly: true,
-            customMessage: `${target.nickname}您好，店里热面备好，欢迎常来坐坐，回复TD退订。`
-          }
-        });
-        appendLog(
-          `${icon('shieldX')} <strong>后端红线 1 硬拦截（HTTP ${sendRes.status} · ${escapeHtml(sendRes.data.code || 'BLOCKED')}）</strong>：尝试向「${escapeHtml(target.nickname)}」发送提醒被当场拒绝——${escapeHtml(sendRes.data.reason)}（已记入合规审计日志）。`
-        );
-        await refreshLiveContext(30);
-        await syncProWorkbench({ tab: 'compliance', memberId: target.id, phoneMode: 'card', layout: 'split' });
-        return;
-      }
-
-      if (act === 'test-422') {
-        const fresh = await refreshLiveContext(30);
-        const consentedMember = fresh?.members?.find((m) => m.canSendReminder);
-        const badCopy = '【拦截测试】最正宗 / 第一 / 养胃 / 五星返现';
-        if (consentedMember) {
-          const sendRes = await apiJson('./api/reminders/send', {
-            method: 'POST',
-            body: { memberId: consentedMember.id, customMessage: badCopy, checkOnly: true }
-          });
-          appendLog(
-            `${icon('ban')} <strong>后端红线 2 硬拦截（HTTP ${sendRes.status} · ${escapeHtml(sendRes.data.code || 'COPY_COMPLIANCE_VIOLATION')}）</strong>：${escapeHtml(sendRes.data.reason)}（已记入合规审计日志）。`
-          );
-          await refreshLiveContext(30);
-          await syncProWorkbench({ tab: 'compliance', memberId: consentedMember.id, layout: 'split' });
-        } else {
-          const chkRes = await apiJson('./api/compliance/check', {
-            method: 'POST',
-            body: { text: badCopy }
-          });
-          appendLog(`${icon('ban')} <strong>文案红线检测拦截</strong>：${escapeHtml(chkRes.data.message)}`);
-        }
-      }
-    });
   }
 
-  /* ==================== 场景 4：文案自检 / 单人查询 / 综合概览 ==================== */
   async function runCopyCheckFlow(container, stepUi, combinedText) {
     stepUi.setStep(0, 'active');
     const cleanText = combinedText.replace(/^(?:检查文案|帮我审一下|文案合规|审核文案)[：:\s]*/i, '').trim() || combinedText;
@@ -1319,8 +1187,8 @@
     } else if (intent.type === 'redline') {
       stepsDef = [
         { title: '1. 连接熟客与审计台账', detail: '读取 ./api/state 与违规拦截日志' },
-        { title: '2. 构建一步入会沙盒', detail: '对接 ./api/members/enroll 脱敏建档' },
-        { title: '3. 挂载 403/422 红线实测', detail: '验证退订禁发与极限词硬拒绝' },
+        { title: '2. 构建一步入会页面', detail: '对接 ./api/members/enroll 脱敏建档' },
+        { title: '3. 核对提醒权限', detail: '验证退订禁发与极限词硬拒绝' },
         { title: '4. 同步手机端与审计视图', detail: '保持左右双端状态实时一致' }
       ];
     } else if (intent.type === 'copycheck') {
@@ -1362,6 +1230,19 @@
       errBox.textContent = `处理请求时遇到问题：${err?.message || '请确认本地服务正常运行后重试。'}`;
       stepUi.wrap.appendChild(errBox);
     } finally {
+      const result=stepUi.wrap;
+      if(result){
+        const pick=s=>result.querySelector(s)?.textContent.trim().replace(/\s+/g,' ')||'';
+        let summary='';
+        const lead=pick('.saig-result-lead')||pick('.saig-result-title');
+        summary=lead.replace(/\bpp\b/g,'个百分点');
+        if(!summary)summary=pick('.saig-error-card')||'请核对本次处理结果。';
+        const line=document.createElement('p');
+        line.className='talk-answer';
+        result.prepend(line);
+        window.ShopTalk.answer('shop',summary.slice(0,220),line);
+      }
+
       isBusy = false;
       sendBtnEl.disabled = false;
       clearAttachment();
@@ -1394,59 +1275,7 @@
     showNotice(`已读取本地文档「${file.name}」，点击右侧发送即可进行合规安检或辅助筛选。`);
   }
 
-  function toggleVoiceInput() {
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      showNotice('当前浏览器暂不支持 Web Speech 语音输入，您可以直接打字或拖入 .txt / .md 文档。');
-      return;
-    }
 
-    if (isRecording && recognition) {
-      recognition.stop();
-      return;
-    }
-
-    try {
-      recognition = new SpeechRec();
-      recognition.lang = 'zh-CN';
-      recognition.interimResults = true;
-      recognition.continuous = false;
-
-      const baseText = textareaEl.value ? `${textareaEl.value.trim()} ` : '';
-      isRecording = true;
-      voiceBtnEl.classList.add('is-recording');
-      setIconLabel(voiceBtnEl, 'stop', '停止聆听');
-      showNotice('正在聆听中文语音…请口述您想查看的复购数据、生日提醒或红线演示需求。');
-
-      recognition.onresult = (event) => {
-        let transcript = '';
-        for (let i = 0; i < event.results.length; i++) {
-          transcript += event.results[i][0].transcript;
-        }
-        textareaEl.value = `${baseText}${transcript}`.trim();
-      };
-
-      recognition.onerror = (event) => {
-        const msg = event?.error === 'not-allowed'
-          ? '麦克风权限未授权，请改用文字输入或拖入本地文件。'
-          : '语音识别未成功（离线或设备限制），请改用文字输入。';
-        showNotice(msg);
-      };
-
-      recognition.onend = () => {
-        isRecording = false;
-        voiceBtnEl.classList.remove('is-recording');
-        setIconLabel(voiceBtnEl, 'mic', '语音输入');
-      };
-
-      recognition.start();
-    } catch {
-      isRecording = false;
-      voiceBtnEl.classList.remove('is-recording');
-      setIconLabel(voiceBtnEl, 'mic', '语音输入');
-      showNotice('当前环境无法启动语音识别，请直接打字输入。');
-    }
-  }
 
   function mountTopbarAssistantBtn() {
     if (document.getElementById('btnOpenAssistant')) return true;
@@ -1479,7 +1308,7 @@
     proBtnEl = document.createElement('button');
     proBtnEl.type = 'button';
     proBtnEl.className = 'saig-mode-btn';
-    setIconLabel(proBtnEl, 'compass', '返回双端指挥台');
+    setIconLabel(proBtnEl, 'compass', '返回工作台');
 
     modeBarEl.append(simpleBtnEl, proBtnEl);
     document.body.appendChild(modeBarEl);
@@ -1627,7 +1456,7 @@
       showNotice('');
     });
 
-    voiceBtnEl.addEventListener('click', toggleVoiceInput);
+
 
     clearBtnEl.addEventListener('click', () => {
       chatFeedEl.innerHTML = '';
@@ -1646,6 +1475,7 @@
     };
 
     sendBtnEl.addEventListener('click', submitNow);
+    window.ShopTalk.mount('shop',{field:textareaEl,host:composerCardEl,mic:voiceBtnEl,send:submitNow,busy:()=>isBusy});
     textareaEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
@@ -1710,6 +1540,7 @@
   }
 
   function init() {
+    if (!window.saigStoreLoaded) {window.addEventListener('store-loaded',init,{once:true});return;}
     const ctx = getViewContext();
     // 嵌入态、独立顾客端、独立扫码入会端：绝不挂载对话助手浮层
     if (ctx.embed || ctx.view === 'customer' || ctx.view === 'enroll') {

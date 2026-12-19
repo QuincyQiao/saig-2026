@@ -1,7 +1,12 @@
+import { scanLocal } from './scan/local.mjs';
+import './dialogue.js';
 // 陶仙居鱼籽炸酱面 · 店主语音记账与备料决策前端（零外部依赖原生 ESM）
 
+const accountScope = new URL('./', location.href).pathname;
+let voiceTurn=0, prepTurn=0, reportTurn=0, submitting=false, receiptId='';
+const freshId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join('');
 const state = {
-  token: sessionStorage.getItem('txj_token') || '',
+  token: sessionStorage.getItem(accountScope+'txj_token') || '',
   account: null,
   accounts: [],
   catalog: null,
@@ -9,6 +14,10 @@ const state = {
   activeTab: 'voice',
   draftItems: [],
   lastTranscript: '',
+  draftInput: '',
+  draftDirty:false,
+  draftBlocked:false,
+  inventoryByDate:{},
   reportMode: 'daily',
   reportDate: '',
   prepWeather: 'rainy',
@@ -90,7 +99,7 @@ const priceAckSet = new WeakSet();
 
 function loadPrepDecisions() {
   try {
-    return JSON.parse(sessionStorage.getItem('txj_prep_decisions') || '{}') || {};
+    return JSON.parse(sessionStorage.getItem(accountScope+'txj_prep_decisions') || '{}') || {};
   } catch {
     return {};
   }
@@ -98,7 +107,7 @@ function loadPrepDecisions() {
 
 function savePrepDecisions() {
   try {
-    sessionStorage.setItem('txj_prep_decisions', JSON.stringify(state.prepDecisions));
+    sessionStorage.setItem(accountScope+'txj_prep_decisions', JSON.stringify(state.prepDecisions));
   } catch {
     // ignore quota / private mode
   }
@@ -117,6 +126,7 @@ function fmtYuan(val) {
 }
 
 function fmtPct(val) {
+  if(val==null)return '无可比基数';
   const n = Number(val || 0);
   const sign = n > 0 ? '+' : '';
   return `${sign}${n.toFixed(1)}%`;
@@ -173,7 +183,7 @@ async function apiFetch(url, options = {}) {
   const contentType = resp.headers.get('content-type') || '';
   const data = contentType.includes('application/json') ? await resp.json() : await resp.text();
   if (!resp.ok) {
-    const err = new Error((data && data.error) || `HTTP ${resp.status}`);
+    const err = new Error((data && data.error) || '请求未完成，请稍后重试');
     err.status = resp.status;
     err.payload = data;
     throw err;
@@ -211,28 +221,7 @@ async function initAuthGate() {
       return;
     } catch {
       state.token = '';
-      sessionStorage.removeItem('txj_token');
-    }
-  }
-
-  // 默认直进「店主门店工作台」：未主动锁定时自动以演示主店完成鉴权进入工作台
-  const userLocked = sessionStorage.getItem('txj_user_locked') === '1' || params.get('locked') === '1';
-  if (!userLocked) {
-    try {
-      const demoRes = await apiFetch('/api/auth/login', {
-        method: 'POST',
-        skipAuth: true,
-        body: JSON.stringify({ accountId: 'owner_taoxianju_main', pin: '8818' })
-      });
-      if (demoRes?.ok && demoRes.token) {
-        state.token = demoRes.token;
-        state.account = demoRes.account;
-        sessionStorage.setItem('txj_token', demoRes.token);
-        enterWorkspace();
-        return;
-      }
-    } catch {
-      // 回退显示门店解锁台
+      sessionStorage.removeItem(accountScope+'txj_token');
     }
   }
 
@@ -246,13 +235,13 @@ function renderAccountChoices() {
     .map((acct) => {
       const selected = acct.accountId === state.selectedAccountId;
       return `
-      <button type="button" role="radio" aria-checked="${selected ? 'true' : 'false'}" class="account-option ${selected ? 'selected' : ''}" data-account-id="${escapeHtml(acct.accountId)}" title="${escapeHtml(acct.storagePath)}">
+      <button type="button" role="radio" aria-checked="${selected ? 'true' : 'false'}" class="account-option ${selected ? 'selected' : ''}" data-account-id="${escapeHtml(acct.accountId)}" title="${escapeHtml(acct.shortShopName)}">
         <span class="acct-radio" aria-hidden="true"></span>
         <span class="acct-body">
           <strong>${escapeHtml(acct.shopName)}</strong>
           <span class="acct-meta">店主 ${escapeHtml(acct.ownerName)}</span>
         </span>
-        <span class="badge badge-sim">${escapeHtml(acct.demoHint)}</span>
+        <span class="badge badge-sim">店主专属</span>
       </button>
     `;
     })
@@ -262,7 +251,7 @@ function renderAccountChoices() {
     btn.addEventListener('click', () => {
       state.selectedAccountId = btn.dataset.accountId;
       renderAccountChoices();
-      // Auto-fill PIN hint digits only when user switches for quick mentor demo? Keep input focused.
+      $('#pinInput').value = '';
       $('#pinInput').focus();
     });
   });
@@ -282,8 +271,8 @@ async function handleLogin(ev) {
     });
     state.token = res.token;
     state.account = res.account;
-    sessionStorage.setItem('txj_token', res.token);
-    sessionStorage.removeItem('txj_user_locked');
+    sessionStorage.setItem(accountScope+'txj_token', res.token);
+    sessionStorage.removeItem(accountScope+'txj_user_locked');
     $('#pinInput').value = '';
     enterWorkspace();
   } catch (err) {
@@ -303,19 +292,25 @@ async function lockVault() {
   state.token = '';
   state.account = null;
   state.draftItems = [];
-  sessionStorage.removeItem('txj_token');
-  sessionStorage.setItem('txj_user_locked', '1');
+  sessionStorage.removeItem(accountScope+'txj_token');
+  sessionStorage.removeItem(accountScope+'txj_prep_decisions');
+  state.recognition?.abort?.();
+  window.speechSynthesis?.cancel();
+  voiceTurn++; prepTurn++; reportTurn++;
   $('#appShell').hidden = true;
   $('#authGate').hidden = false;
-  renderAccountChoices();
+  location.reload();
 }
 
 function enterWorkspace() {
   $('#authGate').hidden = true;
   $('#appShell').hidden = false;
 
+  const pref=accountScope+state.account.accountId+'/approval';
+  $('#ledgerApproval').checked=localStorage.getItem(pref)==='1';
+  $('#ledgerApproval').onchange=e=>localStorage.setItem(pref,e.target.checked?'1':'0');
   $('#activeShopName').textContent = state.account.shopName;
-  $('#activeOwnerMeta').textContent = `店主：${state.account.ownerName} · 隔离存储：${state.account.storagePath}`;
+  $('#activeOwnerMeta').textContent = `店主：${state.account.ownerName} · 独立账本`;
 
   const today = localTodayStr();
   $('#voiceDateInput').value = today;
@@ -385,7 +380,7 @@ function initSpeechRecognition() {
   };
 
   recognition.onerror = (event) => {
-    micStatus.textContent = `语音识别提示：${event.error}（可改用口语文本或样例）`;
+    micStatus.textContent = event.error==='not-allowed' ? '请允许使用麦克风，或直接输入口述内容' : '没有听清，请再说一次或输入口述内容';
   };
 
   recognition.onend = () => {
@@ -443,25 +438,43 @@ async function parseCurrentVoice() {
     return;
   }
 
+  if (submitting) return;
+  if(state.draftDirty&&!window.confirm('重新解析会替换你改过的明细，确定使用新口述吗？'))return;
+  const turn=++voiceTurn;
+  const date=$('#voiceDateInput').value || localTodayStr();
   feedback.textContent = '解析中…';
+  const previousTranscript=state.draftDate===date?state.lastTranscript:'';
+  const judgement=runAiJudgementForText(transcript,turn);
   try {
     const res = await apiFetch('/api/voice/parse', {
       method: 'POST',
       body: JSON.stringify({
-        transcript,
-        date: $('#voiceDateInput').value || localTodayStr()
+        transcript,previousTranscript,
+        date
       })
     });
+    const check=await judgement;
+    if (turn!==voiceTurn||$('#voiceInput').value.trim()!==transcript||($('#voiceDateInput').value||localTodayStr())!==date)return;
+    if (!check || check.decision==='REDLINE_BLOCKED') throw new Error('未通过记账核验，请检查输入后重试');
+    receiptId=freshId();
     state.draftItems = res.items || [];
-    state.lastTranscript = transcript;
-    feedback.textContent = `已识别 ${state.draftItems.length} 条明细`;
+    state.draftDirty=false;
+    state.draftBlocked=!res.ok && (!res.warnings?.length||res.warnings.some(w=>!/^采购项缺少金额/.test(w)));
+    state.lastTranscript=res.correctedTranscript||res.sourceTranscript||transcript;
+    state.draftDate=date;
+    state.draftInput=transcript;
+    feedback.textContent=res.warnings?.join(' ') || (res.scan?.verified?`已扣本日扫码 ${res.scan.deductedQty} 份、${fmtYuan(res.scan.deductedCents/100)}，请核对差额。`:
+      res.requiresConfirmation?'已按改口更新，请核对各项金额。':'已识别 '+state.draftItems.length+' 条明细');
     renderDraftPreview();
-    runAiJudgementForText(transcript);
   } catch (err) {
+    if (turn!==voiceTurn) return;
     feedback.textContent = err.message;
     showToast(err.message);
-    runAiJudgementForText(transcript);
   }
+}
+
+function draftStillCurrent() {
+  return state.draftInput===$('#voiceInput').value.trim()&&state.draftDate===($('#voiceDateInput').value||localTodayStr());
 }
 
 function renderDraftPreview() {
@@ -483,6 +496,7 @@ function renderDraftPreview() {
   wrapEl.hidden = false;
   footerEl.hidden = false;
 
+  $('#commitBtn').disabled=state.draftBlocked || submitting || !draftStillCurrent();
   const anomalies = detectPriceAnomalies(state.draftItems);
   const flaggedIdx = new Set(anomalies.filter((a) => !a.acknowledged).map((a) => a.idx));
 
@@ -499,11 +513,7 @@ function renderDraftPreview() {
         <td>
           <div class="cell-name">
             <input class="inline-input inline-input-text draft-name" data-idx="${idx}" value="${escapeHtml(item.itemName)}" />
-            ${
-              Number.isFinite(Number(item.confidence))
-                ? `<span class="conf-meter" title="解析置信度"><i style="--v:${Math.max(0, Math.min(1, Number(item.confidence)))}"></i>${Math.round(Number(item.confidence) * 100)}%</span>`
-                : ''
-            }
+            <small class="muted-text">${escapeHtml(PRICING_SOURCE_LABEL[item.pricingSource] || '待核对')}</small>
           </div>
         </td>
         <td>
@@ -521,10 +531,11 @@ function renderDraftPreview() {
           <span class="muted-text">${escapeHtml(item.unit)}</span>
         </td>
         <td class="num">
-          <input type="number" step="0.1" min="0" class="inline-input draft-price ${flaggedIdx.has(idx) ? 'is-flagged' : ''}" data-idx="${idx}" value="${item.unitPrice}" aria-label="单价" />
+          <input type="number" step="0.1" min="0" class="inline-input draft-price ${flaggedIdx.has(idx) ? 'is-flagged' : ''}" data-idx="${idx}" value="${item.unitPrice??''}" aria-label="单价" />
         </td>
         <td class="num">
-          <input type="number" step="0.1" min="0" class="inline-input draft-amount" data-idx="${idx}" value="${item.amount}" />
+          <input type="number" step="0.1" min="0" class="inline-input draft-amount" data-idx="${idx}" value="${item.amount??''}" />
+          ${item.discountAmount>0 && item.paidAmount===item.amount && !/^owner_/.test(item.pricingSource)?`<small>${item.grossAmount!=null?'原价 '+fmtYuan(item.grossAmount)+' · ':''}折让 ${fmtYuan(item.discountAmount)} · ${item.type==='expense'?'实付':'合计实收'} ${fmtYuan(item.reportedPaidAmount??item.amount)}</small>`:''}
         </td>
         <td>
           <button type="button" class="icon-del draft-del" data-idx="${idx}" title="删除此条" aria-label="删除此条">${icon('close', 'ico-sm')}</button>
@@ -589,6 +600,7 @@ function renderDraftPreview() {
 
   bodyEl.querySelectorAll('.draft-del').forEach((el) => {
     el.addEventListener('click', () => {
+      state.draftDirty=true;
       state.draftItems.splice(Number(el.dataset.idx), 1);
       renderDraftPreview();
     });
@@ -632,7 +644,14 @@ function detectPriceAnomalies(items) {
 const PRICING_SOURCE_LABEL = {
   spoken_amount: '口述总额折算',
   spoken_unit_price: '口述单价',
-  ref_unit_price: '目录参考价'
+  ref_unit_price: '待补实际采购价',
+  catalog_price: '菜单单价',
+  spoken_discount: '口述折后金额',
+  spoken_actual_total: '口述实付或实收',
+  spoken_group_settlement: '口述合计结算',
+  scan_difference: '已扣扫码',
+  owner_corrected: '店主手改',
+  owner_reference: '店主采纳参考价'
 };
 
 function renderPriceAlerts(anomalies) {
@@ -662,7 +681,6 @@ function renderPriceAlerts(anomalies) {
         const scaleMin = Math.min(lo, item.unitPrice) * 0.9;
         const scaleMax = Math.max(hi, item.unitPrice) * 1.06;
         const pos = (v) => (((v - scaleMin) / (scaleMax - scaleMin)) * 100).toFixed(2);
-        const conf = Number.isFinite(Number(item.confidence)) ? `${Math.round(Number(item.confidence) * 100)}%` : '—';
         return `
         <article class="decision-card" data-verdict="${high ? 'price-high' : 'price-low'}" data-state="${acknowledged ? 'overridden' : 'pending'}" data-alert-idx="${idx}">
           <div class="decision-head">
@@ -689,7 +707,7 @@ function renderPriceAlerts(anomalies) {
           </div>
           <p class="decision-basis"><b>${icon('sparkle', 'ico-sm')}依据</b>口述「${escapeHtml(item.rawClause || item.itemName)}」折算单价 ${fmtYuan(item.unitPrice)}/${unit}，较目录参考价${high ? '高' : '低'} ${Math.abs(dev * 100).toFixed(1)}%，超出 ±${Math.round(PRICE_ALERT_THRESHOLD * 100)}% 常规波动。${high ? '若属行情上涨可保留本次价。' : '请核对数量或金额是否漏报。'}</p>
           <div class="evidence-row">
-            <span class="evidence-chip"><em>识别置信</em>${conf}</span>
+        
             <span class="evidence-chip"><em>定价来源</em>${escapeHtml(PRICING_SOURCE_LABEL[item.pricingSource] || '口述')}</span>
             <span class="evidence-chip model-chip">本地规则 · 目录参考价对照</span>
           </div>
@@ -719,6 +737,9 @@ function handlePriceAlertAction(ev) {
   if (action === 'adopt') {
     const ing = (state.catalog?.ingredients || []).find((g) => g.id === item.itemId);
     if (!ing) return;
+    state.draftDirty=true;
+    voiceTurn++;
+    item.pricingSource='owner_reference';
     item.unitPrice = ing.refUnitPrice;
     item.amount = Math.round(item.quantity * ing.refUnitPrice * 100) / 100;
     showToast(`已按参考价 ${fmtYuan(ing.refUnitPrice)}/${item.unit} 修正「${item.itemName}」`);
@@ -731,24 +752,35 @@ function handlePriceAlertAction(ev) {
 }
 
 async function commitDraftItems() {
-  if (!state.draftItems.length) return;
+  if (submitting || !state.draftItems.length || !receiptId || state.draftBlocked) return;
+  if(!draftStillCurrent())return showToast('口述或日期已改动，请重新解析再入账。');
+  if(state.draftItems.some(item=>!(item.amount>0&&item.quantity>0)))return showToast('请填完整实际数量和金额。');
+  submitting=true;
+  $('#commitBtn').disabled=true;
   const date = $('#voiceDateInput').value || localTodayStr();
   const payloadItems = state.draftItems.map((i) => ({ ...i, date }));
 
   try {
     const res = await apiFetch('/api/voice/commit', {
+      headers: {'Idempotency-Key':receiptId},
       method: 'POST',
       body: JSON.stringify({
-        transcript: state.lastTranscript,
+        transcript: state.lastTranscript,ownerConfirmed:true,manualCorrection:state.draftDirty,
         items: payloadItems
       })
     });
     showToast(`已入账 ${res.committedCount} 条流水至「${state.account.shortShopName}」`);
     state.draftItems = [];
+    state.lastTranscript='';
+    state.draftDirty=false;
+    receiptId=null;
     renderDraftPreview();
     await refreshAllData();
   } catch (err) {
     showToast(err.message);
+  } finally {
+    submitting=false;
+    $('#commitBtn').disabled=state.draftBlocked||!draftStillCurrent();
   }
 }
 
@@ -800,6 +832,7 @@ async function loadRecentEntries() {
 // TAB 2: Daily & Weekly Reports + Drilldown
 // ============================================================
 async function loadReports() {
+  const turn=++reportTurn;
   const date = $('#reportDateInput').value || state.reportDate || localTodayStr();
   const [daily, weekly] = await Promise.all([
     apiFetch(`/api/reports/daily?date=${encodeURIComponent(date)}`),
@@ -807,6 +840,7 @@ async function loadReports() {
   ]);
 
   const active = state.reportMode === 'daily' ? daily : weekly;
+  if (turn!==reportTurn) return;
   const rangeParams =
     state.reportMode === 'daily'
       ? { date: daily.date }
@@ -815,7 +849,9 @@ async function loadReports() {
 
   // Render 4 clickable KPI cards
   const s = active.summary;
+  rangeParams.reportSource=active.source;
   $('#reportKpis').innerHTML = `
+    <div class="muted-text" style="grid-column:1/-1">${escapeHtml(active.dataNotice)}${weekly.source!==active.source?' 近七日图表按'+(weekly.source==='demo'?'模拟底账':'实际流水')+'统计。':''}</div>
     <button type="button" class="kpi-card" data-drill-type="revenue">
       <div class="kpi-label"><span>营业收入</span><span class="muted-text">下钻 ${icon('arrowRight', 'ico-sm')}</span></div>
       <div class="kpi-value">${fmtYuan(s.revenue)}</div>
@@ -833,19 +869,18 @@ async function loadReports() {
       </div>
     </button>
     <button type="button" class="kpi-card" data-drill-type="all">
-      <div class="kpi-label"><span>经营净利</span><span class="muted-text">下钻 ${icon('arrowRight', 'ico-sm')}</span></div>
+      <div class="kpi-label"><span>收支结余</span><span class="muted-text">下钻 ${icon('arrowRight', 'ico-sm')}</span></div>
       <div class="kpi-value" style="color:var(--sage)">${fmtYuan(s.netProfit)}</div>
       <div class="kpi-foot">
         <span class="${s.netProfitChangePct >= 0 ? 'delta-up' : 'delta-down'}">${compareWord} ${fmtPct(s.netProfitChangePct)}</span>
-        <span>毛利率 ${s.grossMarginPct}%</span>
+        <span>结余率 ${s.revenue>0?s.grossMarginPct+'%':'—'}</span>
       </div>
     </button>
     <button type="button" class="kpi-card" data-drill-type="revenue">
-      <div class="kpi-label"><span>客单与面食销量</span><span class="muted-text">下钻 ${icon('arrowRight', 'ico-sm')}</span></div>
-      <div class="kpi-value">${fmtYuan(s.avgOrderValue)}</div>
+      <div class="kpi-label"><span>面食销量与客单价</span><span class="muted-text">下钻 ${icon('arrowRight', 'ico-sm')}</span></div>
+      <div class="kpi-value">${fmtQty(s.noodleBowls)} 碗</div>
       <div class="kpi-foot">
-        <span>面食 ${s.noodleBowls} 碗</span>
-        <span>估算 ${s.estimatedOrders} 单</span>
+        <span>${s.avgOrderValue==null?'逐单记录不足，暂不算客单价':'客单价 '+fmtYuan(s.avgOrderValue)+' · '+s.estimatedOrders+' 单'}</span>
       </div>
     </button>
   `;
@@ -861,7 +896,7 @@ async function loadReports() {
   });
 
   // Render SVG 7-day bar chart
-  renderWeeklyChart(weekly.dailySeries);
+  renderWeeklyChart(weekly.dailySeries,weekly.source);
 
   // Dish ranking
   const maxDishRev = Math.max(1, ...(s.dishRanking.map((d) => d.revenue)));
@@ -957,7 +992,7 @@ async function loadReports() {
   });
 }
 
-function renderWeeklyChart(series) {
+function renderWeeklyChart(series,reportSource) {
   const wrap = $('#weeklyChartWrap');
   if (!series || !series.length) {
     wrap.innerHTML = '<p class="muted-text">暂无趋势数据</p>';
@@ -1027,7 +1062,7 @@ function renderWeeklyChart(series) {
   wrap.querySelectorAll('.chart-day-group').forEach((g) => {
     g.addEventListener('click', () => {
       openDrilldown(
-        { date: g.dataset.date, type: 'all' },
+        { date: g.dataset.date, type: 'all',reportSource },
         `单日全量流水：${g.dataset.date}`,
         Number(g.dataset.net),
         'all'
@@ -1100,28 +1135,32 @@ function renderWeatherButtons() {
     btn.addEventListener('click', () => {
       state.prepWeather = btn.dataset.weather;
       renderWeatherButtons();
-      loadPrepAdvice();
+      loadPrepAdvice(null,true);
     });
   });
 }
 
-async function loadPrepAdvice() {
+async function loadPrepAdvice(existing=null,weatherSelected=false) {
+  const turn=++prepTurn;
   const targetDate = $('#prepDateInput').value || state.prepTargetDate;
-  const res = await apiFetch(
-    `/api/prep-advice?weather=${encodeURIComponent(state.prepWeather)}&targetDate=${encodeURIComponent(targetDate)}`
-  );
+  const inventory=state.inventoryByDate[targetDate];
+  const res = existing&&!inventory?existing:await apiFetch('/api/prep-advice',{
+    method:'POST',body:JSON.stringify({weather:weatherSelected?state.prepWeather:existing?.weather?.id,targetDate,inventory})
+  });
 
-  $('#prepHeadlineBox').textContent = res.headline;
+  if (turn!==prepTurn || !state.account) return;
+  state.prepWeather=res.weather.id;
+  renderWeatherButtons();
   $('#prepDateTag').textContent = `${res.targetDate} (${res.targetWeekdayLabel}) · ${res.weather.label}`;
 
   $('#prepFactorsRow').innerHTML = `
     <div class="factor-card">
-      <span>近 7 日销量走势（较前一周）</span>
-      <strong>${fmtPct(res.factors.recent7DayTrendPct)}</strong>
+      <span>近 7 个销售日与此前 7 日</span>
+      <strong>${res.factors.canTrend?fmtPct(res.factors.recent7DayTrendPct):'样本不足'}</strong>
     </div>
     <div class="factor-card">
-      <span>${res.targetWeekdayLabel}客流效应（近四周对比平日）</span>
-      <strong>${fmtPct(res.factors.weekdayEffectPct)}</strong>
+      <span>${res.targetWeekdayLabel}面食销量与平日对比</span>
+      <strong>${res.factors.canCompare?fmtPct(res.factors.weekdayEffectPct):'样本不足'}</strong>
     </div>
     <div class="factor-card">
       <span>${escapeHtml(res.weather.label)}渠道系数</span>
@@ -1130,8 +1169,14 @@ async function loadPrepAdvice() {
   `;
 
   state.lastPrep = res;
+  for(const r of res.recommendations) {
+    const key=prepDecisionKey(r);
+    if(r.manualQty!=null) state.prepDecisions[key]={state:'overridden',qty:r.manualQty};
+    else if(state.prepDecisions[key]?.state==='overridden') delete state.prepDecisions[key];
+  }
+  savePrepDecisions();
+  // 登录、查看与天气试算只刷新店主预览。采纳、调整或明确分享时再同步后厨。
   renderPrepDecisions(true);
-  syncPrepSheetToServer();
 
   $('#dishForecastBody').innerHTML = res.dishForecasts
     .map(
@@ -1150,11 +1195,11 @@ async function loadPrepAdvice() {
 }
 
 // ------------------------------------------------------------
-// 备料 AI 决策卡：结论标签 + 置信区间 + 依据 + 证据 + 一键采纳 / 覆写
+// 备料 AI 决策卡：结论标签 + 建议范围 + 依据 + 证据 + 一键采纳 / 覆写
 // ------------------------------------------------------------
 function prepDecisionKey(r) {
   const p = state.lastPrep;
-  return [state.account?.accountId || '', p?.targetDate || '', p?.weather?.id || state.prepWeather, r.ingredientId].join('|');
+  return [state.account?.accountId || '', p?.targetDate || '', r.ingredientId].join('|');
 }
 
 function prepVerdict(pct) {
@@ -1196,17 +1241,21 @@ function renderPrepDecisions(animate = false) {
             <span class="decision-glyph">${icon(INGREDIENT_GLYPH[r.ingredientId] || 'bowl')}</span>
             <div>
               <h4>${escapeHtml(r.name)}</h4>
-              <span class="muted-text">${escapeHtml(r.category)} · ${escapeHtml(r.purchaseHint)}</span>
+              <span class="muted-text">${escapeHtml(r.category)} · ${st==='overridden'?'按店主指定数量备货':escapeHtml(r.purchaseHint)}</span>
             </div>
           </div>
           <span class="verdict-tag verdict-${v.key}">${icon(v.glyph)}${v.label} ${fmtPct(r.deltaVsWeekdayPct)}</span>
         </div>
         <div class="decision-figure">
           <span class="decision-value">${st === 'overridden' ? `<s>${fmtQty(r.recommendedQty)}</s>` : ''}${fmtQty(finalQty)}<small>${unit}</small></span>
-          <span class="decision-baseline">平日均值 ${fmtQty(r.baselineQty)} ${unit}</span>
+          <span class="decision-baseline">参考用量 ${fmtQty(r.baselineQty)} ${unit}</span>
         </div>
+        <label class="muted-text">可用库存
+          <input type="number" data-stock="${escapeHtml(r.ingredientId)}" min="0" max="1000000" inputmode="decimal"
+            class="inline-input" value="${r.availableQty??''}" placeholder="未盘点" step="${r.unit==='斤'?'0.1':'1'}"> ${unit}
+        </label>
         <div class="ci-band">
-          <div class="ci-label"><span>置信区间 <strong>${escapeHtml(ci.label)}</strong></span><span class="ci-legend"><i class="lg-base"></i>平日<i class="lg-mark"></i>建议</span></div>
+          <div class="ci-label"><span>建议范围 <strong>${escapeHtml(ci.label)}</strong></span><span class="ci-legend"><i class="lg-base"></i>平日<i class="lg-mark"></i>建议</span></div>
           <div class="ci-track">
             <span class="ci-range" style="left:${pos(ci.low)}%;width:${(pos(ci.high) - pos(ci.low)).toFixed(2)}%"></span>
             <span class="ci-base" style="left:${pos(r.baselineQty)}%"></span>
@@ -1216,41 +1265,56 @@ function renderPrepDecisions(animate = false) {
         <p class="decision-basis"><b>${icon('sparkle', 'ico-sm')}依据</b>${escapeHtml(r.reason)}</p>
         <div class="evidence-row">
           <span class="evidence-chip"><em>天气</em>${escapeHtml(res.weather?.label || '')}</span>
-          <span class="evidence-chip"><em>近7日</em>${fmtPct(res.factors?.recent7DayTrendPct)}</span>
-          <span class="evidence-chip"><em>${escapeHtml(res.targetWeekdayLabel || '星期')}效应</em>${fmtPct(res.factors?.weekdayEffectPct)}</span>
-          <span class="evidence-chip model-chip">本地测算模型 · ${Number(res.factors?.historyDaysAnalyzed || 0)} 日流水</span>
+          <span class="evidence-chip"><em>近7日</em>${res.factors?.canTrend?fmtPct(res.factors.recent7DayTrendPct):'样本不足'}</span>
+          <span class="evidence-chip"><em>${escapeHtml(res.targetWeekdayLabel || '星期')}效应</em>${res.factors?.canCompare?fmtPct(res.factors.weekdayEffectPct):'样本不足'}</span>
+          <span class="evidence-chip model-chip">参考 ${Number(res.factors?.historyDaysAnalyzed || 0)} 个销售日</span>
         </div>
         <div class="decision-actions">
           ${
             st === 'pending'
               ? `<button type="button" class="btn btn-primary btn-sm" data-prep-action="adopt">${icon('check', 'ico-sm')}采纳建议</button>
-                 <button type="button" class="btn btn-outline btn-sm" data-prep-action="edit">${icon('pen', 'ico-sm')}覆写数量</button>
-                 <span class="decision-status">待店主确认</span>`
+                 <button type="button" class="btn btn-outline btn-sm" data-prep-action="edit">${icon('pen', 'ico-sm')}调整数量</button>
+                 <span class="decision-status">随销量更新</span>`
               : `<button type="button" class="btn btn-ghost btn-sm" data-prep-action="undo">${icon('undo', 'ico-sm')}撤回</button>
-                 <button type="button" class="btn btn-outline btn-sm" data-prep-action="edit">${icon('pen', 'ico-sm')}${st === 'overridden' ? '重新覆写' : '覆写数量'}</button>
-                 <span class="decision-status">${icon('check', 'ico-sm')}${st === 'adopted' ? '已采纳' : '已覆写'} · ${fmtQty(finalQty)} ${unit}</span>`
+                 <button type="button" class="btn btn-outline btn-sm" data-prep-action="edit">${icon('pen', 'ico-sm')}${st === 'overridden' ? '重新调整' : '调整数量'}</button>
+                 <span class="decision-status">${icon('check', 'ico-sm')}${st === 'adopted' ? '已采纳' : '已调整'} · ${fmtQty(finalQty)} ${unit}</span>`
           }
         </div>
         <form class="override-row" data-override-form hidden>
-          <label for="ov-${escapeHtml(r.ingredientId)}">覆写为</label>
-          <input id="ov-${escapeHtml(r.ingredientId)}" type="number" min="0" step="any" inputmode="decimal" value="${fmtQty(finalQty)}" required />
+          <label for="ov-${escapeHtml(r.ingredientId)}">调整为</label>
+          <input id="ov-${escapeHtml(r.ingredientId)}" type="number" min="0" max="1000000" step="${r.unit==='斤'?'0.1':'1'}" inputmode="decimal" value="${finalQty}" required />
           <span class="muted-text">${unit}</span>
-          <button type="submit" class="btn btn-primary btn-sm">确认覆写</button>
+          <button type="submit" class="btn btn-primary btn-sm">确认调整</button>
           <button type="button" class="btn btn-ghost btn-sm" data-prep-action="cancel">取消</button>
         </form>
       </article>`;
     })
     .join('');
 
+  grid.querySelectorAll('[data-stock]').forEach(el=>el.addEventListener('change',async()=>{
+    if(!el.reportValidity())return;
+    const inv=state.inventoryByDate[res.targetDate]??={};
+    if(el.value==='')delete inv[el.dataset.stock];else inv[el.dataset.stock]=el.valueAsNumber;
+    try{await loadPrepAdvice(null,true);}catch(err){showToast(err.message);}
+  }));
+  const fixed=recs.filter(r=>state.prepDecisions[prepDecisionKey(r)]?.state==='overridden')
+    .map(r=>r.name+' '+fmtQty(state.prepDecisions[prepDecisionKey(r)].qty)+' '+r.unit);
+  const headline=$('#prepHeadlineBox');
+  headline.textContent=res.headline;
+  if(fixed.length){
+    const notice=document.createElement('strong');
+    notice.textContent='店主指定 · '+fixed.join('、')+'。其余按测算量备货。';
+    headline.prepend(notice,document.createElement('br'),document.createTextNode('测算参考 · '));
+  }
   if (summary) {
     const total = recs.length;
     const done = adopted + overridden;
     summary.hidden = total === 0;
     summary.innerHTML = `
       <div class="decision-summary-meta">
-        <span>明日备料确认 <strong>${done}</strong> / ${total}</span>
+        <span>已核对 <strong>${done}</strong> / ${total}</span>
         <span class="progress-line" style="--v:${total ? (done / total).toFixed(3) : 0}" aria-hidden="true"></span>
-        <span>采纳 ${adopted} · 覆写 ${overridden} · 待定 ${total - done}</span>
+        <span>采纳 ${adopted} · 调整 ${overridden} · 自动更新 ${total - done}</span>
       </div>
       <div class="action-row">
         ${done ? `<button type="button" class="btn btn-ghost btn-sm" data-prep-bulk="reset">${icon('undo', 'ico-sm')}全部撤回</button>` : ''}
@@ -1288,10 +1352,10 @@ function handlePrepCardAction(ev) {
   }
   savePrepDecisions();
   renderPrepDecisions(false);
-  syncPrepSheetToServer();
+  syncPrepSheetToServer(r.ingredientId);
 }
 
-function handlePrepOverrideSubmit(ev) {
+async function handlePrepOverrideSubmit(ev) {
   const form = ev.target.closest('[data-override-form]');
   if (!form) return;
   ev.preventDefault();
@@ -1305,8 +1369,8 @@ function handlePrepOverrideSubmit(ev) {
     Math.abs(qty - r.recommendedQty) < 1e-9 ? { state: 'adopted', qty } : { state: 'overridden', qty };
   savePrepDecisions();
   renderPrepDecisions(false);
-  syncPrepSheetToServer();
-  showToast(`「${r.name}」明日备料已定为 ${fmtQty(qty)} ${r.unit}`);
+  const synced=await syncPrepSheetToServer(r.ingredientId);
+  if(synced)showToast(`「${r.name}」备料已定为 ${fmtQty(qty)} ${r.unit}`);
 }
 
 function handlePrepBulk(ev) {
@@ -1323,7 +1387,7 @@ function handlePrepBulk(ev) {
   }
   savePrepDecisions();
   renderPrepDecisions(false);
-  syncPrepSheetToServer();
+  syncPrepSheetToServer(btn.dataset.prepBulk==='reset'?'all':null);
 }
 
 // ============================================================
@@ -1331,13 +1395,10 @@ function handlePrepBulk(ev) {
 // ============================================================
 function renderVaultInfo() {
   if (!state.account) return;
-  const maskedToken = state.token ? '当前身份已确认' : '待确认';
   $('#vaultInfoList').innerHTML = `
     <div class="kv-row"><dt>当前店主</dt><dd>${escapeHtml(state.account.ownerName)}</dd></div>
     <div class="kv-row"><dt>所属门店</dt><dd>${escapeHtml(state.account.shopName)}</dd></div>
-    <div class="kv-row"><dt>账户标识</dt><dd>${escapeHtml(state.account.accountId)}</dd></div>
-    <div class="kv-row"><dt>专属本地账本文件</dt><dd>${escapeHtml(state.account.storagePath)}</dd></div>
-    <div class="kv-row"><dt>登录状态</dt><dd>${escapeHtml(maskedToken)}</dd></div>
+    <div class="kv-row"><dt>访问权限</dt><dd>仅本店可读写</dd></div>
     <div class="kv-row"><dt>导出范围策略</dt><dd>仅限店主本人账户本机导出与备份</dd></div>
   `;
 }
@@ -1364,11 +1425,11 @@ async function handleExport(format, saveSnapshot = false) {
   });
 
   if (saveSnapshot) {
-    statusEl.textContent = `已生成本账户保险箱快照：${res.snapshotFile}（共 ${res.backup.entryCount} 笔流水）。`;
+    statusEl.textContent = `本店已备份 ${res.backup.entryCount} 笔流水。`;
   } else {
     const blob = new Blob([JSON.stringify(res.backup, null, 2)], { type: 'application/json' });
     triggerDownload(blob, res.filename);
-    statusEl.textContent = `已导出本账户 JSON 备份：${res.filename}（归属权声明：OWNER_ONLY_LOCAL_ACCOUNT）。`;
+    statusEl.textContent = '已导出本账户备份，仅本店可用。';
   }
   await loadAuditLogs();
 }
@@ -1435,16 +1496,18 @@ async function loadAuditLogs() {
     if (sev === 'warn') return 'badge-warn';
     return 'badge-ok';
   };
+  const names={LOGIN_FAILED:'解锁失败',LOGIN_SUCCESS:'解锁成功',LOGOUT:'锁定账本',UNAUTHENTICATED_ACCESS:'未登录访问',INVALID_OR_EXPIRED_TOKEN:'登录已失效',CROSS_ACCOUNT_DENIED:'拦截跨店访问',CROSS_ACCOUNT_WRITE_DENIED:'拦截跨店写入',CROSS_ACCOUNT_DELETE_DENIED:'拦截跨店删除',LEDGER_COMMIT:'新增流水',LEDGER_DELETE:'撤销流水',OWNER_EXPORT:'店主导出'};
+  const shopName=id=>state.accounts.find(a=>a.accountId===id)?.shortShopName || '访客';
   $('#auditBody').innerHTML = res.logs
     .map(
       (log) => `
       <tr>
         <td class="muted-text" style="white-space:nowrap">${escapeHtml((log.timestamp || '').replace('T', ' ').slice(0, 19))}</td>
-        <td><span class="badge ${severityBadge(log.severity)}">${escapeHtml(log.severity || 'info')}</span></td>
-        <td><strong>${escapeHtml(log.action)}</strong></td>
-        <td>${escapeHtml(log.accountId || '未登录访客')}</td>
-        <td class="muted-text">${escapeHtml(log.requestedAccountId || log.pathname || log.snapshotFile || '本账户操作')}</td>
-        <td>${log.statusCode ? `HTTP ${log.statusCode}` : '正常'}</td>
+        <td><span class="badge ${severityBadge(log.severity)}">${escapeHtml(({info:'记录',warn:'提醒',high:'重要',critical:'拦截'})[log.severity] || '记录')}</span></td>
+        <td><strong>${escapeHtml(names[log.action] || '账本操作')}</strong></td>
+        <td>${escapeHtml(shopName(log.accountId))}</td>
+        <td class="muted-text">${escapeHtml(log.requestedAccountId ? shopName(log.requestedAccountId) : '本账户操作')}</td>
+        <td>${log.statusCode>=400 ? '已拒绝' : '正常'}</td>
       </tr>
     `
     )
@@ -1455,6 +1518,42 @@ async function loadAuditLogs() {
 // Event Wiring
 // ============================================================
 function bindEvents() {
+  let last=null;
+  $('#voiceInput').saigAnswer=async (words,signal)=>{
+    if(!state.token||state.activeTab!=='voice')return '请先解锁要核对的账本。';
+    const account=state.account, input=$('#voiceInput'), draft=input.value;
+    const date=$('#voiceDateInput').value||localTodayStr();
+    if(!words.trim()||words.length>600)return '请分次说出品名、数量和实付。';
+    const previousTranscript=last?.account===account&&last.date===date&&last.draft===draft?
+      last.text:state.draftDate===date?state.lastTranscript:'';
+    const r=await apiFetch('/api/voice/parse',{method:'POST',signal,
+      body:JSON.stringify({transcript:words,previousTranscript,date,previewLocal:true})});
+    if(signal?.aborted||state.account!==account||draft!==input.value||date!==($('#voiceDateInput').value||localTodayStr()))return '';
+    if(!r.ok||!r.items?.length)return (r.warnings?.[0]||'还缺少品名、数量或实付金额。')+'尚未入账。';
+    last={account,date,draft,text:r.correctedTranscript||r.sourceTranscript||words};
+    const lines=r.items.slice(0,4).map(x=>x.itemName+' '+x.quantity+x.unit+'，'+(x.type==='expense'?'支出':'收入')+x.amount+'元');
+    return '试算 '+r.items.length+' 笔。'+lines.join('。')+'。尚未入账，请核对明细后确认。';
+  };
+  $('#voiceInput').addEventListener('input',()=>{last=null;});
+  $('#readReceipt').onclick=()=>$('#receiptPhoto').click();
+  $('#readReceipt').disabled=false;
+  $('#receiptPhoto').onchange=event=>{
+    const file=event.target.files?.[0];
+    event.target.value='';
+    if(!file)return;
+    const input=$('#voiceInput'), before=input.value, session=state.token, date=$('#voiceDateInput').value;
+    try {
+      scanLocal(file,{mode:'ledger',prior:before.trim(),limit:600,apply(text,append){
+        if(!session || session!==state.token || date!==$('#voiceDateInput').value || state.activeTab!=='voice' ||
+          submitting || input.value!==before || !input.isConnected)return '门店、日期或原填写已变化，请关闭后重新核对。';
+        const next=append&&before.trim()?before.trim()+'，'+text:text;
+        if(next.length>600)return '内容太多，请分次填写。';
+        input.value=next;
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+        showToast('已填入草稿，请解析明细后再核对入账。');
+      }});
+    } catch(err){showToast(err.message);}
+  };
   $('#loginForm').addEventListener('submit', handleLogin);
   $('#lockBtn').addEventListener('click', lockVault);
   $('#switchAccountBtn').addEventListener('click', lockVault);
@@ -1463,8 +1562,34 @@ function bindEvents() {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
+  $('#previewBody').addEventListener('input',e=>{
+    state.draftDirty=true;
+    voiceTurn++;
+    const row=state.draftItems[Number(e.target.dataset.idx)];
+    if(row&&!e.target.classList.contains('draft-channel'))row.pricingSource='owner_corrected';
+  },true);
+  const discardPreview=()=>{
+    voiceTurn++;
+    if(state.draftDirty) {
+      const current=draftStillCurrent();
+      $('#commitBtn').disabled=submitting||state.draftBlocked||!current;
+      $('#parseFeedback').textContent=current?'已恢复原口述和日期，请核对手改明细。':'手改明细已保留，请恢复原口述和日期，或重新解析再入账。';
+      return;
+    }
+    if(state.draftItems.length) {
+      state.draftItems=[];
+      $('#parseFeedback').textContent='口述已修改，请重新解析';
+      renderDraftPreview();
+    }
+  };
+  $('#voiceInput').addEventListener('input',discardPreview);
+  $('#voiceDateInput').addEventListener('change',discardPreview);
   $('#parseBtn').addEventListener('click', parseCurrentVoice);
   $('#clearVoiceBtn').addEventListener('click', () => {
+    if(state.draftDirty&&!window.confirm('清空手改明细和口述？'))return;
+    state.draftDirty=false;
+    state.lastTranscript='';
+    discardPreview();
     $('#voiceInput').value = '';
     $('#parseFeedback').textContent = '';
     state.draftItems = [];
@@ -1472,10 +1597,10 @@ function bindEvents() {
   });
   $('#commitBtn').addEventListener('click', commitDraftItems);
 
-  $$('.seg-btn').forEach((btn) => {
+  $$('.seg-btn[data-report-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.reportMode = btn.dataset.reportMode;
-      $$('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      syncReportPeriod();
       $('#drilldownPanel').hidden = true;
       loadReports();
     });
@@ -1528,7 +1653,7 @@ function bindEvents() {
     if (!urlText) return;
     try {
       await navigator.clipboard.writeText(urlText);
-      showToast('已复制明日备料单扫码链接');
+      showToast('已复制备料单扫码链接');
     } catch {
       showToast('请长按或选中上方链接手动复制');
     }
@@ -1627,7 +1752,7 @@ async function loadLatestJudgement() {
   }
 }
 
-async function runAiJudgementForText(transcript) {
+async function runAiJudgementForText(transcript, turn=voiceTurn) {
   const bodyEl = $('#aiJudgeBody');
   const sourceBadge = $('#aiJudgeSourceBadge');
   if (sourceBadge) sourceBadge.textContent = '智能核验中…';
@@ -1645,11 +1770,13 @@ async function runAiJudgementForText(transcript) {
       method: 'POST',
       body: JSON.stringify(payload)
     });
-    if (res && res.ok) {
+    if (res && res.ok && turn===voiceTurn) {
       state.latestJudgement = res;
       renderAiJudgeCard(res);
+      return res;
     }
   } catch (err) {
+    if (turn!==voiceTurn) return;
     if (sourceBadge) sourceBadge.textContent = '核验异常';
     if (bodyEl) {
       bodyEl.innerHTML = `<p class="error-text">${escapeHtml(err.message || '智能核验请求失败')}</p>`;
@@ -1670,7 +1797,7 @@ function renderAiJudgeCard(rec) {
   }
   const badgeCls = JUDGE_BADGE_CLASS[activeDecision] || 'is-prep';
   const confPct = `${Math.round(Number(rec.confidence || 0) * 100)}%`;
-  const sourceText = (rec.model_source && rec.model_source !== 'local-reasoning-engine') ? 'AI 辅助核对' : '账目规则核对';
+  const sourceText = (rec.model_source && rec.model_source !== 'local-reasoning-engine') ? '门店智能云端核验' : '门店本地智能核验';
 
   if (sourceBadge) {
     sourceBadge.textContent = sourceText;
@@ -1685,7 +1812,7 @@ function renderAiJudgeCard(rec) {
 
   const flagsHtml = flags.length
     ? flags
-        .map((f) => `<span class="evidence-chip"><em>提示</em>${escapeHtml(RISK_FLAG_LABELS[f] || f)}</span>`)
+        .map((f) => `<span class="evidence-chip"><em>提示</em>${escapeHtml(RISK_FLAG_LABELS[f] || '待核实项目')}</span>`)
         .join('')
     : '<span class="evidence-chip"><em>核验</em>未发现单价或损耗异常</span>';
 
@@ -1707,7 +1834,7 @@ function renderAiJudgeCard(rec) {
     <div class="ai-judge-summary-row">
       <span class="ai-judge-verdict-badge ${badgeCls}">${icon(activeDecision === 'LEDGER_APPROVED' ? 'check' : 'alert', 'ico-sm')}${escapeHtml(activeLabel)}</span>
       <div class="ai-judge-meta-pills">
-        <span class="evidence-chip"><em>核验把握</em>${confPct}</span>
+        <span class="evidence-chip"><em>核对覆盖</em>${confPct}</span>
         <span class="evidence-chip model-chip">${escapeHtml(sourceText)}</span>
         <span class="evidence-chip">${rec.overridden ? '店主已确认' : rec.needs_human_review ? '待店主确认' : '已自动通过'}</span>
       </div>
@@ -1719,7 +1846,7 @@ function renderAiJudgeCard(rec) {
         : ''
     }
 
-    <p class="decision-basis"><b>${icon('sparkle', 'ico-sm')}说明</b>${escapeHtml(rec.reasoning || '')}${rec.suggested_action ? `｜建议：${escapeHtml(rec.suggested_action)}` : ''}</p>
+    <p class="decision-basis"><b>${icon('sparkle', 'ico-sm')}说明</b>${escapeHtml(rec.reasoning || '')}${rec.suggested_action ? `｜建议：${escapeHtml(rec.suggested_action.replace('一键人工覆写并留痕','手动调整并保存说明').replace('微调覆写','调整数量'))}` : ''}</p>
 
     ${auditTrailHtml}
 
@@ -1766,7 +1893,7 @@ function renderAiJudgeCard(rec) {
           ${flagsHtml}
           ${evidenceHtml}
         </div>
-        <p class="muted-text" style="margin:8px 0 0;font-size:12px">核验记录号：${escapeHtml(rec.id || '—')} · 通道：${escapeHtml(sourceText)} · 本地留痕可追溯</p>
+        <p class="muted-text" style="margin:8px 0 0;font-size:12px">本次核验已保存，可在本店查阅</p>
       </div>
     </details>
   `;
@@ -1863,7 +1990,7 @@ async function handleAiJudgeOverrideSubmit(ev) {
     if (res && res.ok) {
       state.latestJudgement = res.record || res;
       renderAiJudgeCard(state.latestJudgement);
-      showToast('已保存核对说明（本地留痕不丢失）');
+      showToast('核对说明已保存');
     }
   } catch (err) {
     showToast(err.message || '保存失败');
@@ -1883,16 +2010,19 @@ function updatePrepDateShortcuts() {
   $('#demoWeekendBtn')?.classList.toggle('active', cur === nextSat);
 }
 
-async function syncPrepSheetToServer() {
+async function syncPrepSheetToServer(changed=null) {
   if (!state.token || !state.lastPrep) return null;
+  const current=state.lastPrep;
   try {
-    const recs = state.lastPrep.recommendations || [];
+    const recs = current.recommendations || [];
     const items = recs.map((r) => {
       const dec = state.prepDecisions[prepDecisionKey(r)];
-      const finalQty = dec && dec.state === 'overridden' ? dec.qty : r.recommendedQty;
-      return { ingredientId: r.ingredientId, finalQty };
+      const selection=changed===r.ingredientId||changed==='all'
+        ? (dec?.state==='overridden'?'manual':'clear') : 'auto';
+      const finalQty=selection==='manual'?dec.qty:r.recommendedQty;
+      return {ingredientId:r.ingredientId,finalQty,selection,expectedManual:r.manualQty??null};
     });
-    return await apiFetch('/api/prep-sheet/publish', {
+    const saved=await apiFetch('/api/prep-sheet/publish', {
       method: 'POST',
       body: JSON.stringify({
         targetDate: state.lastPrep.targetDate,
@@ -1900,7 +2030,35 @@ async function syncPrepSheetToServer() {
         items
       })
     });
-  } catch {
+    if(state.lastPrep!==current)return null;
+    let updated=false;
+    for(const r of recs){
+      const item=saved.items.find(i=>i.ingredientId===r.ingredientId);
+      const qty=item?.adviceTag==='店主指定'?item.quantity:null;
+      const k=prepDecisionKey(r);
+      if(qty!=null&&state.prepDecisions[k]?.qty!==qty){
+        state.prepDecisions[k]={state:'overridden',qty};updated=true;
+      }else if(qty==null&&r.manualQty!=null&&state.prepDecisions[k]?.state==='overridden'){
+        delete state.prepDecisions[k];updated=true;
+      }
+      r.manualQty=qty;
+    }
+    if(updated){savePrepDecisions();renderPrepDecisions(false);}
+    return saved;
+  } catch(e) {
+    if(state.lastPrep!==current || !state.account) return null;
+    if(changed) {
+      for(const r of current.recommendations) {
+        if(changed!==r.ingredientId && changed!=='all')continue;
+        const id=prepDecisionKey(r);
+        if(r.manualQty!=null)state.prepDecisions[id]={state:'overridden',qty:r.manualQty};
+        else delete state.prepDecisions[id];
+      }
+      savePrepDecisions();
+      renderPrepDecisions(false);
+      if (e.status===409) await loadPrepAdvice().catch(()=>{});
+    }
+    showToast(e.message||'备料单尚未同步，请刷新后核对');
     return null;
   }
 }
@@ -1912,30 +2070,18 @@ async function openPrepQrModal() {
   const previewLink = $('#openPrepSheetLink');
   if (!modal || !svgWrap || !urlTextEl) return;
 
-  await syncPrepSheetToServer();
-
-  let qrBase = `${window.location.origin}${window.location.pathname.replace(/\/index\.html$/, '/')}`;
-  if (!qrBase.endsWith('/')) qrBase += '/';
-
-  try {
-    const lan = await apiFetch('/api/lan', { skipAuth: true });
-    if (/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname) && Array.isArray(lan?.urls) && lan.urls.length) {
-      qrBase = `${lan.urls[0]}/`;
-    }
-  } catch {
-    // 回退使用当前页面 origin
-  }
-
-  const qrUrl = `${qrBase}?view=prep-sheet`;
+  const published = await syncPrepSheetToServer();
+  if (!published?.shareKey) return showToast('备料单尚未同步，请稍后再试');
+  const qrUrl = new URL('./?view=prep-sheet#'+published.shareKey, location.href).href;
   urlTextEl.textContent = qrUrl;
-  if (previewLink) previewLink.href = './?view=prep-sheet';
+  if (previewLink) previewLink.href = qrUrl;
 
   if (typeof window.SAIG_QR_SVG === 'function') {
     svgWrap.innerHTML = window.SAIG_QR_SVG(qrUrl, {
       border: 3,
       color: '#1E1B18',
       background: '#FFFFFF',
-      label: '明日采购后厨备料单二维码'
+      label: '采购后厨备料单二维码'
     });
   } else {
     svgWrap.textContent = '二维码模块未加载';
@@ -1957,7 +2103,7 @@ async function initPrepSheetView() {
   const host = $('#prepSheetApp');
   if (!host) return;
   host.hidden = false;
-  host.innerHTML = '<div class="prep-sheet-loading">正在加载明日备料清单…</div>';
+  host.innerHTML = '<div class="prep-sheet-loading">正在加载备料清单…</div>';
   await loadPrepSheetData();
 }
 
@@ -1970,7 +2116,7 @@ async function loadPrepSheetData() {
     if (params.get('targetDate')) qs.set('targetDate', params.get('targetDate'));
     if (params.get('weather')) qs.set('weather', params.get('weather'));
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
-    const res = await apiFetch(`/api/prep-sheet${suffix}`, { skipAuth: true });
+    const res = await apiFetch(`/api/prep-sheet${suffix}`, { skipAuth: true,headers:{'X-Prep-Key':location.hash.slice(1)} });
     prepSheetState.data = res;
     renderPrepSheetView();
   } catch (err) {
@@ -2002,14 +2148,14 @@ function renderPrepSheetView() {
           <img class="brand-seal brand-seal-sm codex-brand-icon" src="./img/brand-logo.png" alt="">
           <div>
             <div class="prep-sheet-badges">
-              <span class="badge badge-ok">仅食材斤两 · 零财务隐私</span>
+              <span class="badge badge-ok">仅供采购与后厨使用</span>
               <span class="badge badge-sim">${escapeHtml(d.targetDate || '')} ${escapeHtml(d.targetWeekdayLabel || '')}</span>
             </div>
-            <h1>${escapeHtml(d.shopTitle || '明日采购 / 后厨备料单')}</h1>
+            <h1>${escapeHtml(d.shopTitle?.replace('明日备料','备料') || '采购 / 后厨备料单')}</h1>
           </div>
         </div>
         <div class="prep-sheet-meta-bar">
-          <span>预计天气：<strong>${escapeHtml(d.weather?.label || '晴暖')}</strong>${d.weather?.tempRange ? `（${escapeHtml(d.weather.tempRange)}）` : ''}</span>
+          <span>天气情景：<strong>${escapeHtml(d.weather?.label || '晴暖')}</strong>${d.weather?.tempRange ? `（${escapeHtml(d.weather.tempRange)}）` : ''}</span>
           <span class="prep-sheet-progress-text">备货进度：<strong>${checkedCount} / ${totalCount}</strong>（${pct}%）</span>
         </div>
         <div class="prep-sheet-progress-track" aria-hidden="true">
@@ -2040,6 +2186,7 @@ function renderPrepSheetView() {
                 <span class="badge ${item.adviceTag === '建议加量' ? 'badge-warn' : 'badge-sim'}">${escapeHtml(item.adviceTag || '按平日备')}</span>
               </span>
               <span class="prep-sheet-hint">${escapeHtml(item.category)} · ${escapeHtml(item.purchaseHint)}</span>
+              ${item.prepared>0 && !item.checked ? `<strong class="prep-sheet-hint">已备 ${fmtQty(item.prepared)} ${escapeHtml(item.unit)}，还需补 ${fmtQty(item.quantity-item.prepared)} ${escapeHtml(item.unit)}</strong>` : ''}
             </span>
             <span class="prep-sheet-qty">
               <strong>${fmtQty(item.quantity)}</strong>
@@ -2054,7 +2201,7 @@ function renderPrepSheetView() {
       </div>
 
       <footer class="prep-sheet-foot">
-        <p>${escapeHtml(d.privacyNotice || '仅显示明日所需食材斤两，已隔离营业额、利润、单价及账本流水。')}</p>
+        <p>${escapeHtml(d.privacyNotice?.replace('明日食材','食材') || '仅显示所需食材斤两，已隔离营业额、利润、单价及账本流水。')}</p>
       </footer>
     </div>
   `;
@@ -2077,7 +2224,8 @@ function renderPrepSheetView() {
         const updated = await apiFetch('/api/prep-sheet/check', {
           method: 'POST',
           skipAuth: true,
-          body: JSON.stringify({ ingredientId: id, checked: nextChecked })
+          headers:{'X-Prep-Key':location.hash.slice(1)},
+          body: JSON.stringify({ ingredientId: id, checked: nextChecked, expectedQty:cur?.quantity })
         });
         prepSheetState.data = updated;
         renderPrepSheetView();
@@ -2089,8 +2237,49 @@ function renderPrepSheetView() {
 }
 
 bindEvents();
+function syncReportPeriod() {
+  $$('.seg-btn[data-report-mode]').forEach(b => {
+    const current = b.dataset.reportMode === state.reportMode;
+    b.classList.toggle('active', current);
+    b.setAttribute('aria-pressed', String(current));
+  });
+}
+syncReportPeriod();
 initSpeechRecognition();
 initAuthGate();
+
+// The chat and ledger share one booking. Changing view never submits another booking.
+window.addEventListener('ledger-refreshed', async ({detail})=>{
+  if (!state.account || detail.accountId!==state.account.accountId) return;
+  state.prepWeather=detail.weather;
+  state.prepTargetDate=detail.date;
+  $('#prepDateInput').value=detail.date;
+  state.reportMode=detail.weekly?'weekly':'daily';
+  syncReportPeriod();
+  $('#reportDateInput').value=state.reportDate=localTodayStr();
+  renderWeatherButtons();
+  updatePrepDateShortcuts();
+  await Promise.all([loadRecentEntries(),loadReports(),loadAuditLogs(),loadLatestJudgement(),loadPrepAdvice(detail.prep)]);
+});
+window.addEventListener('ledger-check',({detail})=>{
+  if (!state.account || state.account.accountId!==detail.accountId) return;
+  if(state.draftDirty&&!window.confirm('用新口述替换当前手改明细？'))return;
+  switchTab('voice');
+  state.draftDirty=false;
+  state.draftBlocked=false;
+  state.draftDate=detail.date;
+  state.draftInput=detail.text.trim();
+  voiceTurn++;
+  $('#voiceInput').value=state.lastTranscript=detail.text;
+  $('#voiceDateInput').value=detail.date;
+  state.draftItems=detail.items;
+  receiptId=detail.id;
+  state.latestJudgement=detail.check;
+  renderDraftPreview();
+  renderAiJudgeCard(detail.check);
+  $('#parseFeedback').textContent=detail.message||'请核实这笔明细，确认后才能入账。';
+  $('#previewFooter').scrollIntoView({block:'center'});
+});
 
 // 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
 if (typeof window !== 'undefined' && window.self === window.top &&

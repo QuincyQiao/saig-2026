@@ -45,7 +45,7 @@
     },
     {
       icon: 'chart',
-      label: '看今日营收和利润',
+      label: '看今日营收和结余',
       prompt: '看看今天的营业额和利润'
     },
     {
@@ -111,6 +111,7 @@
   }
 
   function fmtPct(val) {
+    if(val==null)return '无可比基数';
     const n = Number(val || 0);
     const sign = n > 0 ? '+' : '';
     return `${sign}${n.toFixed(1)}%`;
@@ -150,7 +151,7 @@
 
   function getStoredToken() {
     try {
-      return window.sessionStorage.getItem('txj_token') || '';
+      return window.sessionStorage.getItem(new URL('./',location.href).pathname+'txj_token') || '';
     } catch {
       return '';
     }
@@ -203,11 +204,6 @@
     }
   }
 
-  function extractDemoDigits(hintText) {
-    const match = String(hintText || '').match(/(\d{4})/);
-    return match ? match[1] : '';
-  }
-
   function renderAuthAccounts() {
     if (!authAccountsEl) return;
     if (!accountsCache.length) {
@@ -219,21 +215,13 @@
         (acct) => `
         <button type="button" class="saig-acct-btn ${acct.accountId === selectedAccountId ? 'is-selected' : ''}" data-saig-account="${escapeHtml(acct.accountId)}">
           <span class="saig-acct-name">${escapeHtml(acct.shopName)}</span>
-          <span class="saig-acct-meta">店主：${escapeHtml(acct.ownerName)} · ${escapeHtml(acct.storagePath)}</span>
+          <span class="saig-acct-meta">店主：${escapeHtml(acct.ownerName)} · 独立账本</span>
           <span class="saig-acct-hint">${escapeHtml(acct.demoHint || '演示账户')}</span>
         </button>
       `
       )
       .join('');
 
-    const selected = accountsCache.find((a) => a.accountId === selectedAccountId) || accountsCache[0];
-    if (selected && authFillHintBtnEl) {
-      const digits = extractDemoDigits(selected.demoHint);
-      authFillHintBtnEl.textContent = digits
-        ? `一键填入演示口令 (${digits})`
-        : '填入当前门店演示口令';
-      authFillHintBtnEl.disabled = !digits;
-    }
   }
 
   function updateAuthVisibility(account) {
@@ -252,7 +240,7 @@
         ownerSubEl.textContent = `店主 ${currentAccount.ownerName}`;
       }
       if (statusPillEl) {
-        statusPillEl.innerHTML = `${svgIcon('lock')}<span>账户隔离生效 · ${escapeHtml(currentAccount.storagePath)}</span>`;
+        statusPillEl.innerHTML = `${svgIcon('lock')}<span>账户隔离生效 · ${escapeHtml(currentAccount.shortShopName)}</span>`;
       }
     }
   }
@@ -318,7 +306,7 @@
     authErrorEl.textContent = '';
 
     if (!pin) {
-      authErrorEl.textContent = '请输入 4 位店主私密口令';
+      authErrorEl.textContent = '请输入 店主私密口令';
       authErrorEl.hidden = false;
       return;
     }
@@ -361,7 +349,7 @@
       if (acct) {
         authPinInputEl.value = '';
       } else {
-        authErrorEl.textContent = '口令校验未通过，请核对 4 位店主口令';
+        authErrorEl.textContent = '口令校验未通过，请核对 店主口令';
         authErrorEl.hidden = false;
       }
     } finally {
@@ -376,7 +364,7 @@
       lockBtn.click();
     } else {
       try {
-        window.sessionStorage.removeItem('txj_token');
+        window.sessionStorage.removeItem(new URL('./',location.href).pathname+'txj_token');
       } catch {
         // ignore
       }
@@ -418,9 +406,9 @@
   function detectIntent(text) {
     const s = String(text || '');
     const isReportAsk = /营业额|营收|收入|利润|净利|赚了多少|日报|周报|汇总|流水|账本/.test(s) &&
-      !/卖了|卖出|出了|走了|进货|采购|补货|买了|进了|花了|付了|交了/.test(s);
+      !/卖了|卖出|出了|走了|进货|采购|补货|买|进了|花了|付了|交了|抹零|实付|实收|收了|[元块]|[零一二三四五六七八九十百千0-9]+[斤碗份]/.test(s);
     const isPrepAsk = /备料|备货|进多少|天气|下雨|晴天|降温|闷热/.test(s) &&
-      !/卖了|卖出|出了|走了|进货|采购|补货|买了|进了|花了|付了|交了/.test(s);
+      !/卖了|卖出|出了|走了|进货|采购|补货|买|进了|花了|付了|交了|抹零|实付|实收|收了|[元块]|[零一二三四五六七八九十百千0-9]+[斤碗份]/.test(s);
     return {
       isReportAsk,
       isPrepAsk,
@@ -441,51 +429,12 @@
     return combined;
   }
 
-  async function commitViaNativeWorkbench(transcript, dateStr) {
-    const voiceInput = document.getElementById('voiceInput');
-    const voiceDateInput = document.getElementById('voiceDateInput');
-    const parseBtn = document.getElementById('parseBtn');
-    const previewFooter = document.getElementById('previewFooter');
-    const commitBtn = document.getElementById('commitBtn');
-    const appShell = document.getElementById('appShell');
-
-    if (voiceInput && parseBtn && commitBtn && appShell && !appShell.hidden) {
-      if (voiceDateInput && dateStr) {
-        voiceDateInput.value = dateStr;
-      }
-      voiceInput.value = transcript;
-      parseBtn.click();
-
-      const readyCommit = await waitForCondition(() => {
-        return previewFooter && !previewFooter.hidden ? commitBtn : null;
-      }, 3000);
-
-      if (readyCommit) {
-        readyCommit.click();
-        await waitForCondition(() => previewFooter.hidden, 3500);
-        await sleep(160);
-        return true;
-      }
+  let retryReceipt = null;
+  function receiptFor(token, text, date) {
+    if (!retryReceipt || retryReceipt.token!==token || retryReceipt.text!==text || retryReceipt.date!==date) {
+      retryReceipt={token,text,date,id:Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join('')};
     }
-    return false;
-  }
-
-  function syncProWeatherAndReports(weatherId, targetDate, preferWeekly) {
-    const weatherBtn = document.querySelector(`#weatherButtons .weather-btn[data-weather="${weatherId}"]`);
-    const prepDateInput = document.getElementById('prepDateInput');
-    if (prepDateInput && targetDate) {
-      prepDateInput.value = targetDate;
-      prepDateInput.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-    if (weatherBtn) {
-      weatherBtn.click();
-    }
-
-    const reportMode = preferWeekly ? 'weekly' : 'daily';
-    const segBtn = document.querySelector(`.seg-btn[data-report-mode="${reportMode}"]`);
-    if (segBtn) {
-      segBtn.click();
-    }
+    return retryReceipt.id;
   }
 
   // Chat UI builders
@@ -508,7 +457,7 @@
     bubble.appendChild(body);
     msg.appendChild(bubble);
     chatFeedEl.appendChild(msg);
-    msg.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    msg.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth', block: 'end' });
   }
 
   function createAgentContainer() {
@@ -527,7 +476,7 @@
           <span class="saig-step-dot">1</span>
           <div>
             <div class="saig-step-name">1. 店主账户校验</div>
-            <div class="saig-step-detail" data-step-detail="0">校验当前专属账本令牌</div>
+            <div class="saig-step-detail" data-step-detail="0">校验账本权限</div>
           </div>
         </div>
         <div class="saig-step-item" data-step-idx="1">
@@ -540,7 +489,7 @@
         <div class="saig-step-item" data-step-idx="2">
           <span class="saig-step-dot">3</span>
           <div>
-            <div class="saig-step-name">3. 记账落库与天气联动备料计算</div>
+            <div class="saig-step-name">3. 记账与备料测算</div>
             <div class="saig-step-detail" data-step-detail="2">等待同步账本与测算</div>
           </div>
         </div>
@@ -549,7 +498,7 @@
 
     wrap.appendChild(stepsCard);
     chatFeedEl.appendChild(wrap);
-    wrap.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    wrap.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth', block: 'end' });
 
     const setStep = (idx, stateName, detailText) => {
       const item = stepsCard.querySelector(`[data-step-idx="${idx}"]`);
@@ -610,11 +559,11 @@
 
     let headline = '';
     if (mode === 'bookkeeping') {
-      headline = `已为您入账 ${committedItems.length} 笔流水（本次营收 ${fmtYuan(parseSummary.revenueTotal)}，采购 ${fmtYuan(parseSummary.expenseTotal)}），今日累计营业额 ${fmtYuan(dailySum.revenue)}、经营净利 ${fmtYuan(dailySum.netProfit)}`;
+      headline = `已为您入账 ${committedItems.length} 笔流水（本次营收 ${fmtYuan(parseSummary.revenueTotal)}，采购 ${fmtYuan(parseSummary.expenseTotal)}），今日累计营业额 ${fmtYuan(dailySum.revenue)}、收支结余 ${fmtYuan(dailySum.netProfit)}`;
     } else if (mode === 'prep') {
-      headline = `明日（${prepAdvice.targetDate} ${prepAdvice.targetWeekdayLabel} · ${prepAdvice.weather.label}）备料方案已算好，今日账面营业额 ${fmtYuan(dailySum.revenue)}、净利 ${fmtYuan(dailySum.netProfit)}`;
+      headline = `明日（${prepAdvice.targetDate} ${prepAdvice.targetWeekdayLabel} · ${prepAdvice.weather.label}）备料方案已算好，今日账面营业额 ${fmtYuan(dailySum.revenue)}、收支结余 ${fmtYuan(dailySum.netProfit)}`;
     } else if (mode === 'report') {
-      headline = `${reportLabel}累计营业额 ${fmtYuan(activeSum.revenue)}，采购支出 ${fmtYuan(activeSum.expense)}，经营净利 ${fmtYuan(activeSum.netProfit)}（毛利率 ${activeSum.grossMarginPct}%）`;
+      headline = `${reportLabel}累计营业额 ${fmtYuan(activeSum.revenue)}，采购支出 ${fmtYuan(activeSum.expense)}，收支结余 ${fmtYuan(activeSum.netProfit)}（结余率 ${activeSum.revenue>0?activeSum.grossMarginPct+'%':'—'}）`;
     } else {
       headline = `已为您调出「${account.shortShopName}」今日经营摘要与明日天气备料参考`;
     }
@@ -686,8 +635,8 @@
     const summaryBlockHtml = `
       <div class="saig-section-block">
         <div class="saig-section-head">
-          <span class="saig-section-title">② ${preferWeekly ? '近 7 日营收与利润摘要' : '今日营收与利润摘要'}</span>
-          <span class="saig-section-note">${escapeHtml(reportLabel)} · 堂食 ${dineShare}% / 外卖 ${activeSum.takeawaySharePct || 0}%</span>
+          <span class="saig-section-title">② ${preferWeekly ? '近 7 日营收与结余摘要' : '今日营收与结余摘要'}</span>
+          <span class="saig-section-note">${escapeHtml(reportLabel)} · ${escapeHtml(activeReport?.dataNotice||'')} 堂食 ${dineShare}% / 外卖 ${activeSum.takeawaySharePct || 0}%</span>
         </div>
         <div class="saig-kpi-grid">
           <div class="saig-kpi-cell">
@@ -701,14 +650,14 @@
             <div class="saig-kpi-cell-sub">${activeSum.expenseEntryCount || 0} 笔采购支出</div>
           </div>
           <div class="saig-kpi-cell">
-            <span class="saig-kpi-cell-label">经营净利</span>
+            <span class="saig-kpi-cell-label">收支结余</span>
             <strong class="saig-kpi-cell-val is-sage">${fmtYuan(activeSum.netProfit)}</strong>
-            <div class="saig-kpi-cell-sub">毛利率 ${activeSum.grossMarginPct || 0}%</div>
+            <div class="saig-kpi-cell-sub">结余率 ${activeSum.revenue>0?activeSum.grossMarginPct+'%':'—'}</div>
           </div>
           <div class="saig-kpi-cell">
             <span class="saig-kpi-cell-label">面食销量</span>
             <strong class="saig-kpi-cell-val">${activeSum.noodleBowls || 0} 碗</strong>
-            <div class="saig-kpi-cell-sub">客单均价 ${fmtYuan(activeSum.avgOrderValue)}</div>
+            <div class="saig-kpi-cell-sub">估算客单价 ${fmtYuan(activeSum.avgOrderValue)}</div>
           </div>
         </div>
       </div>
@@ -723,7 +672,7 @@
           <span class="saig-section-title">③ 明日天气联动备料建议（${escapeHtml(prepAdvice.weather.label)} · ${escapeHtml(prepAdvice.weather.tempRange)}）</span>
           <span class="saig-section-note">${escapeHtml(prepAdvice.targetDate)} (${escapeHtml(prepAdvice.targetWeekdayLabel)}) · 堂食 ×${prepAdvice.factors.weatherDineInFactor} / 外卖 ×${prepAdvice.factors.weatherTakeawayFactor}</span>
         </div>
-        <div class="saig-prep-headline">${escapeHtml(prepAdvice.headline)}</div>
+        <div class="saig-prep-headline">${prepAdvice.recommendations.some(r=>r.manualQty!=null)?'已有店主指定的备料量，实际用量以备料单为准。测算参考 · ':''}${escapeHtml(prepAdvice.headline)}</div>
         <div class="saig-prep-grid">
           ${topRecs
             .map(
@@ -733,8 +682,8 @@
                 <span class="saig-prep-name">${escapeHtml(r.name)}</span>
                 <span class="saig-tag ${r.deltaVsWeekdayPct >= 5 ? 'saig-tag-ochre' : 'saig-tag-sage'}">较平日 ${fmtPct(r.deltaVsWeekdayPct)}</span>
               </div>
-              <div class="saig-prep-qty">${r.recommendedQty} ${escapeHtml(r.unit)}</div>
-              <div class="saig-prep-meta">${escapeHtml(r.purchaseHint)} · 置信区间 ${escapeHtml(r.confidenceInterval?.label || '')}</div>
+              <div class="saig-prep-qty">${r.manualQty ?? r.recommendedQty} ${escapeHtml(r.unit)}</div>
+              <div class="saig-prep-meta">${r.manualQty!=null?'店主指定':escapeHtml(r.purchaseHint)} · 建议范围 ${escapeHtml(r.confidenceInterval?.label || '')}</div>
             </div>
           `
             )
@@ -764,7 +713,7 @@
             <div class="saig-section-block">
               <div class="saig-section-head">
                 <span class="saig-section-title">智能记账核验与单价提醒</span>
-                <span class="saig-section-note">${escapeHtml(src)} · 置信 ${conf}</span>
+                <span class="saig-section-note">${escapeHtml(src)} · 核对覆盖 ${conf}</span>
               </div>
               <div class="saig-result-badges">
                 <span class="saig-tag ${tagCls}">${escapeHtml(friendlyTag)}</span>
@@ -787,7 +736,7 @@
           </div>
           <h3 class="saig-result-title">${escapeHtml(headline)}</h3>
           <div class="saig-result-meta">
-            <span>${svgIcon('folder')}${escapeHtml(account.storagePath)}</span>
+            <span>${svgIcon('folder')}仅本店可见</span>
             <span>${svgIcon('clock')}统计日期 ${escapeHtml(dailyReport?.date || localTodayStr())}</span>
           </div>
         </div>
@@ -809,7 +758,7 @@
     `;
 
     wrap.appendChild(card);
-    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    card.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth', block: 'nearest' });
   }
 
   async function handleBossSubmit(rawText, fileObj) {
@@ -836,7 +785,7 @@
         setStep(0, 'error', '登录状态已失效，请先重新解锁门店账本');
         setOverallStatus('需要重新解锁');
         updateAuthVisibility(null);
-        renderErrorCard(wrap, '店主账户未解锁', '账目数据仅存于店主本人账户，请先输入 4 位口令解锁后再操作。');
+        renderErrorCard(wrap, '店主账户未解锁', '账目数据仅存于店主本人账户，请先输入 店主口令解锁后再操作。');
         return;
       }
       const account = meRes.data.account;
@@ -853,7 +802,12 @@
       let parseSummary = { revenueTotal: 0, expenseTotal: 0, netTotal: 0, itemCount: 0 };
 
       // Run AI judgement early so PII/fabrication redlines block ledger commit cleanly
-      const judgeRes = await apiJson('./api/ai/judge', {
+      const token=getStoredToken();
+      const [parseRes,judgeRes] = await Promise.all([
+        (intent.isReportAsk || intent.isPrepAsk) ? null : apiJson('/api/voice/parse', {
+          method:'POST',body:JSON.stringify({transcript:combinedTranscript,date:today})
+        }),
+        apiJson('./api/ai/judge', {
         method: 'POST',
         body: JSON.stringify({
           transcript: combinedTranscript,
@@ -861,7 +815,7 @@
           weather: targetWeather,
           targetDate
         })
-      });
+      })]);
       const aiJudgement = judgeRes.ok && judgeRes.data?.ok ? judgeRes.data : null;
 
       if (aiJudgement && aiJudgement.decision === 'REDLINE_BLOCKED') {
@@ -873,10 +827,7 @@
       }
 
       if (!intent.isReportAsk && !intent.isPrepAsk) {
-        const parseRes = await apiJson('/api/voice/parse', {
-          method: 'POST',
-          body: JSON.stringify({ transcript: combinedTranscript, date: today })
-        });
+        if (!parseRes.ok && parseRes.status!==422) throw new Error(parseRes.data.error || '请核对口述');
 
         if (parseRes.status === 422) {
           setStep(1, 'error', '触发合规红线拦截');
@@ -884,10 +835,17 @@
           setOverallStatus('合规拦截');
           const refreshAuditBtn = document.getElementById('refreshAuditBtn');
           if (refreshAuditBtn) refreshAuditBtn.click();
-          renderErrorCard(wrap, '触发合规红线拦截 (HTTP 422)', parseRes.data.error || '包含禁止使用的词汇，已拦截。');
+          renderErrorCard(wrap, '触发合规红线拦截', parseRes.data.error || '包含禁止使用的词汇，已拦截。');
           return;
         }
 
+        if(!parseRes.data.ok&&(!parseRes.data.items?.length||parseRes.data.warnings?.some(w=>!/^采购项缺少金额/.test(w)))){
+          setStep(1,'error','口述需要核对');
+          setStep(2,'done','没有写入账本');
+          setOverallStatus('待补充');
+          renderErrorCard(wrap,'请补充后重述',parseRes.data.warnings?.join(' ')||'请说明品名、实际数量和金额。');
+          return;
+        }
         if (parseRes.ok && Array.isArray(parseRes.data.items)) {
           parsedItems = parseRes.data.items;
           parseSummary = parseRes.data.summary || parseSummary;
@@ -909,26 +867,25 @@
 
       let committedItems = [];
       if (parsedItems.length > 0) {
-        const synced = await commitViaNativeWorkbench(combinedTranscript, today);
-        if (synced) {
-          committedItems = parsedItems;
-        } else {
-          // Fallback direct API commit if native shell is unavailable
-          const commitRes = await apiJson('/api/voice/commit', {
-            method: 'POST',
-            body: JSON.stringify({
-              transcript: combinedTranscript,
-              items: parsedItems.map((item) => ({ ...item, date: today }))
-            })
-          });
-          if (!commitRes.ok) {
-            throw new Error(commitRes.data.error || '写入账户账本失败');
-          }
-          committedItems = commitRes.data.entries || parsedItems;
+        if (!aiJudgement || token!==getStoredToken()) throw new Error('核验未完成，请重新解锁账本后核对');
+        const id=receiptFor(token,combinedTranscript,today);
+        if (aiJudgement.decision==='ANOMALY_ALERT' || parseRes.data.requiresConfirmation || document.getElementById('ledgerApproval')?.checked) {
+          setStep(2,'done','请在记账台核实明细，确认后入账');
+          setOverallStatus('待确认');
+          setMode('pro');
+          window.dispatchEvent(new CustomEvent('ledger-check',{detail:{id,text:parseRes.data.correctedTranscript||parseRes.data.sourceTranscript||combinedTranscript,
+            message:parseRes.data.warnings?.join(' ')||(parseRes.data.scan?.verified?`已扣本日扫码 ${parseRes.data.scan.deductedQty} 份、${fmtYuan(parseRes.data.scan.deductedCents/100)}，请核对差额。`:''),items:parsedItems,date:today,check:aiJudgement,accountId:account.accountId}}));
+          retryReceipt=null;
+          return;
         }
+        const commitRes = await apiJson('/api/voice/commit', {
+          method:'POST', headers:{'Idempotency-Key':id},
+          body:JSON.stringify({transcript:combinedTranscript,items:parsedItems.map(i=>({...i,date:today}))})
+        });
+        if (!commitRes.ok) throw new Error(commitRes.data.error || '写入账户账本失败');
+        committedItems=commitRes.data.entries;
+        retryReceipt=null;
       }
-
-      syncProWeatherAndReports(targetWeather, targetDate, intent.preferWeekly);
 
       const [dailyRes, weeklyRes, prepRes, ledgerRes] = await Promise.all([
         apiJson(`/api/reports/daily?date=${encodeURIComponent(today)}`),
@@ -941,7 +898,15 @@
         throw new Error(dailyRes.data.error || prepRes.data.error || '读取经营报表与备料建议失败');
       }
 
-      setStep(2, 'done', committedItems.length ? '已落库并同步刷新工作台与备料方案' : '已同步计算今日经营与明日备料');
+      if (token!==getStoredToken()) return;
+      window.dispatchEvent(new CustomEvent('ledger-refreshed',{detail:{accountId:account.accountId,weather:targetWeather,date:targetDate,weekly:intent.preferWeekly,prep:prepRes.data}}));
+      const weatherId=targetWeather,reportMode=intent.preferWeekly?'weekly':'daily';
+      // Reflect selection without clicking controls or starting a second booking.
+      const chosenWeather=document.querySelector(`#weatherButtons .weather-btn[data-weather="${weatherId}"]`);
+      if(chosenWeather)chosenWeather.setAttribute('aria-pressed','true');
+      const chosenPeriod=document.querySelector(`.seg-btn[data-report-mode="${reportMode}"]`);
+      if(chosenPeriod)chosenPeriod.setAttribute('aria-pressed','true');
+      setStep(2, 'done', committedItems.length ? '已入账并更新备料方案' : '已同步计算今日经营与明日备料');
       setOverallStatus('已完成');
 
       const resultMode = committedItems.length
@@ -969,6 +934,21 @@
       setOverallStatus('处理中断');
       renderErrorCard(wrap, '处理未完成', err.message || '请稍后重试或切换至专业过程工作台查看。');
     } finally {
+      const result=wrap;
+      if(result){
+        const pick=s=>result.querySelector(s)?.textContent.trim().replace(/\s+/g,' ')||'';
+        let summary='';
+        const head=pick('.saig-result-title');
+        const number=pick('.saig-kpi-cell-val');
+        const hint=pick('.saig-prep-headline');
+        summary=[head,number && !head.includes('营收')?'本期营收 '+number:'',hint].filter(Boolean).join('。');
+        if(!summary)summary=pick('.saig-error-card')||'请核对本次处理结果。';
+        const line=document.createElement('p');
+        line.className='talk-answer';
+        result.prepend(line);
+        window.ShopTalk.answer('shop',summary.slice(0,220),line);
+      }
+
       isBusy = false;
       sendBtnEl.disabled = false;
       clearAttachment();
@@ -985,7 +965,7 @@
     if (!file) return;
     const okExt = /\.(txt|md|markdown|csv|text)$/i.test(file.name) || (file.type && file.type.startsWith('text/'));
     if (!okExt) {
-      showNotice('请拖入或选择 .txt / .md 纯文本流水记录（纯本地解析，不上传外网）。');
+      showNotice('请拖入或选择 .txt / .md 纯文本流水记录（请去掉个人敏感信息）。');
       return;
     }
     if (file.size > 256 * 1024) {
@@ -1001,66 +981,14 @@
     showNotice(`已载入本地流水文件「${file.name}」，点击右侧发送即可自动拆解记账并计算备料。`);
   }
 
-  function toggleVoiceInput() {
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      showNotice('当前浏览器暂不支持 Web Speech 语音输入，您可以直接打字或拖入 .txt 流水文本。');
-      return;
-    }
 
-    if (isRecording && recognition) {
-      recognition.stop();
-      return;
-    }
-
-    try {
-      recognition = new SpeechRec();
-      recognition.lang = 'zh-CN';
-      recognition.interimResults = true;
-      recognition.continuous = false;
-
-      const baseText = textareaEl.value ? `${textareaEl.value.trim()} ` : '';
-      isRecording = true;
-      voiceBtnEl.classList.add('is-recording');
-      setIconLabel(voiceBtnEl, 'stop', '停止语音');
-      showNotice('正在聆听中文语音…请口述今天卖了什么、进货花了多少。');
-
-      recognition.onresult = (event) => {
-        let transcript = '';
-        for (let i = 0; i < event.results.length; i++) {
-          transcript += event.results[i][0].transcript;
-        }
-        textareaEl.value = `${baseText}${transcript}`.trim();
-      };
-
-      recognition.onerror = (event) => {
-        const msg = event?.error === 'not-allowed'
-          ? '麦克风权限未授权，请改用文字输入或拖入 .txt 流水文本。'
-          : '语音识别未成功（当前离线或设备限制），可直接打字或点上方快捷芯片。';
-        showNotice(msg);
-      };
-
-      recognition.onend = () => {
-        isRecording = false;
-        voiceBtnEl.classList.remove('is-recording');
-        setIconLabel(voiceBtnEl, 'mic', '语音记账');
-      };
-
-      recognition.start();
-    } catch {
-      isRecording = false;
-      voiceBtnEl.classList.remove('is-recording');
-      setIconLabel(voiceBtnEl, 'mic', '语音记账');
-      showNotice('当前环境无法启动语音识别，请直接输入文字或拖入 .txt 流水文本。');
-    }
-  }
 
   function jumpToProWorkbench(tabName) {
     setMode('pro');
     const targetTab = tabName || 'reports';
     const tabBtn = document.querySelector(`.nav-tab[data-tab="${targetTab}"]`);
     if (tabBtn) tabBtn.click();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth' });
   }
 
   function buildUI() {
@@ -1101,7 +1029,7 @@
         <div class="saig-welcome-brand">
           <img class="saig-brand-seal codex-brand-icon" src="./img/brand-logo.png" alt="">
           <div>
-            <div class="saig-welcome-eyebrow">TAOXIANJU · 门店私密账本</div>
+            <div class="saig-welcome-eyebrow">门店私密账本</div>
             <h1 class="saig-welcome-title">陶仙居鱼籽炸酱面</h1>
             <p class="saig-welcome-sub">模拟演示流水 · 账目按店主账户本机隔离存储</p>
           </div>
@@ -1109,8 +1037,8 @@
       </div>
       <div class="saig-auth-accounts" id="saigAuthAccounts"></div>
       <form class="saig-pin-panel" id="saigSimpleLoginForm">
-        <input type="password" inputmode="numeric" maxlength="8" autocomplete="current-password" class="saig-pin-input" id="saigSimplePinInput" placeholder="4 位口令" aria-label="店主私密口令" />
-        <button type="button" class="saig-btn" id="saigFillDemoPinBtn">一键填入演示口令</button>
+        <input type="password" inputmode="numeric" maxlength="32" autocomplete="current-password" class="saig-pin-input" id="saigSimplePinInput" placeholder="店主口令" aria-label="店主私密口令" />
+        <button type="button" class="saig-btn" id="saigFillDemoPinBtn" disabled hidden>由店主输入口令</button>
         <button type="submit" class="saig-btn saig-btn-primary" id="saigSimpleLoginBtn">解锁进入记账助手</button>
       </form>
       <p class="saig-auth-error" id="saigSimpleAuthError" hidden></p>
@@ -1126,8 +1054,8 @@
           <img class="saig-brand-seal codex-brand-icon" src="./img/brand-logo.png" alt="">
           <div>
             <div class="saig-welcome-eyebrow" id="saigSimpleShopBadge">陶仙居鱼籽炸酱面 · 经营小助手</div>
-            <h1 class="saig-welcome-title">说一句话记完今天流水，顺手看利润和明日备料</h1>
-            <p class="saig-welcome-sub" id="saigSimpleOwnerSub">支持直接口述收支、查询今日营收利润、天气联动备料，也可拖入 .txt 流水记录。</p>
+            <h1 class="saig-welcome-title">说一句话记完今天流水，顺手看结余和明日备料</h1>
+            <p class="saig-welcome-sub" id="saigSimpleOwnerSub">支持直接口述收支、查询今日收支结余、天气联动备料，也可拖入 .txt 流水记录。</p>
           </div>
         </div>
         <div class="saig-account-actions">
@@ -1143,7 +1071,7 @@
       </div>
       <div class="saig-status-strip">
         <span class="saig-status-pill" id="saigSimpleStatusPill">${svgIcon('lock')}<span>账户隔离生效</span></span>
-        <span class="saig-status-pill saig-status-pill-red">${svgIcon('shield')}<span>红线守护 · 账目仅存店主本人账户</span></span>
+        <span class="saig-status-pill saig-status-pill-red">${svgIcon('shield')}<span>账本仅本人可查</span></span>
       </div>
     `;
 
@@ -1163,7 +1091,7 @@
 
     const dropHint = document.createElement('div');
     dropHint.className = 'saig-drop-hint';
-    dropHint.textContent = '松开鼠标即可导入本地 .txt 流水记录（纯本地解析）';
+    dropHint.textContent = '松开鼠标即可导入本地 .txt 流水记录';
 
     filePillEl = document.createElement('div');
     filePillEl.className = 'saig-file-pill';
@@ -1183,7 +1111,7 @@
     textareaEl = document.createElement('textarea');
     textareaEl.className = 'saig-textarea';
     textareaEl.rows = 2;
-    textareaEl.placeholder = '比如：今天卖了38碗鱼籽炸酱面、15碗热干面，早上进货五花肉花了240块（Enter 发送，Shift+Enter 换行）';
+    textareaEl.placeholder = '例如，卖了三份豆皮，买了两斤小葱花了八元';
 
     fileInputEl = document.createElement('input');
     fileInputEl.type = 'file';
@@ -1250,16 +1178,6 @@
       if (authPinInputEl) authPinInputEl.focus();
     });
 
-    authFillHintBtnEl.addEventListener('click', () => {
-      const acct = accountsCache.find((a) => a.accountId === selectedAccountId) || accountsCache[0];
-      const digits = extractDemoDigits(acct?.demoHint);
-      if (digits && authPinInputEl) {
-        authPinInputEl.value = digits;
-        authErrorEl.hidden = true;
-        authPinInputEl.focus();
-      }
-    });
-
     document.getElementById('saigSimpleLoginForm').addEventListener('submit', handleSimpleLogin);
     switchBtnEl.addEventListener('click', triggerNativeLock);
     lockBtnEl.addEventListener('click', triggerNativeLock);
@@ -1283,7 +1201,7 @@
       showNotice('');
     });
 
-    voiceBtnEl.addEventListener('click', toggleVoiceInput);
+
 
     clearBtnEl.addEventListener('click', () => {
       chatFeedEl.innerHTML = '';
@@ -1302,6 +1220,7 @@
     };
 
     sendBtnEl.addEventListener('click', submitNow);
+    window.ShopTalk.mount('shop',{field:textareaEl,host:composerCardEl,mic:voiceBtnEl,send:submitNow,busy:()=>isBusy});
     textareaEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();

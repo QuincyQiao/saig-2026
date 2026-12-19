@@ -1,6 +1,7 @@
+import './dialogue.js';
 // 陶仙居扫码点单 · 前端（顾客 / 后厨 / 店主 / 三端联演），零依赖，计价与红线守卫与后端共用同一份代码。
 import { waitInfo, announcement } from './kitchen.js';
-import { eventStream } from './events.js';
+import { authorizedStream } from './events.js';
 import { salesSummary } from './lib/sales.mjs';
 import { quote, formatPrice, speakYuan, BOX_ID } from './lib/pricing.mjs';
 import { sanitizeCopy } from './lib/redline.mjs';
@@ -10,6 +11,17 @@ import { dishArt, logoSvg, ART_KINDS } from './art.js';
 
 const params = new URLSearchParams(location.search);
 const VIEW = params.get('view') || 'all';
+const scope = new URL('./',location.href).pathname+'17.';
+const staffKey=scope+'staff';
+const lastKey=scope+'order.'+(params.get('table')||'');
+const deviceKey=scope+'device';
+const device=localStorage.getItem(deviceKey)||Array.from(crypto.getRandomValues(new Uint8Array(20)),b=>b.toString(16).padStart(2,'0')).join('');
+localStorage.setItem(deviceKey,device);
+const staffHeaders=()=>{
+  const pin = sessionStorage.getItem(staffKey);
+  return pin?{'x-admin-pin':pin}:{};
+};
+const customerHeaders=()=>({'x-diner-key':device});
 const EMBED = params.has('embed');
 const $app = document.getElementById('app');
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -87,14 +99,25 @@ async function copyText(text, okMsg = '已复制') {
   }
 }
 
+async function staffLogin() {
+  if(document.querySelector('.staff-access'))return '';
+  const dialog=document.createElement('dialog');
+  dialog.className='price-dialog staff-access';
+  dialog.innerHTML='<form><h2>员工登录</h2><label>门店口令<input name="pin" type="password" required autocomplete="current-password"></label><div class="row"><button type="button" class="btn">取消</button><button type="submit" class="btn primary">登录</button></div></form>';
+  document.body.append(dialog);
+  $('button[type=button]',dialog).onclick=()=>dialog.close();
+  $('form',dialog).onsubmit=e=>{e.preventDefault();dialog.close($('input',dialog).value);};
+  dialog.showModal();
+  return new Promise(ok=>dialog.onclose=()=>{ok(dialog.returnValue);dialog.remove();});
+}
 async function api(path, { method = 'GET', body } = {}) {
-  const headers = {};
+  const headers = VIEW==='customer'?customerHeaders():staffHeaders();
+  if(body?.requestId)headers['Idempotency-Key']=body.requestId;
   if (body !== undefined) headers['content-type'] = 'application/json';
-  const pin = sessionStorage.getItem('adminPin');
-  if (pin) headers['x-admin-pin'] = pin;
+
   let res;
   try {
-    res = await fetch('./' + path.replace(/^\.?\//, ''), { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch('./' + path.slice(path.indexOf('api/')), { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     return { ok: false, status: 0, data: { message: '网络断了，请稍后再试' } };
   }
@@ -103,10 +126,10 @@ async function api(path, { method = 'GET', body } = {}) {
   }
   let data = {};
   try { data = await res.json(); } catch { /* 空响应 */ }
-  if (res.status === 401 && data.error === 'NEED_PIN') {
-    const p = prompt('请输入店主口令');
+  if (res.status === 401 && data.error === 'NEED_PIN' && !path.endsWith('/staff/session')) {
+    const p = await staffLogin();
     if (p) {
-      sessionStorage.setItem('adminPin', p);
+      sessionStorage.setItem(staffKey, p);
       return api(path, { method, body });
     }
   }
@@ -121,8 +144,21 @@ function connect(role, on, queryFn = null) {
     if (type === 'hello') {
       if (staff && data.restricted) {
         on.state?.(false);
-        if (signingIn) return;
-        if (retried) return toast('请允许本店页面使用 Cookie 后刷新');
+        const host=document.querySelector('.kds,.admin');
+        if (host && !document.getElementById('staff-enter')) {
+          const btn=document.createElement('button');
+          btn.className='btn primary';btn.id='staff-enter';btn.textContent='员工登录';
+          btn.onclick=async()=>{
+            const pin=await staffLogin();if(!pin)return;
+            sessionStorage.setItem(staffKey,pin);
+            const r=await api('/api/staff/session',{method:'POST'});
+            if(r.ok)transport.open();
+            else{sessionStorage.removeItem(staffKey);toast('口令未通过，请重新登录');}
+          };
+          host.before(btn);
+        }
+        if (!sessionStorage.getItem(staffKey)||signingIn) return;
+        if (retried) return toast('员工登录已失效，请重新登录');
         signingIn = true;
         const r = await api('/api/staff/session', { method: 'POST' });
         signingIn = false;
@@ -131,30 +167,17 @@ function connect(role, on, queryFn = null) {
         return;
       }
       retried = false;
+      document.getElementById('staff-enter')?.remove();
       on.state?.(true);
     }
     on[type]?.(data);
   }
-  function direct() {
-    return eventStream(() => {
-      const id = sessionStorage.getItem('lastOrder') || '';
-      const extra = queryFn ? queryFn() : '';
-      return './api/events?role=' + role + (staff ? '' : '&order=' + encodeURIComponent(id)) + extra;
-    }, receive);
-  }
   function start() {
-    if (staff && 'SharedWorker' in window && !params.has('direct')) {
-      try {
-        const w = new SharedWorker('sse-worker.js', { type: 'module', name: 'txj-staff' });
-        const send = message => w.port.postMessage(message);
-        w.port.onmessage = e => receive(e.data.type, e.data.data);
-        w.onerror = () => {
-          if (!suspended) { w.port.close(); transport = direct(); }
-        };
-        return { open: () => send('refresh'), check: () => send('check'), close: () => send('bye') };
-      } catch { /* 使用单页连接 */ }
-    }
-    return direct();
+    const url=()=>{
+      const id=sessionStorage.getItem(lastKey)||'';
+      return './api/events?role='+role+(staff?'':'&order='+encodeURIComponent(id))+(queryFn?.()||'');
+    };
+    return authorizedStream(url,staff?staffHeaders:customerHeaders,receive);
   }
   transport = start();
   addEventListener('pagehide', () => { suspended = true; transport.close(); });
@@ -182,6 +205,11 @@ function onAct(handlers) {
 
 /* ---------------- 语音播报（优先 AI TTS API，离线回退本机语音） ---------------- */
 let voice = null;
+let remoteSpeech=false;
+if (VIEW==='customer'||VIEW==='kitchen') {
+  fetch('./api/tts/status',{signal:AbortSignal.timeout(1200)}).then(r=>r.json())
+    .then(data=>{remoteSpeech=data.available===true;}).catch(()=>{});
+}
 const ttsCache = new Map();
 let ttsPlayer = null;
 let ttsRun = 0;
@@ -224,7 +252,7 @@ async function playStandaloneTts(text, runId) {
   if (runId !== ttsRun) return;
   let blob = ttsCache.get(text);
   if (!blob) {
-    const res = await fetch('./api/tts', {
+    const res = await fetch('./api/tts', {signal:AbortSignal.timeout(1400),
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, lang: 'zh', role: 'warm', rate: 0 }),
@@ -252,16 +280,16 @@ function speak(text, queue = false) {
   const clean = String(text || '').trim();
   if (!clean) return;
   if (window.saigTTS?.available) {
-    window.saigTTS.speak(clean, { lang: 'zh', role: 'warm', rate: 0, playbackRate: 0.94, queue, endpoint: './api/tts' });
+    window.saigTTS.speak(clean, { lang: 'zh', role: 'warm', rate: 0, playbackRate: 0.94, queue, endpoint: remoteSpeech ? './api/tts' : undefined });
     return;
   }
-  if (typeof Audio === 'function' && typeof fetch === 'function' && typeof URL?.createObjectURL === 'function') {
+  if (remoteSpeech && typeof Audio === 'function' && typeof fetch === 'function' && typeof URL?.createObjectURL === 'function') {
     if (!queue) stopLocalAudio();
     const runId = ttsRun;
     ttsQueue = ttsQueue
       .then(() => playStandaloneTts(clean, runId))
       .catch(() => {
-        if (runId === ttsRun) fallbackBrowserSpeak(clean, queue);
+        if (runId === ttsRun){remoteSpeech=false;fallbackBrowserSpeak(clean, queue);}
       });
     return;
   }
@@ -286,10 +314,12 @@ function printReceipt() {
   const slip = $('#k-paper').cloneNode(true);
   slip.removeAttribute('id');
   slip.classList.add('receipt-print');
+  const paper=localStorage.getItem(scope+'paper')==='80'?80:58;
+  slip.style.width=paper+'mm';
   document.body.append(slip);
   // CSS 每英寸 96px，向上取整并给打印引擎的舍入留 1mm。
   const height = Math.ceil(slip.getBoundingClientRect().height * 25.4 / 96) + 1;
-  printEl(slip, `size: 58mm ${height}mm; margin: 0`, () => slip.remove());
+  printEl(slip, `size: ${paper}mm ${height+2}mm; margin: 0`, () => slip.remove());
 }
 
 function receiptHtml(order, shopName = '陶仙居鱼籽炸酱面') {
@@ -315,7 +345,7 @@ function receiptHtml(order, shopName = '陶仙居鱼籽炸酱面') {
    三端联演指挥台
    ===================================================================== */
 function stageView() {
-  document.title = '陶仙居 · 三端联演';
+  document.title = '陶仙居 · 门店点单';
   const tables = ['1', '2', '3', '4', '5', '6', '7', '8', 'takeaway'];
   let current = '3';
   let modalElder = false;
@@ -324,23 +354,24 @@ function stageView() {
   $app.innerHTML = `
   <div class="stage">
     <div class="stage-bar">
-      <div class="brand">${logoSvg()}<span>陶仙居鱼籽炸酱面</span><span class="brand-sub">扫码点单 · 三端实时联动</span></div>
+      <div class="brand">${logoSvg()}<span>陶仙居鱼籽炸酱面</span><span class="brand-sub">扫码点单</span></div>
       <div class="stage-metrics">
         <span class="stage-pill" id="st"><span class="dot"></span><span>连接中</span></span>
-        <span class="stage-pill ok" id="st-sla">${ICON.shield}<span>红线守卫 · 收单 ≤60s</span></span>
+        <span class="stage-pill ok" id="st-sla">${ICON.shield}<span>菜单实时核价</span></span>
       </div>
       <span class="spacer"></span>
       <div class="stage-actions">
-        <button class="btn outline sm" id="btn-qr-modal" data-act="open-qr-modal">${ICON.qr}<span>真机扫码</span></button>
-        <button class="btn outline sm" id="btn-reset-demo" data-act="reset-demo">${ICON.refresh}<span>复位现场</span></button>
-        <button class="btn primary sm" id="btn-stage-demo" data-act="start-demo">${ICON.play}<span>8步自动演示</span></button>
+        <button class="btn outline sm" id="btn-qr-modal" data-act="open-qr-modal">${ICON.qr}<span>桌台码</span></button>
+        <button class="btn outline sm" hidden disabled id="btn-reset-demo" data-act="reset-demo">${ICON.refresh}<span>复位现场</span></button>
+        <button class="btn primary sm" hidden disabled id="btn-stage-demo" data-act="start-demo">${ICON.play}<span>8步自动演示</span></button>
         <div class="stage-links">
-          <a href="?view=customer&table=3" target="_blank" rel="noopener">顾客端</a>
+          <a href="?view=customer&table=3" target="_blank" rel="noopener">点单</a>
           <a href="?view=kitchen" target="_blank" rel="noopener">后厨</a>
           <a href="?view=admin" target="_blank" rel="noopener">店主后台</a>
         </div>
       </div>
     </div>
+    <nav class="stage-view" aria-label="切换工作区"><button aria-pressed="true">顾客点单</button><button aria-pressed="false">后厨</button><button aria-pressed="false">店主</button></nav>
     <div class="stage-grid">
       <section class="stage-col">
         <header><b>顾客手机</b><span id="st-where">3号桌扫码</span><span class="col-badge">大字版 / 语音</span></header>
@@ -351,14 +382,14 @@ function stageView() {
         </div>
         <div class="phone-wrap"><div class="phone"><div class="phone-notch" aria-hidden="true"></div><iframe id="f-cust" data-role="customer" title="顾客点单" src="?view=customer&table=3&embed=1"></iframe></div></div>
       </section>
-      <section class="stage-col"><header><b>后厨出单屏</b><span class="col-badge">实时送达 · 58mm 小票</span></header><iframe id="f-kitchen" data-role="kitchen" title="后厨出单" src="?view=kitchen&embed=1"></iframe></section>
-      <section class="stage-col"><header><b>店主后台</b><span class="col-badge">服务端二次核价</span></header><iframe id="f-admin" data-role="admin" title="店主后台" src="?view=admin&embed=1"></iframe></section>
+      <section class="stage-col"><header><b>后厨出单屏</b><span class="col-badge">支持两种小票纸宽</span></header><iframe id="f-kitchen" data-role="kitchen" title="后厨出单" src="?view=kitchen&embed=1"></iframe></section>
+      <section class="stage-col"><header><b>店主后台</b><span class="col-badge">菜单与日账</span></header><iframe id="f-admin" data-role="admin" title="店主后台" src="?view=admin&embed=1"></iframe></section>
     </div>
   </div>
   <div class="modal-mask" id="qr-mask" data-act="close-qr-modal">
-    <div class="qr-modal" role="dialog" aria-modal="true" aria-label="真机微信扫码点单">
+    <div class="qr-modal" role="dialog" aria-modal="true" aria-label="桌台二维码">
       <div class="qr-modal-head">
-        <h2>同一 Wi-Fi 手机微信扫码点单</h2>
+        <h2>手机扫码点单</h2>
         <button class="icon-btn" data-act="close-qr-modal" aria-label="关闭">${ICON.close}</button>
       </div>
       <div class="table-pick" style="padding:0" id="m-tp">
@@ -383,6 +414,13 @@ function stageView() {
     </div>
   </div>`;
 
+  const views=document.querySelectorAll('.stage-view button');
+  const panels=document.querySelectorAll('.stage-col');
+  panels[0].classList.add('is-current');
+  views.forEach((btn,i)=>btn.addEventListener('click',()=>{
+    views.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+    panels.forEach((p,j)=>p.classList.toggle('is-current',i===j));
+  }));
   const urlFor = (t, elder = false) => `${base}/?view=customer&table=${t}${elder ? '&elder=1' : ''}`;
   const drawQr = () => { $('#mqr').innerHTML = qrSvg(urlFor(current), { border: 2, label: '桌码' }); };
   const drawModalQr = () => {
@@ -403,10 +441,10 @@ function stageView() {
   };
 
   drawQr();
-  api('/api/lan').then(({ ok, data }) => {
+  if (location.pathname==='/' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) api('/api/lan').then(({ ok, data }) => {
     if (ok && data.urls?.length) {
       lanList = data.urls;
-      if (/localhost|127\.0\.0\.1/.test(location.hostname)) base = data.urls[0];
+      if (location.pathname==='/' && /localhost|127\.0\.0\.1/.test(location.hostname)) base = data.urls[0];
     }
     drawQr();
     if ($('#qr-mask').classList.contains('open')) drawModalQr();
@@ -451,12 +489,7 @@ function stageView() {
       $('#st').innerHTML = '<span class="dot off"></span><span>服务未连接</span>';
       return;
     }
-    const ackPart = data.lastScanToAckMs !== null && data.lastScanToAckMs !== undefined
-      ? ` · 最近收单 ${dur(data.lastScanToAckMs)}`
-      : data.lastAckMs !== null && data.lastAckMs !== undefined
-        ? ` · 已送达后厨`
-        : '';
-    $('#st').innerHTML = `<span class="dot on"></span><span>实时连接 ${data.sseClients} 台设备 · 今日 ${data.orders} 单${ackPart}</span>`;
+    $('#st').innerHTML = `<span class="dot on"></span><span>今日 ${data.liveOrders??data.orders} 单</span>`;
   };
   poll();
   setInterval(poll, 3000);
@@ -470,7 +503,7 @@ function customerView() {
   const S = { menu: null, connected: false };
   const tParam = params.get('table');
   const validTable = /^[1-8]$/.test(tParam ?? '') ? Number(tParam) : null;
-  const scanKey = `scanAt:${tParam ?? 'none'}`;
+  const scanKey = scope+`scanAt:${tParam ?? 'none'}`;
   let scanAt = Number(sessionStorage.getItem(scanKey));
   if (!scanAt || Date.now() - scanAt > 2 * 3600e3) {
     scanAt = Date.now();
@@ -484,8 +517,8 @@ function customerView() {
     boxSnap: null,
     notes: new Set(),
     remark: '',
-    elder: params.has('elder') ? params.get('elder') === '1' : localStorage.getItem('elder') === '1',
-    thread: [],
+    elder: params.has('elder') ? params.get('elder') === '1' : localStorage.getItem(scope+'elder') === '1',
+    thread: [], mealContext:null, dietary:[],
     judge: null,
     judgeLoading: false,
     judgeError: null,
@@ -518,8 +551,8 @@ function customerView() {
       <div id="c-link" role="status" hidden></div>
       <div id="c-pill"></div>
       <div class="elder-only elder-pad" id="c-elder"></div>
-      <form class="ask" id="c-ask" autocomplete="off">
-        <div class="ask-box"><input id="c-q" maxlength="120" placeholder="两人打包，40 元，不辣免葱蒜" enterkeyhint="send" aria-label="问点单助手"><button class="btn primary" type="submit">问一问</button></div>
+      <form class="ask" id="c-ask" data-saig-native="17" autocomplete="off">
+        <div class="ask-box"><input id="c-q" maxlength="120" placeholder="两人打包，40 元，不辣免葱蒜" enterkeyhint="send" aria-label="人数、口味和预算"><button class="btn primary" type="submit">帮我搭配</button></div>
       </form>
       <div class="quick" id="c-quick"></div>
       <div class="thread" id="c-thread"></div>
@@ -540,8 +573,9 @@ function customerView() {
   const item = (id) => S.menu?.items.find((i) => i.id === id);
   const cartLines = () => [...C.cart].map(([id, l]) => ({ id, qty: l.qty, unitCents: l.unitCents }));
   const cartQuote = () => quote(S.menu, cartLines(), C.mode);
+  const mealNotes = () => JSON.stringify([[...C.notes].sort(),C.remark,[...C.dietary].sort()]);
   const cartCount = () => [...C.cart.values()].reduce((a, l) => a + l.qty, 0);
-  const snapshot = () => ({ cart: new Map([...C.cart].map(([k, v]) => [k, { ...v }])), notes: new Set(C.notes), mode: C.mode, remark: C.remark });
+  const snapshot = () => ({ cart: new Map([...C.cart].map(([k, v]) => [k, { ...v }])), notes: new Set(C.notes), mode: C.mode, remark: C.remark, dietary:[...C.dietary] });
   const restore = (s) => { Object.assign(C, s); reconcile(S.menu); renderAllMenu(); };
 
   function addToCart(id, qty = 1) {
@@ -711,9 +745,11 @@ function customerView() {
     const avoidLabels = diet.avoided_labels || [];
     const combo = v.recommended_combo;
     const comboLive = combo ? quote(S.menu, combo.items, combo.mode) : null;
-    const comboBlocked = !combo || !comboLive || comboLive.issues.length > 0;
+    const comboBlocked = !combo || !comboLive || comboLive.issues.length > 0 || !combo.withinBudget ||
+      (v.needs_human_review && !v.overridden) || comboLive.totalCents!==combo.totalCents;
 
-    const headline = v.overridden
+    const pendingChoice=v.risk_flags?.some(f=>['split_required','clarification_required','quantity_conflict'].includes(f));
+    const headline = pendingChoice?'请先确认点单条件':v.overridden
       ? '值班店长已核对原料'
       : v.needs_human_review
         ? '已提醒值班店长核对原料，请稍候'
@@ -723,18 +759,18 @@ function customerView() {
             ? (combo && !combo.withinBudget ? '预算稍紧，为您挑了相近实惠搭配' : '已按人数和预算为您调好搭配')
             : v.decision === 'REDLINE_BLOCKED'
               ? '点单助手只按口味、人数和预算搭菜哦'
-              : '已为您配好菜，可放心点单';
+              : '已按菜单搭好菜，请核对口味与份数';
 
     const dietLine = v.decision === 'REDLINE_BLOCKED'
       ? '不提供排名或功效说法，可告诉我想吃几人份、预算多少'
       : diet.violations?.length
-        ? `原选菜品含不合要求食材，已为您换成安心搭配`
+        ? `原选菜品含不合要求食材，已按菜单调整搭配`
         : avoidLabels.length
-          ? `已为您避开所有含${avoidLabels.join('、')}的菜品`
+          ? `已按菜单信息避开含${avoidLabels.join('、')}的菜品`
           : '菜品口味与菜单价格均已核对';
 
-    const reasonText = plainCustomerReason(v, combo, comboLive, avoidLabels);
-    const reviewBanner = v.overridden
+    const reasonText = pendingChoice?v.reasoning:plainCustomerReason(v, combo, comboLive, avoidLabels);
+    const reviewBanner = pendingChoice?'':v.overridden
       ? `<div class="judge-ov-stamp ok">值班店长已核对原料 · ${esc(v.override.reason)}（${esc(v.override.operator)} ${hm(v.override.at)}）</div>`
       : v.needs_human_review
         ? `<div class="judge-ov-stamp wait">已提醒值班店长核对原料，请稍候</div>`
@@ -764,22 +800,28 @@ function customerView() {
   }
 
   async function runJudge(payload) {
+    const turn=C.judgeTurn=(C.judgeTurn||0)+1;
     C.judgeLoading = true;
+    C.judgeManual=mealNotes();
     C.judgeError = null;
     renderJudge();
     const reqBody = {
-      ...payload,
-      table: C.mode === 'dine' ? C.table : null,
+      ...payload, includeJudge:true,
+      table:C.table,
       clientId: cid,
     };
-    const { ok, data } = await api('./api/ai/judge', { method: 'POST', body: reqBody });
+    const response=await api('./api/assistant/recommend', { method: 'POST', body: reqBody });
+    const { ok, data }=response;
+    if (turn!==C.judgeTurn)return response;
     C.judgeLoading = false;
     if (ok) {
-      C.judge = data;
+      C.judge = data.judge;
     } else {
+      C.judge=null;
       C.judgeError = data.message ?? '核对失败，请重试';
     }
     renderJudge();
+    return response;
   }
 
   function renderBar() {
@@ -867,14 +909,14 @@ function customerView() {
     const steps = ['pending', 'cooking', end];
     const idx = steps.indexOf(o.status);
     const elapsedMs = o.ackAt ? o.ackAt - (o.scanAt ?? o.createdAt) : null;
-    const timer = o.ackAt
-      ? `后厨已收单 · 扫码到收单 ${dur(elapsedMs)}${elapsedMs <= 60000 ? '（60 秒内达标）' : ''}`
+    const timer = o.awaitingApproval?'等待店内确认':o.ackAt
+      ? `后厨已收单 · 扫码到收单 ${dur(elapsedMs)}`
       : '正在送到后厨…';
     el.innerHTML = `<div class="done-view">
       <div class="done-hero"><div class="no num">#${esc(o.no)}</div><div class="w">${whereText(o)}${o.mode === 'dine' ? ' · 堂食' : ''}</div></div>
       ${o.status === 'cancelled' ? '<div class="alert">这张单已取消，有问题请找店员</div>' : `<div class="steps">${steps.map((s, i) => {
         const at = o.history.find(h => h.status === s)?.at;
-        return `<div class="${i <= idx ? 'on' : ''}">${statusText(s)}<small class="num">${at ? hm(at) : ''}</small></div>`;
+        return `<div class="${i <= idx ? 'on' : ''}">${s==='pending'&&!o.awaitingApproval?'已下单':statusText(s)}<small class="num">${at ? hm(at) : ''}</small></div>`;
       }).join('')}</div>`}
       <div class="timer num">${timer}</div>
       <div class="blk" style="background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px">
@@ -941,21 +983,17 @@ function customerView() {
       renderThread();
     }
     const turn = entry.turn = (entry.turn ?? 0) + 1;
-    const [recResp] = await Promise.all([
-      api('./api/assistant/recommend', { method: 'POST', body: { question, mode: C.mode } }),
-      silent ? Promise.resolve(null) : runJudge({
-        question,
-        mode: C.mode,
-        cart: cartLines(),
-        notes: [...C.notes],
-        remark: C.remark,
-      }),
-    ]);
+    const context=replaceIndex>=0?entry.context:C.mealContext;
+    entry.context=context;
+    entry.manual=mealNotes();
+    const body={question,mode:C.mode,context,notes:[...C.notes],remark:C.remark,avoidAllergens:C.dietary,cart:cartLines()};
+    const recResp=silent?await api('./api/assistant/recommend',{method:'POST',body}):await runJudge(body);
     const { ok, data } = recResp;
     if (turn !== entry.turn || !C.thread.includes(entry)) return;
     entry.loading = false;
     if (ok) {
       entry.res = data;
+      if (entry===C.thread.at(-1) && data.context) C.mealContext=data.context;
       entry.error = null;
       entry.refreshed = replaceIndex >= 0;
     } else entry.error = data.message ?? '没听明白，换个说法试试';
@@ -963,7 +1001,8 @@ function customerView() {
     if (!silent) {
       const last = $('#c-thread').lastElementChild;
       last?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      if (C.elder && ok) speak(data.reply.replace(/点卡片下方按钮一键加入：?/, '') + (data.cards[0] ? `头一套一共${speakYuan(data.cards[0].totalCents)}` : ''));
+      const response=ok ? data.reply.replace(/点卡片下方按钮一键加入：?/, '') + (data.cards[0] ? `。首套共${speakYuan(data.cards[0].totalCents)}。` : '') : entry.error;
+      window.ShopTalk.answer('order',response,last?.querySelector('.reply'));
     }
   }
 
@@ -980,7 +1019,7 @@ function customerView() {
     const body = {
       mode: C.mode,
       table: C.mode === 'dine' ? C.table : null,
-      items: cartLines(),
+      items: cartLines(), avoidAllergens:C.dietary,
       boxUnitCents: q.boxUnitCents,
       clientTotalCents: q.totalCents,
       notes: [...C.notes],
@@ -998,9 +1037,10 @@ function customerView() {
     if (ok) {
       C.retry = null;
       C.order = data.order;
-      sessionStorage.setItem('lastOrder', data.order.id);
+      sessionStorage.setItem(lastKey, data.order.id);
       subscription.refresh();
       C.cart.clear();
+      C.dietary=[]; C.mealContext=null; C.thread=[]; C.judge=null;
       C.notes.clear();
       C.remark = '';
       C.priceNotices = [];
@@ -1033,6 +1073,7 @@ function customerView() {
     if (C.elder) speak(C.serverIssue);
   }
 
+  window.ShopTalk.mount('order',{field:$('#c-q'),host:$('#c-ask'),send:()=>$('#c-ask').requestSubmit(),busy:()=>!!C.thread.at(-1)?.loading});
   $('#c-ask').addEventListener('submit', (e) => {
     e.preventDefault();
     const inp = $('#c-q');
@@ -1044,7 +1085,7 @@ function customerView() {
   onAct({
     elder(el) {
       C.elder = !C.elder;
-      localStorage.setItem('elder', C.elder ? '1' : '0');
+      localStorage.setItem(scope+'elder', C.elder ? '1' : '0');
       document.body.classList.toggle('elder', C.elder);
       el.setAttribute('aria-checked', String(C.elder));
       renderAllMenu();
@@ -1111,8 +1152,10 @@ function customerView() {
     },
     mode(el) {
       const next = el.dataset.mode;
+      C.manualMode=true;
       if (C.mode !== next) {
         C.mode = next;
+        if(C.mealContext) C.mealContext={...C.mealContext,mode:next,splitPack:null};
         subscription.refresh();
       }
       renderAllMenu();
@@ -1142,18 +1185,29 @@ function customerView() {
       const t = C.thread[Number(el.dataset.t)];
       const card = t?.res?.cards[Number(el.dataset.c)];
       if (!card) return;
-      if (t.res.menuVersion !== S.menu.version || quote(S.menu, card.items, card.mode).issues.length) return toast('菜单有更新，请重新提问');
+      if(t!==C.thread.at(-1))return toast('已更新要求，请采用最近一轮的搭配');
+      if(t.manual!==mealNotes())return toast('手填口味或忌口已变，请重新配餐');
+      if (C.cart.size && card.mode!==C.mode) return toast('购物车用餐方式不同，请先分单结算或切换用餐方式');
+      if(C.manualMode&&card.mode!==C.mode&&!window.confirm('将变更手选的用餐方式，并按新方式核算盒费。确认采用吗？'))return;
+      const live=quote(S.menu,card.items,card.mode);
+      if (t.res.menuVersion!==S.menu.version || live.issues.length || live.totalCents!==card.totalCents) return toast('菜单有更新，请重新提问');
+      if((t.res.dietaryGuard?.excludedIds||[]).some(id=>C.cart.has(id)))return toast('购物车已有菜品与本次忌口冲突，请先核对');
+      const combined=quote(S.menu,[...cartLines(),...card.items],card.mode);
+      if(combined.issues.length)return toast('加入后菜品或打包盒余量不足，或原价已变，请先核对购物车');
+      if(C.cart.size&&t.res.context?.budgetCents!=null&&combined.totalCents>t.res.context.budgetCents&&
+          !window.confirm('加入后购物车共 '+formatPrice(combined.totalCents)+'，超过本轮预算。确认加入吗？'))return;
       if (card.items.some(l => (C.cart.get(l.id)?.qty ?? 0) + l.qty > 20)) return toast('每道菜可点 20 份，请先调整购物车');
       const prev = snapshot();
       const options = S.menu.noteOptions ?? [];
       const extra = card.notes.filter(n => !options.includes(n) && !C.remark.includes(n));
       const remark = [C.remark, ...extra].filter(Boolean).join('，');
       if (remark.length > 30) return toast('口味备注超过 30 字，请先精简已有备注');
+      if(C.notes.has('免辣')&&!card.notes.includes('免辣'))return toast('已手选免辣，请重新核对搭配');
+      if(card.notes.some(n=>/辣/.test(n))&&[...C.notes].some(n=>/辣/.test(n)&&!card.notes.includes(n)))
+        return toast('请先核对手选辣度，再采用搭配');
       C.remark = remark;
+      C.dietary=[...new Set([...C.dietary,...(t.res.dietaryGuard?.avoided||[])])];
       C.mode = card.mode;
-      if (card.notes.some(n => /辣/.test(n))) {
-        for (const n of C.notes) if (/辣/.test(n)) C.notes.delete(n);
-      }
       for (const note of card.notes) if (options.includes(note)) C.notes.add(note);
       for (const l of card.items) addToCart(l.id, l.qty);
       const n = card.items.length;
@@ -1179,11 +1233,16 @@ function customerView() {
     },
     'adopt-judge'() {
       const combo = C.judge?.recommended_combo;
-      if (!combo) return;
+      if (!combo || !combo.withinBudget || C.judgeLoading || C.judge.needs_human_review&&!C.judge.overridden) return;
+      if(C.judgeManual!=null&&C.judgeManual!==mealNotes())return toast('手填口味或忌口已变，请重新核验');
+      if((C.cart.size||C.manualMode&&combo.mode!==C.mode)&&!window.confirm('将按方案的用餐方式和盒费替换购物车菜品，保留口味备注。确认替换吗？'))return;
+      if((combo.notes||[]).some(n=>/辣/.test(n))&&[...C.notes].some(n=>/辣/.test(n)&&!combo.notes.includes(n)))
+        return toast('请先核对手选辣度，再采用搭配');
       const live = quote(S.menu, combo.items, combo.mode);
-      if (live.issues.length) return toast('菜单已更新，请重新核验');
+      if (live.issues.length || live.totalCents!==combo.totalCents) return toast('菜单已更新，请重新核验');
       const prev = snapshot();
       C.cart.clear();
+      C.dietary=[...new Set([...C.dietary,...(C.judge.dietary_check?.avoided||[])])];
       C.mode = combo.mode;
       const options = S.menu.noteOptions ?? [];
       for (const note of combo.notes ?? []) if (options.includes(note)) C.notes.add(note);
@@ -1215,7 +1274,7 @@ function customerView() {
       S.menu = d.menu;
       if (C.boxSnap === null) C.boxSnap = d.menu.items.find((i) => i.id === BOX_ID)?.priceCents ?? 0;
       reconcile(prev);
-      const lastId = sessionStorage.getItem('lastOrder');
+      const lastId = sessionStorage.getItem(lastKey);
       if (!C.order && lastId) C.order = d.orders.find((o) => o.id === lastId) ?? null;
       else if (C.order) C.order = d.orders.find((o) => o.id === C.order.id) ?? C.order;
       const last = C.thread.length - 1;
@@ -1265,13 +1324,14 @@ function customerView() {
     orders_sync(d) {
       if (d.menu) S.menu = d.menu;
       C.cart.clear();
+      C.dietary=[]; C.mealContext=null; C.thread=[]; C.judge=null;
       C.notes.clear();
       C.remark = '';
       C.priceNotices = [];
       C.removedNotices = [];
       C.priceChanged.clear();
       C.serverIssue = null;
-      C.thread = [];
+      C.thread = []; C.dietary=[]; C.mealContext=null;
       C.judge = null;
       C.judgeLoading = false;
       C.judgeError = null;
@@ -1279,7 +1339,7 @@ function customerView() {
       C.order = null;
       C.showDone = false;
       openSheet(false);
-      sessionStorage.removeItem('lastOrder');
+      sessionStorage.removeItem(lastKey);
       renderAllMenu();
       renderDone();
     },
@@ -1310,7 +1370,7 @@ function kitchenView() {
     </div>
     <div class="kds-body">
       <div class="kds-cols">
-        <div class="kds-col"><h2>待接单 <b class="num" id="k-n0">0</b></h2><div class="kds-list" id="k-c0"></div></div>
+        <div class="kds-col"><h2>待制作 <b class="num" id="k-n0">0</b></h2><div class="kds-list" id="k-c0"></div></div>
         <div class="kds-col"><h2>制作中 <b class="num" id="k-n1">0</b></h2><div class="kds-list" id="k-c1"></div></div>
         <div class="kds-col c3"><h2>待取餐 / 已上桌 <b class="num" id="k-n2">0</b></h2><div class="kds-list" id="k-c2"></div></div>
       </div>
@@ -1321,10 +1381,10 @@ function kitchenView() {
   function ticketHtml(o) {
     const wait = waitInfo(o, Date.now() + K.offset);
     let action = '';
-    if (o.status === 'pending') action = `<button class="btn primary" data-act="st" data-id="${o.id}" data-s="cooking">接单</button>`;
+    if (o.status === 'pending') action = `<button class="btn primary" data-act="st" data-id="${o.id}" data-s="cooking">${o.awaitingApproval?'确认接单':'开始制作'}</button>`;
     else if (o.status === 'cooking') action = `<button class="btn primary" data-act="st" data-id="${o.id}" data-s="${o.mode === 'takeaway' ? 'ready' : 'served'}">${o.mode === 'takeaway' ? '出餐 · 待取' : '已上桌'}</button>`;
     else if (o.status === 'ready') action = `<button class="btn" data-act="st" data-id="${o.id}" data-s="done">已取餐</button>`;
-    const speed = o.ackAt && o.scanAt ? `扫码→收单 ${dur(o.ackAt - o.scanAt)}` : o.ackAt ? `下单→收单 ${dur(o.ackAt - o.createdAt)}` : '';
+    const speed = o.awaitingApproval?'待接单':o.ackAt && o.scanAt ? `扫码→收单 ${dur(o.ackAt - o.scanAt)}` : o.ackAt ? `下单→收单 ${dur(o.ackAt - o.createdAt)}` : '';
     const enter = K.fresh.has(o.id) && !K.entered.has(o.id);
     if (enter) K.entered.add(o.id);
     const stCls = o.status === 'pending' ? 'st-pending' : o.status === 'cooking' ? 'st-cooking' : o.status === 'ready' ? 'st-ready' : 'st-done';
@@ -1352,7 +1412,7 @@ function kitchenView() {
     $('#k-n0').textContent = c0.length;
     $('#k-n1').textContent = c1.length;
     $('#k-n2').textContent = c2.length;
-    $('#k-sum').innerHTML = `<span class="kchip ${c0.length ? 'wait' : ''}">待接 ${c0.length}</span><span class="kchip">在煮 ${c1.length}</span>`;
+    $('#k-sum').innerHTML = `<span class="kchip ${c0.length ? 'wait' : ''}">待制作 ${c0.length}</span><span class="kchip">在煮 ${c1.length}</span>`;
     updateTimers();
     renderReceipt();
   }
@@ -1364,9 +1424,12 @@ function kitchenView() {
       return;
     }
     const paper = `<div class="receipt-slot"><div class="paper" id="k-paper">${receiptHtml(o, K.menu?.shop?.name)}</div></div>`;
-    const ctrl = `<div class="row"><b>58 mm 后厨单</b><div style="display:flex;gap:6px"><button class="btn sm outline" data-act="copy-receipt" data-id="${o.id}">${ICON.copy}<span>复制</span></button><button class="btn sm" data-act="print" data-id="${o.id}">${ICON.printer}<span>打印</span></button></div></div>
+    const ctrl = `<div class="row"><label class="paper-size">纸宽 <select id="receipt-width"><option value="58">58 毫米</option><option value="80">80 毫米</option></select></label><div style="display:flex;gap:6px"><button class="btn sm outline" data-act="copy-receipt" data-id="${o.id}">${ICON.copy}<span>复制</span></button><button class="btn sm" data-act="print" data-id="${o.id}">${ICON.printer}<span>打印</span></button></div></div>
       <label class="row" style="justify-content:flex-start;gap:8px;cursor:pointer"><input type="checkbox" id="k-auto" ${K.autoPrint ? 'checked' : ''}>新单自动打开打印预览</label>`;
     pane.innerHTML = EMBED ? `${paper}<div class="side">${ctrl}</div>` : `${ctrl}${paper}`;
+    const width=$('#receipt-width');
+    width.value=localStorage.getItem(scope+'paper')==='80'?'80':'58';
+    width.onchange=()=>{localStorage.setItem(scope+'paper',width.value);};
     $('#k-auto').addEventListener('change', (e) => { K.autoPrint = e.target.checked; });
   }
 
@@ -1433,7 +1496,7 @@ function kitchenView() {
   }
 
   function ack(o) {
-    if (o.status === 'pending' && !o.ackAt) api('/api/orders/' + o.id + '/ack', { method: 'POST' });
+    if (!o.awaitingApproval && o.status === 'pending' && !o.ackAt) api('/api/orders/' + o.id + '/ack', { method: 'POST' });
   }
 
   onAct({
@@ -1484,7 +1547,7 @@ function kitchenView() {
     K.menu = d.menu;
     K.offset = d.serverTime - Date.now();
     const previous = new Set(K.orders.map(o => o.id));
-    K.orders = d.orders;
+    K.orders = d.orders.filter(o=>!o.demo);
     if (!K.orders.some(o => o.id === K.sel)) K.sel = null;
     const missed = K.orders.filter(o => o.status === 'pending' && !previous.has(o.id) && (K.initialized || !o.ackAt));
     for (const o of missed) receiveNew(o);
@@ -1498,13 +1561,18 @@ function kitchenView() {
     hello: sync,
     menu(d) { K.menu = d.menu; },
     order(d) {
+      if (d.order.demo)return;
       const fresh = d.kind === 'new' && !K.orders.some(o => o.id === d.order.id);
       upsert(d.order);
       if (fresh) receiveNew(d.order);
+      if (K.autoPrint && d.kind==='status' && d.order.status==='cooking' && d.order.id===K.sel &&
+          d.order.history.length===2 && d.order.ackAt===d.order.history.at(-1).at) {
+        renderReceipt(); printReceipt();
+      }
       render();
       if (fresh) {
         ack(d.order);
-        if (K.autoPrint) printReceipt();
+        if (K.autoPrint&&!d.order.awaitingApproval) printReceipt();
       }
     },
     orders_sync(d) {
@@ -1553,7 +1621,7 @@ function adminView() {
       <span class="spacer"></span>
       <span class="stat" id="a-conn" style="font-size:12.5px;color:var(--ink-2);display:flex;gap:6px;align-items:center"><span class="dot"></span>连接中</span>
     </div>
-    <div class="kpis" id="a-kpi"></div>
+    <label class="gate"><input type="checkbox" id="approve-orders">接单需人工审批</label>\n    <div class="kpis" id="a-kpi"></div>
     <div id="a-body"></div>
   </div>
   <div class="drawer-mask" id="a-mask" data-act="close-drawer"></div>
@@ -1583,7 +1651,7 @@ function adminView() {
     return `<div class="arow ${it.soldOut ? 'out' : ''}" data-id="${it.id}">
       <div class="art">${dishArt(it.art, it.name)}</div>
       <div style="min-width:0"><div class="nm">${esc(it.name)}${it.signature ? '<span class="tag sig">招牌</span>' : ''}${it.spice ? `<span class="tag hot">${it.spice === 2 ? '中辣' : '微辣'}</span>` : ''}</div><div class="ds">${esc(it.desc)}</div></div>
-      <label class="price-in"><span>¥</span><input inputmode="decimal" data-price="${it.id}" value="${formatPrice(it.priceCents).slice(1)}" aria-label="${esc(it.name)}价格"></label>
+      <button type="button" class="price-in" data-act="price-open" data-id="${it.id}" aria-label="修改${esc(it.name)}价格"><b>${formatPrice(it.priceCents)}</b><input hidden readonly inputmode="decimal" data-price="${it.id}" value="${formatPrice(it.priceCents).slice(1)}" aria-label="${esc(it.name)}价格"></button>
       ${isBox ? '<span></span>' : `<button class="sold-sw" role="switch" aria-checked="${it.soldOut}" data-act="sold" data-id="${it.id}"><span>${it.soldOut ? '售罄' : '在售'}</span><span class="switch"></span></button>`}
       ${isBox ? '<span></span>' : `<button class="icon-btn more" data-act="edit" data-id="${it.id}" aria-label="编辑${esc(it.name)}">${ICON.more}</button>`}
     </div>`;
@@ -1600,7 +1668,7 @@ function adminView() {
       }).join('')}
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:12px;color:var(--ink-3);gap:8px;flex-wrap:wrap">
         <span>${esc(A.menu.shop?.notice ?? '')}</span>
-        <button class="btn danger sm" data-act="reset">恢复示例菜单</button>
+        <button class="btn danger sm" hidden disabled data-act="reset">恢复示例菜单</button>
       </div>
     </div>`;
   }
@@ -1652,11 +1720,13 @@ function adminView() {
     const statusBadge = pending
       ? '<span class="judge-pill warn">待店长核对</span>'
       : j.overridden
-        ? '<span class="judge-pill ok">已人工覆写留痕</span>'
+        ? '<span class="judge-pill ok">已人工核对</span>'
         : '<span class="judge-pill ok">自动核验通过</span>';
-    const srcText = j.model_source === 'deepseek-flash' ? 'AI 生成 · 请核对' : '菜单核对';
-    const confPct = Math.round(Number(j.confidence ?? 0.85) * 100);
-    const ms = Math.max(0, Math.round(Number(j.latency_ms ?? 0)));
+    const label={COMBO_APPROVED:'配餐通过',CONSTRAINT_VIOLATION:'忌口需核对',OVER_BUDGET_ADJUST:'调整预算',REDLINE_BLOCKED:'暂不提供'};
+    const reasons={allergy_cross_contact_check:'交叉接触风险',price_recalculated:'已按现价重算',price_changed:'价格有变化',
+      sold_out:'已售罄',sold_out_conflict:'有菜品售罄',dietary_violation:'含忌口食材',no_compliant_combo:'没有合适组合',
+      missing_item:'缺少菜品',over_budget:'超出预算',budget_insufficient:'预算不足',spice_conflict:'辣度不符',ratio_imbalance:'搭配需调整'};
+    const confPct = Number.isFinite(j.confidence)?Math.round(j.confidence*100):null;
     const combo = j.recommended_combo;
     const openForm = pending || A.reviewOpenId === j.id;
     const busy = A.reviewBusyId === j.id;
@@ -1670,15 +1740,15 @@ function adminView() {
 
     return `<article class="review-card ${pending ? 'pending' : j.overridden ? 'done' : ''}" data-jid="${esc(j.id)}">
       <div class="review-head">
-        <div class="review-who"><b>${esc(where)}</b><span class="num">${hm(j.createdAt)}</span><span class="tag">${esc(j.id)}</span></div>
+        <div class="review-who"><b>${esc(where)}</b><span class="num">${hm(j.createdAt)}</span></div>
         ${statusBadge}
       </div>
       <div class="judge-verdict">${esc(j.verdict_label)}</div>
       <div class="judge-meta">
-        <span class="tag">${esc(j.decision)}</span>
-        <span class="tag ok num">置信度 ${confPct}%</span>
-        <span class="tag">${esc(srcText)}</span>
-        ${(j.risk_flags ?? []).map((f) => `<span class="tag hot">${esc(f)}</span>`).join('')}
+        <span class="tag">${label[j.decision]||"待核对"}</span>
+        <span class="tag ok num">${confPct==null?"依据菜单核验":"匹配度 "+confPct+"%"}</span>
+
+        ${(j.risk_flags ?? []).map((f) => `<span class="tag hot">${reasons[f]||"请进一步核对"}</span>`).join('')}
       </div>
       <div class="judge-reason">${esc(j.reasoning)}</div>
       ${(j.evidence ?? []).length ? `<ul class="judge-ev">${j.evidence.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
@@ -1687,9 +1757,9 @@ function adminView() {
         <div class="judge-combo-items">${combo.items.map((l) => `<span>${esc(l.name)} ×${l.qty}</span>`).join('')}</div>
         ${combo.balance?.summary ? `<div class="judge-combo-bal">${esc(combo.balance.summary)}</div>` : ''}
       </div>` : ''}
-      ${j.override ? `<div class="judge-ov-stamp ok">已人工覆写留痕 · ${esc(j.override.operator)} · ${esc(j.override.reason)}（${hm(j.override.at)}）</div>` : ''}
+      ${j.override ? `<div class="judge-ov-stamp ok">已人工核对 · ${esc(j.override.operator)} · ${esc(j.override.reason)}（${hm(j.override.at)}）</div>` : ''}
       <div class="review-acts">
-        <button class="btn sm outline" type="button" data-act="toggle-adm-ov" data-id="${esc(j.id)}">${openForm ? '收起覆写表单' : '人工一键覆写并留痕'}</button>
+        <button class="btn sm outline" type="button" data-act="toggle-adm-ov" data-id="${esc(j.id)}">${openForm ? '收起覆写表单' : '人工调整'}</button>
       </div>
       ${openForm ? `<form class="judge-override-form admin-ov-form" id="a-ov-form-${esc(j.id)}" data-jid="${esc(j.id)}">
         <div class="ov-quick-chips">
@@ -1698,10 +1768,10 @@ function adminView() {
         <div class="judge-ov-row">
           <label for="a-ov-dec-${esc(j.id)}">店长覆写结论</label>
           <select id="a-ov-dec-${esc(j.id)}">
-            <option value="COMBO_APPROVED" ${defaultDec === 'COMBO_APPROVED' ? 'selected' : ''}>COMBO_APPROVED · 合规放行</option>
-            <option value="CONSTRAINT_VIOLATION" ${defaultDec === 'CONSTRAINT_VIOLATION' ? 'selected' : ''}>CONSTRAINT_VIOLATION · 忌口/约束冲突</option>
-            <option value="OVER_BUDGET_ADJUST" ${defaultDec === 'OVER_BUDGET_ADJUST' ? 'selected' : ''}>OVER_BUDGET_ADJUST · 预算/配比调整</option>
-            <option value="REDLINE_BLOCKED" ${defaultDec === 'REDLINE_BLOCKED' ? 'selected' : ''}>REDLINE_BLOCKED · 红线拦截</option>
+            <option value="COMBO_APPROVED" ${defaultDec === 'COMBO_APPROVED' ? 'selected' : ''}>合规放行</option>
+            <option value="CONSTRAINT_VIOLATION" ${defaultDec === 'CONSTRAINT_VIOLATION' ? 'selected' : ''}>忌口/约束冲突</option>
+            <option value="OVER_BUDGET_ADJUST" ${defaultDec === 'OVER_BUDGET_ADJUST' ? 'selected' : ''}>预算/配比调整</option>
+            <option value="REDLINE_BLOCKED" ${defaultDec === 'REDLINE_BLOCKED' ? 'selected' : ''}>红线拦截</option>
           </select>
         </div>
         <div class="judge-ov-row">
@@ -1714,7 +1784,7 @@ function adminView() {
         </div>
         ${err ? `<div class="judge-err">${esc(err)}</div>` : ''}
         <div class="judge-ov-acts">
-          <button class="btn sm primary" type="submit" ${busy ? 'disabled' : ''}>${busy ? '写入中…' : '确认修改并保存'}</button>
+          <button class="btn sm primary" type="submit" ${busy ? 'disabled' : ''}>${busy ? '写入中…' : '确认覆写并落盘'}</button>
         </div>
       </form>` : ''}
     </article>`;
@@ -1820,43 +1890,34 @@ function adminView() {
     }
   }
 
-  const syncedText = (n) => (n ? `已推送到 ${n} 台设备` : '已保存');
+  const syncedText = () => '菜单已同步';
 
-  async function savePrice(input) {
-    const id = input.dataset.price;
-    const it = A.menu.items.find((i) => i.id === id);
-    const wrap = input.closest('.price-in');
-    const raw = input.value.trim();
-    if (!it || raw === formatPrice(it.priceCents).slice(1)) return;
-    const { ok, data } = await api(`/api/menu/items/${id}`, { method: 'PATCH', body: { price: raw } });
-    if (ok) {
-      wrap.classList.remove('bad');
-      wrap.classList.add('saved');
-      setTimeout(() => wrap.classList.remove('saved'), 1200);
-      toast(`${it.name} 改为 ${formatPrice(data.item.priceCents)} · ${syncedText(data.synced)}`);
-    } else {
-      wrap.classList.add('bad');
-      input.value = formatPrice(it.priceCents).slice(1);
-      toast(data.message ?? '没改成功');
-    }
+  function editPrice(it) {
+    const dlg=document.createElement('dialog');
+    dlg.className='price-dialog';
+    dlg.innerHTML=`<form><h2>${esc(it.name)}</h2>
+      <label>售价（元）<input type="number" inputmode="decimal" step=".01" min=".01" max="9999" required value="${(it.priceCents/100).toFixed(2)}"></label>
+      <p role="alert"></p><div class="row"><button type="button" class="btn outline">取消</button>
+      <button type="submit" class="btn primary">保存售价</button></div></form>`;
+    document.body.append(dlg);
+    dlg.onclose=()=>dlg.remove();
+    $('button[type=button]',dlg).onclick=()=>dlg.close();
+    $('form',dlg).onsubmit=async e=>{
+      e.preventDefault();
+      const button=$('[type=submit]',dlg);
+      if(button.disabled)return;
+      button.disabled=true;
+      const body={price:$('input',dlg).value,expectedPriceCents:it.priceCents};
+      const {ok,data}=await api('/api/menu/items/'+it.id,{method:'PATCH',body});
+      button.disabled=false;
+      if(ok){dlg.close();toast(it.name+' 售价已更新');}
+      else $('p',dlg).textContent=data.message||'未能保存，请重试';
+    };
+    dlg.showModal();
+    $('input',dlg).select();
   }
-  document.addEventListener('keydown', (e) => {
-    const inp = e.target;
-    if (!inp.dataset?.price) return;
-    if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
-    if (e.key === 'Escape') {
-      const it = A.menu.items.find((i) => i.id === inp.dataset.price);
-      inp.value = formatPrice(it.priceCents).slice(1);
-      inp.blur();
-    }
-  });
-  document.addEventListener('focusout', async (e) => {
-    const inp = e.target;
-    if (inp.dataset?.price) await savePrice(inp);
-    if (A.pendingRender) setTimeout(render, 0);
-  });
+  document.addEventListener('focusout',()=>{if(A.pendingRender)setTimeout(render,0);});
 
-  /* ---- 编辑抽屉 ---- */
   function openDrawer(it) {
     A.editing = it ? { ...it } : { id: null, name: '', desc: '', priceCents: null, category: 'noodle', spice: 0, signature: false, soup: false, soft: false, box: true, art: 'bowl' };
     const e = A.editing;
@@ -1864,7 +1925,7 @@ function adminView() {
     $('#a-drawer').innerHTML = `
       <h2>${it ? '编辑菜品' : '新增菜品'}<button class="icon-btn" data-act="close-drawer" aria-label="关闭">${ICON.close}</button></h2>
       <div class="guard-banner" id="d-guard">
-        <div class="gb-head"><span>${ICON.shield}红线合规守卫：文案正常</span></div>
+        <div class="gb-head"><span>${ICON.shield}文案检查通过</span></div>
       </div>
       <div class="field" id="f-name"><label for="e-name">菜名</label><input id="e-name" maxlength="16" value="${esc(e.name)}"><div class="hint"></div></div>
       <div class="field" id="f-desc"><label for="e-desc">介绍（口味、做法、食材）</label><textarea id="e-desc" maxlength="40">${esc(e.desc)}</textarea><div class="hint"></div></div>
@@ -1891,9 +1952,9 @@ function adminView() {
       const allHits = [...rn.hits, ...rd.hits];
       g.classList.toggle('bad', allHits.length > 0);
       if (!allHits.length) {
-        g.innerHTML = `<div class="gb-head"><span>${ICON.shield}红线合规守卫：文案正常，不含禁用词</span></div>`;
+        g.innerHTML = `<div class="gb-head"><span>${ICON.shield}文案检查通过，不含禁用词</span></div>`;
       } else {
-        g.innerHTML = `<div class="gb-head"><span>${ICON.alert}命中红线词（保存将被拒绝）</span><button class="btn sm outline" type="button" data-act="apply-clean">删去违规词</button></div>
+        g.innerHTML = `<div class="gb-head"><span>${ICON.alert}请先修改下列用语</span><button class="btn sm outline" type="button" data-act="apply-clean">删去违规词</button></div>
           <div style="display:flex;gap:5px;flex-wrap:wrap">${allHits.map((h) => `<span class="tag hot">${esc(h.label)}：${esc(h.match)}</span>`).join('')}</div>`;
       }
     };
@@ -1935,7 +1996,7 @@ function adminView() {
     tab(el) {
       A.tab = el.dataset.t;
       document.querySelectorAll('#a-tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
-      if (A.tab === 'qr' && !A.lan.length) {
+      if (A.tab === 'qr' && !A.lan.length && location.pathname==='/' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
         api('/api/lan').then(({ ok, data }) => {
           if (ok) {
             A.lan = data.urls ?? [];
@@ -2001,6 +2062,7 @@ function adminView() {
       if (ok) toast(`${it.name} ${next ? '已售罄' : '恢复供应'} · ${syncedText(data.synced)}`, { action: '撤销', onAction: () => api(`/api/menu/items/${it.id}`, { method: 'PATCH', body: { soldOut: !next } }) });
       else { el.setAttribute('aria-checked', String(!next)); toast(data.message ?? '没改成功'); }
     },
+    'price-open'(el){editPrice(A.menu.items.find(i=>i.id===el.dataset.id));},
     edit(el) { openDrawer(A.menu.items.find((i) => i.id === el.dataset.id)); },
     new() { openDrawer(null); },
     'close-drawer'() { closeDrawer(); },
@@ -2024,6 +2086,7 @@ function adminView() {
         spice: e.spice, signature: !!e.signature, soup: !!e.soup, soft: !!e.soft, box: !!e.box, art: e.art,
       };
       el.disabled = true;
+      if(e.id)body.expectedPriceCents=e.priceCents;
       const { ok, data } = e.id
         ? await api(`/api/menu/items/${e.id}`, { method: 'PATCH', body })
         : await api('/api/menu/items', { method: 'POST', body });
@@ -2068,15 +2131,27 @@ function adminView() {
         $('#a-note-hint').textContent = data.message;
       }
     },
-    'print-qr'() { printEl($('#a-qr'), 'size: A4; margin: 12mm'); },
+    'print-qr'() {
+      const page=$('#a-qr').cloneNode(true);
+      page.removeAttribute('id');page.classList.add('qr-print');
+      document.body.append(page);
+      printEl(page,'size: A4; margin: 10mm',()=>page.remove());
+    },
   });
 
+  $('#approve-orders').addEventListener('change',async e=>{
+    const box=e.currentTarget;box.disabled=true;
+    const {ok,data}=await api('/api/settings/approval',{method:'POST',body:{requiresApproval:box.checked}});
+    if(!ok){box.checked=!box.checked;toast(data.message||'未能更新接单方式');}
+    box.disabled=false;
+  });
   connect('admin', {
     state(ok) { $('#a-conn').innerHTML = ok ? '<span class="dot on"></span>实时同步' : '<span class="dot off"></span>重连中'; },
     hello(d) {
       A.menu = d.menu;
       A.dayStart = d.dayStart;
-      A.orders = d.orders.filter(o => o.createdAt >= A.dayStart);
+      $('#approve-orders').checked=!!d.requiresApproval;
+      A.orders = d.orders.filter(o => !o.demo && o.createdAt >= A.dayStart);
       if (Array.isArray(d.judgements)) A.judgements = d.judgements;
       updateReviewBadge();
       render();
@@ -2106,7 +2181,8 @@ function adminView() {
     orders_sync(d) {
       if (d.menu) A.menu = d.menu;
       A.dayStart = d.dayStart;
-      A.orders = d.orders.filter(o => o.createdAt >= A.dayStart);
+      $('#approve-orders').checked=!!d.requiresApproval;
+      A.orders = d.orders.filter(o => !o.demo && o.createdAt >= A.dayStart);
       if (Array.isArray(d.judgements)) A.judgements = d.judgements;
       updateReviewBadge();
       closeDrawer();

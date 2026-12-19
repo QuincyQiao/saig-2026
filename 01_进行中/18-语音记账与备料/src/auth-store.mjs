@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { generateSimulatedLedger } from './seed.mjs';
+import { detectRedlines } from './judge.mjs';
+import { generateSimulatedLedger, formatLocalDate } from './seed.mjs';
 import { assertCompliant } from './compliance.mjs';
-import { roundMoney } from './voice-parser.mjs';
+import { roundMoney,verifyVoiceCommit } from './voice-parser.mjs';
 
 const DEFAULT_ACCOUNTS = [
   {
@@ -116,7 +117,7 @@ export function createAuthStore({ dataDir }) {
         shortShopName: acct.shortShopName,
         salt,
         pinHash: hashPin(acct.pin, salt),
-        demoHint: `演示口令 ${acct.pin}`,
+        demoHint: '仅店主可解锁',
         seed: acct.seed,
         scaleFactor: acct.scaleFactor,
         createdAt: new Date().toISOString()
@@ -127,6 +128,16 @@ export function createAuthStore({ dataDir }) {
   }
 
   const accounts = loadOrInitAccounts();
+  // Never expose legacy plaintext hints. Deployment credentials take precedence for existing stores too.
+  let cleaned = false;
+  for (const account of accounts) {
+    if (account.demoHint !== '仅店主可解锁') { account.demoHint = '仅店主可解锁'; cleaned = true; }
+  }
+  if (cleaned) atomicWriteJson(accountsFile, accounts);
+  for (const account of accounts) {
+    const pin = account.accountId === 'owner_taoxianju_main' ? process.env.SAIG_18_MAIN_PIN : process.env.SAIG_18_EAST_PIN;
+    if (pin) account.pinHash = hashPin(pin, account.salt);
+  }
   const accountsById = new Map(accounts.map((a) => [a.accountId, a]));
 
   for (const acct of accounts) {
@@ -149,7 +160,7 @@ export function createAuthStore({ dataDir }) {
       ownerName: a.ownerName,
       shopName: a.shopName,
       shortShopName: a.shortShopName,
-      demoHint: a.demoHint,
+      demoHint: '仅店主可解锁',
       storagePath: `data/accounts/${a.accountId}/ledger.json`
     }));
   }
@@ -324,10 +335,29 @@ export function createAuthStore({ dataDir }) {
     atomicWriteJson(ledgerPath(accountId), ledger);
   }
 
-  function addLedgerEntries(session, newItems, { source = 'voice_commit', rawTranscript = '' } = {}) {
+  function addLedgerEntries(session, newItems, { source = 'voice_commit', rawTranscript = '', requestId = '', ownerConfirmed=false, manualCorrection=false } = {}) {
+    if (newItems.length < 1 || newItems.length > 200 || newItems.some(i=> !i || typeof i !== 'object')) {
+      throw Object.assign(new Error('请提交一到两百条有效流水'), {statusCode:400});
+    }
+    const guard = detectRedlines([rawTranscript, ...newItems.flatMap(i=>[i.unit,i.category,i.itemId])].join(' '),{items:newItems});
+    if (guard.hasPii || guard.flags.includes('fabricated_ledger_blocked')) {
+      throw Object.assign(new Error('请去掉个人敏感信息，只使用实际发生的收支'),{statusCode:422});
+    }
     assertCompliant({ newItems, rawTranscript }, '入账内容');
     const ledger = readOwnerLedger(session.accountId);
     const nowIso = new Date().toISOString();
+    const receipt = requestId && crypto.createHash('sha256').update(String(requestId)).digest('hex');
+    const digest = receipt && crypto.createHash('sha256').update(JSON.stringify({newItems, rawTranscript, source})).digest('hex');
+    if (receipt) {
+      const prev = ledger.receipts?.[receipt];
+      if (prev) {
+        if (prev.digest !== digest) throw Object.assign(new Error('上次提交的内容已变，请重新核对'), {statusCode:409});
+        const entries = ledger.entries.filter(e=>prev.ids.includes(e.id));
+        if (entries.length !== prev.ids.length) throw Object.assign(new Error('这笔流水已经撤销，请勿重复提交'), {statusCode:409});
+        return entries;
+      }
+    }
+    if(rawTranscript) newItems=verifyVoiceCommit(rawTranscript,newItems,ledger,{ownerConfirmed,manualCorrection});
     const committed = [];
 
     for (const raw of newItems) {
@@ -345,6 +375,14 @@ export function createAuthStore({ dataDir }) {
         throw err;
       }
 
+      const date = String(raw.date || formatLocalDate(new Date()));
+      const parsedDate = new Date(date+'T00:00:00.000Z');
+      if (!/^\d{4}-\d\d-\d\d$/.test(date) || !Number.isFinite(+parsedDate) || parsedDate.toISOString().slice(0,10)!==date ||
+          !['revenue','expense'].includes(raw.type) || !Number.isFinite(+raw.amount) || +raw.amount>100000000 ||
+          (raw.quantity != null && !(+raw.quantity>=0.01 && +raw.quantity<=1e7)) ||
+          (raw.unitPrice != null && !(+raw.unitPrice>=0 && +raw.unitPrice<=1e8))) {
+        throw Object.assign(new Error('请核对日期、收支类型、数量和金额'), {statusCode:400});
+      }
       const type = raw.type === 'expense' ? 'expense' : 'revenue';
       const quantity = Number(raw.quantity) > 0 ? roundMoney(raw.quantity) : 1;
       const amount = roundMoney(Number(raw.amount) || 0);
@@ -358,9 +396,7 @@ export function createAuthStore({ dataDir }) {
       const entry = {
         id: `${session.accountId}_usr_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
         accountId: session.accountId,
-        date: /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date || ''))
-          ? raw.date
-          : new Date().toISOString().slice(0, 10),
+        date,
         createdAt: nowIso,
         type,
         itemId: String(raw.itemId || (type === 'revenue' ? 'custom_dish' : 'custom_procurement')),
@@ -371,6 +407,11 @@ export function createAuthStore({ dataDir }) {
         unit: String(raw.unit || (type === 'revenue' ? '份' : '项')),
         unitPrice,
         amount,
+        ...(rawTranscript ? {
+          pricingSource:raw.pricingSource,quotedUnitPrice:raw.quotedUnitPrice,
+          grossAmount:raw.grossAmount,discountAmount:raw.discountAmount,paidAmount:raw.paidAmount,reportedPaidAmount:raw.reportedPaidAmount
+        } : {}),
+        quantityVerified:raw.quantity!=null,
         source,
         isSimulated: false,
         rawTranscript: rawTranscript ? String(rawTranscript).slice(0, 300) : undefined,
@@ -380,6 +421,10 @@ export function createAuthStore({ dataDir }) {
       committed.push(entry);
     }
 
+    if (receipt) {
+      ledger.receipts ??= {};
+      ledger.receipts[receipt] = { digest, ids: committed.map(e=>e.id) };
+    }
     writeOwnerLedger(session.accountId, ledger);
     recordSecurityEvent({
       severity: 'info',
@@ -478,13 +523,13 @@ export function createAuthStore({ dataDir }) {
 
     if (format === 'csv') {
       const headers = ['流水编号', '账户', '日期', '类型', '品名', '分类', '渠道', '数量', '单位', '单价(元)', '金额(元)', '来源', '是否模拟', '备注'];
-      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const esc = (v) => `"${String(v ?? '').replace(/^([\s]*[=+@-])/, "'$1").replace(/"/g, '""')}"`;
       const lines = [headers.map(esc).join(',')];
       for (const e of ledger.entries) {
         lines.push([
           e.id, e.accountId, e.date, e.type === 'revenue' ? '营业收入' : '采购支出',
           e.itemName, e.category, e.channel, e.quantity, e.unit, e.unitPrice, e.amount,
-          e.source, e.isSimulated ? '模拟数据' : '店主录入', e.note
+          e.isSimulated ? '模拟底账' : e.source==='voice_commit' ? '口述记账' : '店主记账', e.isSimulated ? '模拟数据' : '店主录入', e.note
         ].map(esc).join(','));
       }
       return {

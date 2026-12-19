@@ -1,5 +1,6 @@
+import {copyMenu,storeClaims,validHours} from './store-facts.mjs';
 // 文案与菜单数据（自拟菜品素材，价格为本方案拟定，上线前与店家逐项确认，可在页面现场改价/改字）
-import { readFileSync, writeFileSync, existsSync, mkdirSync, appendFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, appendFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkDeep, ComplianceError } from './compliance.mjs';
@@ -12,6 +13,7 @@ export const dataDir = () => process.env.DATA_DIR || join(ROOT, 'data');
 export const DEFAULT_COPY = {
   store: {
     name: '陶仙居鱼籽炸酱面',
+    hours: '',
     short: '陶仙居',
     style: '老汉口风味面馆',
     service: '现点现煮 · 堂食 / 打包',
@@ -131,24 +133,33 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 // 结构与价格校验：返回问题列表
 export function validateStructure(c) {
   const errs = [];
+  if(c.store?.hours&&!validHours(c.store.hours))errs.push('营业时间请填写 08:00-20:00 格式的起止时间，未确认请留空');
   const items = new Map();
   for (const s of c.menu?.sections || []) {
     if (!s.name) errs.push(`分类缺少名称：${s.id}`);
     for (const it of s.items || []) {
       if (!it.id || !it.name) errs.push('菜品缺少 id 或名称');
       if (typeof it.price !== 'number' || !Number.isFinite(it.price) || it.price <= 0 || it.price > 999) errs.push(`价格非法：${it.name} = ${it.price}`);
+      if(it.soldOut!=null&&typeof it.soldOut!=='boolean'||it.stock!=null&&(!Number.isInteger(it.stock)||it.stock<0))
+        errs.push('请核对'+it.name+'的售卖状态和库存');
+      if(Math.abs(it.price*100-Math.round(it.price*100))>1e-6)errs.push('价格请保留到分');
       if (items.has(it.id)) errs.push(`菜品 id 重复：${it.id}`);
       items.set(it.id, it);
     }
   }
+  const comboIds=new Set();
   for (const cb of c.menu?.combos || []) {
+    if(!cb.id||!cb.name||items.has(cb.id)||comboIds.has(cb.id))errs.push('请核对套餐编号和名称');
+    comboIds.add(cb.id);
+    if(!Array.isArray(cb.parts)||!cb.parts.length)errs.push('套餐须有明细');
     let sum = 0;
     for (const [id, q] of cb.parts || []) {
+      if(!Number.isSafeInteger(q)||q<1)errs.push("请核对套餐数量");
       const it = items.get(id);
       if (!it) errs.push(`套餐 ${cb.name} 引用了不存在的菜品 ${id}`);
       else sum += it.price * q;
     }
-    if (typeof cb.price !== 'number' || cb.price <= 0) errs.push(`套餐价格非法：${cb.name}`);
+    if (!Number.isFinite(cb.price)||cb.price<=0||Math.abs(cb.price*100-Math.round(cb.price*100))>1e-6) errs.push(`套餐价格非法：${cb.name}`);
     else if (cb.price >= sum) errs.push(`套餐 ${cb.name} 价格 ${cb.price} 不低于单点合计 ${sum}，不能称“实惠”`);
   }
   for (const ref of [c.poster1?.priceItem, ...(c.poster2?.items || [])]) if (ref && !items.has(ref)) errs.push(`海报引用的菜品不存在：${ref}`);
@@ -166,7 +177,28 @@ export class ValidationError extends Error {
   constructor(errs) { super('数据校验失败：' + errs.join('；')); this.status = 400; this.errors = errs; }
 }
 
-export function assertCopy(c) {
+// 只有未编辑的内置句子才跟随菜单。商家写入的金额仍逐项核对。
+function refreshPriceReferences(copy, previous) {
+  const before=copyMenu(previous),after=copyMenu(copy);
+  const bind=(line,template,id)=>{
+    const format=menu=>template.replace(/\d+ 元/,()=>menu.find(d=>d.id===id)?.price+' 元');
+    return after.some(d=>d.id===id)&&line===format(before)?format(after):line;
+  };
+  const cover=copy.xhs.cards[0],defaults=DEFAULT_COPY.xhs;
+  cover.subtitle=bind(cover.subtitle,defaults.cards[0].subtitle,'yz-classic');
+  const lines=defaults.post.body.split('\n');
+  const price=lines.find(l=>l.includes('💰')),combo=lines.find(l=>l.includes('晨起双人餐'));
+  const generated=(item)=>item.name+' '+item.price+' 元 / '+(item.unit||'套');
+  const linked=new Map();
+  for(const item of before){
+    const current=after.find(d=>d.id===item.id);
+    if(current&&previous.xhs.post.body.split('\n').includes(generated(item)))linked.set(generated(item),generated(current));
+  }
+  copy.xhs.post.body=copy.xhs.post.body.split('\n').map(l=>
+    linked.get(l)??bind(bind(l,price,'yz-classic'),combo,'combo-morning')).join('\n');
+}
+
+export function assertCopy(c,previous=DEFAULT_COPY) {
   if (c && typeof c === 'object' && c.visualTheme && typeof c.visualTheme === 'object') {
     const vt = c.visualTheme;
     if (typeof vt.motifSvg === 'string') {
@@ -188,7 +220,29 @@ export function assertCopy(c) {
   if (hits.length) throw new ComplianceError(hits);
   const errs = validateStructure(c);
   if (errs.length) throw new ValidationError(errs);
+  const menu=copyMenu(c);
+  const primary=menu.find(d=>d.id===c.poster1?.priceItem);
+  if(!primary||c.poster1.dish!==primary.name||!['yz-classic','hot-dry','plum','lu-lotus'].includes(primary.id))throw new ValidationError(['主推菜名称与价签须来自同一份菜单记录。']);
+  refreshPriceReferences(c,previous);
+  const facts=marketingHits(c);
+  if(facts.length)throw new ComplianceError(facts);
   return c;
+}
+
+export function marketingHits(c) {
+  const menu=copyMenu(c),main=menu.find(d=>d.id===c.poster1.priceItem);
+  const problems=[];
+  for(const [key,value] of Object.entries({poster1:c.poster1,poster2:c.poster2,xhs:c.xhs,store:{...c.store,hours:undefined}})){
+    const collect=(node,where)=>{
+      if(typeof node==='string'){
+        const selected=key==='poster1'||where.startsWith('xhs.cards.0.')?[main]:[];
+        const claims=storeClaims(node,menu,c.store,selected.filter(Boolean));
+        for(const h of claims.hits)problems.push({...h,where});
+      }else if(node&&typeof node==='object')for(const [k,v] of Object.entries(node))collect(v,where+'.'+k);
+    };
+    collect(value,key);
+  }
+  return problems;
 }
 
 export function menuIndex(c) {
@@ -212,16 +266,18 @@ export function loadCopy() {
     return d.copy || clone(DEFAULT_COPY);
   } catch { return clone(DEFAULT_COPY); }
 }
-export function loadMeta() {
+export function loadMeta(includeReceipt=false) {
   if (!existsSync(file())) return { rev: 0, updatedAt: null };
-  try { const d = JSON.parse(readFileSync(file(), 'utf8')); return { rev: d.rev || 0, updatedAt: d.updatedAt }; } catch { return { rev: 0, updatedAt: null }; }
+  try { const d = JSON.parse(readFileSync(file(), 'utf8')); return { rev: d.rev || 0, updatedAt: d.updatedAt, ...(includeReceipt && d.write ? {write:d.write} : {}) }; } catch { return { rev: 0, updatedAt: null }; }
 }
-export function saveCopy(c) {
-  assertCopy(c);
+export function saveCopy(c, receipt) {
+  assertCopy(c, loadCopy());
   mkdirSync(dataDir(), { recursive: true });
   const meta = loadMeta();
   const rec = { rev: meta.rev + 1, updatedAt: new Date().toISOString(), copy: c };
-  writeFileSync(file(), JSON.stringify(rec, null, 2));
+  const staging=file()+'.writing-'+process.pid;
+  writeFileSync(staging, JSON.stringify(receipt ? {...rec,write:receipt} : rec, null, 2));
+  renameSync(staging,file());
   return rec;
 }
 export function resetCopy() { return saveCopy(clone(DEFAULT_COPY)); }
@@ -230,7 +286,10 @@ export function resetCopy() { return saveCopy(clone(DEFAULT_COPY)); }
 export function mergePatch(base, patch) {
   if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) return clone(patch);
   const out = Array.isArray(base) || typeof base !== 'object' || base === null ? {} : clone(base);
-  for (const [k, v] of Object.entries(patch)) out[k] = mergePatch(out[k], v);
+  for (const [k, v] of Object.entries(patch)) {
+    if (['__proto__','prototype','constructor'].includes(k)) continue;
+    out[k] = mergePatch(out[k], v);
+  }
   return out;
 }
 

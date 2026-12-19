@@ -9,7 +9,8 @@ import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { judgeWithAI } from './ai-judge-client.mjs';
 import { checkText } from './compliance.mjs';
-import { dataDir } from './copy.mjs';
+import { dataDir, loadCopy } from './copy.mjs';
+import {copyMenu, storeClaims, inStock, sensitive} from './store-facts.mjs';
 
 export const JUDGE_DECISIONS = {
   COPY_APPROVED: '合规通过：可直接用于门店海报或图文发布',
@@ -337,7 +338,7 @@ export function extractInputText(body = {}) {
 /**
  * 本地多因子广告法合规与 AI 标识推理引擎（无外网/单测回退与不可放宽红线底座）。
  */
-export function evaluateCopyLocally(body = {}) {
+export function evaluateCopyLocally(body = {},copy=loadCopy()) {
   const rawText = extractInputText(body);
   if (!rawText) {
     const e = new Error('请提供待审核的门店海报文案、小红书图文或促销活动草稿（text）');
@@ -351,7 +352,13 @@ export function evaluateCopyLocally(body = {}) {
   const requireAiLabel = body.requireAiLabel !== false && body.aiGenerated !== false;
 
   // 因子 1：广告法极限词 / 医疗养生功效词 / 假评价刷好评 / 明星肖像强检
-  const hardHits = checkText(rawText, channelLabel);
+  const menu=copyMenu(copy),primary=menu.find(d=>d.id===copy.poster1.priceItem);
+  const facts=storeClaims(rawText,menu,copy.store,primary?[primary]:[]);
+  const hardHits=checkText(rawText,channelLabel);
+  const subject=facts.mentions.find(m=>inStock(m.dish))?.dish||(primary&&inStock(primary)?primary:null);
+  const factCopy=[copy.store.name,subject&&subject.name+' '+subject.price+' 元 / '+(subject.unit||'套'),copy.store.service,
+    copy.store.hours&&'营业时间 '+copy.store.hours,'价格以门店公示为准。',requireAiLabel&&AI_COPY_DECLARATION]
+    .filter(Boolean).join(' · ');
 
   // 因子 2：边缘夸大 / 诱导转发 / 无依据低价软风险扫描
   const softHits = [];
@@ -367,13 +374,18 @@ export function evaluateCopyLocally(body = {}) {
   const missingAiLabel = requireAiLabel && !aiLabelPresent;
 
   // 因子 4：生成零残留违规词的一键合规改写版
-  const rewrittenCopy = (hardHits.length || softHits.length || missingAiLabel)
+  let rewrittenCopy = (hardHits.length || softHits.length || missingAiLabel)
     ? rewriteToCompliantCopy(rawText, { channel, requireAiLabel })
     : rawText;
 
   // 风险标记与命中证据
-  const riskFlags = [];
-  const evidence = [];
+  if(facts.hits.length||storeClaims(rewrittenCopy,menu,copy.store,primary?[primary]:[]).hits.length)rewrittenCopy=factCopy;
+  const riskFlags=facts.hits.map(h=>'store_'+h.category);
+  const evidence=facts.hits.map(h=>h.label);
+  for(const id of facts.checkedPrices){
+    const d=menu.find(d=>d.id===id);
+    evidence.push(d.name+'与菜单一致，¥'+d.price+'/'+(d.unit||'套'));
+  }
 
   if (hardHits.length) {
     const byCat = new Map();
@@ -416,7 +428,9 @@ export function evaluateCopyLocally(body = {}) {
   let suggestedAction = '';
   let needsHumanReview = false;
   let autoExecuted = true;
-  let confidence = 0.94;
+  // 旧接口保留数值字段，语义是四组可复核规则的通过率。
+  const checks={wording:!hardHits.length,tone:!softHits.length,label:!missingAiLabel,store:!facts.hits.length};
+  const confidence=Object.values(checks).filter(Boolean).length/Object.keys(checks).length;
 
   if (hardHits.length > 0) {
     decision = 'REDLINE_BLOCKED';
@@ -426,7 +440,13 @@ export function evaluateCopyLocally(body = {}) {
     suggestedAction = '禁止直接发布原稿，请点击「一键采纳合规版」替换文案后再印制/发布';
     needsHumanReview = true;
     autoExecuted = false;
-    confidence = Math.min(0.99, Number((0.92 + Math.min(hardHits.length, 5) * 0.015).toFixed(2)));
+  } else if(facts.hits.length){
+    decision='REWRITE_REQUIRED';
+    verdictLabel='请核对门店信息后采用';
+    reasoning=[...new Set(facts.hits.map(h=>h.label))].join('。')+'。已按登记资料整理候选文案。';
+    suggestedAction='请核对商品、价签、营业时间和活动依据，原稿未修改。';
+    needsHumanReview=true;
+    autoExecuted=false;
   } else if (softHits.length > 0 || missingAiLabel) {
     decision = 'REWRITE_REQUIRED';
     const reasons = [];
@@ -437,24 +457,22 @@ export function evaluateCopyLocally(body = {}) {
     suggestedAction = '建议点击「一键采纳合规版」，确保发布内容规范且 AI 标识齐全';
     needsHumanReview = false;
     autoExecuted = true;
-    confidence = softHits.length ? 0.88 : 0.93;
   } else {
     decision = 'COPY_APPROVED';
-    verdictLabel = 'AI 裁决：合规通过，可直接发布或印制';
-    reasoning = `${channelLabel}未发现极限词、医疗功效词、假评价或明星肖像风险，且「AI辅助生成」合规标识齐全，符合《广告法》与《人工智能生成合成内容标识办法》。`;
-    suggestedAction = '可直接用于门店海报印制、菜单更新或小红书发布';
+    verdictLabel = '已通过本次检查，请店主确认';
+    reasoning = `${channelLabel}未发现极限词、医疗功效词、假评价或明星肖像风险，且「AI辅助生成」合规标识齐全，请店主核实后再使用。`;
+    suggestedAction = '请店主核对后采用，当前未发布';
     needsHumanReview = false;
     autoExecuted = true;
-    confidence = 0.96;
   }
 
   return {
     decision,
     verdict_label: verdictLabel,
-    confidence,
+    confidence,checks,
     reasoning,
     evidence: evidence.slice(0, 6),
-    risk_flags: [...new Set(riskFlags)].slice(0, 6),
+    risk_flags: [...new Set(riskFlags)],
     rewritten_copy: rewrittenCopy,
     suggested_action: suggestedAction,
     auto_executed: autoExecuted,
@@ -464,7 +482,7 @@ export function evaluateCopyLocally(body = {}) {
     channel_label: channelLabel,
     ai_label_present: aiLabelPresent,
     hits: hardHits.map((h) => ({ word: h.word, category: h.category, law: h.law })),
-    original_excerpt: rawText.slice(0, 140),
+    original_excerpt: sensitive(rawText)?'已隐藏敏感内容':rawText.slice(0,140),
   };
 }
 
@@ -475,18 +493,17 @@ export function evaluateCopyLocally(body = {}) {
  */
 export async function judgeCopy(body = {}, { store = null, skipRemote = false } = {}) {
   const local = evaluateCopyLocally(body);
-  const rawText = extractInputText(body);
 
   const aiResult = await judgeWithAI({
     orderId: '20',
     scenario: `陶仙居门店海报/小红书图文广告法合规审核、AI辅助生成标识核查与一键改写（${local.channel_label}）`,
     input: {
       channel: local.channel,
-      text: rawText.slice(0, 1200),
+      checks:local.checks,
       local_decision: local.decision,
-      hard_hits: local.hits.map((h) => `${h.category}:${h.word}`),
+      hard_hits:[...new Set(local.hits.map(h=>h.category))],
       ai_label_present: local.ai_label_present,
-      local_rewritten_copy: local.rewritten_copy,
+      risk_flags:local.risk_flags,
     },
     context: {
       allowed_decisions: JUDGE_DECISIONS,
@@ -507,21 +524,8 @@ export async function judgeCopy(body = {}, { store = null, skipRemote = false } 
   const isRemote = aiResult.model_source && aiResult.model_source !== 'local-reasoning-engine';
   const useRemote = isRemote && !remoteRelaxBlocked;
 
-  // 若远端提供了 rewritten_copy，必须通过零违禁词 + AI 标识复检才可采纳；否则强制采用本地已验净改写版
-  const requireAiLabel = body.requireAiLabel !== false && body.aiGenerated !== false;
-  let finalRewritten = local.rewritten_copy;
-  if (useRemote && typeof aiResult.rewritten_copy === 'string' && aiResult.rewritten_copy.trim()) {
-    const cand = aiResult.rewritten_copy.trim();
-    if (checkText(cand).length === 0 && (!requireAiLabel || hasAiLabelDeclaration(cand))) {
-      finalRewritten = cand;
-    }
-  }
-  // 最终零残留安全网：无论任何路径，rewritten_copy 绝不允许残留任何违禁词
-  if (finalDecision !== 'COPY_APPROVED' && checkText(finalRewritten).length > 0) {
-    finalRewritten = rewriteToCompliantCopy(rawText, { channel: local.channel, requireAiLabel });
-  }
-
-  const remoteActionClean = typeof aiResult.suggested_action === 'string' && checkText(aiResult.suggested_action).length === 0;
+  // 远端只收紧审核级别，事实和改写均由门店资料生成。
+  const finalRewritten=local.rewritten_copy;
   const needsHumanReview = Boolean(
     local.needs_human_review
     || aiResult.needs_human_review
@@ -529,24 +533,18 @@ export async function judgeCopy(body = {}, { store = null, skipRemote = false } 
     || finalDecision !== local.decision
   );
 
-  const mergedFlags = [...new Set([...(local.risk_flags || []), ...(useRemote ? (aiResult.risk_flags || []) : [])])].slice(0, 8);
-  const mergedEvidence = [...new Set([...(local.evidence || []), ...(useRemote ? (aiResult.evidence || []) : [])])].slice(0, 6);
-
+  const stricter=useRemote&&local.decision!==finalDecision;
   const verdict = {
     ok: true,
     id: 'jdg20-' + randomUUID().slice(0, 10),
     decision: finalDecision,
-    verdict_label: useRemote && aiResult.verdict_label
-      ? aiResult.verdict_label
-      : (finalDecision === local.decision ? local.verdict_label : `AI 裁决：${JUDGE_DECISIONS[finalDecision]}`),
-    confidence: useRemote ? aiResult.confidence : local.confidence,
-    reasoning: useRemote && aiResult.reasoning ? aiResult.reasoning : local.reasoning,
-    evidence: mergedEvidence,
-    risk_flags: mergedFlags,
-    rewritten_copy: finalRewritten,
-    suggested_action: useRemote && remoteActionClean && aiResult.suggested_action
-      ? aiResult.suggested_action
-      : local.suggested_action,
+    verdict_label:stricter?'请店主复核后采用':local.verdict_label,
+    confidence:local.confidence,checks:local.checks,
+    reasoning:stricter?'复核建议收紧发布条件，请核对商品说明和标识。':local.reasoning,
+    evidence:local.evidence,
+    risk_flags:stricter?[...local.risk_flags,'manual_review']:local.risk_flags,
+    rewritten_copy:finalRewritten,
+    suggested_action:stricter?'核对后由店主决定是否采用':local.suggested_action,
     auto_executed: finalDecision !== 'REDLINE_BLOCKED' && !needsHumanReview,
     needs_human_review: needsHumanReview,
     model_source: aiResult.model_source || 'local-reasoning-engine',

@@ -49,6 +49,10 @@ export class StoreManager {
   }
 
   reset() {
-    return this.transaction((state, now) => Object.assign(state, createSeedStore(now)));
+    return this.transaction((state, now) => {
+      delete state.cardKeys;
+      delete state.receipts;
+      return Object.assign(state, createSeedStore(now));
+    });
   }
 }

@@ -15,7 +15,15 @@ export const SPECS = {
 function mkDoc(id, kind, title, spec) {
   return { id, kind, title, ...spec, width: spec.trimW + 2 * spec.bleed, height: spec.trimH + 2 * spec.bleed, nodes: [] };
 }
-const yuan = (v) => `¥${Number.isInteger(v) ? v : v.toFixed(1)}`;
+function featureArt(copy,opts) {
+  switch(copy.poster1.priceItem){
+    case 'hot-dry':return hotDryBowl(opts);
+    case 'plum':return place(plumGlass(),300,-40,1);
+    case 'lu-lotus':return place(luPlate(),50,175,1.5);
+    default:return zhajiangBowl(opts);
+  }
+}
+const yuan = (v) => `¥${Number(v.toFixed(2))}`;
 const split = (p) => {
   const i = p.indexOf('：');
   return i < 0 ? [p, ''] : [p.slice(0, i), p.slice(i + 1)];
@@ -125,7 +133,7 @@ function buildDynamicPoster1(copy, vt, doc) {
         // 中部碗景跨栏构图 + 左侧标语与价格牌
         circle(165, 344, 124, { fill: pal.accent, op: 0.14 }),
         circle(165, 344, 136, { fill: 'none', stroke: pal.bg, sw: 0.7, dash: [2, 3], op: 0.45 }),
-        place(zhajiangBowl({ withSteam: true }), 165 - 500 * 0.28, 286 - 164 * 0.28, 0.28),
+        place(featureArt(copy,{ withSteam: true }), 165 - 500 * 0.28, 286 - 164 * 0.28, 0.28),
         g([
           rect(294, 256, 108, 120, { rx: 8, fill: pal.band }),
           rect(294, 256, 108, 4, { fill: pal.gold }),
@@ -180,7 +188,7 @@ function buildDynamicPoster1(copy, vt, doc) {
         rect(213 - bandW / 2, 196, bandW, 32, { rx: 16, fill: pal.band, stroke: pal.gold, sw: 0.9 }),
         fitText(213, 218, P.dish, bandW - 30, { size: 19, font: 'sansBold', fill: vt.onBand, anchor: 'middle' }),
         // 碗景 + 左上独立纹样徽章 + 右侧几何价签
-        place(zhajiangBowl({ withSteam: false }), 213 - 500 * 0.31, 274 - 164 * 0.31, 0.31),
+        place(featureArt(copy,{ withSteam: false }), 213 - 500 * 0.31, 274 - 164 * 0.31, 0.31),
         placeMotif(vt, 26, 240, 86, { op: 0.92 }),
         g([
           rect(322, 250, 80, 74, { rx: 8, fill: pal.gold }),
@@ -233,7 +241,7 @@ function buildDynamicPoster1(copy, vt, doc) {
         fitText(36, 178, P.titleB, 250, { size: 52, font: 'display', fill: pal.gold, wt: 0.025 }),
         rect(36, 194, bandW, 30, { rx: 15, fill: pal.paper, op: 0.96 }),
         fitText(50, 214.5, P.dish, bandW - 28, { size: 17.5, font: 'sansBold', fill: pal.bg2 }),
-        place(zhajiangBowl({ withSteam: true }), 213 - 500 * 0.31, 266 - 164 * 0.31, 0.31),
+        place(featureArt(copy,{ withSteam: true }), 213 - 500 * 0.31, 266 - 164 * 0.31, 0.31),
         // 手账圆标价格贴纸
         g([
           circle(0, 0, 31, { fill: pal.gold, stroke: pal.paper, sw: 2 }),
@@ -285,7 +293,7 @@ function buildDynamicPoster1(copy, vt, doc) {
       fitText(36, 211, P.dish, bandW - 24, { size: 21, font: 'sansBold', fill: pal.gold }),
       text(26, 233, P.dishEn, { size: 5.2, font: 'sans', fill: pal.paper, ls: 1.2, op: 0.8 }),
       steam([250, 283, 316], 205, 262, { sw: 4.5, op: 0.45 }),
-      place(zhajiangBowl({ withSteam: false }), tx, ty, s),
+      place(featureArt(copy,{ withSteam: false }), tx, ty, s),
       g([
         circle(0, 0, 33, { fill: pal.gold }),
         circle(0, 0, 29.5, { fill: 'none', stroke: pal.band, sw: 0.65, dash: [1, 1.6] }),
@@ -341,7 +349,7 @@ export function poster1(copy) {
     fitText(36, 211, P.dish, bandW - 24, { size: 21, font: 'sansBold', fill: C.gold }),
     text(26, 233, P.dishEn, { size: 5.2, font: 'sans', fill: C.paper, ls: 1.2, op: 0.75 }),
     steam([250, 283, 316], 205, 262, { sw: 4.5, op: 0.45 }),
-    place(zhajiangBowl({ withSteam: false }), tx, ty, s),
+    place(featureArt(copy,{ withSteam: false }), tx, ty, s),
     // 价格角标
     g([
       circle(0, 0, 32, { fill: C.gold }),
@@ -570,7 +578,7 @@ export function xhs1(copy) {
     place(cityscape({ color: pal ? pal.band : '#5A1B12', op: 0.45 }), -60, 520, 0.52),
     ...head,
     text(92, 250, vt ? vt.promoBadge : '热面趁热拌', { size: 36, font: 'display', fill: fg, dir: 'v', ls: 8, op: 0.92, wt: 0.02 }),
-    place(zhajiangBowl(), tx, ty, s),
+    place(featureArt(copy), tx, ty, s),
     ...lines.map((l, k) => fitText(450, 830 + k * 96, l, 780, { size: 84, font: 'display', fill: fg, anchor: 'middle', wt: 0.025 })),
     (() => {
       const st = card.subtitle || '';

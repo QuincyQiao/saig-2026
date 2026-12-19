@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {parseCsv,toCsv} from './enterprise-kit.mjs';
 import {guard,number,oneOf,requireThat,str} from './compliance.mjs';
 import {getItemAllergens} from './dietary-solver.mjs';
-import {estimate} from './operations.mjs';
+import {estimate,shiftClose} from './operations.mjs';
 
 const columns={
   orders:['id','createdAt','tableNo','status','paymentMethod','paidAt','totalCents','discountCents','paidCents','refundCents','costCents','items'],
@@ -11,6 +11,15 @@ const columns={
   'menu-template':['name','category','priceCents','costCents','desc','soldOut']
 };
 export function exportCsv(state,key) {
+  if (key==='shift-close') {
+    const report=shiftClose(state);
+    const methods={cash:'现金',wechat_qr:'微信收款',alipay_qr:'支付宝收款',coupon:'券抵扣',unpaid:'待收款'};
+    const yuan=n=>(n/100).toFixed(2);
+    const row=(label,d)=>[report.date,label,d.orderCount,...[d.receivedCents,d.refundCents,d.netCents,d.costCents,d.grossProfitCents].map(yuan),
+      d.netCents>0?(d.grossMarginRate*100).toFixed(2)+'%':'—'];
+    return toCsv(['营业日','收款方式','单数','收款（元）','退回（元）','净收（元）','参考成本（元）','毛利（元）','毛利率'],
+      [...Object.entries(methods).map(([k,label])=>row(label,report.byPaymentMethod[k])),row('订单合计',report)]);
+  }
   let rows=state[key];
   if (key==='orders') rows=rows.map(o=>({...o,items:o.items.map(i=>i.name+' × '+i.qty).join('、')}));
   if (key==='menu-template') rows=state.menu.filter(d=>!d.system);

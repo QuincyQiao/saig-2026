@@ -31,6 +31,7 @@ export async function callWorkAI(orderId, {
   env = process.env,
 } = {}) {
   const t0 = Date.now();
+  timeoutMs = Math.max(1, Math.min(1250, Math.trunc(Number(timeoutMs)) || 1250));
   if (env.SAIG_AI_OFFLINE === '1' || env.SAIG_AI_OFFLINE === 'true') {
     return { ok: false, latencyMs: 0, reason: 'offline-mode' };
   }
@@ -86,6 +87,8 @@ export async function callWorkAI(orderId, {
           };
         })();
 
+    // 限制总等待时间，持续返回碎片时也要及时切回本地结果。
+    reqOpts.signal = AbortSignal.timeout(timeoutMs);
     const req = http.request(reqOpts, (res) => {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
@@ -111,7 +114,7 @@ export async function callWorkAI(orderId, {
       done({ ok: false, reason: 'timeout' });
     });
     req.on('error', (err) => {
-      done({ ok: false, reason: err?.code || 'net-error' });
+      done({ ok: false, reason: err?.name === 'AbortError' ? 'timeout' : err?.code || 'net-error' });
     });
     req.end(buf);
   });

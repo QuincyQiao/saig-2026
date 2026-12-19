@@ -1,6 +1,8 @@
 // 订单：后端以「当前菜单」重新核算，快照价不一致或含售罄菜品一律拒收并返回精确差异。
 import fs from 'node:fs';
 import { writeState } from './storage.mjs';
+import { parseDietaryConstraints,hasDietaryConflict } from './dietary.mjs';
+import { unknownAvoidance } from './meal-intent.mjs';
 import { sanitizeCopy } from './redline.mjs';
 import crypto from 'node:crypto';
 import { quote, describeIssues, formatPrice, BOX_ID } from './pricing.mjs';
@@ -21,17 +23,25 @@ export class OrderStore {
     this.stateFile = stateFile;
     this.persist = persist && !!stateFile;
     this.orders = [];
+    this.requiresApproval = false;
     this.seq = { day: '', n: 0 };
     if (this.persist && fs.existsSync(stateFile)) {
       const s = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
       if (!Array.isArray(s?.orders) || !Number.isSafeInteger(s.seq?.n)) throw new Error('订单存档损坏，请检查后重启');
       this.orders = s.orders;
+      this.requiresApproval = s.requiresApproval === true;
       this.seq = s.seq;
     }
   }
 
-  #commit(orders, seq = this.seq) {
-    if (this.persist) writeState(this.stateFile, { seq, orders });
+  setApproval(value) {
+    if (typeof value!=='boolean') throw new HttpError(400,'BAD_INPUT','请确认接单方式');
+    this.#commit(this.orders,this.seq,value);
+  }
+
+  #commit(orders, seq = this.seq, requiresApproval = this.requiresApproval) {
+    if (this.persist) writeState(this.stateFile, { seq, orders, requiresApproval });
+    this.requiresApproval = requiresApproval;
     this.orders = orders;
     this.seq = seq;
   }
@@ -54,7 +64,7 @@ export class OrderStore {
   /**
    * body: { mode:'dine'|'takeaway', table, items:[{id, qty, unitCents}], boxUnitCents?, clientTotalCents, notes[], remark, scanAt }
    */
-  create(body, menu, fingerprint) {
+  create(body, menu, fingerprint, receipt = {}) {
     const mode = body?.mode === 'takeaway' ? 'takeaway' : body?.mode === 'dine' ? 'dine' : null;
     if (!mode) throw new HttpError(400, 'BAD_INPUT', '请选择堂食或打包');
     let table = null;
@@ -96,15 +106,27 @@ export class OrderStore {
 
     if (!q.lines.length) throw new HttpError(400, 'EMPTY', '请先选择菜品');
     const noteSet = new Set(menu.noteOptions ?? []);
-    const notes = [...new Set((Array.isArray(body.notes) ? body.notes : []).map(String))].filter((n) => noteSet.has(n));
-    const remark = String(body.remark ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 30);
+    const rawNotes=(Array.isArray(body.notes)?body.notes:[]).map(String);
+    const notes = [...new Set(rawNotes)].filter((n) => noteSet.has(n));
+    const remark = String(body.remark ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim();
+    if (remark.length>30)throw new HttpError(400,'BAD_INPUT','备注超过 30 字，请保留完整忌口要求再提交');
     if (!sanitizeCopy(remark).ok) throw new HttpError(422, 'REDLINE', '备注请只填写口味或取餐要求');
+    const preference=[...rawNotes,remark].join('，');
+    const avoid=[body.avoidAllergens,body.dietaryAvoid,body.avoid].filter(Array.isArray).flat();
+    const diet=parseDietaryConstraints(preference,avoid);
+    if (body.splitRequired || body.groups?.length || body.requiresConfirmation || diet.hasAllergy ||
+        avoid.some(k=>!parseDietaryConstraints('',[k]).avoided.length) ||
+        unknownAvoidance(preference,s=>parseDietaryConstraints(s).avoided) ||
+        q.lines.some(l=>hasDietaryConflict(menu.items.find(i=>i.id===l.id),diet.avoided))) {
+      throw new HttpError(422,'CHECK_REQUIREMENTS','请核对忌口和分单要求，向店员确认后再提交');
+    }
     const now = Date.now();
     const day = dayKey(now);
     const seq = { day, n: day === this.seq.day ? this.seq.n + 1 : 1 };
     const scanAt = Number.isSafeInteger(body.scanAt) && body.scanAt <= now && now - body.scanAt < 6 * 3600e3 ? body.scanAt : null;
     const order = {
-      ...(fingerprint ? { fingerprint } : {}),
+      ...(fingerprint ? { fingerprint } : {}), ...receipt,
+      ...(this.requiresApproval ? {awaitingApproval:true}:{}),
       id: crypto.randomBytes(5).toString('hex'),
       no: String(seq.n).padStart(3, '0'),
       mode,
@@ -144,9 +166,10 @@ export class OrderStore {
     if (!o) throw new HttpError(404, 'NOT_FOUND', '没有这张单');
     const allowed = FLOW[o.mode][o.status] ?? [];
     if (!allowed.includes(status)) {
-      throw new HttpError(409, 'BAD_TRANSITION', `这张单现在不能改成「${status}」`, { from: o.status, allowed });
+      throw new HttpError(409, 'BAD_TRANSITION', `订单状态已变化，请先核对当前进度`, { from: o.status, allowed });
     }
     const now = Date.now();
+    if (o.awaitingApproval) o.awaitingApproval = false;
     o.status = status;
     o.history.push({ status, at: now });
     if (!o.ackAt) o.ackAt = now;

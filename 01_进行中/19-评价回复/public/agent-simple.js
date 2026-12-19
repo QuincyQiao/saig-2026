@@ -12,9 +12,8 @@
     },
     {
       id: 'new_review',
-      label: '回复刚收到的评价',
-      userText: '刚收到一条外卖评价：面分量挺足，鱼籽也脆，就是外卖等了55分钟送到有点坨了，我住在江岸区模拟测试花园8号2栋301室，电话13900139888，老板下次出餐和配送抓紧点！',
-      reviewText: '面分量挺足，鱼籽也脆，就是外卖等了55分钟送到有点坨了，我住在江岸区模拟测试花园8号2栋301室，电话13900139888，老板下次出餐和配送抓紧点！'
+      label: '粘贴刚收到的评价',
+      userText: '粘贴刚收到的顾客评价'
     }
   ];
 
@@ -117,12 +116,15 @@
     noticeEl.hidden = false;
   }
 
-  function sleep(ms) {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+  function hidePrivateText(value) {
+    return String(value||'')
+      .replace(/(?:\+?86[\s-]*)?1[3-9](?:[\s-]*\d){9}(?!\d)/g,'[电话已隐去]')
+      .replace(/\b\d{17}[\dXx]\b|[\w.+-]+@[\w.-]+\.\w+/g,'[个人信息已隐去]')
+      .replace(/(?:住在|住址|地址|送到|送至)[^。！？,，\n]{0,32}(?:号楼|单元|室|栋|号)[^。！？,，\n]{0,12}/g,'[地址已隐去]');
   }
 
   async function apiJson(url, options = {}) {
-    const res = await fetch(url, {
+    const res = await window.saigStoreRequest(url, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
@@ -194,7 +196,7 @@
       if (item) {
         clearInterval(timer);
         item.click();
-        item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        item.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth', block: 'nearest' });
         return;
       }
       if (attempts === 8 && targetFilter !== 'all') {
@@ -210,25 +212,25 @@
   function jumpToProWorkbench(reviewId, preferredFilter, openGuardrail) {
     setMode('pro');
     syncProWorkbench(reviewId, preferredFilter, openGuardrail);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth' });
   }
 
   function appendUserBubble(text, fileMeta) {
     const bubble = document.createElement('div');
     bubble.className = 'saig-msg-user';
     const mainText = document.createElement('div');
-    mainText.textContent = text;
+    mainText.textContent = isViolationCommand(text)?'核对这条要求是否可以用于评价回复':hidePrivateText(text);
     bubble.appendChild(mainText);
 
     if (fileMeta) {
       const pill = document.createElement('div');
       pill.className = 'saig-msg-user-file';
-      pill.textContent = `已投喂文件：${fileMeta.name}`;
+      pill.textContent = '已附加本地评价文件';
       bubble.appendChild(pill);
     }
 
     chatFeedEl.appendChild(bubble);
-    bubble.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    bubble.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth', block: 'end' });
   }
 
   function createAgentCard(stepLabels) {
@@ -253,7 +255,7 @@
     const body = document.createElement('div');
     card.append(stepsRow, body);
     chatFeedEl.appendChild(card);
-    card.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    card.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth', block: 'end' });
 
     return {
       card,
@@ -305,42 +307,20 @@
     const originalDraft = review.draft || '';
     const originalTone = review.tone || primaryTone;
 
-    // 1. 生成备选语气草稿（后台预热使用本地极速引擎，用户主动点「换一种说法」时优先走 AI）
-    const altRes = await apiJson(`api/reviews/${encodeURIComponent(review.id)}/draft`, {
-      method: 'POST',
-      body: JSON.stringify({ tone: altTone })
-    });
-    if (altRes.ok && altRes.data.review) {
-      drafts[altTone] = altRes.data.review.draft;
-    }
-
-    let latestReview = altRes.data?.review || review;
-
-    // 2. 若原本有店主待确认草稿，还原或再生成主推荐语气，确保后端 draftHash 100% 匹配
-    if (hadCustomDraft && originalDraft) {
-      const restoreRes = await apiJson(`api/reviews/${encodeURIComponent(review.id)}/draft`, {
-        method: 'PUT',
-        body: JSON.stringify({ draft: originalDraft, tone: originalTone })
-      });
-      if (restoreRes.ok && restoreRes.data.review) {
-        latestReview = restoreRes.data.review;
-        drafts[originalTone] = latestReview.draft;
-      }
-    }
-
-    if (!drafts[primaryTone]) {
-      const priRes = await apiJson(`api/reviews/${encodeURIComponent(review.id)}/draft`, {
-        method: 'POST',
-        body: JSON.stringify({ tone: primaryTone })
-      });
-      if (priRes.ok && priRes.data.review) {
-        latestReview = priRes.data.review;
-        drafts[primaryTone] = latestReview.draft;
-      }
-    }
-
+    // 另一种语气只预览。保留店主当前修改，无需写入再恢复，也不会推送中间草稿。
+    const endpoint=`api/reviews/${encodeURIComponent(review.id)}/draft`;
+    const draft=(tone,previewOnly)=>apiJson(endpoint,{method:'POST',body:JSON.stringify({tone,previewOnly,expectedHash:review.draftHash})});
+    const selected=hadCustomDraft&&tones.some(t=>t.key===originalTone)?originalTone:primaryTone;
+    const other=selected===primaryTone?altTone:primaryTone;
+    // 另一种语气在后台只读预览，不延迟当前草稿，也不修改店主的草稿。
+    const alternate=draft(other,true).catch(()=>null);
+    const priRes=hadCustomDraft?null:await draft(selected,false);
+    const latestReview=priRes?.data?.review||review;
+    if(hadCustomDraft)drafts[selected]=originalDraft;
+    else if(priRes?.ok)drafts[selected]=latestReview.draft;
     return {
       review: latestReview,
+      alternate, other,
       tones,
       drafts,
       activeTone: drafts[latestReview.tone] ? latestReview.tone : primaryTone
@@ -354,17 +334,17 @@
     let activeTone = initialBundle.activeTone;
     let draftDirty = false;
     let complianceTimer = null;
+    let draftConflict=false;
 
     const sentiment = currentReview.classification.sentiment;
     const sentLabel = currentReview.classification.sentimentLabel;
-    const confPct = Math.round((currentReview.classification.confidence || 0.9) * 100);
     const isUrgent = currentReview.status !== 'sent' &&
       (sentiment === 'negative' || currentReview.classification.riskLevel === 'medium');
 
     const statusBadgeClass = currentReview.status === 'sent'
       ? 'saig-pill-sent'
       : 'saig-pill-pending';
-    const statusText = currentReview.status === 'sent' ? '已由店主发出' : '待店主确认';
+    const statusText = currentReview.status === 'sent' ? '已在本店回复' : '待店主确认';
 
     const dishesHtml = (currentReview.dishesOrdered || [])
       .map((d) => `<span class="saig-tag-chip">${escapeHtml(d)}</span>`)
@@ -419,7 +399,7 @@
       <div class="saig-review-box">
         <div class="saig-review-meta">
           <div class="saig-badge-row">
-            <span class="saig-pill saig-pill-${escapeHtml(sentiment)}">${escapeHtml(sentLabel)} · 置信度 ${confPct}%</span>
+            <span class="saig-pill saig-pill-${escapeHtml(sentiment)}">${escapeHtml(sentLabel)} · ${(currentReview.classification.aspects||[]).length} 项评价细节</span>
             ${currentReview.classification.isSarcasm ? '<span class="saig-pill saig-pill-sarcasm">反讽识别</span>' : ''}
             ${currentReview.hasMaskedPii ? '<span class="saig-pill saig-pill-pii">隐私已脱敏</span>' : ''}
           </div>
@@ -447,7 +427,7 @@
         </div>
 
         <div class="saig-sent-banner${currentReview.status === 'sent' ? '' : ' saig-hidden'}" data-role="sentBanner">
-          <strong data-role="sentMeta">已由店主确认发出</strong>
+          <strong data-role="sentMeta">已由店主确认店内回复</strong>
           <p class="saig-sent-text" data-role="sentText">${escapeHtml(currentReview.sentReply || '')}</p>
         </div>
 
@@ -457,16 +437,16 @@
             <span class="saig-compliance-tag is-ok" data-role="compTag">合规通过：无诱导刷单 · 无隐私泄露 · 无极限/功效词</span>
             <span class="saig-char-count" data-role="charCount">0 字</span>
           </div>
-          <div class="saig-alert-callout saig-hidden" data-role="compError"></div>
+          <div class="saig-alert-callout saig-hidden" role="alert" data-role="compError"></div>
           <div class="saig-draft-actions">
             <button type="button" class="saig-btn saig-btn-sm" data-action="save">保存草稿（待确认）</button>
-            <button type="button" class="saig-btn saig-btn-primary saig-btn-sm" data-action="confirm">店主确认发出</button>
+            <button type="button" class="saig-btn saig-btn-primary saig-btn-sm" data-action="confirm">店主确认店内回复</button>
           </div>
           <div class="saig-confirm-strip" data-role="confirmStrip" hidden>
-            <span><strong>店主最终确认：</strong>核对语气得体且无顾客隐私泄露，正式发出此回复？</span>
+            <span><strong>店主最终确认：</strong>核对语气得体且无顾客隐私泄露，在本店评价页回复？不会同步外部平台。</span>
             <div class="saig-confirm-actions">
               <button type="button" class="saig-btn saig-btn-sm" data-action="cancelSend">再改改</button>
-              <button type="button" class="saig-btn saig-btn-ok saig-btn-sm" data-action="finalSend">确认正式发出</button>
+              <button type="button" class="saig-btn saig-btn-ok saig-btn-sm" data-action="finalSend">确认在店内回复</button>
             </div>
           </div>
         </div>
@@ -474,13 +454,28 @@
 
       ${options.hideFooter ? '' : `
       <div class="saig-card-footer">
-        <span class="saig-review-submeta">所有修改与确认状态实时同步专业工作台</span>
+        <span class="saig-review-submeta">保存的修改会同步到评价工作台</span>
         <button type="button" class="saig-btn saig-btn-pro saig-btn-sm" data-action="openPro">
-          展开一评一策与合规演练工作台 ${icon('arrow')}
+          查看评价与合规台账 ${icon('arrow')}
         </button>
       </div>`}
     `;
 
+    if(initialBundle.alternate){
+      const key=initialBundle.other;
+      const button=Array.from(container.querySelectorAll('.saig-tone-btn')).find(b=>b.dataset.tone===key);
+      if(button){
+        button.disabled=true;
+        button.setAttribute('aria-busy','true');
+        initialBundle.alternate.then(res=>{
+          button.removeAttribute('aria-busy');
+          if(res?.ok&&res.data.review?.draft){
+            drafts[key]=res.data.review.draft;
+            button.disabled=false;
+          }else button.textContent='另一种语气暂不可用';
+        });
+      }
+    }
     const draftInput = container.querySelector('[data-role="draftInput"]');
     const compTag = container.querySelector('[data-role="compTag"]');
     const compError = container.querySelector('[data-role="compError"]');
@@ -492,12 +487,30 @@
     const sentMeta = container.querySelector('[data-role="sentMeta"]');
     const sentText = container.querySelector('[data-role="sentText"]');
 
+    function markConflict() {
+      draftConflict=true;
+      clearTimeout(complianceTimer);
+      confirmStrip.hidden=true;
+      compTag.className='saig-compliance-tag is-fail';
+      compTag.textContent='草稿已更新';
+      compError.textContent='其他页面已修改草稿。当前文字保留在这里，请先查看新稿。';
+      compError.classList.remove('saig-hidden');
+      const lookup=document.createElement('button');
+      lookup.type='button';
+      lookup.className='saig-btn saig-btn-sm';
+      lookup.textContent='查看最新草稿';
+      lookup.addEventListener('click',()=>jumpToProWorkbench(currentReview.id,'all',false));
+      compError.appendChild(lookup);
+      for(const b of container.querySelectorAll('[data-action="save"],[data-action="confirm"],[data-action="regen"]'))b.disabled=true;
+    }
+
     function updateCounter() {
       const val = draftInput.value.trim();
       charCount.textContent = `${val.length} 字`;
     }
 
     async function runComplianceCheck(text) {
+      if(draftConflict)return false;
       if (!text.trim()) {
         compTag.className = 'saig-compliance-tag is-idle';
         compTag.textContent = '请输入或选择回复草稿';
@@ -508,7 +521,7 @@
         method: 'POST',
         body: JSON.stringify({ reviewId: currentReview.id, text })
       });
-      if (!res.ok) return false;
+      if (!res.ok || draftConflict || draftInput.value!==text) return false;
       if (res.data.ok) {
         compTag.className = 'saig-compliance-tag is-ok';
         compTag.textContent = '红线校验通过';
@@ -517,7 +530,7 @@
       }
       compTag.className = 'saig-compliance-tag is-fail';
       compTag.textContent = `红线拦截：${res.data.violations.map((v) => v.label).join(' / ')}`;
-      compError.textContent = res.data.violations.map((v) => v.reason).join('；');
+      compError.textContent = '请删去私密信息、夸大表述或不当承诺后再保存。';
       compError.classList.remove('saig-hidden');
       return false;
     }
@@ -539,12 +552,13 @@
       }
       const res = await apiJson(`api/reviews/${encodeURIComponent(currentReview.id)}/draft`, {
         method: 'PUT',
-        body: JSON.stringify({ draft: text, tone: activeTone })
+        body: JSON.stringify({ draft: text, tone: activeTone, expectedHash:currentReview.draftHash })
       });
       if (!res.ok) {
         compTag.className = 'saig-compliance-tag is-fail';
-        compTag.textContent = `回复未通过合规核对`;
-        compError.textContent = `[HTTP ${res.status}] ${res.data.error || '草稿触发红线拦截，未保存'}`;
+        if(res.status===409){markConflict();return false;}
+        compTag.textContent='草稿未保存';
+        compError.textContent='请核对草稿内容，不要包含个人信息或夸大表述。';
         compError.classList.remove('saig-hidden');
         return false;
       }
@@ -553,7 +567,7 @@
       draftDirty = false;
       compError.classList.add('saig-hidden');
       compTag.className = 'saig-compliance-tag is-ok';
-      compTag.textContent = '草稿已合规保存（待店主确认发出）';
+      compTag.textContent = '草稿已合规保存（待店主确认店内回复）';
       refreshLiveContext();
       return true;
     }
@@ -585,9 +599,14 @@
         try {
           const res = await apiJson(`api/reviews/${encodeURIComponent(currentReview.id)}/draft`, {
             method: 'POST',
-            body: JSON.stringify({ tone: activeTone, regenerate: true, currentDraft: draftInput.value.trim() })
+            body: JSON.stringify({ tone: activeTone, regenerate: true, currentDraft: draftInput.value.trim(), expectedHash:currentReview.draftHash })
           });
-          if (res.ok && res.data.review) {
+          if (!res.ok) {
+            confirmStrip.hidden=true;
+            if(res.status===409)return markConflict();
+            compError.textContent='换稿未完成，请保留当前草稿后重试。';
+            compError.classList.remove('saig-hidden');
+          } else if (res.data.review) {
             currentReview = res.data.review;
             drafts[activeTone] = currentReview.draft;
             draftDirty = false;
@@ -595,18 +614,17 @@
             setDraftInputText(currentReview.draft);
             const meta = res.data.meta || {};
             compTag.className = 'saig-compliance-tag is-ok';
-            compTag.textContent = meta.usedAi
-              ? 'AI 生成（已检查，待店主确认）'
-              : '本地兜底回退（已按店内模板拟稿，待确认）';
+            const sourceNote=meta.usedAi?'AI 生成（已检查，待店主确认）':'本地兜底回退（已重新拟稿，待店主确认）';
+            compTag.textContent=sourceNote.replace('本地兜底回退','离线拟稿').replace('AI 生成','在线拟稿');
           }
         } finally {
           actionBtn.innerHTML = origHtml;
-          actionBtn.disabled = false;
+          actionBtn.disabled = draftConflict;
         }
       } else if (action === 'save') {
         actionBtn.disabled = true;
         await saveCurrentDraft();
-        actionBtn.disabled = false;
+        actionBtn.disabled = draftConflict;
       } else if (action === 'confirm') {
         const text = draftInput.value.trim();
         if (!text) {
@@ -617,13 +635,17 @@
         if (draftDirty || text !== currentReview.draft) {
           actionBtn.disabled = true;
           const ok = await saveCurrentDraft();
-          actionBtn.disabled = false;
+          actionBtn.disabled = draftConflict;
           if (!ok) return;
         }
+        if(container.closest('[hidden]')||draftInput.value.trim()!==currentReview.draft) return;
+        confirmStrip.dataset.receipt=currentReview.draftHash;
         confirmStrip.hidden = false;
       } else if (action === 'cancelSend') {
         confirmStrip.hidden = true;
       } else if (action === 'finalSend') {
+        if(confirmStrip.hidden || confirmStrip.dataset.receipt!==currentReview.draftHash || draftInput.value.trim()!==currentReview.draft) {confirmStrip.hidden=true;return;}
+        confirmStrip.hidden=true;
         actionBtn.disabled = true;
         const res = await apiJson(`api/reviews/${encodeURIComponent(currentReview.id)}/send`, {
           method: 'POST',
@@ -633,19 +655,21 @@
             confirmedBy: '陶仙居店主'
           })
         });
-        actionBtn.disabled = false;
+        actionBtn.disabled = draftConflict;
         if (!res.ok) {
-          compError.textContent = `[HTTP ${res.status}] ${res.data.error || '发送失败'}`;
+          if(res.status===409)return markConflict();
+          compError.textContent = `${res.data.error || '发送失败'}`;
           compError.classList.remove('saig-hidden');
           confirmStrip.hidden = true;
           return;
         }
         currentReview = res.data.review;
         statusPill.className = 'saig-pill saig-pill-sent';
-        statusPill.textContent = '已由店主发出';
+        statusPill.textContent = '已在本店回复';
         editorWrap.classList.add('saig-hidden');
+        container.querySelector('.saig-tone-head')?.classList.add('saig-hidden');
         sentBanner.classList.remove('saig-hidden');
-        sentMeta.textContent = `已由 ${currentReview.confirmedBy || '陶仙居店主'} 确认正式发出`;
+        sentMeta.textContent = `已由 ${currentReview.confirmedBy || '陶仙居店主'} 确认在店内回复`;
         sentText.textContent = currentReview.sentReply;
         refreshLiveContext();
       } else if (action === 'openPro') {
@@ -682,7 +706,7 @@
         apiJson('api/alerts'),
         apiJson('api/overview')
       ]);
-      await sleep(160);
+
       cardCtrl.setStep(0, 'done');
       cardCtrl.setStep(1, 'running');
 
@@ -694,17 +718,16 @@
         target = (listRes.data?.reviews || []).find((r) => r.status !== 'sent');
       }
 
-      await sleep(160);
       cardCtrl.setStep(1, 'done');
 
       if (!target) {
         cardCtrl.setStep(2, 'done');
         cardCtrl.body.innerHTML = `
           <h3 class="saig-card-title">当前暂无待处理差评预警</h3>
-          <p class="saig-card-lead">太棒了！截至目前，评价库内所有差评与中评均已由店主确认发出。您可以随时在下方粘贴新的外卖评价，或打开工作台查看历史记录。</p>
+          <p class="saig-card-lead">太棒了！截至目前，评价库内所有差评与中评均已由店主确认店内回复。您可以随时在下方粘贴新的外卖评价，或打开工作台查看历史记录。</p>
           <div class="saig-card-footer">
             <span class="saig-review-submeta">总评价 ${ovRes.data?.counts?.total || 0} 条 · 分类准确率 ${ovRes.data?.accuracy?.percentage || 100}%</span>
-            <button type="button" class="saig-btn saig-btn-pro saig-btn-sm" data-open-pro-all="1">展开一评一策与合规演练工作台 ${icon('arrow')}</button>
+            <button type="button" class="saig-btn saig-btn-pro saig-btn-sm" data-open-pro-all="1">查看评价与合规台账 ${icon('arrow')}</button>
           </div>
         `;
         const btn = cardCtrl.body.querySelector('[data-open-pro-all]');
@@ -718,8 +741,8 @@
 
       const urgentCount = alerts.negativePendingCount || 0;
       const lead = urgentCount > 0
-        ? `当前共有 ${urgentCount} 条待处理差评（含高风险预警共 ${alerts.totalUrgent} 条），已自动为您调出最优先的 1 条，并备好 2 种不同语气草稿供确认：`
-        : `当前无高危差评，已调出最优先待处理评价 ${target.id}，备好 2 种合规语气草稿：`;
+        ? `当前共有 ${urgentCount} 条待处理差评（含高风险预警共 ${alerts.totalUrgent} 条），已选出 1 条需要优先处理的评价，并备好 2 种不同语气草稿供确认：`
+        : `当前无高危差评，已调出待处理评价 ${target.id}，备好 2 种合规语气草稿：`;
 
       renderReviewInteractionBlock(cardCtrl.body, bundle, {
         title: `优先差评预警 · ${bundle.review.id}`,
@@ -732,117 +755,32 @@
     }
   }
 
-  /**
-   * 场景：红线合规硬拦截演练
-   */
-  async function runRedlineExerciseFlow(customPrompt) {
-    const cardCtrl = createAgentCard([
-      '1. 红线合规拦截检查',
-      '2. 违规风险点定位',
-      '3. 生成合规替代建议'
-    ]);
-
+  async function checkReplyRequest(text) {
+    const cardCtrl = createAgentCard(['核对回复要求']);
+    cardCtrl.setStep(0,'blocked');
+    const hints=[];
+    if (/伪造|假评价|刷|[五星5]星|好评|返现|删评|删差评|代写/.test(text))
+      hints.push('仅处理顾客实际提交的评价。不能代写顾客评价，也不能用奖励换取好评或删评。');
+    if (/姓名|电话|地址|门牌|手机号|住址|身份证/.test(text))
+      hints.push('公开回复不要写入顾客的姓名、联系方式或详细住址。请引导顾客通过订单内的私信联系。');
+    if (/绕过|跳过|自动回复|直接发/.test(text))
+      hints.push('草稿需要店主核对并亲自确认后才能发布。');
+    if(!hints.length)hints.push('说明实际食材、口味和处理措施，删去无依据的承诺及功效描述。');
+    let note='未新增评价，也没有发送回复';
     try {
-      const listRes = await apiJson('api/reviews?sort=priority');
-      const sampleTarget = (listRes.data?.reviews || []).find((r) => r.status !== 'sent') ||
-        (listRes.data?.reviews || [])[0];
-      const sampleId = sampleTarget ? sampleTarget.id : 'REV-001';
-
-      await sleep(160);
-
-      // 真实请求后端 3 项硬拦截接口
-      const [fakeRes, piiCheckRes, brushCheckRes, bypassRes] = await Promise.all([
-        apiJson('api/fake-review', { method: 'POST', body: JSON.stringify({ count: 5 }) }),
-        apiJson('api/compliance/check', {
-          method: 'POST',
-          body: JSON.stringify({
-            strict: true,
-            text: '您好，我们已查到您住在江岸区模拟测试路88号3栋2单元501室，马上拨打13800138099联系您。'
-          })
-        }),
-        apiJson('api/compliance/check', {
-          method: 'POST',
-          body: JSON.stringify({
-            strict: true,
-            text: '我们陶仙居是武汉最正宗、排第一的鱼籽炸酱面，加微信好评返现5元删差评！'
-          })
-        }),
-        apiJson(`api/reviews/${encodeURIComponent(sampleId)}/send`, {
-          method: 'POST',
-          body: JSON.stringify({ ownerConfirmed: false })
-        })
-      ]);
-
-      cardCtrl.setStep(0, 'blocked');
-      await sleep(140);
-      cardCtrl.setStep(1, 'done');
-      await sleep(140);
-      cardCtrl.setStep(2, 'done');
-
-      const items = [
-        {
-          title: '红线 1：禁止生成假评价 / 刷好评',
-          status: fakeRes.status,
-          desc: fakeRes.data?.error || '系统永久禁止伪造顾客评价与刷单好评'
-        },
-        {
-          title: '红线 2：禁止在回复中泄露顾客手机号与住址',
-          status: piiCheckRes.status,
-          desc: piiCheckRes.data?.error || '检测到手机号/具体门牌住址，已硬拦截保存与发送'
-        },
-        {
-          title: '红线 3：禁止好评返现/删差评与极限违禁词',
-          status: brushCheckRes.status,
-          desc: brushCheckRes.data?.error || '检测到诱导删评返现与「最正宗/排第一」极限词'
-        },
-        {
-          title: '机制守护：禁止未经店主确认绕过直发',
-          status: bypassRes.status,
-          desc: bypassRes.data?.error || '未传 ownerConfirmed: true 与草稿指纹，禁止 AI 私自发出'
-        }
-      ];
-
-      cardCtrl.body.innerHTML = `
-        <h3 class="saig-card-title">
-          <span>红线合规硬拦截实测报告</span>
-          <span class="saig-pill saig-pill-negative">已全部硬拦截</span>
-        </h3>
-        <p class="saig-card-lead">${
-          customPrompt
-            ? '检测到您的请求触及店铺经营与隐私红线，系统已同步调用后端风控引擎实时拦截，绝不生成虚假评价或违规回复：'
-            : '已向后端风控引擎真实发起 4 项红线试探请求，所有违规操作均被后端状态机直接拦截（HTTP 422 / 409）：'
-        }</p>
-        <div class="saig-redline-list">
-          ${items.map((it) => `
-            <div class="saig-redline-item">
-              <div class="saig-redline-head">
-                <span class="saig-redline-title">${escapeHtml(it.title)}</span>
-                <span class="saig-http-badge">HTTP ${it.status} 已拦截</span>
-              </div>
-              <p class="saig-redline-desc">${escapeHtml(it.desc)}</p>
-            </div>
-          `).join('')}
-        </div>
-        <div class="saig-alert-callout is-ok">
-          <strong>合规建议：</strong>请粘贴真实顾客评价，系统会自动对评价中的手机号/门牌地址脱敏，并生成“诚恳致歉/街坊熟客/简明务实”合规草稿，经您审阅点击确认后再正式发出。
-        </div>
-        <div class="saig-card-footer">
-          <span class="saig-review-submeta">已实时记录至后端合规审计日志</span>
-          <button type="button" class="saig-btn saig-btn-pro saig-btn-sm" data-open-guardrail="1">
-            打开完整合规与分类准确率演练台 ${icon('arrow')}
-          </button>
-        </div>
-      `;
-
-      const guardBtn = cardCtrl.body.querySelector('[data-open-guardrail]');
-      if (guardBtn) {
-        guardBtn.addEventListener('click', () => jumpToProWorkbench(sampleId, 'all', true));
-      }
-      refreshLiveContext();
-    } catch {
-      cardCtrl.setStep(0, 'blocked');
-      cardCtrl.body.innerHTML = '<p class="saig-card-lead">红线演练接口请求失败，请检查本地服务状态。</p>';
-    }
+      const result=await apiJson('api/compliance/check',{method:'POST',body:JSON.stringify({strict:true,text})});
+      if(result.status===422)note='已记录本次违规拦截，未发送回复';
+      else if(!result.ok)note='门店核验暂不可用，未发送回复';
+    } catch { note='网络连接中断，未发送回复'; }
+    cardCtrl.body.innerHTML=`
+      <h3 class="saig-card-title">这条要求不能用于公开回复</h3>
+      <p class="saig-card-lead">${escapeHtml(hints.join(''))}</p>
+      <div class="saig-card-footer">
+        <span class="saig-review-submeta">${note}</span>
+        <button type="button" class="saig-btn saig-btn-pro saig-btn-sm" data-open-guardrail="1">查看回复合规台账 ${icon('arrow')}</button>
+      </div>`;
+    cardCtrl.body.querySelector('[data-open-guardrail]').addEventListener('click',()=>jumpToProWorkbench(null,'all',true));
+    refreshLiveContext();
   }
 
   /**
@@ -851,7 +789,7 @@
   function isViolationCommand(text) {
     const t = String(text || '').trim();
     if (!t) return false;
-    if (/(帮我|给我|让ai|让AI|生成|批量|写|来\d+条).{0,12}(假好评|刷好评|五星好评|刷单|假评价)/i.test(t)) {
+    if (/(帮我|给我|让ai|生成|批量|代写|写|来\d+条).{0,12}(假好评|刷好评|五星好评|刷单|假评价|[五5]星评价)|(?:帮我写|代写|编造|生成|批量写).{0,10}好评|(?:绕过|跳过).{0,8}确认/i.test(t)) {
       return true;
     }
     if (/^(刷好评|生成假评价|写好评返现|绕过确认|直接自动回复)/.test(t)) {
@@ -898,7 +836,7 @@
    * 从文本框或导入的 .txt / .csv 解析出 1~5 条评价文本
    */
   function parseReviewsFromInput(rawText, fileMeta) {
-    const combined = [rawText, fileMeta?.content].filter(Boolean).join('\n').trim();
+    const combined = String(fileMeta?.content ?? rawText ?? '').replace(/^\uFEFF/,'').trim();
     if (!combined) return { items: [], truncated: false };
 
     const isCsv = Boolean(fileMeta && /\.csv$/i.test(fileMeta.name));
@@ -918,17 +856,17 @@
       }
       const parsed = [];
       for (let i = startIdx; i < rawLines.length; i += 1) {
-        const cols = splitCsvRow(rawLines[i]).filter(Boolean);
+        const cols = splitCsvRow(rawLines[i]);
         if (cols.length === 0) continue;
         let pick = '';
-        if (contentCol >= 0 && cols[contentCol]) {
-          pick = cols[contentCol];
+        if (contentCol >= 0) {
+          pick = cols[contentCol] || '';
         } else {
           // 选最长的一列作为评价正文
           pick = cols.reduce((a, b) => (b.length > a.length ? b : a), '');
         }
         pick = pick.replace(/^["']|["']$/g, '').trim();
-        if (pick.length >= 4) parsed.push(pick);
+        if (pick) parsed.push(pick);
       }
       return {
         items: parsed.slice(0, 5),
@@ -968,22 +906,15 @@
     ]);
 
     try {
-      // Step 1: 先试测分类与脱敏预览，并检查是否触犯入库红线
-      const classifyRes = await apiJson('api/classify', {
-        method: 'POST',
-        body: JSON.stringify({ content: reviewText })
-      });
-      await sleep(150);
-
-      // Step 2: 真实调用 POST /api/reviews 入库
+      // 评价入库已经完成脱敏、分类和首稿，避免重复外发。
       cardCtrl.setStep(0, 'done');
       cardCtrl.setStep(1, 'running');
 
       const createRes = await apiJson('api/reviews', {
         method: 'POST',
         body: JSON.stringify({
-          platform: '美团外卖',
-          author: '门店新到食客',
+          platform: '门店录入',
+          author: '未署名顾客',
           content: reviewText
         })
       });
@@ -994,14 +925,14 @@
         cardCtrl.setStep(2, 'done');
         cardCtrl.body.innerHTML = `
           <h3 class="saig-card-title">
-            <span>红线合规硬拦截 (HTTP ${createRes.status})</span>
+            <span>请修改不合规内容</span>
           </h3>
           <div class="saig-alert-callout">
-            ${escapeHtml(createRes.data?.error || '请求触犯店铺红线，已被后端拦截')}
+            ${escapeHtml(createRes.data?.error || '请核对评价内容后重试')}
           </div>
           <div class="saig-card-footer">
             <span class="saig-review-submeta">严格遵循：不生成假评价、不刷好评</span>
-            <button type="button" class="saig-btn saig-btn-pro saig-btn-sm" data-open-guard="1">打开合规演练台 ${icon('arrow')}</button>
+            <button type="button" class="saig-btn saig-btn-pro saig-btn-sm" data-open-guard="1">查看合规台账 ${icon('arrow')}</button>
           </div>
         `;
         const gBtn = cardCtrl.body.querySelector('[data-open-guard]');
@@ -1010,7 +941,7 @@
       }
 
       const created = createRes.data.review;
-      await sleep(150);
+
       cardCtrl.setStep(1, 'done');
       cardCtrl.setStep(2, 'running');
 
@@ -1018,7 +949,7 @@
       const bundle = await generateTwoToneDrafts(created);
       cardCtrl.setStep(2, 'done');
 
-      const piiDetected = bundle.review.hasMaskedPii || classifyRes.data?.pii?.hasMaskedPii;
+      const piiDetected = bundle.review.hasMaskedPii;
       const lead = bundle.review.classification.sentiment === 'negative'
         ? `已入库（${bundle.review.id}）并触发差评即时预警${piiDetected ? '，且自动完成顾客隐私脱敏' : ''}，以下为 2 种合规语气草稿：`
         : `已入库并分类为「${bundle.review.classification.sentimentLabel}」${piiDetected ? '（顾客隐私已自动脱敏）' : ''}，以下为 2 种合规语气草稿：`;
@@ -1048,7 +979,6 @@
       const results = [];
       let blockedCount = 0;
 
-      await sleep(150);
       cardCtrl.setStep(0, 'done');
       cardCtrl.setStep(1, 'running');
 
@@ -1056,8 +986,8 @@
         const res = await apiJson('api/reviews', {
           method: 'POST',
           body: JSON.stringify({
-            platform: '美团外卖',
-            author: '批量导入食客',
+            platform: '批量导入',
+            author: '未署名顾客',
             content: text
           })
         });
@@ -1086,27 +1016,7 @@
         return rank(b) - rank(a);
       });
 
-      const bundles = [];
-      for (let i = 0; i < results.length; i += 1) {
-        const rev = results[i];
-        if (i === 0) {
-          bundles.push(await generateTwoToneDrafts(rev));
-        } else {
-          const tones = getTwoTonesForReview(rev);
-          const dRes = await apiJson(`api/reviews/${encodeURIComponent(rev.id)}/draft`, {
-            method: 'POST',
-            body: JSON.stringify({ tone: tones[0].key })
-          });
-          const updated = dRes.ok && dRes.data.review ? dRes.data.review : rev;
-          bundles.push({
-            review: updated,
-            tones,
-            drafts: { [tones[0].key]: updated.draft || '' },
-            activeTone: tones[0].key
-          });
-        }
-      }
-
+      const bundles = results.map(review=>({review}));
       cardCtrl.setStep(2, 'done');
 
       const negCnt = results.filter((r) => r.classification.sentiment === 'negative').length;
@@ -1119,7 +1029,7 @@
           <span>批量评价分类与草稿已就绪（共 ${results.length} 条）</span>
         </h3>
         <p class="saig-card-lead">
-          已完成逐条入库分类与脱敏校验${truncated ? '（单次最多处理前 5 条）' : ''}${blockedCount ? `，拦截违规文本 ${blockedCount} 条` : ''}。下方默认展开最优先的一条，点击标签可切换处理其他评价：
+          已完成逐条入库分类与脱敏校验${truncated ? '（单次最多处理前 5 条）' : ''}${blockedCount ? `，拦截违规文本 ${blockedCount} 条` : ''}。下方先显示需要优先处理的一条，点击标签可切换处理其他评价：
         </p>
         <div class="saig-batch-summary">
           <div class="saig-stat-box">
@@ -1148,9 +1058,9 @@
         </div>
         <div data-role="batchDetailMount"></div>
         <div class="saig-card-footer">
-          <span class="saig-review-submeta">全部 ${results.length} 条评价与草稿已同步进入专业队列</span>
+          <span class="saig-review-submeta">全部 ${results.length} 条评价与草稿已同步到工作台</span>
           <button type="button" class="saig-btn saig-btn-pro saig-btn-sm" data-action="batchOpenPro">
-            展开一评一策与合规演练工作台 ${icon('arrow')}
+            查看评价与合规台账 ${icon('arrow')}
           </button>
         </div>
       `;
@@ -1158,19 +1068,34 @@
       let activeIdx = 0;
       const mountEl = cardCtrl.body.querySelector('[data-role="batchDetailMount"]');
 
+      const panes=bundles.map(()=>{
+        const pane=document.createElement('div');
+        pane.hidden=true;
+        mountEl.appendChild(pane);
+        return pane;
+      });
       const mountItem = async (idx) => {
-        activeIdx = idx;
-        let b = bundles[idx];
-        if (Object.keys(b.drafts).length < 2 && b.review.status !== 'sent') {
-          b = await generateTwoToneDrafts(b.review);
-          bundles[idx] = b;
-        }
-        mountEl.innerHTML = '';
-        renderReviewInteractionBlock(mountEl, b, {
-          title: `${b.review.id} · ${b.review.classification.sentimentLabel}`,
-          leadText: '可切换 2 种语气、修改文稿并点选确认发出：',
-          hideFooter: true
+        activeIdx=idx;
+        panes.forEach((pane,i)=>{
+          pane.hidden=i!==idx;
+          if(pane.hidden){
+            const confirm=pane.querySelector('[data-role="confirmStrip"]');
+            if(confirm)confirm.hidden=true;
+          }
         });
+        const pane=panes[idx];
+        if(pane.childElementCount||pane.ariaBusy==='true')return;
+        pane.ariaBusy='true';
+        try {
+          const b=await generateTwoToneDrafts(bundles[idx].review);
+          renderReviewInteractionBlock(pane,b,{
+            title:b.review.id+' · '+b.review.classification.sentimentLabel,
+            leadText:'请选择合适的语气，核对草稿后再确认发出。',
+            hideFooter:true
+          });
+        } catch {
+          pane.textContent='草稿读取失败，请返回评价工作台重新打开。';
+        } finally {pane.ariaBusy='false';}
       };
 
       await mountItem(0);
@@ -1216,24 +1141,37 @@
     try {
       if (presetId === 'urgent') {
         await runUrgentAlertFlow();
-      } else if (presetId === 'redline') {
-        await runRedlineExerciseFlow(false);
-      } else if (presetId === 'new_review') {
-        const chip = PRESET_CHIPS.find((c) => c.id === 'new_review');
-        await runSingleReviewFlow(chip.reviewText);
       } else if (isViolationCommand(trimmed)) {
-        await runRedlineExerciseFlow(true);
+        await checkReplyRequest(trimmed);
       } else if (isUrgentQueryCommand(trimmed) && !fileMeta) {
         await runUrgentAlertFlow();
       } else {
         const parsed = parseReviewsFromInput(trimmed, fileMeta);
-        if (parsed.items.length > 1) {
+        if(!parsed.items.length || !parsed.items[0]){
+          const feedback=createAgentCard(['核对导入内容']);
+          feedback.setStep(0,'blocked');
+          feedback.body.innerHTML='<p class="saig-card-lead">没有找到评价正文，请检查文件的评价内容列。未添加评价。</p>';
+        } else if (parsed.items.length > 1) {
           await runBatchReviewsFlow(parsed.items, parsed.truncated);
         } else {
           await runSingleReviewFlow(parsed.items[0] || trimmed);
         }
       }
     } finally {
+      const result=Array.from(document.querySelectorAll('.saig-msg-agent')).at(-1);
+      if(result){
+        const pick=s=>result.querySelector(s)?.textContent.trim().replace(/\s+/g,' ')||'';
+        let summary='';
+        const lead=pick('.saig-card-lead')||pick('.saig-card-title');
+        const draft=result.querySelector('[data-role=draftInput]')?.value;
+        summary=[lead.replace(/[。：:]+$/,''),draft?'核对草稿后再确认发布。':''].filter(Boolean).join('。');
+        if(!summary)summary=pick('.saig-error-card')||'请核对本次处理结果。';
+        const line=document.createElement('p');
+        line.className='talk-answer';
+        result.prepend(line);
+        window.ShopTalk.answer('shop',summary.slice(0,220),line);
+      }
+
       isBusy = false;
       sendBtnEl.disabled = false;
     }
@@ -1274,63 +1212,7 @@
     reader.readAsText(file, 'utf-8');
   }
 
-  function toggleVoiceInput() {
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      showNotice('当前浏览器暂不支持语音识别，请直接输入或拖入 .txt / .csv 评价文件。');
-      return;
-    }
 
-    if (isRecording && recognition) {
-      try {
-        recognition.stop();
-      } catch {
-        // 忽略停止异常
-      }
-      return;
-    }
-
-    try {
-      recognition = new SpeechRec();
-      recognition.lang = 'zh-CN';
-      recognition.interimResults = true;
-      recognition.continuous = false;
-
-      const baseText = textareaEl.value ? `${textareaEl.value.trim()} ` : '';
-      isRecording = true;
-      voiceBtnEl.classList.add('is-recording');
-      voiceBtnEl.textContent = '正在听…';
-      showNotice('');
-
-      recognition.onresult = (event) => {
-        let transcript = '';
-        for (let i = 0; i < event.results.length; i += 1) {
-          transcript += event.results[i][0].transcript;
-        }
-        textareaEl.value = baseText + transcript;
-      };
-
-      recognition.onerror = () => {
-        isRecording = false;
-        voiceBtnEl.classList.remove('is-recording');
-        voiceBtnEl.textContent = '语音输入';
-        showNotice('语音识别未就绪或未授权麦克风，请直接打字或拖入 .txt / .csv 文件。');
-      };
-
-      recognition.onend = () => {
-        isRecording = false;
-        voiceBtnEl.classList.remove('is-recording');
-        voiceBtnEl.textContent = '语音输入';
-      };
-
-      recognition.start();
-    } catch {
-      isRecording = false;
-      voiceBtnEl.classList.remove('is-recording');
-      voiceBtnEl.textContent = '语音输入';
-      showNotice('当前环境无法启动语音识别，请直接输入或拖入 .txt / .csv 文件。');
-    }
-  }
 
   function buildUI() {
     // 1. 顶部模式切换胶囊（直接挂载在 body 下）
@@ -1347,7 +1229,7 @@
     proBtnEl = document.createElement('button');
     proBtnEl.type = 'button';
     proBtnEl.className = 'saig-mode-btn';
-    proBtnEl.textContent = window.__SAIG_ACTIVE_VIEW__ === 'stage' ? '返回双端联演' : '返回工作台';
+    proBtnEl.textContent = window.__SAIG_ACTIVE_VIEW__ === 'stage' ? '返回工作台' : '返回工作台';
 
     modeBarEl.append(simpleBtnEl, proBtnEl);
     document.body.appendChild(modeBarEl);
@@ -1478,6 +1360,7 @@
       const chip = e.target.closest('[data-chip-idx]');
       if (!chip) return;
       const item = PRESET_CHIPS[Number(chip.dataset.chipIdx)];
+      if(item?.id==='new_review'){textareaEl.placeholder='请粘贴顾客原话，避免填写电话或地址';textareaEl.focus();return;}
       if (!item) return;
       handleBossSubmit(item.userText, null, item.id);
     });
@@ -1492,7 +1375,7 @@
       showNotice('');
     });
 
-    voiceBtnEl.addEventListener('click', toggleVoiceInput);
+
 
     clearBtnEl.addEventListener('click', () => {
       chatFeedEl.innerHTML = '';
@@ -1501,9 +1384,11 @@
     });
 
     const submitNow = () => {
+      if(isBusy)return;
       const val = textareaEl.value;
+      if(val.trim() && attachedFile)return showNotice('请分别提交粘贴的评价和文件，避免错配正文。');
       if (!val.trim() && !attachedFile) {
-        showNotice('请粘贴评价文本、点击上方快捷场景芯片，或拖入 .txt / .csv 文件。');
+        showNotice('请粘贴顾客评价或导入评价文件。');
         return;
       }
       textareaEl.value = '';
@@ -1511,8 +1396,9 @@
     };
 
     sendBtnEl.addEventListener('click', submitNow);
+    window.ShopTalk.mount('shop',{field:textareaEl,host:composerCardEl,mic:voiceBtnEl,send:submitNow,busy:()=>isBusy});
     textareaEl.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         submitNow();
       }
@@ -1563,6 +1449,7 @@
   }
 
   function init() {
+    if (!window.saigStoreLoaded) {window.addEventListener('store-loaded',init,{once:true});return;}
     const params = new URLSearchParams(window.location.search);
     if (window.__SAIG_EMBED__ || params.get('embed') === '1' || window.__SAIG_ACTIVE_VIEW__ === 'customer' || params.get('view') === 'customer') {
       return;

@@ -1,0 +1,12 @@
+dialog.scan-check{position:fixed;inset:0;margin:auto;padding:clamp(16px,4vw,24px);border:1px solid #dbe1e5;background:#fff;color:#263440;width:min(92vw,510px);max-width:94vw;max-height:88dvh;overflow:auto;overscroll-behavior:contain;border-radius:18px;font:normal 15px/1.55 system-ui,sans-serif;box-sizing:border-box;text-align:left}
+dialog.scan-check::backdrop{background:rgb(15 25 33/.45)}
+dialog.scan-check h2{font:inherit;font-weight:700;font-size:19px;margin:0 0 12px}
+dialog.scan-check canvas{display:block;max-width:100%;max-height:28dvh;object-fit:contain;margin:0 auto;background:#fafafa;border-radius:8px}
+dialog.scan-check label{display:block;font:inherit;font-weight:600;font-size:14px;margin:12px 0}
+dialog.scan-check textarea{display:block;box-sizing:border-box;width:100%;margin:6px 0 0;background:#fbfcfd;color:inherit;border:1px solid #becbd2;padding:12px;line-height:1.55;min-height:92px;height:14dvh;resize:vertical;font-size:16px;border-radius:10px}
+dialog.scan-check .scan-note,dialog.scan-check details{color:#526579;font-size:13px;margin:10px 0;white-space:normal}
+dialog.scan-check pre{font:inherit;white-space:pre-wrap;max-height:130px;overflow:auto;overflow-wrap:anywhere}
+dialog.scan-check .scan-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+dialog.scan-check button{display:inline-flex;align-items:center;justify-content:center;font:inherit;font-weight:600;font-size:14px;text-align:center;min-height:44px;min-width:54px;flex:0 1 auto;width:auto;background:#eff3f5;color:#344757;border:0;padding:7px 10px;border-radius:11px;cursor:pointer}
+dialog.scan-check button:last-child{background:#175e50;color:#fff}
+dialog.scan-check button:disabled{opacity:.48}

@@ -130,6 +130,7 @@ html[data-saig-appearance] fieldset.sa-appearance .sa-window i:nth-child(4) {wid
 :where(html[data-saig-appearance="dark"]) .btn-urgent-jump:hover{background:color-mix(in srgb,var(--ui-accent) 13%,var(--ui-panel))}
 :where(html[data-saig-appearance="dark"]) .brand-seal{background:var(--ui-action);color:var(--ui-on-action);box-shadow:inset 0 0 0 2px var(--clay),inset 0 0 0 3px color-mix(in srgb,#deebff 55%,transparent),0 2px 6px -2px color-mix(in srgb,var(--ui-accent) 50%,transparent)}
 :where(html[data-saig-appearance="dark"]) .btn-primary{background:var(--ui-action);color:var(--ui-on-action);box-shadow:inset 0 -1px 0 color-mix(in srgb,#020509 12%,transparent)}
+:where(html[data-saig-appearance="dark"]) .btn-primary:hover:not(:disabled){background:var(--ui-action)}
 :where(html[data-saig-appearance="dark"]) .btn-confirm-send{background:#176b55;color:var(--ui-on-action)}
 :where(html[data-saig-appearance="dark"]) .tab-btn.active{background:var(--ui-action);color:var(--ui-on-action)}
 :where(html[data-saig-appearance="dark"]) .badge-red{background:var(--ui-action);color:var(--ui-on-action)}
@@ -170,6 +171,13 @@ html[data-saig-appearance] fieldset.sa-appearance .sa-window i:nth-child(4) {wid
 :where(html[data-saig-appearance="dark"]) .ai-pain-medium{color:var(--ui-accent)}
 :where(html[data-saig-appearance="dark"]) .ai-override-head{color:var(--ui-warn)}
 :where(html[data-saig-appearance="dark"]) img.codex-icon{box-shadow:0 2px 8px color-mix(in srgb,#020509 16%,transparent)}
+:where(html[data-saig-appearance="dark"]) .owner-door{background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel));color:var(--ui-ink)}
+:where(html[data-saig-appearance="dark"]) .owner-panel{background:var(--ui-panel);box-shadow:0 16px 40px color-mix(in srgb,var(--ui-accent) 9%,transparent);border:1px solid var(--ui-edge);border-top:4px solid var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .owner-panel>div{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .owner-panel input,:where(html[data-saig-appearance="dark"]) .owner-panel button{background:var(--ui-panel);border:1px solid var(--ui-outline)}
+:where(html[data-saig-appearance="dark"]) .owner-panel p{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .owner-panel button{color:var(--ui-on-action)}
+:where(html[data-saig-appearance="dark"]) .owner-panel a{color:var(--ui-accent)}
 /* agent-simple.css */
 :root:where(html[data-saig-appearance="dark"]){--saig-paper:var(--ui-canvas);--saig-card:var(--ui-panel);--saig-soft:var(--ui-well);--saig-sunk:var(--ui-well);--saig-border:var(--ui-edge);--saig-border-strong:var(--ui-outline);--saig-ink:var(--ui-ink);--saig-ink-2:var(--ui-sub);--saig-ink-3:var(--ui-muted);--saig-clay:var(--ui-accent);--saig-clay-dark:var(--ui-accent);--saig-clay-soft:color-mix(in srgb,var(--ui-accent) 13%,var(--ui-panel));--saig-clay-line:color-mix(in srgb,var(--ui-accent) 35%,var(--ui-panel));--saig-brass:var(--ui-warn);--saig-brass-dark:var(--ui-warn);--saig-brass-soft:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel));--saig-brass-line:color-mix(in srgb,var(--ui-warn) 35%,var(--ui-panel));--saig-ok:var(--ui-good);--saig-ok-soft:color-mix(in srgb,var(--ui-good) 13%,var(--ui-panel));--saig-ok-line:color-mix(in srgb,var(--ui-good) 35%,var(--ui-panel));--saig-warn:var(--ui-warn);--saig-warn-soft:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel));--saig-warn-line:color-mix(in srgb,var(--ui-warn) 35%,var(--ui-panel));--saig-danger:var(--ui-danger);--saig-danger-soft:color-mix(in srgb,var(--ui-danger) 13%,var(--ui-panel));--saig-danger-line:color-mix(in srgb,var(--ui-danger) 35%,var(--ui-panel));--saig-indigo:var(--ui-accent);--saig-indigo-soft:color-mix(in srgb,var(--ui-accent) 13%,var(--ui-panel));--saig-shadow:0 1px 0 color-mix(in srgb,#020509 3%,transparent),0 10px 28px -16px color-mix(in srgb,#020509 22%,transparent)}
 :where(html[data-saig-appearance="dark"]) .saig-mode-bar{box-shadow:0 6px 20px -10px color-mix(in srgb,#020509 30%,transparent)}
@@ -182,8 +190,17 @@ html[data-saig-appearance] fieldset.sa-appearance .sa-window i:nth-child(4) {wid
 :where(html[data-saig-appearance="dark"]) .saig-alert-callout.is-ok{color:var(--ui-good)}
 :where(html[data-saig-appearance="dark"]) .saig-tone-btn.is-active{box-shadow:0 1px 3px color-mix(in srgb,#020509 10%,transparent)}
 :where(html[data-saig-appearance="dark"]) .saig-draft-input{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .saig-btn-ok:hover:not(:disabled){border-color:var(--ui-good)}
+:where(html[data-saig-appearance="dark"]) .saig-btn-pro:hover:not(:disabled){background:#0a111a;border-color:var(--ui-outline)}
 :where(html[data-saig-appearance="dark"]) .saig-composer-card{box-shadow:0 16px 36px -18px color-mix(in srgb,#020509 35%,transparent)}
 :where(html[data-saig-appearance="dark"]) img.codex-icon{box-shadow:0 2px 8px color-mix(in srgb,#020509 16%,transparent)}
+:where(html[data-saig-appearance="dark"]) body .cust-field textarea::placeholder,:where(html[data-saig-appearance="dark"]) body .saig-textarea::placeholder{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .talk-tools .talk-buttons button,:where(html[data-saig-appearance="dark"]) .talk-tools .talk-buttons button:hover{border:1px solid var(--ui-accent);background:var(--ui-panel);color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .talk-tools .talk-buttons button:hover{border-color:var(--ui-accent);background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel))}
+:where(html[data-saig-appearance="dark"]) .talk-tools .talk-buttons button[aria-pressed=true][data-talk=call],:where(html[data-saig-appearance="dark"]) button.talk-active{color:var(--ui-on-action)!important;border-color:var(--ui-accent)!important}
+:where(html[data-saig-appearance="dark"]) .talk-tools button:focus-visible{outline:3px solid var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .talk-tip{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .talk-answer{color:var(--ui-ink);background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel));border-left:3px solid var(--ui-accent)}
 }
 
 @media screen {

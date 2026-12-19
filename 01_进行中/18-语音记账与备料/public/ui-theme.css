@@ -159,9 +159,12 @@ html[data-saig-appearance] fieldset.sa-appearance .sa-window i:nth-child(4) {wid
 :where(html[data-saig-appearance="dark"]) .ai-judge-verdict-badge.is-anomaly{background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel));border-color:var(--ui-warn);color:var(--ui-accent)}
 :where(html[data-saig-appearance="dark"]) .ai-judge-verdict-badge.is-blocked{border-color:var(--ui-outline)}
 :where(html[data-saig-appearance="dark"]) img.codex-icon{box-shadow:0 2px 8px color-mix(in srgb,#020509 16%,transparent)}
+:where(html[data-saig-appearance="dark"]) .approval{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .approval input{accent-color:var(--ui-accent)}
 /* agent-simple.css */
 :root:where(html[data-saig-appearance="dark"]){--saig-paper:var(--ui-canvas);--saig-paper-deep:var(--ui-hover);--saig-card:var(--ui-panel);--saig-card-warm:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel));--saig-soft:var(--ui-well);--saig-border:var(--ui-edge);--saig-border-soft:var(--ui-edge);--saig-border-strong:var(--ui-outline);--saig-ink:var(--ui-ink);--saig-ink-2:var(--ui-sub);--saig-ink-3:var(--ui-muted);--saig-brick:var(--ui-accent);--saig-brick-hover:var(--ui-accent);--saig-brick-soft:color-mix(in srgb,var(--ui-accent) 13%,var(--ui-panel));--saig-brick-line:color-mix(in srgb,var(--ui-accent) 35%,var(--ui-panel));--saig-indigo:var(--ui-accent);--saig-indigo-soft:color-mix(in srgb,var(--ui-accent) 13%,var(--ui-panel));--saig-sage:var(--ui-good);--saig-sage-soft:var(--ui-well);--saig-sage-line:var(--ui-edge);--saig-ochre:var(--ui-warn);--saig-ochre-soft:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel));--saig-ochre-line:var(--ui-edge);--saig-danger:var(--ui-danger);--saig-danger-soft:color-mix(in srgb,var(--ui-danger) 13%,var(--ui-panel));--saig-shadow:0 1px 3px color-mix(in srgb,#020509 4%,transparent),0 18px 40px -22px color-mix(in srgb,#020509 22%,transparent)}
 :where(html[data-saig-appearance="dark"]) .saig-mode-bar{background:color-mix(in srgb,var(--ui-panel) 96%,transparent);box-shadow:0 6px 20px -8px color-mix(in srgb,#020509 22%,transparent)}
+:where(html[data-saig-appearance="dark"]) body:not(.saig-mode-simple):not(.saig-view-prep-sheet)::before{background:color-mix(in srgb,var(--ui-well) 94%,transparent)}
 :where(html[data-saig-appearance="dark"]) .saig-brand-seal{box-shadow:inset 0 0 0 3px var(--saig-brick),inset 0 0 0 4.5px color-mix(in srgb,var(--ui-panel) 72%,transparent),0 6px 16px -6px color-mix(in srgb,var(--ui-accent) 55%,transparent)}
 :where(html[data-saig-appearance="dark"]) .saig-acct-btn.is-selected{background:var(--ui-panel);box-shadow:0 0 0 3px color-mix(in srgb,var(--ui-accent) 8%,transparent)}
 :where(html[data-saig-appearance="dark"]) .saig-pin-input::placeholder{color:var(--ui-warn)}
@@ -178,6 +181,13 @@ html[data-saig-appearance] fieldset.sa-appearance .sa-window i:nth-child(4) {wid
 :where(html[data-saig-appearance="dark"]) .saig-textarea:focus{background:var(--ui-panel)}
 :where(html[data-saig-appearance="dark"]) .saig-error-card{border:1px solid var(--ui-edge)}
 :where(html[data-saig-appearance="dark"]) img.codex-icon{box-shadow:0 2px 8px color-mix(in srgb,#020509 16%,transparent)}
+:where(html[data-saig-appearance="dark"]) body .voice-textarea::placeholder,:where(html[data-saig-appearance="dark"]) body .saig-textarea::placeholder{color:var(--ui-muted)}
+:where(html[data-saig-appearance="dark"]) .talk-tools .talk-buttons button,:where(html[data-saig-appearance="dark"]) .talk-tools .talk-buttons button:hover{border:1px solid var(--ui-accent);background:var(--ui-panel);color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .talk-tools .talk-buttons button:hover{border-color:var(--ui-accent);background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel))}
+:where(html[data-saig-appearance="dark"]) .talk-tools .talk-buttons button[aria-pressed=true][data-talk=call],:where(html[data-saig-appearance="dark"]) button.talk-active{color:var(--ui-on-action)!important;border-color:var(--ui-accent)!important}
+:where(html[data-saig-appearance="dark"]) .talk-tools button:focus-visible{outline:3px solid var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .talk-tip{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .talk-answer{color:var(--ui-ink);background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel));border-left:3px solid var(--ui-accent)}
 }
 
 @media screen {

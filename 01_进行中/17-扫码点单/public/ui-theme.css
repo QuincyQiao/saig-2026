@@ -122,6 +122,7 @@ html[data-saig-appearance] fieldset.sa-appearance .sa-window i:nth-child(4) {wid
 /* app.css */
 :root:where(html[data-saig-appearance="dark"]){--paper:var(--ui-canvas);--surface:var(--ui-panel);--surface-2:var(--ui-well);--surface-3:var(--ui-hover);--ink:var(--ui-ink);--ink-2:var(--ui-sub);--ink-3:var(--ui-muted);--line:var(--ui-edge);--line-2:var(--ui-outline);--caramel:var(--ui-accent);--caramel-hi:var(--ui-accent);--caramel-ink:var(--ui-accent);--caramel-soft:color-mix(in srgb,var(--ui-accent) 13%,var(--ui-panel));--brass:var(--ui-warn);--brass-ink:var(--ui-warn);--brass-soft:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel));--chili:var(--ui-accent);--chili-soft:color-mix(in srgb,var(--ui-accent) 13%,var(--ui-panel));--ok:var(--ui-good);--ok-soft:color-mix(in srgb,var(--ui-good) 13%,var(--ui-panel));--st-wait:var(--ui-warn);--st-wait-soft:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel));--st-cook:var(--ui-accent);--st-cook-soft:var(--ui-well);--st-done:var(--ui-good);--st-done-soft:var(--ui-well);--st-late:var(--ui-danger);--st-late-soft:color-mix(in srgb,var(--ui-danger) 13%,var(--ui-panel));--shadow:0 1px 2px color-mix(in srgb,#020509 5%,transparent),0 6px 18px color-mix(in srgb,#020509 5%,transparent);--shadow-lg:0 18px 44px color-mix(in srgb,#020509 16%,transparent)}
 :where(html[data-saig-appearance="dark"]) .btn.primary{background:var(--ui-action);color:var(--ui-on-action);box-shadow:0 1px 0 color-mix(in srgb,#deebff 18%,transparent) inset,0 2px 8px color-mix(in srgb,var(--ui-accent) 22%,transparent)}
+:where(html[data-saig-appearance="dark"]) .btn.primary:hover:not(:disabled){background:var(--ui-action)}
 :where(html[data-saig-appearance="dark"]) .seg button[aria-pressed="true"]{box-shadow:0 1px 2px color-mix(in srgb,#020509 10%,transparent),0 0 0 0.5px color-mix(in srgb,#020509 5%,transparent)}
 :where(html[data-saig-appearance="dark"]) .stepper .plus{background:var(--ui-action);color:var(--ui-on-action);box-shadow:0 2px 6px color-mix(in srgb,var(--ui-accent) 24%,transparent)}
 :where(html[data-saig-appearance="dark"]) .stepper .plus:hover{background:var(--ui-action)}
@@ -138,6 +139,7 @@ html[data-saig-appearance] fieldset.sa-appearance .sa-window i:nth-child(4) {wid
 :where(html[data-saig-appearance="dark"]) .cart-ico{background:color-mix(in srgb,var(--ui-panel) 8%,transparent)}
 :where(html[data-saig-appearance="dark"]) .cartbar .cnt{background:var(--ui-action);color:var(--ui-on-action)}
 :where(html[data-saig-appearance="dark"]) .cartbar .btn{background:var(--ui-action);color:var(--ui-on-action);box-shadow:0 2px 8px color-mix(in srgb,var(--ui-accent) 35%,transparent)}
+:where(html[data-saig-appearance="dark"]) .cartbar .btn:hover:not(:disabled){background:var(--ui-action)}
 :where(html[data-saig-appearance="dark"]) .sheet{box-shadow:0 -10px 40px color-mix(in srgb,#020509 14%,transparent)}
 :where(html[data-saig-appearance="dark"]) .steps div.on{background:var(--ui-action);color:var(--ui-on-action);box-shadow:0 2px 8px color-mix(in srgb,var(--ui-accent) 24%,transparent)}
 :where(html[data-saig-appearance="dark"]) body.elder{--ink:var(--ui-ink);--ink-2:var(--ui-sub);--ink-3:var(--ui-muted);--paper:var(--ui-canvas);--surface:var(--ui-panel);--surface-2:var(--ui-well);--line:var(--ui-edge);--line-2:var(--ui-outline);--caramel:var(--ui-accent);--caramel-hi:var(--ui-accent);--caramel-ink:var(--ui-accent);--chili:var(--ui-accent);--brass-ink:var(--ui-warn)}
@@ -171,11 +173,18 @@ html[data-saig-appearance] fieldset.sa-appearance .sa-window i:nth-child(4) {wid
 :where(html[data-saig-appearance="dark"]) .ticket{box-shadow:0 1px 2px color-mix(in srgb,#020509 4%,transparent)}
 :where(html[data-saig-appearance="dark"]) .ticket.sel{box-shadow:0 0 0 1px var(--ink),0 6px 16px color-mix(in srgb,#020509 8%,transparent)}
 :where(html[data-saig-appearance="dark"]) .ticket.hl{box-shadow:0 0 0 3px color-mix(in srgb,var(--st-wait) 35%,transparent),0 8px 20px color-mix(in srgb,var(--ui-warn) 18%,transparent)}
+:where(html[data-saig-appearance="dark"]) .ticket.st-pending .btn.primary:hover:not(:disabled){background:color-mix(in srgb,var(--st-wait) 88%,#0a111a)}
 :where(html[data-saig-appearance="dark"]) .receipt-slot{border-top:3px solid var(--ui-outline)}
 :where(html[data-saig-appearance="dark"]) .paper{background:var(--ui-panel);color:var(--ui-ink);box-shadow:0 4px 14px color-mix(in srgb,#020509 10%,transparent)}
 :where(html[data-saig-appearance="dark"]) .drawer{box-shadow:-10px 0 40px color-mix(in srgb,#020509 14%,transparent)}
 :where(html[data-saig-appearance="dark"]) .dish .art .dish-photo,:where(html[data-saig-appearance="dark"]) .dish-photo{border:1px solid color-mix(in srgb,#cbd8e5 10%,transparent);background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel))}
 :where(html[data-saig-appearance="dark"]) img.codex-icon{box-shadow:0 2px 8px color-mix(in srgb,#020509 16%,transparent)}
+:where(html[data-saig-appearance="dark"]) .talk-tools .talk-buttons button,:where(html[data-saig-appearance="dark"]) .talk-tools .talk-buttons button:hover{border:1px solid var(--ui-accent);background:var(--ui-panel);color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .talk-tools .talk-buttons button:hover{border-color:var(--ui-accent);background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel))}
+:where(html[data-saig-appearance="dark"]) .talk-tools .talk-buttons button[aria-pressed=true][data-talk=call],:where(html[data-saig-appearance="dark"]) button.talk-active{color:var(--ui-on-action)!important;border-color:var(--ui-accent)!important}
+:where(html[data-saig-appearance="dark"]) .talk-tools button:focus-visible{outline:3px solid var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .talk-tip{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .talk-answer{color:var(--ui-ink);background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel));border-left:3px solid var(--ui-accent)}
 }
 
 @media screen {

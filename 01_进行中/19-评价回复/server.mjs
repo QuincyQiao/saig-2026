@@ -1,3 +1,4 @@
+import {ownerSession,digest} from './src/room-owner.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -6,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { ReviewStore, evaluateClassifier } from './src/store.mjs';
 import { classifyReview } from './src/classifier.mjs';
 import { checkReplyCompliance, checkIncomingReviewIntegrity, maskPII } from './src/compliance.mjs';
-import { createJudgeAuditStore, runReviewAiJudge, JUDGE_DECISIONS } from './src/aiJudge.mjs';
+import { checkJudgeDraftRedlines, createJudgeAuditStore, runReviewAiJudge, JUDGE_DECISIONS } from './src/aiJudge.mjs';
 import { classifyReviewSmart } from './src/aiDraft.mjs';
 import { isWorkAiAvailable } from './src/saig-work-ai.mjs';
 import { isAiSocketReady } from './src/ai-judge-client.mjs';
@@ -214,13 +215,22 @@ export function createAppServer(options = {}) {
     options.judgeAuditFile ||
     process.env.JUDGE_AUDIT_FILE ||
     (options.dataFile ? path.join(path.dirname(dataFile), 'judge-audit.json') : DEFAULT_JUDGE_AUDIT_FILE);
+  const access=ownerSession(options.ownerPin ?? process.env.SAIG_19_OWNER_PIN);
   const store = new ReviewStore(dataFile);
+  const pendingReviews = new Map();
   const judgeStore = createJudgeAuditStore(judgeAuditFile);
   let activePort = Number(options.port ?? process.env.PORT ?? DEFAULT_PORT);
   const sseClients = new Set();
+  function stillAllowed(client) {
+    if (!client.authorized || client.authorized()) return true;
+    sseClients.delete(client);
+    client.res.end();
+    return false;
+  }
   let sseSeq = 0;
 
   function writeSse(client, event, data) {
+    if(!stillAllowed(client))return;
     if (client.res.writableEnded || client.res.destroyed) return;
     if (client.res.writableLength > 2 * 1024 * 1024) {
       client.res.destroy();
@@ -265,7 +275,7 @@ export function createAppServer(options = {}) {
   const heartbeat = setInterval(() => {
     const now = Date.now();
     for (const client of sseClients) {
-      if (!client.res.writableEnded && !client.res.destroyed) {
+      if (stillAllowed(client) && !client.res.writableEnded && !client.res.destroyed) {
         client.res.write(`event: ping\ndata: ${now}\n\n`);
       }
     }
@@ -287,6 +297,25 @@ export function createAppServer(options = {}) {
 
     try {
       assertSameOriginForMutation(req);
+      if (pathname==='/api/owner/session') {
+        const info=access.session(req,method==='POST' ? await readJsonBody(req) : {});
+        if (method==='DELETE') for (const client of sseClients) stillAllowed(client);
+        return sendJson(res,info.status,info);
+      }
+      const guest=reqUrl.searchParams.get('role')==='customer'||req.headers['x-store-role']==='customer';
+      const fromCustomer=guest || !access.active(req);
+      function receiptFor(body) {
+        const key=req.headers['idempotency-key'];
+        if (!key) return null;
+        return {key:digest([method,pathname,fromCustomer?'customer':'owner',key].join('|')),digest:digest(JSON.stringify(body))};
+      }
+      const creation=method==='POST' && pathname==='/api/reviews';
+      const readable=method==='GET' && (pathname==='/api/health' ||
+        (reqUrl.searchParams.get('role')==='customer' && /^\/api\/(?:reviews(?:\/[^/]+)?|events)$/.test(pathname)));
+      if (pathname.startsWith('/api/') && !creation && !readable && fromCustomer)
+        return sendJson(res,guest?403:401,{code:'FORBIDDEN_ROLE',error:'请由店主解锁后操作'});
+      if (access.locked && pathname==='/api/reset') return sendJson(res,403,{error:'正式门店不提供重置'});
+
 
       // ================= 健康检查 =================
       if (method === 'GET' && pathname === '/api/health') {
@@ -314,7 +343,8 @@ export function createAppServer(options = {}) {
 
       // ================= 局域网地址与 SSE 实时推送 =================
       if (method === 'GET' && pathname === '/api/lan') {
-        const urls = lanUrls(activePort);
+        const relay = prefix || req.headers['x-forwarded-proto'] || req.headers['x-forwarded-host'];
+        const urls = relay ? [] : lanUrls(activePort);
         return sendJson(res, 200, {
           port: activePort,
           urls,
@@ -332,6 +362,7 @@ export function createAppServer(options = {}) {
           'X-Accel-Buffering': 'no'
         });
         const client = { res, role };
+        if (access.locked && (role==='merchant')) client.authorized=()=>access.active(req);
         sseClients.add(client);
         sseSeq += 1;
         writeSse(client, 'hello', { role, serverTime: Date.now() });
@@ -344,6 +375,7 @@ export function createAppServer(options = {}) {
       // ================= AI 差评归因与合规回复定稿裁决 =================
       if (method === 'POST' && pathname === '/api/ai/judge') {
         const body = await readJsonBody(req);
+        if (!creation && !access.active(req)) return sendJson(res,401,{error:'登录已失效，请重新解锁'});
         const reviewRecord = body.reviewId ? store.getReviewRecord(String(body.reviewId)) : null;
         const result = await runReviewAiJudge({ body, reviewRecord, judgeStore });
         const auditAction =
@@ -363,6 +395,7 @@ export function createAppServer(options = {}) {
 
       if (method === 'POST' && pathname === '/api/ai/judge/override') {
         const body = await readJsonBody(req);
+        if (!creation && !access.active(req)) return sendJson(res,401,{error:'登录已失效，请重新解锁'});
         const updated = judgeStore.applyOverride({
           id: body.id,
           decision: body.decision,
@@ -467,6 +500,7 @@ export function createAppServer(options = {}) {
 
       if (method === 'POST' && pathname === '/api/reviews') {
         const body = await readJsonBody(req);
+        if (!creation && !access.active(req)) return sendJson(res,401,{error:'登录已失效，请重新解锁'});
 
         // 红线 1 硬拦截：禁止假评价/刷好评
         const integrity = checkIncomingReviewIntegrity(body);
@@ -503,18 +537,25 @@ export function createAppServer(options = {}) {
           return sendJson(res, 400, { error: '星级需在 1 至 5 之间' });
         }
 
-        const review = await store.addReviewAsync({
-          content,
+        const receipt=receiptFor(body);
+        if (receipt && pendingReviews.has(receipt.key)) await pendingReviews.get(receipt.key);
+        const previous=receipt && store.state.receipts?.[receipt.key];
+        if(previous && previous.digest!==receipt.digest) return sendJson(res,409,{error:'此评价已经提交，请检查内容'});
+        const task=previous ? Promise.resolve(store.getPublicReview(previous.id)) : store.addReviewAsync({
+          content, receipt,
           rating,
           platform: body.platform || '美团外卖',
           author: body.author || '汉口食客',
           customerName: body.customerName || '',
           dishesOrdered: Array.isArray(body.dishesOrdered) ? body.dishesOrdered : undefined,
-          autoDraft: Boolean(body.autoDraft),
-          preferLocal: Boolean(body.preferLocal)
+          autoDraft: true,
+          preferLocal: !fromCustomer && Boolean(body.preferLocal)
         });
-
-        broadcastReviewChange('review_created', review.id);
+        if (receipt && !previous) pendingReviews.set(receipt.key,task);
+        let review;
+        try { review=await task; } finally { if (receipt && !previous) pendingReviews.delete(receipt.key); }
+        if (!previous) broadcastReviewChange('review_created', review.id);
+        if (fromCustomer) return sendJson(res,201,{review:store.getCustomerReview(review.id)});
 
         return sendJson(res, 201, {
           review,
@@ -540,7 +581,10 @@ export function createAppServer(options = {}) {
       if (draftMatch && method === 'POST') {
         const id = decodeURIComponent(draftMatch[1]);
         const body = await readJsonBody(req);
+        if (!creation && !access.active(req)) return sendJson(res,401,{error:'登录已失效，请重新解锁'});
 
+        if(typeof body.expectedHash==='string' && store.getReviewRecord(id)?.draftHash!==body.expectedHash)
+          return sendJson(res,409,{code:'DRAFT_CHANGED',error:'草稿已由其他页面修改，请重新核对'});
         if (body.autoSend === true || body.skipConfirm === true) {
           store.state.ownerConfirmBlockedCount += 1;
           store.logAudit('SEND_BLOCKED_AUTOSEND', `拦截 ${id} 生成草稿时自动直发请求`, id);
@@ -555,13 +599,15 @@ export function createAppServer(options = {}) {
           tone: body.tone,
           regenerate: Boolean(body.regenerate),
           preferLocal: Boolean(body.preferLocal),
+          previewOnly: body.previewOnly === true,
           currentDraft: typeof body.currentDraft === 'string' ? body.currentDraft : ''
         });
         if (result.error === 'NOT_FOUND') return sendJson(res, 404, { error: '评价不存在' });
         if (result.error === 'ALREADY_SENT') {
           return sendJson(res, 409, { error: '该评价已由店主确认发出，无需重复生成', code: 'ALREADY_SENT' });
         }
-        broadcastReviewChange('review_drafted', id);
+        if (result.error === 'DRAFT_CHANGED') return sendJson(res, 409, {error:'草稿已有新修改，请核对后再生成',code:result.error});
+        if (body.previewOnly !== true) broadcastReviewChange('review_drafted', id);
         return sendJson(res, 200, result);
       }
 
@@ -569,6 +615,9 @@ export function createAppServer(options = {}) {
       if (draftMatch && method === 'PUT') {
         const id = decodeURIComponent(draftMatch[1]);
         const body = await readJsonBody(req);
+        if (!creation && !access.active(req)) return sendJson(res,401,{error:'登录已失效，请重新解锁'});
+        if(typeof body.expectedHash==='string' && store.getReviewRecord(id)?.draftHash!==body.expectedHash)
+          return sendJson(res,409,{code:'DRAFT_CHANGED',error:'草稿已由其他页面修改，请重新核对'});
         const result = store.updateDraftForReview(id, body.draft, body.tone);
         if (result.error === 'NOT_FOUND') return sendJson(res, 404, { error: '评价不存在' });
         if (result.error === 'ALREADY_SENT') {
@@ -590,6 +639,7 @@ export function createAppServer(options = {}) {
       if (sendMatch && method === 'POST') {
         const id = decodeURIComponent(sendMatch[1]);
         const body = await readJsonBody(req);
+        if (!creation && !access.active(req)) return sendJson(res,401,{error:'登录已失效，请重新解锁'});
 
         // 若前端同时带了最新编辑草稿但还没保存，绝不允许直接绕过保存直接发，或者先拦截违规
         if (typeof body.draft === 'string') {
@@ -608,7 +658,13 @@ export function createAppServer(options = {}) {
           }
         }
 
-        const result = store.confirmAndSend(id, body);
+        const receipt=receiptFor(body);
+        const previous=receipt && store.state.receipts?.[receipt.key];
+        if(previous){
+          if(previous.digest!==receipt.digest) return sendJson(res,409,{error:'提交内容已更改，请重新确认'});
+          return sendJson(res,200,{review:store.getPublicReview(id),alerts:store.getAlerts()});
+        }
+        const result = store.confirmAndSend(id, {...body,receipt});
         if (result.error === 'NOT_FOUND') return sendJson(res, 404, { error: '评价不存在' });
         if (result.error === 'ALREADY_SENT') {
           return sendJson(res, 409, { error: '该评价已发出，请勿重复发送', code: 'ALREADY_SENT' });
@@ -636,6 +692,7 @@ export function createAppServer(options = {}) {
       // ================= 合规校验与分类试测工具接口 =================
       if (method === 'POST' && pathname === '/api/compliance/check') {
         const body = await readJsonBody(req);
+        if (!creation && !access.active(req)) return sendJson(res,401,{error:'登录已失效，请重新解锁'});
         let reviewCtx = {};
         if (body.reviewId) {
           const rec = store.getReviewRecord(body.reviewId);
@@ -643,7 +700,10 @@ export function createAppServer(options = {}) {
         } else if (body.customerName) {
           reviewCtx = { customerName: body.customerName };
         }
-        const check = checkReplyCompliance(body.text || body.draft || '', reviewCtx);
+        const text = body.text || body.draft || '';
+        const check = checkReplyCompliance(text, reviewCtx);
+        const guard=checkJudgeDraftRedlines(text,reviewCtx);
+        if (guard.hasRedline) {check.ok=false;check.violations=guard.violations;}
         if (!check.ok && body.strict === true) {
           store.state.complianceBlockCount += 1;
           store.logAudit(
@@ -664,6 +724,7 @@ export function createAppServer(options = {}) {
 
       if (method === 'POST' && pathname === '/api/classify') {
         const body = await readJsonBody(req);
+        if (!creation && !access.active(req)) return sendJson(res,401,{error:'登录已失效，请重新解锁'});
         const content = String(body.content || '').trim();
         if (!content) return sendJson(res, 400, { error: '内容不能为空' });
         const rating = body.rating !== undefined && body.rating !== null ? Number(body.rating) : null;

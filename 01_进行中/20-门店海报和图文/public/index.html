@@ -39,7 +39,7 @@
     <div class="brand-txt">
       <h1>陶仙居鱼籽炸酱面 <span class="h1-sub">门店海报与图文工作台</span></h1>
       <div class="meta">
-        <span class="meta-chip">SAIG 2026 · <b class="num">#20</b></span>
+        <span class="meta-chip">样例菜单 · 价格待核对</span>
         <span class="meta-chip"><b class="num">2</b> A2 海报</span>
         <span class="meta-chip"><b class="num">1</b> A3 菜单</span>
         <span class="meta-chip"><b class="num">6</b> 小红书图文</span>
@@ -55,10 +55,10 @@
 
 <nav class="tabs" id="tabs" role="tablist" aria-label="工作台分区">
   <button data-tab="gallery" class="on" role="tab" aria-selected="true"><svg class="ic"><use href="#i-gallery"/></svg><span class="tn num">01</span>作品总览</button>
-  <button data-tab="edit" role="tab" aria-selected="false"><svg class="ic"><use href="#i-edit"/></svg><span class="tn num">02</span>现场改字</button>
-  <button data-tab="xhs" role="tab" aria-selected="false"><svg class="ic"><use href="#i-post"/></svg><span class="tn num">03</span>小红书发布</button>
-  <button data-tab="audit" role="tab" aria-selected="false"><svg class="ic"><use href="#i-shield"/></svg><span class="tn num">04</span>AI 标识与合规体检</button>
-  <button data-tab="deliver" role="tab" aria-selected="false"><svg class="ic"><use href="#i-box"/></svg><span class="tn num">05</span>一键交付</button>
+  <button data-tab="edit" role="tab" aria-selected="false"><svg class="ic"><use href="#i-edit"/></svg><span class="tn num">02</span>编辑文案</button>
+  <button data-tab="xhs" role="tab" aria-selected="false"><svg class="ic"><use href="#i-post"/></svg><span class="tn num">03</span>小红书图文</button>
+  <button data-tab="audit" role="tab" aria-selected="false"><svg class="ic"><use href="#i-shield"/></svg><span class="tn num">04</span>合规检查</button>
+  <button data-tab="deliver" role="tab" aria-selected="false"><svg class="ic"><use href="#i-box"/></svg><span class="tn num">05</span>批量导出</button>
 </nav>
 
 <main>
@@ -68,17 +68,17 @@
       <ul class="aigc-facts">
         <li><svg class="ic"><use href="#i-check"/></svg>左下显式角标 · 字高 ≥ 短边 <b class="num">5%</b></li>
         <li><svg class="ic"><use href="#i-check"/></svg>SVG / PDF / PNG 隐式元数据</li>
-        <li><svg class="ic"><use href="#i-check"/></svg>代码原创矢量 · 内置开源字库转曲零缺字</li>
+        <li><svg class="ic"><use href="#i-check"/></svg>印刷稿已预留出血</li>
       </ul>
     </div>
 
     <section class="card photo-studio" id="ai-photo-studio" aria-label="AI 实景美食摄影与海报合成工坊">
       <div class="photo-studio-head">
         <div>
-          <h3><svg class="ic judge-ic"><use href="#i-image"/></svg>AI 实景美食摄影 · 海报与封面合成工坊</h3>
-          <p class="judge-sub">接入实时文生图模型生成门店实景美食主图，与下方门店文案、菜价自动合成为带显式「AI 辅助生成」角标与隐式 AIGC 元数据的发布成品</p>
+          <h3><svg class="ic judge-ic"><use href="#i-image"/></svg>门店图库</h3>
+          <p class="judge-sub">从门店图库选图，切换版式后可直接下载带标识的成片。</p>
         </div>
-        <div class="judge-presets" role="group" aria-label="实景生图灵感">
+        <div class="judge-presets" role="group" aria-label="实景生图灵感" hidden>
           <button type="button" class="chip-btn" data-imgpreset="noodles">青花碗热干面</button>
           <button type="button" class="chip-btn" data-imgpreset="doupi">三鲜豆皮配蛋酒</button>
           <button type="button" class="chip-btn" data-imgpreset="shop">清晨格窗门店</button>
@@ -86,22 +86,23 @@
       </div>
       <div class="photo-studio-grid">
         <div class="photo-studio-left">
-          <div class="photo-gen-row">
+          <div class="photo-gen-row" hidden>
             <input type="text" id="img-prompt" maxlength="260" placeholder="描述想要的美食或门店实景画面，如：清晨暖阳下的青花瓷碗芝麻酱热干面，配葱花萝卜丁" value="清晨暖阳下的青花瓷碗芝麻酱热干面，配葱花萝卜丁与竹筷">
             <button type="button" class="primary" id="img-run"><svg class="ic"><use href="#i-spark"/></svg>AI 实时生图</button>
           </div>
           <div class="photo-meta" id="img-meta"></div>
-          <div class="photo-thumbs-head"><span>精选 AI 美食实景主图（点击即刻切换合成预览）</span></div>
+          <div class="photo-thumbs-head"><span>选择主图</span></div>
           <div class="photo-thumbs" id="img-thumbs"></div>
+          <div class="photo-hint"><b>要打印或修改价格？</b><p>下方可下载带出血的印刷稿。请在「编辑文案」核对价格，确认后保存。</p><button type="button" id="print-gallery">查看两张海报和菜单</button> <button type="button" id="edit-price">核对菜单</button></div>
         </div>
         <div class="photo-studio-right">
           <div class="photo-stage-bar">
             <div class="photo-stage-tabs" role="group" aria-label="实景合成版式">
-              <button type="button" class="chip-btn on" data-stage="poster-1">A2 主海报实景</button>
-              <button type="button" class="chip-btn" data-stage="poster-2">过早双人实景</button>
-              <button type="button" class="chip-btn" data-stage="xhs-01">小红书封面实景</button>
+              <button type="button" class="chip-btn on" data-stage="poster-1">招牌海报</button>
+              <button type="button" class="chip-btn" data-stage="poster-2">过早海报</button>
+              <button type="button" class="chip-btn" data-stage="xhs-01">小红书封面</button>
             </div>
-            <button type="button" class="btn" id="img-download-png"><svg class="ic"><use href="#i-down"/></svg>导出合成 PNG</button>
+            <button type="button" class="btn" id="img-download-png"><svg class="ic"><use href="#i-down"/></svg>下载 PNG</button>
           </div>
           <div class="photo-stage-frame">
             <canvas id="photo-stage" width="750" height="1000" aria-label="AI 实景合成海报预览"></canvas>
@@ -110,11 +111,22 @@
       </div>
     </section>
 
-    <section class="card campaign-panel" id="ai-campaign-card" aria-label="AI 自由创意定制海报与图文">
+    <div class="sec-head">
+      <h2>门店印刷物</h2>
+      <div class="sec-spec"><span>A2 <b class="num">420×594</b> mm</span><span>A3 <b class="num">297×420</b> mm</span><span>出血 <b class="num">3</b> mm</span><span>裁切框 · 出血 · 裁切线</span></div>
+    </div>
+    <div class="grid print" id="g-print"></div>
+
+    <div class="sec-head">
+      <h2>小红书图文</h2>
+      <div class="sec-spec"><span>3:4 竖版</span><span><b class="num">1080×1440</b> px</span><span>封面 <b class="num">1</b> + 正文 <b class="num">5</b></span></div>
+    </div>
+    <div class="grid xhs" id="g-xhs"></div>
+    <section class="card campaign-panel" id="ai-campaign-card" aria-label="活动主题">
       <div class="campaign-head">
         <div>
-          <h3><svg class="ic judge-ic"><use href="#i-spark"/></svg>AI 自由创意定制海报与图文</h3>
-          <p class="judge-sub">输入任意节气、促销或季节主题，由大模型实时创作专属配色、动态构图版式、白名单净化原创矢量纹样与全套合规文案，即时刷新全部 9 张成图与印刷 PDF</p>
+          <h3><svg class="ic judge-ic"><use href="#i-spark"/></svg>活动主题</h3>
+          <p class="judge-sub">描述活动主题，可同时调整九张作品的配色、纹样与文案。请先核实日期、价格和优惠条件。</p>
         </div>
         <div class="judge-presets" role="group" aria-label="创意主题灵感">
           <button type="button" class="chip-btn" data-cgpreset="winter">冬至热汤 · 暖金国潮</button>
@@ -124,7 +136,7 @@
       </div>
       <div class="campaign-form">
         <div class="campaign-input-wrap">
-          <input type="text" id="cg-prompt" maxlength="240" placeholder="输入任意活动创意，如：冬至限定热汤鱼籽炸酱面买二送一 · 暖金国潮风" value="冬至限定热汤鱼籽炸酱面买二送一 · 暖金国潮风">
+          <input type="text" id="cg-prompt" maxlength="240" placeholder="输入任意活动创意，如：冬至招牌鱼籽炸酱面 · 暖金国潮风" value="冬至招牌鱼籽炸酱面 · 暖金国潮风">
         </div>
         <div class="campaign-controls">
           <label class="campaign-sel">视觉风格
@@ -144,21 +156,21 @@
               <option value="refined">雅致高级</option>
             </select>
           </label>
-          <button type="button" class="primary" id="cg-run"><svg class="ic"><use href="#i-spark"/></svg>AI 实时生成整套海报与图文</button>
+          <button type="button" class="primary" id="cg-run"><svg class="ic"><use href="#i-spark"/></svg>生成并预览海报与图文</button>
           <button type="button" id="cg-reset"><svg class="ic"><use href="#i-reset"/></svg>恢复默认</button>
         </div>
       </div>
       <div class="campaign-meta" id="cg-meta"></div>
     </section>
 
-    <section class="card judge-panel" id="ai-judge-card" aria-label="AI 广告法合规审核与一键改写裁决">
+    <section class="card judge-panel" id="ai-judge-card" aria-label="文案审核与改写">
       <div class="judge-head">
         <div>
-          <h3><svg class="ic judge-ic"><use href="#i-spark"/></svg>AI 广告法合规审核与一键改写裁决</h3>
-          <p class="judge-sub">自动拦截极限词 / 功效词 / 假评价 / 未标「AI辅助生成」红线，并生成保留真实菜品特色的一键合规改写版（每次操作都有记录）</p>
+          <h3><svg class="ic judge-ic"><use href="#i-spark"/></svg>文案审核与改写</h3>
+          <p class="judge-sub">核对广告用语、菜品描述与 AI 辅助生成声明，保留审核记录。</p>
         </div>
         <div class="judge-presets" role="group" aria-label="快速演示样例">
-          <button type="button" class="chip-btn" data-jpreset="redline">违规红线示例</button>
+          <button type="button" class="chip-btn" data-jpreset="redline" hidden>重新撰写</button>
           <button type="button" class="chip-btn" data-jpreset="missing-ai">缺 AI 标识示例</button>
           <button type="button" class="chip-btn" data-jpreset="clean">合规文案示例</button>
         </div>
@@ -175,37 +187,23 @@
               </select>
             </label>
           </div>
-          <textarea id="j-text" rows="4" placeholder="粘贴门店海报标题、小红书笔记或促销草稿…">陶仙居武汉最正宗鱼籽炸酱面，独家秘方第一碗，养胃又降脂，五星好评如潮，晒单返现5元！</textarea>
+          <textarea id="j-text" aria-label="待审核的文案" rows="4" placeholder="粘贴门店海报标题、小红书笔记或促销草稿…"></textarea>
           <div class="row judge-acts">
-            <button type="button" class="primary" id="j-run"><svg class="ic"><use href="#i-shield"/></svg>AI 合规审核与一键改写</button>
+            <button type="button" class="primary" id="j-run"><svg class="ic"><use href="#i-shield"/></svg>审核并改写</button>
             <button type="button" id="j-load-xhs"><svg class="ic"><use href="#i-post"/></svg>载入当前小红书正文</button>
           </div>
           <div class="judge-hist-wrap">
-            <div class="judge-hist-head"><span>最近裁决与门店复核台账</span><span class="num" id="j-hist-count">0 条</span></div>
+            <div class="judge-hist-head"><span>审核记录</span><span class="num" id="j-hist-count">0 条</span></div>
             <ul class="judge-hist" id="j-history"></ul>
-            <details class="tech-details">
-              <summary>查看技术台账文件位置</summary>
-              <code>data/judge-audit.json</code>
-            </details>
+            
           </div>
         </div>
         <div class="judge-out" id="j-result">
-          <div class="judge-empty">点击左侧「AI 合规审核与一键改写」，自动输出裁决结论、违规证据、置信度与零违规词合规改写版。</div>
+          <div class="judge-empty">检查结果和可供采用的改写稿会显示在这里。</div>
         </div>
       </div>
     </section>
 
-    <div class="sec-head">
-      <h2>门店印刷物</h2>
-      <div class="sec-spec"><span>A2 <b class="num">420×594</b> mm</span><span>A3 <b class="num">297×420</b> mm</span><span>出血 <b class="num">3</b> mm</span><span>TrimBox · BleedBox · 裁切线</span></div>
-    </div>
-    <div class="grid print" id="g-print"></div>
-
-    <div class="sec-head">
-      <h2>小红书图文</h2>
-      <div class="sec-spec"><span>3:4 竖版</span><span><b class="num">900×1200</b> px</span><span>封面 <b class="num">1</b> + 正文 <b class="num">5</b></span></div>
-    </div>
-    <div class="grid xhs" id="g-xhs"></div>
   </section>
 
   <section id="tab-edit" class="tab">
@@ -266,22 +264,16 @@
     <div class="grid audit" id="a-items"></div>
     <div class="two">
       <div class="card">
-        <h3>门店上墙前违禁词拦截演示</h3>
-        <textarea id="c-text" rows="3">我们是武汉最正宗的鱼籽炸酱面，独家秘方，养胃又降脂，顾客好评如潮！</textarea>
-        <div class="row"><button class="primary" id="c-run"><svg class="ic"><use href="#i-shield"/></svg>检测这段文案</button><button id="c-try"><svg class="ic"><use href="#i-edit"/></svg>试着把它写进海报标题</button></div>
+        <h3>上墙前再核对</h3>
+        <textarea id="c-text" placeholder="输入准备张贴的门店文案" aria-label="待核对的文案" rows="3"></textarea>
+        <div class="row"><button class="primary" id="c-run"><svg class="ic"><use href="#i-shield"/></svg>检测这段文案</button><button id="c-try"><svg class="ic"><use href="#i-edit"/></svg>转入标题编辑</button></div>
         <div id="c-out"></div>
-        <details class="tech-details">
-          <summary>查看技术校验接口详情</summary>
-          <code>POST api/compliance/check → HTTP 422（COMPLIANCE_BLOCKED）</code>
-        </details>
+        
       </div>
       <div class="card">
         <h3>门店合规拦截台账</h3>
         <ul id="c-log" class="log"></ul>
-        <details class="tech-details">
-          <summary>查看技术台账存储路径</summary>
-          <code>data/blocked.jsonl</code>
-        </details>
+        
         <h3 class="mt">规则库</h3>
         <div id="c-rules" class="rules"></div>
       </div>
@@ -292,12 +284,9 @@
     <div class="card deliver">
       <div class="deliver-head">
         <div>
-          <h3>一键交付到 <code>deliverables/</code></h3>
+          <h3>导出印刷物和图文</h3>
           <p class="gate"><svg class="ic"><use href="#i-shield"/></svg>导出前强制全量合规体检，未通过 <b class="num">9/9</b> 门店合规核验将自动阻止导出</p>
-          <details class="tech-details">
-            <summary>查看导出校验技术说明</summary>
-            <code>未通过 9/9 合规体检时服务端拒绝生成并返回 HTTP 422（AUDIT_FAILED）</code>
-          </details>
+          
         </div>
         <div class="row"><button class="primary big" id="d-run"><svg class="ic"><use href="#i-box"/></svg>导出全部交付物</button><a class="btn" href="deliverables/预览.html" target="_blank" rel="noopener"><svg class="ic"><use href="#i-open"/></svg>打开离线预览页</a><a class="btn" href="./guide" target="_blank" rel="noopener"><svg class="ic"><use href="#i-file"/></svg>在线查看一页说明</a><a class="btn" href="./一页说明.pdf" target="_blank" rel="noopener"><svg class="ic"><use href="#i-down"/></svg>下载一页说明 PDF</a></div>
       </div>
@@ -307,7 +296,7 @@
         <li>小红书 SVG ×<b class="num">6</b> + 合集 PDF</li>
         <li>正文与话题 TXT</li>
         <li>合规体检报告</li>
-        <li>manifest.json · 离线预览页</li>
+        <li>清单与离线预览</li>
       </ul>
       <div id="d-out"></div>
       <div class="files-wrap"><table class="files" id="d-files"></table></div>
@@ -343,7 +332,7 @@
         </div>
         <div class="qr-tips">
           <span>① 手机与电脑连同一 Wi-Fi（或使用反代直连链接）扫码直达；</span>
-          <span>② 电脑在「02 现场改字」点保存后，手机端无需手动刷新，2 秒内同步最新图文与海报。</span>
+          <span>② 电脑在「02 编辑文案」点保存后，手机端无需手动刷新，2 秒内同步最新图文与海报。</span>
         </div>
         <div class="row qr-acts">
           <button type="button" class="primary" id="qrCopyBtn"><svg class="ic"><use href="#i-copy"/></svg>复制扫码链接</button>
@@ -357,6 +346,6 @@
 <footer id="desk-footer">AI 辅助生成图片 · 合规标识 ｜ 依《人工智能生成合成内容标识办法》 ｜ 原创矢量插画 · 自拟菜品素材 ｜ 字体：SIL OFL 1.1 开源字体（转曲） ｜ <a href="./guide" target="_blank" rel="noopener">一页说明</a> · <a href="./一页说明.pdf" target="_blank" rel="noopener">一页说明 PDF</a></footer>
 <script src="qr.js"></script>
 <script src="app.js" type="module"></script>
-<script defer src="./demo-autoplay.js"></script>
+<script type="text/plain" src="./demo-autoplay.js"></script>
 </body>
 </html>

@@ -38,16 +38,16 @@ button{-webkit-tap-highlight-color:transparent}
 .seg-btn:hover{color:var(--ink)}
 .seg-btn.active{background:var(--bg-card);color:var(--clay);box-shadow:0 1px 2px rgba(30,27,24,0.08),0 0 0 1px var(--border);font-weight:600}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:7px 14px;border-radius:var(--radius-sm);border:1px solid transparent;font-size:13px;font-weight:600;line-height:1.3;cursor:pointer;white-space:nowrap;transition:transform 150ms var(--ease),opacity 150ms var(--ease)}
-.btn:active:not (:disabled){transform:scale(0.98)}
+.btn:active:not(:disabled){transform:scale(0.98)}
 .btn:disabled{opacity:0.45;cursor:not-allowed}
 .btn-primary{background:var(--clay);color:#fffdf9;box-shadow:inset 0 -1px 0 rgba(0,0,0,0.12)}
-.btn-primary:hover:not (:disabled){background:var(--clay-dark)}
+.btn-primary:hover:not(:disabled){background:var(--clay-dark)}
 .btn-secondary{background:var(--clay-soft);color:var(--clay);border-color:var(--clay-border)}
-.btn-secondary:hover:not (:disabled){background:#f7e4dc}
+.btn-secondary:hover:not(:disabled){background:#f7e4dc}
 .btn-ghost{background:var(--bg-card);color:var(--ink-secondary);border-color:var(--border)}
-.btn-ghost:hover:not (:disabled){border-color:var(--border-strong);color:var(--ink);background:var(--bg-subtle)}
+.btn-ghost:hover:not(:disabled){border-color:var(--border-strong);color:var(--ink);background:var(--bg-subtle)}
 .btn-danger-outline{background:var(--bg-card);color:var(--danger);border-color:var(--danger-border)}
-.btn-danger-outline:hover:not (:disabled){background:var(--danger-soft)}
+.btn-danger-outline:hover:not(:disabled){background:var(--danger-soft)}
 .btn-sm{min-height:30px;padding:5px 10px;font-size:12px}
 .btn-block{width:100%;min-height:42px;padding:10px 16px;font-size:14px}
 .workspace{max-width:1560px;margin:0 auto;padding:22px 28px 40px;display:grid;gap:24px;align-items:start}
@@ -468,4 +468,18 @@ body[data-embed="1"] .phone-notch{display:none}
 img.brand-seal.codex-brand-icon{box-shadow:0 2px 10px rgba(150,53,30,.28) !important;border-radius:10px;}
 
 
+
 span.brand-seal.codex-brand-icon{background:center / cover url("./img/brand-logo.png") !important;box-shadow:0 2px 10px rgba(150,53,30,.28);border-radius:10px}
+[hidden]{display:none!important}
+
+
+body.owner-locked>:not(.owner-door){display:none!important}
+.owner-door{min-height:100dvh;display:grid;place-items:center;background:#f9f4e9;padding:16px;color:#39281d;font:16px/1.55 system-ui,sans-serif}
+.owner-panel{padding:32px;max-width:100%;width:min(392px,100%);background:#fffdf8;border-radius:19px;box-shadow:0 16px 40px #68431e18;border:1px solid #e0d2c2;border-top:4px solid #a33120}
+.owner-panel>div{color:#933a26;letter-spacing:.08em}.owner-panel h1{font:600 29px/1.5 'Songti SC',serif}
+.owner-panel input,.owner-panel button{display:block;margin-top:6px;width:100%;min-height:48px;padding:8px 12px;background:white;border:1px solid #b09f88;border-radius:10px;font:inherit}
+.owner-panel p{color:#962418;font-size:14px}.owner-panel button{background:#9c311e;color:white;cursor:pointer}
+.owner-panel a{display:block;margin-top:16px;text-align:center;color:#74361c}
+body>.store-lock{position:fixed;top:10px;right:10px;z-index:81}
+@media print,(prefers-reduced-motion:reduce){html body *,html body *::before,html body *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media print{.store-lock,.owner-door,.saig-mode-bar,.stage-actions,.btn,.saig-btn,button,input,textarea,dialog,.toast{display:none!important}@page{size:A4;margin:12mm}}

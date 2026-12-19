@@ -427,3 +427,17 @@ font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sa
 .sqr-file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.sqr-mask,.sqr-card{transition:none}}
 @media print { .sqr-mask { display: none !important; } }
+
+.ent-check summary{padding:12px 0;cursor:pointer;font-weight:600}
+.ent-check code{word-break:break-all;white-space:normal}
+@media(max-width:760px){button.ent-trigger{min-width:42px;min-height:42px;padding:0 10px}.ent-trigger .ent-trigger-label,.ent-trigger .ent-trigger-badge{display:none}}
+@media print{.ent-trigger,.ent-root{display:none!important}}
+
+.ent-trigger [hidden]{display:none!important}
+.ent-trigger:not(.is-floating) .ent-trigger-badge
+{border-radius:5px}
+@media(max-width:760px){
+  button.ent-trigger:not(.is-floating) .ent-trigger-label{display:inline;font-size:13px}
+  button.ent-trigger:not(.is-floating){padding-inline:9px}
+}
+

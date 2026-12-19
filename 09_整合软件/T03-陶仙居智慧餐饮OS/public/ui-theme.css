@@ -144,6 +144,38 @@ html[data-saig-appearance] fieldset.sa-appearance .sa-window i:nth-child(4) {wid
 :where(html[data-saig-appearance="dark"]) .shop-hero{background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel))}
 :where(html[data-saig-appearance="dark"]) img.codex-icon{box-shadow:0 2px 8px color-mix(in srgb,#020509 16%,transparent)}
 :where(html[data-saig-appearance="dark"]) .mcard .seal.codex-icon{box-shadow:0 3px 10px color-mix(in srgb,#020509 30%,transparent)}
+:root:where(html[data-saig-appearance="dark"]){--ink3:var(--ui-muted);--ink4:var(--ui-muted);--line:var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .cx .ask{border-color:var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .cx .dish .art img{box-shadow:0 3px 9px color-mix(in srgb,#020509 11%,transparent)}
+:where(html[data-saig-appearance="dark"]) .cx .dish p{color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) .ws .kpis{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .tabs{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .ws .sec-h h3{color:var(--ui-ink)}
+:where(html[data-saig-appearance="dark"]) .mod.wide .col:first-child{background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel))}
+:where(html[data-saig-appearance="dark"]) .mod.wide .col+.col{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .kitchen .empty{border:1px dashed var(--ui-edge);background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"]) .kitchen .empty .ic{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .return-line{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .seat{border:1px solid var(--ui-edge);background:var(--ui-panel);color:var(--ui-ink)}
+:where(html[data-saig-appearance="dark"]) .seat.occupied,:where(html[data-saig-appearance="dark"]) .seat.occupied small{color:var(--ui-on-action);background:var(--ui-action)}
+:where(html[data-saig-appearance="dark"]) .seat.settled,:where(html[data-saig-appearance="dark"]) .seat.settled small{color:var(--ui-good);background:var(--ui-hover);border-color:var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .cash{background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel))}
+:where(html[data-saig-appearance="dark"]) .stock-num{background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"]) .prep-note{background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel));border-left:3px solid var(--ui-warn)}
+:where(html[data-saig-appearance="dark"]) .desk-dialog{box-shadow:0 28px 100px color-mix(in srgb,#020509 27%,transparent)}
+:where(html[data-saig-appearance="dark"]) .desk-preview{background:var(--ui-panel);box-shadow:0 2px 16px color-mix(in srgb,#020509 10%,transparent)}
+:where(html[data-saig-appearance="dark"]) .roll{color:var(--ui-ink)}
+:where(html[data-saig-appearance="dark"]) .roll hr{border-top:1px dashed var(--ui-outline)}
+:where(html[data-saig-appearance="dark"]) .a4-sheet{background:var(--ui-panel);color:var(--ui-ink)}
+:where(html[data-saig-appearance="dark"]) .a4-sheet td,:where(html[data-saig-appearance="dark"]) .a4-sheet th{border-bottom:1px solid var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) #print-order{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .view-picker>div{box-shadow:0 10px 32px color-mix(in srgb,#020509 14%,transparent)}
+:where(html[data-saig-appearance="dark"]) .talk-tools .talk-buttons button,:where(html[data-saig-appearance="dark"]) .talk-tools .talk-buttons button:hover{border:1px solid var(--ui-accent);background:var(--ui-panel);color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .talk-tools .talk-buttons button:hover{border-color:var(--ui-accent);background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel))}
+:where(html[data-saig-appearance="dark"]) .talk-tools .talk-buttons button[aria-pressed=true][data-talk=call],:where(html[data-saig-appearance="dark"]) button.talk-active{color:var(--ui-on-action)!important;border-color:var(--ui-accent)!important}
+:where(html[data-saig-appearance="dark"]) .talk-tools button:focus-visible{outline:3px solid var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .talk-tip{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .talk-answer{color:var(--ui-ink);background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel));border-left:3px solid var(--ui-accent)}
 }
 
 @media screen {

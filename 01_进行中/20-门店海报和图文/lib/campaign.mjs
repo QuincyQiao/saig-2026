@@ -5,9 +5,10 @@
 import { createHash } from 'node:crypto';
 import { callWorkAI } from './saig-work-ai.mjs';
 import { sanitizeSvgFragment, sanitizeHexColor } from './svg-sanitizer.mjs';
-import { checkDeep, checkText, ComplianceError } from './compliance.mjs';
+import { checkText, ComplianceError } from './compliance.mjs';
 import { DEFAULT_COPY, saveCopy, assertCopy } from './copy.mjs';
-import { rewriteToCompliantCopy, hasAiLabelDeclaration } from './judge.mjs';
+import {copyMenu, inStock, storeClaims, sensitive} from './store-facts.mjs';
+
 
 export const LAYOUT_STYLES = ['classic_frame', 'editorial_split', 'modern_poster', 'warm_card'];
 
@@ -238,139 +239,67 @@ function pickPresetAndLayout(prompt, style, mood) {
   return { preset, layoutStyle, palette, seedBuf };
 }
 
-function extractThemeHeadline(cleanPrompt) {
-  const core = cleanPrompt
-    .replace(/[·•|｜/\\]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const segs = core.split(/[，,。！？!\s]+/).filter(Boolean);
-  const first = segs[0] || '江城鲜面季';
-  const second = segs[1] || '';
-  return { first, second, core };
+// 只让风格与版式自由变化。商品、服务和价格由门店记录生成，原始输入不进视觉任务。
+function campaignFacts(prompt,copy) {
+  const menu=copyMenu(copy),text=String(prompt||'').normalize('NFKC');
+  const {mentions,hits}=storeClaims(text,menu,copy.store);
+  const excluded=new Set();
+  let chosen;
+  for(const {dish,at} of mentions){
+    if(/(?:别|不要|不推|不放|先去掉|取消|不用|去掉|不选|换掉)(?:再|推荐|主推|宣传|写|放|选|用)*\s*$/.test(text.slice(0,at))){
+      excluded.add(dish.id);
+      if(chosen?.id===dish.id)chosen=null;
+    }else{
+      excluded.delete(dish.id);chosen=dish;
+    }
+  }
+  const available=d=>d&&inStock(d)&&!excluded.has(d.id);
+  if(chosen&&!available(chosen))throw new ComplianceError(hits);
+  chosen??=menu.find(d=>d.id===copy.poster1.priceItem&&available(d))||menu.find(d=>!d.parts&&available(d));
+  if(!chosen)throw new ComplianceError([{category:'stock',label:'请先核实可售菜品',word:'菜单'}]);
+  const theme=text.match(/冬至|春分|立春|元宵|中秋|春节|端午|毕业季?|开学季?|劳动节|国庆|元旦|七夕|樱花季?|夏日|初夏|秋日|初冬|周末|团圆|早春|盛夏|初秋|新年|江城|过早/g)?.at(-1)||'江城';
+  const styleHints=text.match(/暖金|暖红|陶红|青绿|清爽|冷色|暖色|手账|国潮|水墨|杂志|分栏|现代|几何|清新|复古|极简|插画|温暖|简约|留白|明快/g)||[];
+  const promptSummary=[theme,...new Set(styleHints.slice(-6))].join(' · ');
+  const warnings=new Set(hits.map(h=>h.label));
+  if(!copy.store.hours)warnings.add('未登记营业时间，已省略时段');
+  if(/限定|折扣|优惠|赠送|限量|学生套餐|特价|上新/.test(text))warnings.add('未核实的促销或新套餐未写入');
+  return {chosen,theme,promptSummary,warnings:[...warnings]};
 }
 
 export function generateLocalCampaign({ prompt, style = 'auto', mood = 'warm', currentCopy = DEFAULT_COPY } = {}) {
-  const safePromptRaw = stripNonPrintChars(prompt || '江城老味道 · 鱼籽炸酱面季节上新');
-  const cleanPrompt = rewriteToCompliantCopy(safePromptRaw, { channel: 'poster', requireAiLabel: false });
-  const { preset, layoutStyle, palette, seedBuf } = pickPresetAndLayout(cleanPrompt, style, mood);
-  const { first, second } = extractThemeHeadline(cleanPrompt);
-
-  const shortTag = truncateChars(first.replace(/(?:陶仙居|鱼籽炸酱面|海报|图文|风格|风)/g, '').trim() || preset.promoBadge, 6) || preset.promoBadge;
-  const titleA = truncateChars(first.length <= 8 ? first : first.slice(0, 7), 10) || '一碗滚烫的';
-  const titleB = truncateChars(second && second.length >= 2 ? second : (first.length > 7 ? first.slice(7, 15) : '江城热面香'), 10) || '江城热面香';
-  const promoBadge = truncateChars(shortTag, 6);
-  const dish = /热汤|汤面/.test(cleanPrompt)
-    ? '热汤鱼籽炸酱面'
-    : /热干面/.test(cleanPrompt)
-      ? '招牌麻酱热干面'
-      : /双人|学生|套餐/.test(cleanPrompt)
-        ? '招牌鱼籽双人餐'
-        : '招牌鱼籽炸酱面';
-
-  const motifSvg = buildProceduralMotifSvg(preset.motifKind, palette, seedBuf);
-  const xhsTitle = truncateChars(`${promoBadge}｜${titleA}${titleB}`, 20);
-  const tag1 = `#${truncateChars(promoBadge.replace(/\s+/g, ''), 8) || '陶仙居上新'}`;
-
-  const next = JSON.parse(JSON.stringify(currentCopy || DEFAULT_COPY));
-  next.poster1 = {
-    ...next.poster1,
-    kicker: `陶仙居 · ${promoBadge}主题季`,
-    titleA,
-    titleB,
-    dish,
-    dishEn: `TAOXIANJU · ${layoutStyle.toUpperCase().replace(/_/g, ' ')} · WUHAN`,
-    slogan: `${promoBadge}现点现煮，鱼籽粒粒香`,
-    chips: [
-      `${promoBadge}现煮`,
-      '手炒肉丁炸酱',
-      '金黄鱼籽加量',
-      '现拌热乎上桌',
-    ],
-    chipsSub: [
-      '碱水面过水现捞',
-      '甜面酱慢火炒香',
-      '入口轻轻爆开',
-      '门店明码标价',
-    ],
+  const facts=campaignFacts(prompt,currentCopy);
+  const {chosen,theme,promptSummary}=facts;
+  const {preset,layoutStyle,palette,seedBuf}=pickPresetAndLayout(promptSummary,style,mood);
+  const motifSvg=buildProceduralMotifSvg(preset.motifKind,palette,seedBuf);
+  const next=structuredClone(currentCopy),{store}=next;
+  const promoBadge=theme+'食记';
+  const shop=store.short||store.name;
+  const price=chosen.name+' '+chosen.price+' 元 / '+(chosen.unit||'套');
+  const opening=store.hours?'营业时间 '+store.hours:'';
+  const lines=[shop+' · '+promoBadge,price,chosen.desc,store.service,opening,
+    '价格以门店公示为准，图片为AI辅助生成示意，以实际出品为准。'];
+  // 套餐和没有对应画面的单品只出现在图文正文，保留原有配图的主菜。
+  const matchedArt=['yz-classic','hot-dry','plum','lu-lotus'].includes(chosen.id);
+  const primary=matchedArt?chosen:copyMenu(next).find(d=>d.id===next.poster1.priceItem);
+  if(!inStock(primary))throw new ComplianceError([{category:'stock',word:primary.name,label:'请先更换已售罄的主图菜品'}]);
+  const detail=(primary.desc||primary.name).split(/\s*[·，、]\s*/);
+  const prefix=shop+' · '+theme;
+  Object.assign(next.poster1,{
+    kicker:prefix,titleA:theme+'来相聚',titleB:'尝尝店里的味道',
+    dish:primary.name,priceItem:primary.id,slogan:primary.desc||store.service,
+    dishEn:primary.id===DEFAULT_COPY.poster1.priceItem?DEFAULT_COPY.poster1.dishEn:'',
+    chips:['菜品','风味','到店','用餐'],chipsSub:[primary.name,detail.join(' · '),store.hours||'时段请向门店确认',store.service],
+  });
+  next.poster2.kicker=prefix;
+  Object.assign(next.xhs.cards[0],{kicker:prefix,title:theme+'食记\n'+primary.name,subtitle:primary.desc||store.service});
+  next.xhs.cards[5].subtitle=[store.service,opening].filter(Boolean).join(' · ');
+  next.xhs.post={
+    title:truncateChars(theme+'食记｜'+chosen.name,20),
+    body:lines.filter(Boolean).join('\n'),
+    tags:[shop,chosen.name,theme+'食记','门店菜单','武汉美食'].map(t=>'#'+t.replace(/\s/g,'')),
   };
-  next.poster2 = {
-    ...next.poster2,
-    kicker: `${promoBadge} · 陶仙居双人搭`,
-    titleA: `${promoBadge}一桌鲜`,
-    titleB: '拌面配鲜卤酸梅汤',
-    intro: `围绕「${truncateChars(cleanPrompt, 24)}」推出门店组合：现煮拌面配鲜卤藕片与冰镇酸梅汤，堂食打包皆宜，价格以门店公示为准。`,
-    slogan: `${promoBadge} · 现拌现吃`,
-  };
-  next.xhs = {
-    ...next.xhs,
-    cards: [
-      { kicker: `陶仙居 · ${promoBadge}`, title: `${titleA}\n${titleB}`, subtitle: `${dish} · 现点现煮 · 价格以门店公示为准`, points: [] },
-      {
-        kicker: '主题亮点拆解',
-        title: `${promoBadge}四重风味`,
-        subtitle: '现点现煮，每一口都能吃出热乎香气',
-        points: [
-          '碱水面：现煮现捞，过水弹韧不坨',
-          '肉丁炸酱：甜面酱与肉丁慢火现炒',
-          '金黄鱼籽：粒粒分明，入口轻轻爆开',
-          '清爽配菜：葱花黄瓜丝点缀提香',
-        ],
-      },
-      {
-        kicker: '门店吃法建议',
-        title: '趁热拌面四步走',
-        subtitle: '热面趁热翻拌，每根面都挂上酱香',
-        points: [
-          '先看料：面上桌先看金黄鱼籽与炸酱',
-          '深翻底：筷子从碗底往上翻拌十来下',
-          '裹匀酱：让面条均匀沾满肉丁与鱼籽',
-          '配一杯：搭配门店冰镇酸梅汤更爽口',
-        ],
-      },
-      {
-        kicker: '搭餐推荐',
-        title: `${promoBadge}配菜组合`,
-        subtitle: '热面、鲜卤与酸梅汤一次配齐',
-        points: [
-          '麻酱热干面：现调芝麻酱配萝卜丁葱花',
-          '鲜卤藕片：粉藕切片，卤香浓郁入味',
-          '冰镇酸梅汤：乌梅山楂熬煮，带淡淡桂花香',
-        ],
-      },
-      { kicker: '透明价目速览', title: '双人套餐更实惠', subtitle: '明细与价格均以门店现场公示为准', points: [] },
-      {
-        kicker: '到店温馨提示',
-        title: `${promoBadge}到店指南`,
-        subtitle: `陶仙居 · ${titleA}${titleB}`,
-        points: [
-          '辣度可选：不辣 / 微辣 / 中辣，点单告知即可',
-          '贴心打包：面条与炸酱分开装，到家拌匀依旧筋道',
-          '食材提示：对芝麻、鱼籽过敏的朋友请提前告知店员',
-          '合规说明：本图文含 AI 辅助生成示意，以门店实物为准',
-        ],
-      },
-    ],
-    post: {
-      title: xhsTitle,
-      body: [
-        `武汉陶仙居「${truncateChars(cleanPrompt, 32)}」主题上新来啦！`,
-        '',
-        `本次主打「${dish}」，延续老汉口现点现煮做法：现捞碱水面、慢火手炒肉丁炸酱、金黄鱼籽，再配清爽葱花黄瓜丝，趁热翻拌香气十足。`,
-        '',
-        '到店推荐搭配：',
-        '1. 单人解馋：招牌鱼籽炸酱面配一杯冰镇酸梅汤',
-        '2. 结伴分享：鱼籽双人餐或江城双人桌，套餐较单点更实惠',
-        '3. 辣度任选：不辣 / 微辣 / 中辣，打包面酱分装',
-        '',
-        '门店地址：武汉陶仙居鱼籽炸酱面（价格与活动细则以门店公示为准）',
-        '注：本笔记配图与版式为 AI辅助生成 创意示意（已在图角与文件元数据中标注），实物以门店出品为准。',
-      ].join('\n'),
-      tags: Array.from(new Set([tag1, '#陶仙居', '#武汉美食', '#鱼籽炸酱面', '#热干面', '#江城老味道', '#门店上新'])).slice(0, 8),
-    },
-  };
-
   next.visualTheme = {
-    prompt: truncateChars(cleanPrompt, 60),
+    prompt: promptSummary,
     style: String(style || 'auto').slice(0, 24),
     mood: String(mood || 'warm').slice(0, 24),
     layoutStyle,
@@ -438,204 +367,25 @@ export function normalizeVisualTheme(rawTheme, fallbackTheme, modelSource) {
   };
 }
 
-function mergeAiCampaignData(aiData, localBase) {
-  const next = JSON.parse(JSON.stringify(localBase));
-  if (!aiData || typeof aiData !== 'object') return next;
-
-  const pickStr = (v, fb, maxLen = 80) => {
-    if (typeof v !== 'string') return fb;
-    const clean = stripNonPrintChars(v);
-    return clean ? truncateChars(clean, maxLen) : fb;
-  };
-
-  // Poster 1（支持平铺或嵌套 poster1）
-  const p1 = aiData.poster1 && typeof aiData.poster1 === 'object' ? aiData.poster1 : aiData;
-  next.poster1.kicker = pickStr(p1.kicker, next.poster1.kicker, 28);
-  next.poster1.titleA = pickStr(p1.titleA, next.poster1.titleA, 14);
-  next.poster1.titleB = pickStr(p1.titleB, next.poster1.titleB, 14);
-  next.poster1.dish = pickStr(p1.dish, next.poster1.dish, 18);
-  next.poster1.dishEn = pickStr(p1.dishEn, next.poster1.dishEn, 48);
-  next.poster1.slogan = pickStr(p1.slogan || p1.tagline, next.poster1.slogan, 24);
-
-  const highlights = Array.isArray(p1.highlights) ? p1.highlights : (Array.isArray(p1.chips) ? p1.chips : null);
-  if (highlights && highlights.length >= 2) {
-    const chips = [];
-    const chipsSub = [];
-    for (let i = 0; i < 4; i++) {
-      const h = highlights[i];
-      if (typeof h === 'string') {
-        const idx = h.indexOf('：');
-        chips.push(truncateChars(stripNonPrintChars(idx > 0 ? h.slice(0, idx) : h), 10) || next.poster1.chips[i]);
-        chipsSub.push(truncateChars(stripNonPrintChars(idx > 0 ? h.slice(idx + 1) : (Array.isArray(p1.chipsSub) ? p1.chipsSub[i] : next.poster1.chipsSub[i])), 14) || next.poster1.chipsSub[i]);
-      } else if (h && typeof h === 'object') {
-        chips.push(pickStr(h.title || h.label, next.poster1.chips[i], 10));
-        chipsSub.push(pickStr(h.desc || h.sub, next.poster1.chipsSub[i], 14));
-      } else {
-        chips.push(next.poster1.chips[i]);
-        chipsSub.push(next.poster1.chipsSub[i]);
-      }
-    }
-    next.poster1.chips = chips;
-    next.poster1.chipsSub = chipsSub;
-  }
-
-  // Poster 2
-  const p2 = aiData.poster2 && typeof aiData.poster2 === 'object' ? aiData.poster2 : {};
-  next.poster2.kicker = pickStr(p2.kicker, next.poster2.kicker, 28);
-  next.poster2.titleA = pickStr(p2.titleA, next.poster2.titleA, 14);
-  next.poster2.titleB = pickStr(p2.titleB, next.poster2.titleB, 14);
-  next.poster2.intro = pickStr(p2.intro, next.poster2.intro, 90);
-  next.poster2.slogan = pickStr(p2.slogan, next.poster2.slogan, 20);
-
-  // XHS cards (必须恰好 6 张)
-  const rawCards = Array.isArray(aiData.xhs?.cards) ? aiData.xhs.cards : (Array.isArray(aiData.xhsCards) ? aiData.xhsCards : null);
-  if (rawCards && rawCards.length) {
-    next.xhs.cards = next.xhs.cards.map((fbCard, i) => {
-      const c = rawCards[i];
-      if (!c || typeof c !== 'object') return fbCard;
-      const pts = Array.isArray(c.points)
-        ? c.points.map((x) => truncateChars(stripNonPrintChars(x), 42)).filter(Boolean).slice(0, 4)
-        : fbCard.points;
-      const rawTitle = typeof c.title === 'string'
-        ? c.title.split('\n').map((ln) => truncateChars(stripNonPrintChars(ln), 14)).filter(Boolean).slice(0, 2).join('\n')
-        : '';
-      return {
-        kicker: pickStr(c.kicker, fbCard.kicker, 18),
-        title: rawTitle || fbCard.title,
-        subtitle: pickStr(c.subtitle, fbCard.subtitle, 36),
-        points: i === 0 || i === 4 ? [] : (pts.length ? pts : fbCard.points),
-      };
-    });
-  }
-
-  // XHS post
-  const rawPost = aiData.xhs?.post && typeof aiData.xhs.post === 'object'
-    ? aiData.xhs.post
-    : (aiData.xhsPost && typeof aiData.xhsPost === 'object' ? aiData.xhsPost : null);
-  if (rawPost) {
-    if (typeof rawPost.title === 'string' && rawPost.title.trim()) {
-      next.xhs.post.title = truncateChars(stripNonPrintChars(rawPost.title), 20);
-    }
-    if (typeof rawPost.body === 'string' && rawPost.body.trim()) {
-      let body = rawPost.body.trim().slice(0, 880);
-      if (!hasAiLabelDeclaration(body)) {
-        body += '\n\n注：本笔记配图含 AI辅助生成 创意示意（已在图角与文件元数据中标注），实物与价格以门店公示为准。';
-      }
-      next.xhs.post.body = truncateChars(body, 990);
-    }
-    if (Array.isArray(rawPost.tags) && rawPost.tags.length) {
-      const cleanTags = rawPost.tags
-        .map((t) => stripNonPrintChars(t).replace(/\s+/g, ''))
-        .filter(Boolean)
-        .map((t) => (t.startsWith('#') ? t : `#${t}`))
-        .filter((t) => /^#\S+$/.test(t));
-      if (cleanTags.length) next.xhs.post.tags = [...new Set(cleanTags)].slice(0, 9);
-    }
-  }
-
-  return next;
-}
-
-function purifyCampaignStrings(copyObj) {
-  const cleanStr = (val, { isBody = false, isTitle = false, isTag = false } = {}) => {
-    const raw = String(val ?? '');
-    if (!checkText(raw).length) return raw;
-    let fixed = rewriteToCompliantCopy(raw, { channel: isBody ? 'xhs' : 'poster', requireAiLabel: isBody });
-    if (!isBody) fixed = fixed.replace(/\n+/g, ' ').trim();
-    if (isTitle) fixed = truncateChars(fixed, 20);
-    if (isTag) {
-      fixed = fixed.replace(/\s+/g, '');
-      if (!fixed.startsWith('#')) fixed = '#' + fixed;
-    }
-    return fixed;
-  };
-
-  for (const k of ['kicker', 'titleA', 'titleB', 'dish', 'dishEn', 'slogan']) {
-    if (typeof copyObj.poster1?.[k] === 'string') copyObj.poster1[k] = cleanStr(copyObj.poster1[k]);
-  }
-  if (Array.isArray(copyObj.poster1?.chips)) copyObj.poster1.chips = copyObj.poster1.chips.map((x) => truncateChars(cleanStr(x), 12));
-  if (Array.isArray(copyObj.poster1?.chipsSub)) copyObj.poster1.chipsSub = copyObj.poster1.chipsSub.map((x) => truncateChars(cleanStr(x), 16));
-
-  for (const k of ['kicker', 'titleA', 'titleB', 'intro', 'slogan']) {
-    if (typeof copyObj.poster2?.[k] === 'string') copyObj.poster2[k] = cleanStr(copyObj.poster2[k]);
-  }
-
-  if (Array.isArray(copyObj.xhs?.cards)) {
-    copyObj.xhs.cards = copyObj.xhs.cards.map((c) => ({
-      ...c,
-      kicker: cleanStr(c.kicker),
-      title: String(c.title || '').split('\n').map((ln) => cleanStr(ln)).join('\n'),
-      subtitle: cleanStr(c.subtitle),
-      points: (c.points || []).map((p) => cleanStr(p)),
-    }));
-  }
-  if (copyObj.xhs?.post) {
-    copyObj.xhs.post.title = cleanStr(copyObj.xhs.post.title, { isTitle: true });
-    copyObj.xhs.post.body = truncateChars(cleanStr(copyObj.xhs.post.body, { isBody: true }), 990);
-    if (Array.isArray(copyObj.xhs.post.tags)) {
-      copyObj.xhs.post.tags = [...new Set(copyObj.xhs.post.tags.map((t) => cleanStr(t, { isTag: true })).filter((t) => /^#\S+$/.test(t)))].slice(0, 9);
-    }
-  }
-  if (copyObj.visualTheme) {
-    for (const k of ['prompt', 'promoBadge', 'motifName']) {
-      if (typeof copyObj.visualTheme[k] === 'string') copyObj.visualTheme[k] = cleanStr(copyObj.visualTheme[k]);
-    }
-  }
-  return copyObj;
-}
-
 const CAMPAIGN_SCHEMA = JSON.stringify({
-  poster1: {
-    kicker: '短眉题(8-14字)',
-    titleA: '主标题第一行(4-8字)',
-    titleB: '主标题第二行(4-8字)',
-    dish: '主打菜名或套餐名(4-10字)',
-    dishEn: '简短英文副标',
-    slogan: '竖排短句(8-14字)',
-    highlights: ['卖点1：简短说明', '卖点2：简短说明', '卖点3：简短说明', '卖点4：简短说明'],
-  },
-  poster2: {
-    kicker: '短眉题',
-    titleA: '副海报主标题(4-8字)',
-    titleB: '副海报副标题(4-8字)',
-    intro: '30-55字客观菜品与搭配介绍',
-    slogan: '右上标语(6-10字)',
-  },
-  xhs: {
-    cards: [
-      { kicker: '标签', title: '封面主标(可含1个换行)', subtitle: '副标题', points: [] },
-      { kicker: '标签', title: '第2张标题', subtitle: '副标题', points: ['点1：说明', '点2：说明', '点3：说明', '点4：说明'] },
-      { kicker: '标签', title: '第3张标题', subtitle: '副标题', points: ['步骤1：说明', '步骤2：说明', '步骤3：说明', '步骤4：说明'] },
-      { kicker: '标签', title: '第4张标题', subtitle: '副标题', points: ['菜1：说明', '菜2：说明', '菜3：说明'] },
-      { kicker: '价格速览', title: '第5张标题', subtitle: '副标题', points: [] },
-      { kicker: '到店提示', title: '第6张标题', subtitle: '底部结语', points: ['提示1：说明', '提示2：说明', '提示3：说明', '提示4：含AI辅助生成说明'] },
-    ],
-    post: {
-      title: '小红书标题(严禁超过20字)',
-      body: '120-260字商家口吻种草正文，必须包含「AI辅助生成」声明与「价格以门店公示为准」',
-      tags: ['#主题标签1', '#陶仙居', '#武汉美食', '#鱼籽炸酱面'],
-    },
-  },
-  visualTheme: {
-    palette: {
-      bg: '#HEX主背景色',
-      bg2: '#HEX深背景色',
-      accent: '#HEX点缀高亮色',
-      gold: '#HEX金属或徽章点缀色',
-      ink: '#HEX浅底深字色',
-      paper: '#HEX纸张浅底色',
-      band: '#HEX菜名深色底带',
-    },
-    layoutStyle: 'classic_frame | editorial_split | modern_poster | warm_card',
-    promoBadge: '2-6字活动角标(如冬至限定/夏日上新)',
-    motifName: '定制装饰纹样名称(4-12字)',
-    motifSvg: '<g>...在 0 0 200 200 坐标系中创作的该主题定制矢量插画，仅用 g/path/circle/ellipse/rect/line/polyline/polygon 和 HEX fill/stroke，禁止 script/text/image/use/href/style...</g>',
-  },
+  visualTheme:{
+    layoutStyle:LAYOUT_STYLES.join('|'),palette:DEFAULT_PALETTE,
+    motifSvg:'200×200 画布内的纯几何矢量纹样，禁止文本、脚本、链接、画像或图片'
+  }
 });
+
+async function design(work,params,timeoutMs){
+  let timer;
+  try{
+    return await Promise.race([work('20',{...params,timeoutMs}),
+      new Promise(resolve=>{timer=setTimeout(()=>resolve({ok:false,reason:'timeout'}),timeoutMs);})]);
+  }catch{return {ok:false,reason:'unavailable'};}
+  finally{clearTimeout(timer);}
+}
 
 export async function generateCampaign(
   { prompt = '', style = 'auto', mood = 'warm', strictCompliance = false, dryRun = false } = {},
-  { currentCopy = DEFAULT_COPY, env = process.env } = {},
+  { currentCopy = DEFAULT_COPY, env = process.env, work=callWorkAI, timeoutMs=1200 } = {},
 ) {
   const trimmedPrompt = String(prompt || '').trim();
   if (!trimmedPrompt) {
@@ -654,56 +404,33 @@ export async function generateCampaign(
     throw new ComplianceError(promptHits);
   }
 
-  const localBase = generateLocalCampaign({ prompt: trimmedPrompt, style, mood, currentCopy });
-  const t0 = Date.now();
-
-  const aiRes = await callWorkAI('20', {
-    action: 'generate_campaign',
-    input: {
-      prompt: trimmedPrompt,
-      style: String(style || 'auto'),
-      mood: String(mood || 'warm'),
-      store: currentCopy?.store?.name || '陶仙居鱼籽炸酱面',
-      signatureDishes: (currentCopy?.menu?.sections || [])
-        .flatMap((s) => (s.items || []).map((it) => `${it.name}(¥${it.price}/${it.unit})`))
-        .slice(0, 10),
-    },
-    context: {
-      role: '资深平面视觉设计师与餐饮合规文案总监',
-      redlines: '严禁任何广告法极限词（最X/第一/顶级/正宗/独家/秘方/老字号/必吃等）、医疗养生功效词（暖胃/养胃/消暑/解暑/健康/营养/降脂等）、假评价（好评/五星/返现/口碑爆棚等）、明星同款；小红书标题必须 ≤20 字；小红书正文必须带「AI辅助生成」显式说明。',
-      svgRules: 'visualTheme.motifSvg 必须是针对本主题原创绘制的矢量装饰图形（坐标 0..200），包含 5-16 个精细几何元素（仅限 g/path/circle/ellipse/rect/line/polyline/polygon），严禁 text/script/foreignObject/image/use/style/href/on*。',
-    },
-    schema: CAMPAIGN_SCHEMA,
-    env,
-  });
-
-  const modelSource = aiRes.ok ? (aiRes.model || 'deepseek-flash') : 'local-dynamic-theme-engine';
-  const merged = aiRes.ok ? mergeAiCampaignData(aiRes.data, localBase) : localBase;
-
-  const rawVt = aiRes.ok && aiRes.data?.visualTheme
-    ? {
-        ...aiRes.data.visualTheme,
-        promoBadge: aiRes.data.visualTheme.promoBadge || aiRes.data.promoBadge,
-      }
-    : localBase.visualTheme;
-
+  style=['auto','guochao','editorial','modern','journal'].includes(style)?style:'auto';
+  mood=['warm','fresh','festive','refined'].includes(mood)?mood:'warm';
+  const {chosen,promptSummary,warnings}=campaignFacts(trimmedPrompt,currentCopy);
+  const localBase = generateLocalCampaign({prompt:trimmedPrompt,style,mood,currentCopy});
+  const t0=Date.now();
+  const result=await design(work,{
+    action:'generate_campaign',
+    input:{prompt:promptSummary,style,mood,product:sensitive(chosen.name)?'':chosen.name},
+    context:{role:'根据主题和菜品选择版式、配色及抽象纹样。不返回商品、价格、活动或营业信息。'},
+    schema:CAMPAIGN_SCHEMA,env,
+  },timeoutMs);
+  const art=result?.ok&&result.data?.visualTheme;
+  const accepted=art&&typeof art==='object'&&
+    (LAYOUT_STYLES.includes(art.layoutStyle)||typeof art.motifSvg==='string'||art.palette&&typeof art.palette==='object');
+  const aiRes=accepted?result:{ok:false,reason:result?.reason||'invalid-theme'};
+  const modelSource=accepted?(result.model||'work-20'):'local-dynamic-theme-engine';
+  const merged=localBase;
+  const rawVt=accepted?{layoutStyle:art.layoutStyle,palette:art.palette,motifSvg:typeof art.motifSvg==='string'?art.motifSvg:''}:localBase.visualTheme;
   const { visualTheme, svgSanitizer } = normalizeVisualTheme(rawVt, localBase.visualTheme, modelSource);
   if (currentCopy?.visualTheme?.heroArt && !visualTheme.heroArt) {
     visualTheme.heroArt = currentCopy.visualTheme.heroArt;
   }
   merged.visualTheme = visualTheme;
 
-  // 合规强校验（checkDeep）
-  const preHits = checkDeep(merged);
-  const purifiedWords = [...new Set([...promptHits, ...preHits].map((h) => h.word))];
-  if (preHits.length) {
-    if (strictCompliance) {
-      throw new ComplianceError(preHits);
-    }
-    purifyCampaignStrings(merged);
-  }
-
-  // 最终不可绕过红线门禁（若仍有任何违禁词或结构错误则直接抛 422/400，不落盘）
+  const purifiedWords=[...new Set(promptHits.map(h=>h.word))];
+  const facts={productId:chosen.id,product:chosen.name,price:chosen.price,hours:currentCopy.store.hours||null,warnings};
+  if(merged.poster1.priceItem!==chosen.id)warnings.push('本品暂无对应主图，已更新图文正文，海报保留原主图菜品');
   assertCopy(merged);
 
   const rec = dryRun
@@ -712,6 +439,7 @@ export async function generateCampaign(
 
   return {
     ok: true,
+    facts, previewOnly:dryRun,
     rev: rec.rev,
     updatedAt: rec.updatedAt,
     model_source: modelSource,

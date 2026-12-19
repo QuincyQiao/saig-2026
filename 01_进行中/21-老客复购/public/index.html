@@ -19,19 +19,19 @@
       <div class="brand-text">
         <div class="brand-title-row">
           <h1>陶仙居鱼籽炸酱面</h1>
-          <span class="brand-subtitle">老顾客复购助手 · 店主工作台</span>
+          <span class="brand-subtitle">熟客经营</span>
         </div>
         <div class="brand-meta">
-          <span class="pill pill-sim">全模拟会员数据 · 零真实隐私</span>
+          <span class="pill pill-sim">含模拟数据</span>
           <span class="pill pill-guard" id="headerGuardBadge">红线门禁运行中</span>
-          <span class="pill pill-live" id="merchantSseBadge">实时同步中</span>
+          <span class="pill pill-live" id="merchantSseBadge">已连接</span>
         </div>
       </div>
     </div>
 
     <div class="topbar-actions">
-      <button type="button" class="btn btn-ghost" id="btnBackToStage">返回双端指挥台</button>
-      <button type="button" class="btn btn-ghost" id="btnResetDemo" title="恢复为初始 36 名模拟熟客数据">重置模拟数据</button>
+      <button type="button" class="btn btn-ghost" id="btnBackToStage">会员卡预览</button>
+      <button type="button" class="btn btn-ghost" hidden id="btnResetDemo" title="恢复为初始 36 名模拟熟客数据">重置模拟数据</button>
     </div>
   </header>
 
@@ -108,15 +108,15 @@
           </details>
         </article>
 
-        <article class="card ai-judge-overview-card" id="analyticsAiJudgeCard" aria-label="AI 老客分层与合规触达决策">
+        <article class="card ai-judge-overview-card" id="analyticsAiJudgeCard" aria-label="回访建议">
           <div class="card-head">
             <div>
-              <h3>AI 老客分层与合规触达决策</h3>
-              <span class="card-sub" id="analyticsAiJudgeSub">自动分层 · 防打扰冷却 · 毛利券额护栏 · 授权红线硬拦截</span>
+              <h3>回访建议</h3>
+              <span class="card-sub" id="analyticsAiJudgeSub">按到店记录、可用优惠和提醒授权评估</span>
             </div>
             <div class="ai-judge-picker">
               <select id="analyticsAiMemberSelect" class="input input-sm" aria-label="选择评估熟客"></select>
-              <button type="button" class="btn btn-secondary btn-sm" id="btnAnalyticsRunAiJudge">刷新 AI 决策</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnAnalyticsRunAiJudge">更新建议</button>
             </div>
           </div>
           <div class="tier-decision" id="analyticsAiJudgeBody" aria-live="polite"></div>
@@ -171,7 +171,7 @@
               <span class="rule-chip">生日月 · 满25减8</span>
             </div>
           </div>
-          <button type="button" class="btn btn-secondary" id="btnIssueBirthdayBatch">核发本月生日券</button>
+          <button type="button" class="btn btn-secondary" id="btnIssueBirthdayBatch" data-web-ai-button="native">核发本月生日券</button>
         </div>
 
         <div class="pos-grid">
@@ -314,6 +314,7 @@
             <div class="compliance-meter" id="composerComplianceMeter"></div>
 
             <div class="composer-actions">
+              <button type="button" class="btn btn-secondary" id="newCopy">换个说法</button>
               <button type="button" class="btn btn-primary" id="btnSendReminder">按授权渠道发送提醒</button>
             </div>
 
@@ -335,7 +336,7 @@
             </details>
 
             <div class="divider"></div>
-            <h4 class="subhead">最近已合规送达的提醒</h4>
+            <h4 class="subhead">近期写入模拟收件箱的提醒</h4>
             <div class="reminder-feed" id="merchantReminderFeed"></div>
           </article>
         </div>
@@ -346,15 +347,15 @@
         <div class="section-head">
           <div>
             <h2>红线合规审计日志</h2>
-            <p class="muted-line">所有未授权发送拦截、极限词/功效词拦截、顾客授权与一键退订事件均由确认后保存留痕</p>
+            <p class="muted-line">所有未授权发送拦截、极限词/功效词拦截、顾客授权与一键退订事件均由本店记录，方便核对</p>
           </div>
           <div class="audit-pills" id="auditSummaryPills"></div>
         </div>
 
-        <details class="card audit-selfcheck mb-16" id="auditSelfCheckDetails">
+        <details class="card audit-selfcheck mb-16" hidden id="auditSelfCheckDetails">
           <summary>合规门禁与授权策略核验（均不实际投递并记入审计）</summary>
           <div class="audit-selfcheck-body">
-            <p class="muted-line">可随时核验店内系统违规宣传词拦截与未授权/已退订顾客禁发保护机制是否正常生效。</p>
+            <p class="muted-line">可随时核验服务端违规宣传词拦截与未授权/已退订顾客禁发保护机制是否正常生效。</p>
             <div class="composer-actions">
               <button type="button" class="btn btn-secondary btn-sm" id="btnTestForbiddenCopy" title="仅校验禁用词，不发送消息">核验违规词拦截</button>
               <button type="button" class="btn btn-secondary btn-sm" id="btnTestBlockedSend" title="核验未授权顾客禁发保护，绝不实际发送">核验未授权禁发拦截</button>
@@ -427,7 +428,7 @@
         <div class="h5-welcome-banner">
           <div class="h5-shop-tag">陶仙居鱼籽炸酱面 · 街坊熟客计划</div>
           <h2>扫码一步自愿入会</h2>
-          <p>入会即送 20 积分 · 生日月领满 25 减 8 专属面券 · 消息提醒全凭自愿，随时一键或回复 TD 退订</p>
+          <p>入会送 20 积分，生日月可领满 25 减 8 券。提醒默认关闭，可随时退订。</p>
         </div>
 
         <form id="enrollForm" class="h5-form">
@@ -436,7 +437,7 @@
             <input type="text" id="enrollNickname" class="input" required maxlength="20" placeholder="如：张姐、小刘" />
           </div>
 
-          <div class="form-row">
+          <div class="form-row" hidden>
             <label for="enrollMockPhone">虚拟会员号（模拟数据，无需真实手机）</label>
             <input type="text" id="enrollMockPhone" class="input mono" placeholder="留空自动生成 模拟号-XXXX" />
           </div>
@@ -488,6 +489,7 @@
             </select>
           </div>
 
+          <p class="card-sub">请在自己的设备上入会，会员卡将保存在当前浏览器。这里的提醒只投递到演示收件箱。</p>
           <button type="submit" class="btn btn-primary btn-block" id="btnSubmitEnroll">自愿加入熟客卡</button>
         </form>
 
@@ -496,7 +498,7 @@
           <ul>
             <li><strong>不留真实手机号</strong>：系统自动分配「模拟号-XXXX」，仅用于核销与积分累计。</li>
             <li><strong>未勾选绝不打扰</strong>：默认选中「暂不接收任何消息」，仅在您主动勾选渠道后才可提醒。</li>
-            <li><strong>一步退订秒级生效</strong>：在卡内点「一键退订」或回复 <code>TD</code>，店主端立即锁死禁发，积分与卡券永久保留。</li>
+            <li><strong>一步退订秒级生效</strong>：在卡内点「一键退订」或回复 <code>TD</code>，店主端立即锁死禁发，积分保留，卡券按有效期使用。</li>
           </ul>
         </div>
       </div>

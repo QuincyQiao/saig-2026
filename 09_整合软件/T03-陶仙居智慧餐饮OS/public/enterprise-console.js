@@ -268,6 +268,25 @@
   function apiUrl(path) {
     return new URL('./api/enterprise/' + path, location.href);
   }
+  var tokenSlot='saig.staff.'+new URL('./',location.href).pathname;
+  var access='';
+  try { access=sessionStorage.getItem(tokenSlot)||''; } catch {}
+  function setAccess(token) {
+    access=token||'';
+    try { if(access) sessionStorage.setItem(tokenSlot,access); else sessionStorage.removeItem(tokenSlot); } catch {}
+    setTimeout(function(){window.dispatchEvent(new Event('enterprise-session'));},0);
+  }
+  // 网关转发授权头。会话只用于当前房间的业务接口，不进入链接、二维码或日志。
+  function authorizedFetch(input, init) {
+    var u=new URL(input,location.href), base=new URL('./api/',location.href);
+    if (u.origin!==base.origin || !u.pathname.startsWith(base.pathname)) throw Error('请在本店操作');
+    init=Object.assign({},init);
+    var headers=new Headers(init.headers);
+    if(access) headers.set('Authorization','Bearer '+access);
+    init.headers=headers;
+    return fetch(u,init);
+  }
+  function roleLabel(r) {return ({admin:'管理员',owner:'店主',staff:'员工',kitchen:'后厨',customer:'顾客',merchant:'摊主',manager:'店长',worker:'同胞',employee:'同胞',visitor:'访客',seller:'摊主',buyer:'顾客',vendor:'摊主',guest:'顾客',partner:'同胞'})[r]||'成员';}
   function api(path, options) {
     options = options || {};
     var init = { method: options.method || 'GET', credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' };
@@ -275,7 +294,7 @@
       init.headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(options.body);
     }
-    return fetch(apiUrl(path), init).then(function (res) {
+    return authorizedFetch(apiUrl(path), init).then(function (res) {
       return res.text().then(function (text) {
         var data = text;
         try { data = text ? JSON.parse(text) : {}; } catch (e) { /* raw text */ }
@@ -285,6 +304,9 @@
           if (res.status === 401 && !options.quiet401) onUnauthorized();
           throw err;
         }
+        if (path==='login' && data.token) setAccess(data.token);
+        if (path==='logout') setAccess('');
+        if (path==='lock-mode'||path==='go-live'||path==='restore') setTimeout(function(){window.dispatchEvent(new Event('enterprise-session'));},0);
         return data;
       });
     });
@@ -386,12 +408,12 @@
 
   /* ---------- triggers ---------- */
   function badgeText() {
-    if (!session.commercialMode) return '演示免密';
-    return session.authenticated ? '已锁权' : '已锁权 未登录';
+    if (!session.commercialMode) return '尚未启用登录';
+    return session.authenticated ? '已登录' : '请登录';
   }
   function makeTrigger(floating) {
     var b = h('button', { type: 'button', class: 'ent-trigger' + (floating ? ' is-floating' : ''), attrs: { 'aria-haspopup': 'dialog' } },
-      icon('building'), h('span', { class: 'ent-trigger-label', text: '企业控制台' }), h('span', { class: 'ent-trigger-badge' }));
+      icon('building'), h('span', { class: 'ent-trigger-label', text: '门店设置' }), h('span', { class: 'ent-trigger-badge' }));
     b.addEventListener('click', function () { open(); });
     return b;
   }
@@ -412,8 +434,8 @@
     var tone = session.commercialMode ? (session.authenticated ? 'ok' : 'warn') : 'neutral';
     triggers.forEach(function (t) {
       var b = t.querySelector('.ent-trigger-badge');
-      if (b) { b.textContent = text; b.setAttribute('data-tone', tone); }
-      t.setAttribute('aria-label', '企业控制台，' + text);
+      if (b) { b.hidden=!session.commercialMode; b.textContent = text; b.setAttribute('data-tone', tone); }
+      t.setAttribute('aria-label', '门店设置，' + text);
     });
     if (headSub) {
       headSub.textContent = '';
@@ -426,7 +448,7 @@
   function buildDrawer() {
     root = h('div', { class: 'ent-root', attrs: { 'data-ent-app': opts.appId || '' } });
     overlay = h('div', { class: 'ent-overlay', on: { click: close } });
-    var title = h('h2', { class: 'ent-title', text: '企业控制台' });
+    var title = h('h2', { class: 'ent-title', text: '门店设置' });
     headSub = h('div', { class: 'ent-head-sub' });
     var closeBtn = btn('', { icon: 'close', title: '关闭', onClick: close });
     closeBtn.classList.add('is-ghost');
@@ -522,7 +544,7 @@
     var needsAuth = session.commercialMode && !session.authenticated && tab !== 'auth' && tab !== 'tools';
     if (needsAuth) {
       var s = section('需要登录');
-      s.body.appendChild(empty('商用锁权已开启，登录后可管理此分区。'));
+      s.body.appendChild(empty('登录保护已开启，登录后可管理此分区。'));
       s.body.appendChild(h('div', { class: 'ent-actions' }, btn('去登录', { kind: 'primary', icon: 'lock', onClick: function () { openTab('auth'); } })));
       panel.appendChild(s);
       return;
@@ -658,8 +680,8 @@
   function renderAuth(host) {
     var st = section('当前状态');
     var rows = h('div', { class: 'ent-list' });
-    rows.appendChild(listRow('商用锁权', session.commercialMode ? pill('已开启', 'ok') : pill('演示免密', 'neutral')));
-    rows.appendChild(listRow('登录身份', session.authenticated && session.staff ? h('span', { text: session.staff.name + ' · ' + session.staff.role }) : h('span', { class: 'ent-muted', text: '未登录' })));
+    rows.appendChild(listRow('登录保护', session.commercialMode ? pill('已开启', 'ok') : pill('未启用', 'neutral')));
+    rows.appendChild(listRow('登录身份', session.authenticated && session.staff ? h('span', { text: session.staff.name + ' · ' + roleLabel(session.staff.role) }) : h('span', { class: 'ent-muted', text: '未登录' })));
     st.body.appendChild(rows);
     if (session.authenticated) {
       st.body.appendChild(h('div', { class: 'ent-actions' }, btn('退出登录', { icon: 'logout', onClick: function (e) {
@@ -678,7 +700,7 @@
     }
 
     /* lock mode */
-    var lock = section('商用锁权');
+    var lock = section('登录保护');
     var pinWrap = h('div', { class: 'ent-subform' });
     var adminPin = input('adminPin', '', { type: 'password', inputMode: 'numeric', maxLength: 16, pattern: '[0-9]*', autocomplete: 'new-password' });
     pinWrap.appendChild(field('设置管理员 PIN（4–16 位数字）', adminPin));
@@ -694,7 +716,7 @@
         session.commercialMode = !!res.commercialMode;
         if (cfg) cfg.commercialMode = session.commercialMode;
         ui.firstAdminPin = false;
-        toast(res.commercialMode ? '商用锁权已开启' : '已切回演示免密', 'ok');
+        toast(res.commercialMode ? '登录保护已开启' : '登录保护已关闭', 'ok');
         if (res.commercialMode && body.adminPin && !session.authenticated) {
           return api('login', { method: 'POST', body: { staffId: 'admin', pin: body.adminPin }, quiet401: true })
             .catch(function () { /* fall back to manual login */ }).then(refreshSession);
@@ -759,7 +781,7 @@
       });
       tb.appendChild(h('tr', null,
         h('td', { class: 'ent-ellipsis', text: s.name }),
-        h('td', { text: s.role }),
+        h('td', { text: roleLabel(s.role) }),
         h('td', null, pill(s.active ? '在职' : '停用', s.active ? 'ok' : 'neutral')),
         h('td', { class: 'ent-num ent-hide-sm', text: fmtTime(s.createdAt) }),
         h('td', { class: 'ent-cell-actions' }, toggleBtn, del)));
@@ -770,7 +792,7 @@
 
   function staffForm(data) {
     var form = h('form', { class: 'ent-form ent-subform', attrs: { novalidate: true } });
-    var roles = (data.roles || ['admin', 'staff']).map(function (r) { return { id: r, label: r }; });
+    var roles = (data.roles || ['admin', 'staff']).map(function (r) { return { id: r, label: roleLabel(r) }; });
     form.appendChild(h('div', { class: 'ent-grid is-3' },
       field('姓名', input('name', '', { maxLength: 80, required: true })),
       field('角色', select('role', roles, roles[roles.length - 1].id)),
@@ -793,7 +815,7 @@
   function loginPanel() {
     var s = section('员工登录');
     var form = h('form', { class: 'ent-login', attrs: { novalidate: true } });
-    var account = input('account', '', { placeholder: 'admin 或员工姓名', maxLength: 96, autocomplete: 'username' });
+    var account = input('account', '', { placeholder: '管理员留空，或输入员工姓名', maxLength: 96, autocomplete: 'username' });
     var pin = input('pin', '', { type: 'password', inputMode: 'numeric', maxLength: 16, pattern: '[0-9]*', autocomplete: 'current-password', placeholder: 'PIN' });
     pin.classList.add('ent-pin-input');
     var keypad = h('div', { class: 'ent-keypad', attrs: { 'aria-label': '数字键盘' } });
@@ -931,7 +953,7 @@
       var job;
       if (typeof a.onImport === 'function') job = Promise.resolve(a.onImport(p.rows, { headers: p.headers, text: p.text, fileName: p.name }));
       else if (a.importUrl) {
-        job = fetch(new URL(a.importUrl, location.href), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'text/csv;charset=utf-8' }, body: p.text })
+        job = authorizedFetch(new URL(a.importUrl, location.href), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'text/csv;charset=utf-8' }, body: p.text })
           .then(function (res) { return res.json().catch(function () { return {}; }).then(function (d) { if (!res.ok || d.ok === false) throw new Error(d.error || ('导入失败（' + res.status + '）')); return d; }); });
       } else job = Promise.reject(new Error('当前应用未接入导入'));
       job.then(function (res) {
@@ -949,13 +971,13 @@
     busy(b, true);
     var job;
     if (typeof a.onExport === 'function') job = Promise.resolve(a.onExport());
-    else job = fetch(new URL(a.exportUrl, location.href), { credentials: 'same-origin' }).then(function (res) {
+    else job = authorizedFetch(new URL(a.exportUrl, location.href), { credentials: 'same-origin', headers: opts.businessHeaders || {} }).then(function (res) {
       if (!res.ok) throw new Error('导出失败（' + res.status + '）');
       return res.text();
     });
     job.then(function (out) {
       var text = typeof out === 'string' ? out : toCsv(a.headers || (out && out[0] ? Object.keys(out[0]) : []), out || []);
-      download((a.filename || a.id) + '-' + stamp() + '.csv', text, 'text/csv;charset=utf-8');
+      download((a.filename || a.id) + '-' + stamp() + '.csv', '\uFEFF'+text.replace(/^\uFEFF/,''), 'text/csv;charset=utf-8');
       toast('已导出', 'ok');
     }).catch(fail).then(function () { busy(b, false); });
   }
@@ -979,7 +1001,7 @@
       listRow('导出时间', h('span', { class: 'ent-num', text: fmtTime(b.exportedAt) || '未知' })),
       listRow('大小', h('span', { class: 'ent-num', text: (p.size / 1024).toFixed(1) + ' KB' })),
       listRow('数据分组', h('span', { class: 'ent-num', text: String(dataKeys.length) })),
-      listRow('SHA256', b.sha256 ? pill('附带校验，服务器复核', 'ok') : pill('无校验', 'warn')));
+      h('details', { class: 'ent-check' },h('summary',{text:'备份验真'}),listRow('SHA256', b.sha256 ? h('code',{text:b.sha256}) : pill('无校验', 'warn'))));
     box.appendChild(list);
     if (p.issues.length) box.appendChild(h('div', { class: 'ent-alert is-err', text: p.issues.join('；') }));
     var cancel = btn('取消', { onClick: function () { ui.restorePreview = null; ui.restoreConfirm = false; render(); } });
@@ -1073,27 +1095,33 @@
   }
 
   /* ---------- tab: integrations ---------- */
+  function eventLabel(id) {
+    return ({'order.created':'新订单','review.created':'低分评价','intent.created':'收到预订意向',
+      'shift.changed':'班次变化','leave.requested':'请假申请','shift.updated':'更新排班','sale.created':'售出商品',
+      'leave.approved':'请假已批准','swap.approved':'换班已批准','test':'连接核对'})[id] || '业务变动';
+  }
   function renderIntegrations(host) {
+    if (!isAdmin()) { host.appendChild(empty('仅管理员可以配置门店服务。')); return; }
     var ai = cfg.ai || {};
-    var sec = section('大模型（BYOK）', ai.enabled ? pill('已启用', 'ok') : pill('本地推理', 'neutral'));
+    var sec = section('门店自有智能服务', ai.enabled ? pill('已启用', 'ok') : pill('未启用', 'neutral'));
     var form = h('form', { class: 'ent-form', attrs: { novalidate: true } });
-    var enabled = toggle(ai.enabled, '启用外部模型');
+    var enabled = toggle(ai.enabled, '使用门店自有接口');
     enabled.querySelector('input').name = 'enabled';
-    var providers = [{ id: 'openai', label: 'OpenAI 兼容' }, { id: 'deepseek', label: 'DeepSeek' }, { id: 'qwen', label: '通义千问' }, { id: 'custom', label: '其他兼容接口' }];
-    if (ai.provider && !providers.some(function (p) { return p.id === ai.provider; })) providers.push({ id: ai.provider, label: ai.provider });
-    var key = input('apiKey', '', { type: 'password', autocomplete: 'off', placeholder: ai.hasApiKey ? '已保存，留空不变' : 'API Key', spellcheck: false });
+    var providers = [{ id: 'openai', label: '标准兼容接口' }, { id: 'deepseek', label: '深度求索接口' }, { id: 'qwen', label: '阿里云兼容接口' }, { id: 'custom', label: '其他兼容接口' }];
+    if (ai.provider && !providers.some(function (p) { return p.id === ai.provider; })) providers.push({ id: ai.provider, label: '门店其他接口' });
+    var key = input('apiKey', '', { type: 'password', autocomplete: 'off', placeholder: ai.hasApiKey ? '已保存，留空不变' : '访问密钥', spellcheck: false });
     form.appendChild(enabled);
     form.appendChild(h('div', { class: 'ent-grid' },
       field('服务商', select('provider', providers, ai.provider || 'openai')),
-      field('模型', input('model', ai.model, { placeholder: 'model-name', spellcheck: false, maxLength: 256 })),
-      field('接口地址', input('baseUrl', ai.baseUrl, { type: 'url', placeholder: '填写 OpenAI 兼容网关地址', spellcheck: false })),
-      field('API Key', key)));
+      field('服务标识', input('model', ai.model, { type: 'password', placeholder: '由服务商提供', spellcheck: false, maxLength: 256 })),
+      field('接口地址', input('baseUrl', ai.baseUrl, { type: 'url', placeholder: '填写门店服务地址', spellcheck: false })),
+      field('访问密钥', key)));
     if (ai.hasApiKey) {
-      var clr = toggle(false, '清除已保存的 Key');
+      var clr = toggle(false, '清除已保存的密钥');
       clr.querySelector('input').name = 'clearApiKey';
       form.appendChild(clr);
     }
-    var test = btn('测试连通', { icon: 'spark' });
+    var test = btn('检查连接', { icon: 'spark' });
     var save = btn('保存', { kind: 'primary', icon: 'check', type: 'submit' });
     form.appendChild(h('div', { class: 'ent-actions' }, test, save));
     function aiBody() {
@@ -1106,13 +1134,13 @@
       var b = aiBody();
       if (!b.baseUrl) { toast('请填写接口地址', 'err'); form.baseUrl.focus(); return; }
       busy(test, true);
-      api('ai/test', { method: 'POST', body: { ai: aiBody() } }).then(function (r) { toast(r.message || '连通正常', 'ok'); }).catch(fail).then(function () { busy(test, false); });
+      api('ai/test', { method: 'POST', body: { ai: aiBody() } }).then(function (r) { toast('连接正常', 'ok'); }).catch(fail).then(function () { busy(test, false); });
     });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       busy(save, true);
       api('config', { method: 'PUT', body: { config: {}, ai: aiBody() } }).then(function (data) {
-        cfg = data; toast('模型配置已保存', 'ok'); render();
+        cfg = data; toast('门店接口已保存', 'ok'); render();
       }).catch(function (err) { busy(save, false); fail(err); });
     });
     sec.body.appendChild(form);
@@ -1125,10 +1153,10 @@
     else {
       var tb = h('tbody');
       hooks.forEach(function (hk) {
-        var t = btn('', { icon: 'send', kind: 'quiet', title: '发送测试' });
+        var t = btn('', { icon: 'send', kind: 'quiet', title: '验证推送地址' });
         t.addEventListener('click', function () {
           busy(t, true);
-          api('webhooks/test', { method: 'POST', body: { id: hk.id } }).then(function () { toast('测试消息已送达', 'ok'); })
+          api('webhooks/test', { method: 'POST', body: { id: hk.id } }).then(function () { toast('推送地址已验证', 'ok'); })
             .catch(fail).then(function () { busy(t, false); refreshLogs(logHost); });
         });
         var en = btn(hk.enabled ? '停用' : '启用', { kind: 'quiet' });
@@ -1176,7 +1204,10 @@
       field('名称', input('name', '', { maxLength: 80, placeholder: '前台群' })),
       field('渠道', select('channel', CHANNELS, 'wecom'))));
     form.appendChild(field('Webhook 地址', input('url', '', { type: 'url', placeholder: '填写企微 / 钉钉 / 飞书机器人地址', spellcheck: false })));
-    var events = (cfg.webhookEvents || []).map(function (ev) { return typeof ev === 'string' ? { id: ev, label: ev } : { id: ev.id || ev.name, label: ev.label || ev.name || ev.id }; });
+    var events = (cfg.webhookEvents || []).map(function (ev) {
+      var id = typeof ev === 'string' ? ev : ev.id || ev.name;
+      return { id: id, label: ev.label || eventLabel(id) };
+    });
     if (events.length) {
       var box = h('div', { class: 'ent-checks', attrs: { role: 'group', 'aria-label': '推送事件' } });
       events.forEach(function (ev) {
@@ -1184,7 +1215,7 @@
       });
       form.appendChild(h('div', { class: 'ent-field' }, h('span', { class: 'ent-label', text: '推送事件（不选则全部）' }), box));
     }
-    var test = btn('发送测试', { icon: 'send' });
+    var test = btn('核对通知通道', { icon: 'send' });
     var add = btn('添加推送', { kind: 'primary', icon: 'plus', type: 'submit' });
     form.appendChild(h('div', { class: 'ent-actions' }, test, add));
     function body() {
@@ -1199,7 +1230,7 @@
     test.addEventListener('click', function () {
       var b = body(); if (!valid(b)) return;
       busy(test, true);
-      api('webhooks/test', { method: 'POST', body: b }).then(function () { toast('测试消息已送达', 'ok'); })
+      api('webhooks/test', { method: 'POST', body: b }).then(function () { toast('推送地址已验证', 'ok'); })
         .catch(fail).then(function () { busy(test, false); var lh = panel.querySelector('.ent-log-host'); if (lh) refreshLogs(lh); });
     });
     form.addEventListener('submit', function (e) {
@@ -1224,7 +1255,7 @@
         return h('tr', null,
           h('td', { class: 'ent-num', text: fmtTime(l.at) }),
           h('td', { text: CHANNEL_LABEL[l.channel] || l.channel }),
-          h('td', { class: 'ent-ellipsis', text: l.event }),
+          h('td', { class: 'ent-ellipsis', text: eventLabel(l.event) }),
           h('td', { class: 'ent-num ent-right' }, pill(l.ok ? '成功' : '失败 ' + (l.status || ''), l.ok ? 'ok' : 'err')));
       }));
       hostEl.appendChild(h('div', { class: 'ent-table-wrap' }, h('table', { class: 'ent-table' },
@@ -1350,6 +1381,7 @@
 
   window.SaigEnterprise = {
     init: init,
+    authorizedFetch: authorizedFetch,
     open: open,
     close: close,
     openTab: openTab,

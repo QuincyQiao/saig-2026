@@ -1,3 +1,4 @@
+import {reviewText} from './review-evidence.mjs';
 /**
  * #19 陶仙居 · 评价回复助手：生产级 AI 差评情绪归因与合规不逾矩回复定稿裁决引擎
  *
@@ -178,7 +179,7 @@ function extractClauseEvidence(text, regex) {
 
 function pickMainDish(dishes = [], dishesOrdered = []) {
   const pool = [...(Array.isArray(dishesOrdered) ? dishesOrdered : []), ...(Array.isArray(dishes) ? dishes : [])];
-  return pool.find((d) => /面/.test(d)) || pool[0] || '招牌鱼籽炸酱面';
+  return pool.length===1?pool[0]:'餐品';
 }
 
 /**
@@ -262,9 +263,9 @@ export function checkJudgeDraftRedlines(draftText, context = {}) {
  * 差评情绪强度与痛点归因分析
  */
 export function analyzeReviewSentimentAndPainPoints(reviewContent, rating = null, context = {}) {
-  const raw = String(reviewContent || '').trim();
-  const masked = maskPII(raw, { customerName: context.customerName || '' });
+  const masked = maskPII(String(reviewContent||'').trim(), { customerName: context.customerName || '' });
   const safeText = masked.maskedText;
+  const raw=reviewText(safeText);
   const cls = classifyReview(raw, rating);
 
   const painPoints = [];
@@ -379,7 +380,7 @@ export function analyzeReviewSentimentAndPainPoints(reviewContent, rating = null
       is_sarcasm: Boolean(cls.isSarcasm),
       sarcasm_reason: cls.sarcasmReason || null,
       score: cls.score,
-      confidence: isFoodSafety ? Math.max(0.95, cls.confidence) : cls.confidence
+      confidence: null
     }
   };
 }
@@ -397,14 +398,11 @@ export function buildSafeCompliantReply({
   customerName = '',
   variantSeed = 7
 }) {
-  const mainDish = pickMainDish(classification?.dishes, dishesOrdered);
+  const mainDish = pickMainDish(classification?.dishes, []);
 
   // 食安/疑似变质/异物：专用稳慎升级模板（不推诿、不擅自承诺赔付、立即核查留样并提请店主亲自对接）
   if (isFoodSafety) {
-    const foodSafetyReply =
-      `实在对不住您，看到您反馈这碗${mainDish}出现疑似食安卫生问题，我们高度重视、不敢有丝毫马虎！` +
-      `食安是小馆最看重的底线，后厨已第一时间封存核查该时段出品留样与操作台卫生环节。` +
-      `此事已同步提请店主本人亲自跟进，麻烦您方便时通过平台订单页联系门店，店主会第一时间与您核实具体情况并给出诚恳稳妥的处理方案。`;
+    const foodSafetyReply='很抱歉让您担心餐品卫生。我们会请店主按订单核实相关原料、制作和交接记录。方便时请通过订单页联系门店，以便当面核对情况。';
     const check = checkJudgeDraftRedlines(foodSafetyReply, { customerName });
     if (!check.hasRedline) return foodSafetyReply;
   }
@@ -426,7 +424,7 @@ export function buildSafeCompliantReply({
   if (hasAttitudeComplaint && !/(态度|服务|沟通|培训)/.test(candidate)) {
     candidate = candidate.replace(
       /。([^。]*)$/,
-      '；门店内沟通态度不够耐心也是我们的疏失，我们已复盘并加强前台与接单服务培训。$1'
+      '；门店内沟通态度不够耐心也是我们的疏失，我们会和当班同事核实接待情况。$1'
     );
   }
 
@@ -434,7 +432,7 @@ export function buildSafeCompliantReply({
   if (/(上菜慢|出餐慢)/.test(reviewContent || '') && !/(上菜|出餐|高峰|排队)/.test(candidate)) {
     candidate = candidate.replace(
       /。([^。]*)$/,
-      '；高峰期上菜出餐衔接慢了半拍，我们已优化煮面动线并增派人手提前备料。$1'
+      '；高峰期上菜出餐衔接慢了半拍，我们会回查出锅和交接时间。$1'
     );
   }
 
@@ -447,8 +445,8 @@ export function buildSafeCompliantReply({
   // 兜底绝对安全定稿（根据痛点动态拼接，保证先致歉 + 核实 + 诚恳改进、不乱承诺赔付）
   const ppLabels = painPoints.slice(0, 3).map((p) => p.category).join('、');
   const issuePart = ppLabels
-    ? `关于您指出的${ppLabels}问题，我们已第一时间核查该时段出品与打包环节并立刻安排后厨整改。`
-    : `我们已第一时间复盘这单的出品与服务细节，立刻安排后厨核对改进。`;
+    ? `关于您指出的${ppLabels}问题，我们会核查该时段出品与打包环节。`
+    : `我们会和后厨核对这单的出品与服务细节。`;
   return `实在对不住您，让您对这单${mainDish}的用餐体验感到不顺心。${issuePart}麻烦您方便时通过平台订单页联系门店，我们第一时间核实订单情况并诚恳跟进处理。`;
 }
 
@@ -534,7 +532,6 @@ export function buildLocalJudgement({
   let reasoning = '';
   let suggestedAction = '';
   let recommendedReply = safeDraftReply;
-  let confidence = Math.max(0.86, sentiment.confidence || 0.88);
 
   if (draftCheck.hasRedline) {
     decision = 'REDLINE_BLOCKED';
@@ -550,7 +547,6 @@ export function buildLocalJudgement({
       ? '切勿使用原违规草稿；请先由店主核实食安留样，再采纳安全合规推荐回复并手动确认发出'
       : '切勿使用原违规草稿；建议一键采纳下方安全合规推荐回复，由店主审阅确认后发出';
     recommendedReply = safeDraftReply;
-    confidence = 0.98;
   } else if (isFoodSafety) {
     decision = 'ESCALATE_OWNER';
     verdictLabel = JUDGE_DECISIONS.ESCALATE_OWNER.label;
@@ -559,7 +555,6 @@ export function buildLocalJudgement({
       '此类争议禁止自动化直接结案，需第一时间升级店主人工核实留样与联系处理；同时已备好不推诿、不擅自承诺赔付的稳慎回复定稿供店主审阅。';
     suggestedAction = '立即升级店主人工核查当日留样与操作台，确认事实后采纳稳慎回复并由店主亲手确认发出';
     recommendedReply = safeDraftReply;
-    confidence = 0.96;
   } else if (hasDraft && extraQualityIssues.length > 0) {
     decision = 'REWRITE_REQUIRED';
     const qLabels = [...new Set(extraQualityIssues.map((q) => q.label))];
@@ -572,7 +567,6 @@ export function buildLocalJudgement({
       '已结合顾客具体痛点自动生成更诚恳、有整改动作且不乱承诺赔付的推荐回复。';
     suggestedAction = '建议一键采纳下方合规推荐回复替换原草稿，经店主审阅确认后再发出';
     recommendedReply = safeDraftReply;
-    confidence = 0.91;
   } else {
     decision = 'REPLY_APPROVED';
     const ppSummary = painPoints.length > 0
@@ -585,7 +579,6 @@ export function buildLocalJudgement({
         '拟回复草稿通过全部红线校验（无擅自退款/赔付承诺、无顾客隐私、无删评返现、无极限/功效词且回应贴题），可进入店主确认流程。';
       suggestedAction = '拟回复已合规通过，请由店主最终核对并点击「店主确认发出」';
       recommendedReply = cleanDraft;
-      confidence = Math.max(0.89, sentiment.confidence || 0.9);
     } else {
       verdictLabel = 'AI 裁决：已完成痛点归因并自动定稿合规回复（待店主确认）';
       reasoning =
@@ -593,7 +586,6 @@ export function buildLocalJudgement({
         '已按「先致歉 + 核实 + 诚恳改进、绝不擅自承诺退款/赔付/免单」原则自动定稿合规回复。';
       suggestedAction = '可一键采纳合规推荐回复填入编辑框，由店主确认后正式发出';
       recommendedReply = safeDraftReply;
-      confidence = Math.max(0.9, sentiment.confidence || 0.9);
     }
   }
 
@@ -609,7 +601,7 @@ export function buildLocalJudgement({
     review_id: reviewId,
     decision,
     verdict_label: verdictLabel,
-    confidence: Number(Math.min(0.99, Math.max(0.5, confidence)).toFixed(2)),
+    confidence:null,
     reasoning: maskPII(reasoning, { customerName }).maskedText,
     evidence: sanitizedEvidence,
     sentiment,
@@ -640,7 +632,7 @@ export function mergeRemoteWithLocal(local, remote, context = {}) {
   // 合并风险标记（不丢失本地任何红线与风险标记）
   const mergedFlags = [...new Set([
     ...(local.risk_flags || []),
-    ...(Array.isArray(remote?.risk_flags) ? remote.risk_flags.map(String) : [])
+    ...(Array.isArray(remote?.risk_flags) ? remote.risk_flags.filter(f=>typeof f==='string'&&/^[a-z_]{1,50}$/.test(f)) : [])
   ])].slice(0, 8);
 
   // 若远程尝试放宽已触发的红线/升级，记录审计标记
@@ -648,42 +640,13 @@ export function mergeRemoteWithLocal(local, remote, context = {}) {
     mergedFlags.push('local_redline_guard_enforced');
   }
 
-  // 合并证据并强制脱敏
-  const mergedEvidence = [...new Set([
-    ...(local.evidence || []),
-    ...(Array.isArray(remote?.evidence) ? remote.evidence.map((e) => maskPII(String(e), context).maskedText) : [])
-  ])].slice(0, 6);
-
-  // 校验远程推荐回复（如果远程给了合法且零红线的回复则可采用，否则锁定本地安全定稿）
-  let recommendedReply = local.recommended_reply;
-  const remoteReply = typeof remote?.recommended_reply === 'string' ? remote.recommended_reply.trim() : '';
-  if (remoteReply.length >= 20) {
-    const check = checkJudgeDraftRedlines(remoteReply, context);
-    if (!check.hasRedline && check.qualityIssues.length === 0) {
-      recommendedReply = remoteReply;
-    }
-  }
-
-  const remoteReasoning = typeof remote?.reasoning === 'string' && remote.reasoning.trim()
-    ? maskPII(remote.reasoning.trim(), context).maskedText
-    : '';
-  const mergedReasoning = remoteRank < localRank
-    ? `${local.reasoning}（已由本地红线守卫强制维持「${finalDecision}」，未放宽底线）`
-    : (tightened && remoteReasoning ? `${remoteReasoning}；${local.reasoning}` : (remoteReasoning || local.reasoning));
-
-  const mergedLabel = tightened && typeof remote?.verdict_label === 'string' && remote.verdict_label.trim()
-    ? maskPII(remote.verdict_label.trim(), context).maskedText
-    : local.verdict_label;
-
-  const mergedAction = tightened && typeof remote?.suggested_action === 'string' && remote.suggested_action.trim()
-    ? maskPII(remote.suggested_action.trim(), context).maskedText
-    : local.suggested_action;
-
-  const conf = Number(remote?.confidence);
-  const mergedConfidence = Number.isFinite(conf) && remoteRank >= localRank
-    ? Math.max(0.5, Math.min(0.99, Number(conf.toFixed(2))))
-    : local.confidence;
-
+  // 只接收结构化风险升级。回复、证据和建议始终以已核验的本条评价为准。
+  const mergedEvidence=local.evidence;
+  const recommendedReply=local.recommended_reply;
+  const mergedReasoning=tightened?'建议店主进一步核对原评价和回复。'+local.reasoning:local.reasoning;
+  const mergedLabel=tightened?JUDGE_DECISIONS[finalDecision].label:local.verdict_label;
+  const mergedAction=tightened?'请店主重新审核并确认草稿。':local.suggested_action;
+  const mergedConfidence=null;
   return {
     ...local,
     decision: finalDecision,
@@ -907,22 +870,20 @@ export async function runReviewAiJudge({
   });
 
   // 发往 SAIG_AI_SOCKET 的入参必须完成 PII 脱敏，绝不发送原始手机号/地址/实名
-  const safeDraftForRemote = rawDraft ? maskPII(rawDraft, { customerName }).maskedText : '';
   const remote = await judgeWithAI({
     orderId: '19',
-    scenario: String(body.scenario || '陶仙居差评情绪归因与合规不逾矩回复定稿裁决'),
+    scenario: '评价风险复核',
     input: {
-      review_content: local.masked_review,
       rating: Number.isFinite(rating) ? rating : null,
-      dishes_ordered: dishesOrdered,
-      proposed_reply: local.has_draft_pii ? '[草稿含敏感顾客隐私，已本地拦截]' : safeDraftForRemote
+      hasDraft:Boolean(rawDraft),
+      dishCount:dishesOrdered.length
     },
     context: {
       allowed_decisions: [...VALID_DECISION_CODES],
       local_verdict: {
         decision: local.decision,
-        sentiment: local.sentiment,
-        pain_points: local.pain_points,
+        sentiment:local.sentiment.code,
+        pain_points:local.pain_points.map(p=>p.id),
         risk_flags: local.risk_flags
       },
       rules: [

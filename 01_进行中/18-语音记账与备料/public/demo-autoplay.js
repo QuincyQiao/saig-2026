@@ -2,6 +2,7 @@
 (function () {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (new URLSearchParams(window.location.search).has('embed')) return;
+  if (new URLSearchParams(window.location.search).get('demo')!=='1') return;
   if (window.__SAIG_DEMO_LOADED__) return;
   window.__SAIG_DEMO_LOADED__ = true;
 
@@ -1078,14 +1079,13 @@
     steps: [
       {
         tag: '红线：账目仅存店主本人账户',
-        caption: '选择「陶仙居·汉口主店」并输入口令 8818 解锁本地专属账本（如已解锁则直接进入）。',
+        caption: '请店主选择自己的门店并输入口令 解锁本地专属账本（如已解锁则直接进入）。',
         run: async (ctx) => {
           const gate = document.querySelector('#authGate');
           if (gate && !gate.hidden) {
             const firstAcc = document.querySelector('#accountChoices button, #accountChoices .account-card');
             if (firstAcc) await ctx.click(firstAcc, 350);
-            await ctx.type('#pinInput', '8818', 45);
-            await ctx.click('#loginForm button[type="submit"]', 1000);
+            await ctx.highlight('#pinInput', 500);
             await ctx.waitFor(() => {
               const shell = document.querySelector('#appShell');
               return shell && !shell.hidden ? shell : null;

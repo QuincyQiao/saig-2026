@@ -3,6 +3,7 @@
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (new URLSearchParams(window.location.search).has('embed')) return;
   if (new URLSearchParams(window.location.search).get('view') === 'preview') return;
+  if (new URLSearchParams(window.location.search).get('demo')!=='1') return;
   if (window.__SAIG_DEMO_LOADED__) return;
   window.__SAIG_DEMO_LOADED__ = true;
 

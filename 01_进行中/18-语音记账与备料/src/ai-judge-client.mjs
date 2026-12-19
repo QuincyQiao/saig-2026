@@ -21,11 +21,13 @@ function normalizeDecision(raw, fallback) {
 }
 
 function postJsonOverUnixSocket(socketPath, reqPath, payload, timeoutMs) {
+  timeoutMs = Math.max(1, Math.min(1250, Math.trunc(Number(timeoutMs)) || 1250));
   return new Promise((resolve, reject) => {
     const body = Buffer.from(JSON.stringify(payload), 'utf8');
     const req = http.request(
       {
         socketPath,
+        signal: AbortSignal.timeout(timeoutMs),
         path: reqPath,
         method: 'POST',
         headers: {
@@ -59,6 +61,7 @@ function postJsonOverUnixSocket(socketPath, reqPath, payload, timeoutMs) {
 }
 
 async function postJsonOverHttp(urlString, payload, timeoutMs) {
+  timeoutMs = Math.max(1, Math.min(1250, Math.trunc(Number(timeoutMs)) || 1250));
   const res = await fetch(urlString, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

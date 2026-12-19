@@ -1,3 +1,4 @@
+import {prepareSpeech,reconcileScans} from './spoken-ledger.mjs';
 import { MENU_ITEMS, INGREDIENTS, MENU_BY_ID, INGREDIENT_BY_ID } from './catalog.mjs';
 import { checkComplianceText } from './compliance.mjs';
 
@@ -288,7 +289,7 @@ const DINEIN_KEYWORDS = ['堂食', '店内', '到店', '店里', '堂吃'];
 
 function detectIntentHint(clause) {
   const hasExpense = EXPENSE_KEYWORDS.some((kw) => clause.includes(kw));
-  const hasRevenue = REVENUE_KEYWORDS.some((kw) => clause.includes(kw));
+  const hasRevenue = /(?<!外)卖|共收|收到/.test(clause) || REVENUE_KEYWORDS.some((kw) => clause.includes(kw));
   // Explicit spending verb takes priority when paired with ingredient or "花了/买了/进货/交了"
   if (hasExpense && !hasRevenue) return 'expense';
   if (hasRevenue && !hasExpense) return 'revenue';
@@ -381,7 +382,7 @@ function extractTrailingBareNumber(clause, excludeSpan = null) {
 
   // First prefer number right after 花了/用了/收了/实收/一共/共/计/付了
   const afterVerb = working.match(
-    new RegExp(`(?:花了|花费|用了|付了|交了|实收|共收|收了|一共|总共|合计|计|卖了)[^0-9零〇一二两俩三四五六七八九十百千万]{0,2}(${NUM_CHAR_CLASS}+)`)
+    new RegExp(`(?:花了|花费|用了|付了|交了|实收|共收|收了|一共|总共|合计|计)[^0-9零〇一二两俩三四五六七八九十百千万]{0,2}(${NUM_CHAR_CLASS}+)(?=$|[ ,，;；。]|块|元|钱|整|人民币)`)
   );
   if (afterVerb) {
     const val = parseSpokenNumber(afterVerb[1]);
@@ -494,7 +495,7 @@ export function parseVoiceUtterance(transcript, options = {}) {
     };
   }
 
-  const compliance = checkComplianceText(rawText);
+  const compliance = checkComplianceText([options.previousTranscript,rawText].filter(Boolean).join('，'));
   if (!compliance.ok) {
     const terms = compliance.hits.map((h) => `「${h.term}」`).join('、');
     const err = new Error(`语音文本触发合规红线拦截，包含禁止使用的词汇：${terms}`);
@@ -506,16 +507,17 @@ export function parseVoiceUtterance(transcript, options = {}) {
 
   const { text, corrections } = normalizeAsrNoise(rawText);
   const targetDate = options.date || new Date().toISOString().slice(0, 10);
-  const clauses = splitUtterance(text);
+  const speech=prepareSpeech(text,parseSpokenNumber,parseMoneyPhrase,options.previousTranscript);
+  const clauses = splitUtterance(speech.text);
+  corrections.push(...speech.corrections);
 
   let currentIntent = null; // 'revenue' | 'expense'
   let currentChannel = '堂食';
   let currentTimeTag = '';
   const items = [];
-  const warnings = [];
-
+  const warnings = speech.issues;
   for (const rawClause of clauses) {
-    const clause = rawClause.trim();
+    const {clause,details}=speech.settlement(rawClause.trim());
     if (!clause) continue;
 
     // Update time-of-day tag if mentioned
@@ -540,6 +542,9 @@ export function parseVoiceUtterance(transcript, options = {}) {
       }
       if (groupIndices.length === 1) {
         const target = items[groupIndices[0]];
+        if (target.paidAmount != null && Math.round(target.paidAmount * 100) !== Math.round(standaloneTotal.amount * 100)) {
+          warnings.push('该笔结算与前述单价或实付不符，请明确更正金额。'); continue;
+        }
         target.amount = standaloneTotal.amount;
         if (target.quantity > 0) {
           target.unitPrice = roundMoney(target.amount / target.quantity);
@@ -578,7 +583,6 @@ export function parseVoiceUtterance(transcript, options = {}) {
           unitPrice: standaloneTotal.amount,
           amount: standaloneTotal.amount,
           pricingSource: 'spoken_actual_total',
-          confidence: 0.9,
           rawClause: clause,
           note: currentTimeTag || '语音录入'
         });
@@ -649,6 +653,7 @@ export function parseVoiceUtterance(transcript, options = {}) {
     // Build structured entry
     if (type === 'revenue' || (!type && menuMatch)) {
       const itemObj = menuMatch ? menuMatch.item : null;
+      if(itemObj&&!qtyInfo)warnings.push(itemObj.name+'缺少销量，请核实数量后录入。');
       const quantity = qtyInfo ? qtyInfo.quantity : 1;
       const unit = (qtyInfo && qtyInfo.unit) || (itemObj ? itemObj.unit : '份');
       let unitPrice = unitPriceInfo
@@ -694,11 +699,11 @@ export function parseVoiceUtterance(transcript, options = {}) {
         channel: channelHint || currentChannel || '堂食',
         quantity,
         unit,
-        unitPrice: roundMoney(unitPrice),
-        amount: roundMoney(amount),
+        unitPrice: unitPrice==null?null:roundMoney(unitPrice),
+        amount: amount==null?null:roundMoney(amount),
         pricingSource,
-        confidence: itemObj ? 0.96 : 0.85,
-        rawClause: clause,
+        ...details,
+        rawClause,
         date: targetDate,
         note: currentTimeTag ? `${currentTimeTag}语音记账` : '语音记账'
       });
@@ -722,9 +727,9 @@ export function parseVoiceUtterance(transcript, options = {}) {
         unitPrice = quantity > 0 ? roundMoney(amount / quantity) : amount;
         pricingSource = 'spoken_amount';
       } else if (ingObj && qtyInfo) {
-        unitPrice = ingObj.refUnitPrice;
-        amount = roundMoney(quantity * unitPrice);
-        pricingSource = 'ref_unit_price';
+        pricingSource = 'ref_unit_price'; // 保留品名与数量供补录，参考价不能当成交价。
+        amount=null;
+        unitPrice=null;
       }
 
       const fallbackName = ingObj
@@ -732,23 +737,23 @@ export function parseVoiceUtterance(transcript, options = {}) {
         : extractFallbackName(clause, [qtyInfo?.matched, moneyInfo?.matched, unitPriceInfo?.matched]);
 
       if (amount <= 0) {
-        warnings.push(`采购项缺少金额：${clause}`);
-        continue;
+        warnings.push('采购项缺少金额：'+clause);
+        if(pricingSource!=='ref_unit_price')continue;
       }
 
       items.push({
         type: 'expense',
         itemId: ingObj ? ingObj.id : 'custom_procurement',
-        itemName: fallbackName || '原料采购',
+        itemName: !ingObj && /^(?:买|进|拿货)?肉$/.test(fallbackName)?'肉类':fallbackName || '原料采购',
         category: ingObj ? ingObj.category : '其他采购',
         channel: '采购支出',
         quantity,
         unit,
-        unitPrice: roundMoney(unitPrice),
-        amount: roundMoney(amount),
+        unitPrice: unitPrice==null?null:roundMoney(unitPrice),
+        amount: amount==null?null:roundMoney(amount),
         pricingSource,
-        confidence: ingObj ? 0.96 : 0.86,
-        rawClause: clause,
+        ...details,
+        rawClause,
         date: targetDate,
         note: currentTimeTag ? `${currentTimeTag}采购` : '语音记账采购'
       });
@@ -756,6 +761,7 @@ export function parseVoiceUtterance(transcript, options = {}) {
     }
   }
 
+  const scan=reconcileScans(items,speech,options.ledger,targetDate);
   const revenueCents = items
     .filter((i) => i.type === 'revenue')
     .reduce((acc, i) => acc + Math.round(i.amount * 100), 0);
@@ -764,9 +770,11 @@ export function parseVoiceUtterance(transcript, options = {}) {
     .reduce((acc, i) => acc + Math.round(i.amount * 100), 0);
 
   return {
-    ok: items.length > 0,
+    ok: items.length > 0 && !warnings.length,
     transcript: rawText,
-    normalizedTranscript: text,
+    sourceTranscript: speech.source,
+    normalizedTranscript: speech.text,
+    scan,requiresConfirmation:!!(warnings.length||corrections.length||scan?.verified||items.some(i=>i.pricingSource==='ref_unit_price')),
     corrections,
     date: targetDate,
     items,
@@ -916,3 +924,39 @@ export const SAMPLE_UTTERANCES = [
     }
   }
 ];
+
+
+// 提交时以店主当前账本重新核算。模型分句、原始表单和扫码声明都不能替代销售凭据。
+export function verifyVoiceCommit(transcript,items,ledger,{ownerConfirmed=false,manualCorrection=false}={}) {
+  const reject=message=>{throw Object.assign(new Error(message),{statusCode:422});};
+  const date=items[0]?.date;
+  const parsed=parseVoiceUtterance(transcript,{ledger,date});
+  const manual=ownerConfirmed===true && manualCorrection===true;
+  const blocked=parsed.warnings.find(w=>!manual||!/^采购项缺少金额/.test(w));
+  if(blocked)reject(blocked);
+  if(!parsed.items.length||items.some(i=>i.date!==date))reject('请按同一营业日重新核对口述明细。');
+  if(parsed.requiresConfirmation && ownerConfirmed!==true)reject('有改口、待核实或扫码扣减项目，请店主核实后确认。');
+  const canEdit=manual&&!parsed.scan?.verified;
+  if(!canEdit&&items.length!==parsed.items.length)reject('明细与口述或最新扫码流水不符，请重新预览并核对。');
+  // 删除或重排某行时，让其余原样保留的行仍使用服务端复算的品名、折让和价格依据。
+  const remaining=[...parsed.items];
+  return items.map((item,i)=>{
+    const matches=row=>row&&row.type===item.type&&row.itemId===item.itemId&&
+      row.quantity===Number(item.quantity)&&row.amount===Number(item.amount)&&
+      ['channel','unit','itemName'].every(k=>item[k]==null||row[k]===item[k])&&
+      (item.unitPrice==null||Number(item.unitPrice)===row.unitPrice);
+    const at=canEdit?remaining.findIndex(matches):matches(parsed.items[i])?i:-1;
+    if(at>=0){
+      const row=canEdit?remaining.splice(at,1)[0]:parsed.items[i];
+      return {...row,accountId:item.accountId,note:item.note||row.note};
+    }
+    if(!canEdit)reject('明细与口述或最新扫码流水不符，请重新预览并核对。');
+    if(!(Number(item.quantity)>0&&Number(item.amount)>0))reject('请填写实际数量和成交金额。');
+    const expense=item.type==='expense';
+    const found=(expense?INGREDIENTS:MENU_ITEMS).find(x=>x.name===item.itemName);
+    return {...item,itemId:found?.id??(expense?'custom_procurement':'custom_dish'),
+      category:found?.category??(expense?'其他采购':'其他餐品'),
+      unitPrice:roundMoney(Number(item.amount)/Number(item.quantity)),pricingSource:'owner_corrected',
+      grossAmount:null,discountAmount:null,quotedUnitPrice:null,reportedPaidAmount:null,paidAmount:Number(item.amount)};
+  });
+}

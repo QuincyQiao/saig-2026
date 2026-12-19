@@ -1,3 +1,4 @@
+import {storeClaims,inStock,validHours} from './store-facts.mjs';
 import {createHash} from 'node:crypto';
 import {audit, requireThat, lookup, oneOf, str, strings} from './compliance.mjs';
 
@@ -19,23 +20,44 @@ const layouts=[
 ].map(([id,format,headline,subline,highlightDishId,themeKey])=>({id,format,headline,subline,highlightDishId,themeKey}));
 const badge='AI 辅助生成';
 const money = d=>'¥'+(d.priceCents/100).toFixed(2);
-const pricePattern=/(?:[¥￥]\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:元|块))/gu;
-export function checkCopy(menu,b) {
-  const dishIds=strings(b.dishIds??(b.highlightDishId?[b.highlightDishId]:[menu[0].id]));
-  const dishes=(dishIds.length?dishIds:[menu[0].id]).map(id=>lookup(menu,id));
+export function checkCopy(menu,b,shop={}) {
+  const ids=strings(b.dishIds??(b.highlightDishId?[b.highlightDishId]:[menu[0].id]));
+  const dishes=[...new Set(ids.length?ids:[menu[0].id])].map(id=>lookup(menu,id));
   requireThat(!dishes.some(d=>d.system),'请选择菜单菜品');
   const original={headline:str(b.headline,80,true),subline:str(b.subline,160,true),body:str(b.body??b.tagline,1500,true)};
+  const check=text=>[...audit(text),...storeClaims(text,menu,shop,dishes).hits];
   const joined=Object.values(original).join('\n');
-  const hits=audit(joined);
-  for (const m of joined.normalize('NFKC').matchAll(pricePattern)) {
-    const prefix=joined.slice(0,m.index);
-    const named=dishes.filter(d=>prefix.includes(d.name)).sort((a,b)=>prefix.lastIndexOf(b.name)-prefix.lastIndexOf(a.name))[0];
-    if (!(named?[named]:dishes).some(d=>d.priceCents===Math.round(Number(m[1]||m[2])*100)))
-      hits.push({category:'price',label:'标价不符',word:m[0]});
-  }
+  const hits=check(joined);
+  for(const d of dishes)if(!inStock(d)&&!hits.some(h=>h.category==='stock'&&h.word===d.name))
+    hits.push({category:'stock',word:d.name,label:'主推菜已售罄，请先换菜'});
   const dish=dishes[0];
-  const cleanSuggestion={headline:dish.name,subline:'陶仙居 · 今日菜单',body:dishes.map(d=>d.name+' '+money(d)+'，'+d.desc).join('\n')};
-  return {ok:true,passed:!hits.length,compliant:!hits.length,hits,violations:hits,original,cleanSuggestion};
+  const facts={headline:dish.name,subline:(shop.short||shop.name||'陶仙居')+' · 今日菜单',
+    body:dishes.map(d=>d.name+' '+money(d)+'，'+d.desc).join('\n')};
+  const cleanSuggestion={...original};
+  for(const [k,text] of Object.entries(original)){
+    if(!text&&k!=='headline')continue;
+    if(!text||check(text).length)cleanSuggestion[k]=facts[k];
+  }
+  // 跨字段拼接也要重验。改写仅返回候选，不改已保存物料。
+  if(check(Object.values(cleanSuggestion).join('\n')).length)Object.assign(cleanSuggestion,facts);
+  return {ok:true,passed:!hits.length,compliant:!hits.length,hits,violations:hits,original,cleanSuggestion,
+    dishIds:dishes.map(d=>d.id),priceLabel:dish.name+' '+money(dish),facts,available:dishes.every(inStock),
+    hours:validHours(shop.hours)?shop.hours:null};
+}
+export function setHours(state,value){
+  const hours=str(value,11,true);
+  requireThat(!hours||validHours(hours),'营业时间请按 08:00-20:00 的格式填写。');
+  state.shop={...state.shop,hours};
+  return {shop:state.shop};
+}
+export function copyWork(result){
+  const {facts,hits,hours,cleanSuggestion,original}=result;
+  const options=[facts.body,result.priceLabel,
+    ...(hours?['营业时间 '+hours+'，'+result.priceLabel]:[])].filter(s=>s&&s.length<=42);
+  return {action:'rewrite_copy',input:{issues:hits.map(h=>h.category)},context:{options},
+    schema:{choice:'从候选中选一个适合宣传语的序号，从 0 开始'},
+    resolve:proposal=>Number.isInteger(proposal.choice)&&options[proposal.choice]&&cleanSuggestion.body!==original.body?
+      {...result,rewritten:{...cleanSuggestion,body:options[proposal.choice]},usedHints:true}:null};
 }
 export function applyCopy(state,b) {
   const preset=lookup(layouts,b.posterId??'poster-a2-1');
@@ -44,7 +66,7 @@ export function applyCopy(state,b) {
   const themeKey=oneOf(b.themeKey??old.themeKey,Object.keys(themes));
   const copy={headline:str(b.headline??old.headline,24),subline:str(b.subline??old.subline,36,true),
     tagline:str(b.tagline??old.tagline,42,true),highlightDishId,themeKey};
-  const check=checkCopy(state.menu,copy);
+  const check=checkCopy(state.menu,copy,state.shop);
   requireThat(check.passed,'请修改违规文案或核对菜单价格',422,checkError(check));
   state.posterCopy[preset.id]=copy;
   return preset.id;
@@ -57,13 +79,30 @@ export function posters(state) {
     const p={...base,...state.posterCopy[base.id]};
     const d=lookup(state.menu,p.highlightDishId);
     // 旧文案中即便含写死的价格，也必须随菜单更正。
-    for (const key of ['headline','subline','tagline']) p[key]=(p[key]??'').replace(pricePattern, money(d));
-    const priceText=money(d)+(d.soldOut?' · 已售罄':'');
-    const body=p.subline+'。'+d.name+' '+priceText+'。'+d.desc+'。'+(p.tagline||'欢迎到店尝尝。');
+    for(const key of ['headline','subline','tagline']){
+      const text=p[key]||'';
+      const {prices}=storeClaims(text,state.menu,state.shop,[d]);
+      if(!prices.length)continue;
+      let current=text.normalize('NFKC').replace(/\p{Cf}/gu,'').trim();
+      for(const {at,end,dish} of prices.reverse()){
+        if(dish)current=current.slice(0,at)+money(dish)+current.slice(end);
+      }
+      p[key]=current;
+    }
+    const soldOut=!inStock(d);
+    const priceText=money(d)+(soldOut?' · 已售罄':'');
+    const hours=validHours(state.shop.hours)?' 营业时间 '+state.shop.hours+'。':'';
+    for(const key of ['headline','subline','tagline']){
+      const mismatch=storeClaims(p[key],state.menu,state.shop,[d]).hits.some(h=>h.category==='hours');
+      if(mismatch)p[key]=key==='headline'?d.name:'';
+    }
+    const body=[p.subline,d.name+' '+priceText,d.desc,soldOut?'已售罄，请留意门店菜单。':p.tagline||'欢迎到店尝尝。'].filter(Boolean).join('。')+
+      (hours&&!Object.values(p).some(s=>String(s).includes(state.shop.hours))?hours:'');
     const kind=i<2?'poster':i===2?'menu':'xhs';
     const [width,height]=i<2?['420mm','594mm']:i===2?['297mm','420mm']:[1080,1440];
     return {...p,kind,type:kind,width,height,title:p.headline,dishName:d.name,priceCents:d.priceCents,priceText,
-      soldOut:d.soldOut,priceSynced:true,aiLabel:badge,compliant:!audit(p.headline+body).length,
+      soldOut,priceSynced:true,aiLabel:badge,compliant:!audit(p.headline+body).length&&
+        !storeClaims(p.headline+'\n'+body,state.menu,state.shop,[d]).hits.some(h=>!(soldOut&&h.category==='stock'&&h.word===d.name)),
       svgUrl:'./api/posters/'+p.id+'/svg',body,xhsCopy:p.headline+'\n'+body+'\n#武汉过早 #陶仙居 #武汉美食 · '+badge};
   });
 }
@@ -105,7 +144,7 @@ export function renderSVG(state,id) {
   requireThat(p.compliant,'物料文案需重新审核',422);
   const [paper,ink,accent,gold]=themes[p.themeKey];
   const dish=lookup(state.menu,p.highlightDishId), H=p.kind==='xhs'?1440:1527;
-  const menu=state.menu.filter(d=>!d.system);
+  const menu=state.menu.filter(d=>!d.system).map(d=>({...d,soldOut:d.soldOut||d.stock===0}));
   const hash=createHash('sha256').update(JSON.stringify([p,menu])).digest('hex');
   const metadata={AIGC:{Label:'1',LabelText:badge,ContentProducer:'陶仙居图文工坊',ProduceID:id+'-'+hash.slice(0,16),
     ReservedCode1:hash.slice(0,32),ContentPropagator:'陶仙居',PropagateID:id,ReservedCode2:''},
@@ -114,10 +153,15 @@ export function renderSVG(state,id) {
   const art=p.kind==='menu' ?
     center(250,82,p.headline)+center(317,35,p.subline,accent)+
     menu.map((d,j)=>{
-      const y=406+j*63;
-      return text(78,y,28,String(j+1).padStart(2,'0'),accent,70)+text(166,y,38,d.name,ink,530)+
-        text(995,y,35,(d.soldOut?'售罄  ':'')+money(d),accent,285,'end',700)+
-        '<path d="M80 '+(y+17)+' h920" stroke="'+ink+'" opacity=".24"/>';
+      const columns=Math.ceil(menu.length/24),rows=Math.ceil(menu.length/columns);
+      const colWidth=932/columns,step=Math.min(63,934/rows);
+      const x=78+Math.floor(j/rows)*colWidth,y=395+(j%rows)*step;
+      const priceWidth=columns===1?285:colWidth*.4;
+      const font=Math.min(38,step*.62,colWidth/19);
+      return (columns===1?text(x,y,font*.72,String(j+1).padStart(2,'0'),accent,70):'')+
+        text(columns===1?166:x,y,font,d.name,ink,columns===1?530:colWidth-priceWidth-30)+
+        text(x+colWidth-15,y,font*.92,(d.soldOut?'售罄  ':'')+money(d),accent,priceWidth,'end',700)+
+        '<path d="M'+x+' '+(y+step*.25)+' h'+(colWidth-17)+'" stroke="'+ink+'" opacity=".24"/>';
     }).join('')+center(1354,28,p.tagline||'外带餐盒 '+money(lookup(state.menu,'box'))+' / 个') :
     center(285,122,p.headline)+center(365,44,p.subline,accent)+
     '<circle cx="540" cy="741" r="355" fill="'+gold+'" opacity=".22"/>'+bowl(dish,ink,accent,gold,i)+

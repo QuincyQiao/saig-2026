@@ -1,3 +1,5 @@
+import {DISH_CATALOG} from './classifier.mjs';
+import {validMention} from './review-evidence.mjs';
 /**
  * 本地持久化存储与两阶段发送状态机（data/reviews.json）
  *
@@ -14,6 +16,13 @@ import { classifyReview } from './classifier.mjs';
 import { VALIDATION_SET } from './validationSet.mjs';
 import { maskPII, maskAuthorName, checkReplyCompliance } from './compliance.mjs';
 import { generateReplyDraft, recommendTone } from './replyGenerator.mjs';
+import { checkJudgeDraftRedlines } from './aiJudge.mjs';
+function checkedReply(text,context) {
+  const result=checkReplyCompliance(text,context);
+  if(!result.ok)return result;
+  const hard=checkJudgeDraftRedlines(text,context);
+  return hard.hasRedline?{...result,ok:false,violations:hard.violations}:result;
+}
 import { generateSmartReplyDraft, classifyReviewSmart } from './aiDraft.mjs';
 
 export const STATE_VERSION = 2;
@@ -76,6 +85,7 @@ function hydrateRawReview(raw, recentReplies = [], presetState = 'unreplied', cl
   const displayAuthor = maskAuthorName(raw.author, raw.customerName);
   const tone = recommendTone(classification.sentiment, classification.riskLevel);
 
+  const selected=Array.isArray(raw.dishesOrdered)?raw.dishesOrdered.filter(d=>DISH_CATALOG.includes(d)||validMention(pii.maskedText,d)):[];
   const record = {
     id: raw.id,
     orderNo: raw.orderNo || `TXJ${Date.now()}`,
@@ -85,9 +95,8 @@ function hydrateRawReview(raw, recentReplies = [], presetState = 'unreplied', cl
     customerName: raw.customerName || '',
     rating: typeof raw.rating === 'number' ? raw.rating : null,
     createdAt: raw.createdAt || new Date().toISOString(),
-    dishesOrdered: Array.isArray(raw.dishesOrdered) && raw.dishesOrdered.length > 0
-      ? raw.dishesOrdered
-      : classification.dishes,
+    dishesOrdered: selected.length?[...new Set(selected)]:classification.dishes,
+    dishBasis:selected.length?'customer_selection':classification.dishes.length?'review_text':'unknown',
     groundTruthSentiment: raw.groundTruthSentiment || null,
     // 脱敏后的展示正文与敏感标记
     displayContent: pii.maskedText,
@@ -159,9 +168,8 @@ export class ReviewStore {
           this.state = parsed;
           return;
         }
-      } catch {
-        // 文件损坏时重建初始演示数据
-      }
+      } catch { throw new Error('原评价台账无法读取，已保留原件并停止启动'); }
+      throw new Error('原评价台账版本或记录异常，已保留原件并停止启动');
     }
     this.resetToSeed();
   }
@@ -379,7 +387,8 @@ export class ReviewStore {
   async addReviewAsync(payload) {
     const content = String(payload.content || '').trim();
     const rating = typeof payload.rating === 'number' ? payload.rating : null;
-    const classification = await classifyReviewSmart(content, rating, {
+    const masked = value=>maskPII(String(value || ''),{customerName:payload.customerName}).maskedText;
+    const classification = await classifyReviewSmart(masked(content), rating, {
       customerName: payload.customerName || '',
       dishesOrdered: Array.isArray(payload.dishesOrdered) ? payload.dishesOrdered : undefined,
       preferLocal: Boolean(payload.preferLocal)
@@ -403,8 +412,13 @@ export class ReviewStore {
       content
     };
 
-    const record = hydrateRawReview(raw, this.getRecentReplies(), 'unreplied', classification);
-    if (payload.autoDraft === true && classification.aiSuggestedDraft) {
+    const recent = this.getRecentReplies();
+    raw.platform=masked(raw.platform).slice(0,36);
+    raw.author=masked(raw.author).slice(0,32);
+    if (raw.dishesOrdered) raw.dishesOrdered=raw.dishesOrdered.map(v=>masked(v).slice(0,32)).slice(0,12);
+    const record = hydrateRawReview(raw,[...recent],payload.autoDraft===false?'unreplied':'pending_owner_confirm',classification);
+    if (payload.autoDraft !== false && classification.aiSuggestedDraft && !recent.includes(classification.aiSuggestedDraft) &&
+        checkedReply(classification.aiSuggestedDraft,{customerName:record.customerName}).ok) {
       record.draft = classification.aiSuggestedDraft;
       record.draftHash = computeDraftHash(record.draft);
       record.draftModelSource = classification.modelSource || 'deepseek-flash';
@@ -412,8 +426,15 @@ export class ReviewStore {
       record.draftUpdatedAt = new Date().toISOString();
       record.status = 'pending_owner_confirm';
     }
+    if(record.draft && !checkedReply(record.draft,{customerName:record.customerName}).ok) {
+      record.draft='';record.draftHash='';record.status='unreplied';
+    }
     this.state.reviews.unshift(record);
-    const engineTag = classification.usedAi ? `AI（${classification.modelSource}）` : '本地分类器';
+    if (payload.receipt) {
+      this.state.receipts??={};
+      this.state.receipts[payload.receipt.key]={digest:payload.receipt.digest,id:record.id};
+    }
+    const engineTag=classification.usedAi?'智能分析':'本地分析';
     this.logAudit(
       'REVIEW_INGESTED',
       `${engineTag}将新评价 ${record.id} 分类为「${record.classification.sentimentLabel}」${record.classification.isSarcasm ? '（识别到反讽）' : ''}${record.hasMaskedPii ? '（已自动脱敏敏感信息）' : ''}`,
@@ -525,6 +546,8 @@ export class ReviewStore {
       return { error: 'ALREADY_SENT' };
     }
 
+    const initialHash = record.draftHash;
+    const initialTime = record.draftUpdatedAt;
     const previousDraft = String(options.currentDraft || record.draft || '').trim();
     const excludeDrafts = options.regenerate ? this._collectExcludeDrafts(record, options.currentDraft) : [];
     const nextSeed = options.regenerate ? (record.variantSeed + 1) % 97 : record.variantSeed;
@@ -561,6 +584,13 @@ export class ReviewStore {
       return { error: 'ALREADY_SENT' };
     }
 
+    if (options.previewOnly) return {
+      review: { ...this.toPublicReview(latest), draft: result.draft, tone: result.tone, draftHash: computeDraftHash(result.draft) },
+      meta: { usedAi: Boolean(result.usedAi), modelSource: result.modelSource, compliance: result.compliance, previewOnly: true }
+    };
+    if (latest.draftHash !== initialHash || latest.draftUpdatedAt !== initialTime) {
+      return { error: 'DRAFT_CHANGED' };
+    }
     latest.variantSeed = nextSeed;
     if (previousDraft && previousDraft !== result.draft) {
       this._recordDraftHistory(latest, previousDraft);
@@ -605,7 +635,7 @@ export class ReviewStore {
     if (!record) return { error: 'NOT_FOUND' };
     if (record.status === 'sent') return { error: 'ALREADY_SENT' };
 
-    const compliance = checkReplyCompliance(draftText, { customerName: record.customerName });
+    const compliance = checkedReply(draftText, { customerName: record.customerName });
     if (!compliance.ok) {
       this.state.complianceBlockCount += 1;
       this.logAudit(
@@ -661,7 +691,7 @@ export class ReviewStore {
       this.persist();
       return {
         error: 'OWNER_CONFIRM_REQUIRED',
-        reason: '必须经店主明确点击「店主确认发出」（ownerConfirmed: true）方可发送'
+        reason: '必须由店主明确确认后才可发送'
       };
     }
 
@@ -677,7 +707,7 @@ export class ReviewStore {
     }
 
     // 发出前二次红线复检（纵深防御）
-    const compliance = checkReplyCompliance(record.draft, { customerName: record.customerName });
+    const compliance = checkedReply(record.draft, { customerName: record.customerName });
     if (!compliance.ok) {
       this.state.complianceBlockCount += 1;
       this.logAudit('COMPLIANCE_BLOCKED_ON_SEND', `发送前复检拦截 ${record.id} 违规回复`, record.id);
@@ -687,8 +717,10 @@ export class ReviewStore {
 
     record.status = 'sent';
     record.sentReply = record.draft;
+    record.delivery='store_only';
+    if(payload.receipt){this.state.receipts??={};this.state.receipts[payload.receipt.key]={digest:payload.receipt.digest,id};}
     record.sentAt = new Date().toISOString();
-    record.confirmedBy = String(payload.confirmedBy || '陶仙居店主').trim() || '陶仙居店主';
+    record.confirmedBy = maskPII(String(payload.confirmedBy || '陶仙居店主').trim(),{customerName:record.customerName}).maskedText.slice(0,24) || '陶仙居店主';
     record.alertAcknowledged = true;
     record.isUrgentAlert = false;
 

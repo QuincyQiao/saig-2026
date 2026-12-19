@@ -1,5 +1,7 @@
 // SAIG 2026 #20 陶仙居鱼籽炸酱面 · 门店海报和图文 —— 零依赖本地服务
 // 启动：PORT=8820 node server.mjs
+import { ownerSession, digest } from './lib/room-owner.mjs';
+const studio = ownerSession(process.env.SAIG_20_OWNER_PIN);
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync, realpathSync } from 'node:fs';
 import { join, dirname, extname, normalize, sep } from 'node:path';
@@ -9,6 +11,7 @@ import { ASSETS, assetById, SPECS } from './lib/designs.mjs';
 import { svgFor, pdfFor, xhsBundlePdf, xhsPostText } from './lib/render.mjs';
 import { loadCopy, loadMeta, saveCopy, resetCopy, mergePatch, logBlocked, readBlocked, comboDetail, assertCopy, DEFAULT_COPY } from './lib/copy.mjs';
 import { checkText, checkDeep, RULES } from './lib/compliance.mjs';
+import { copyMenu,storeClaims } from './lib/store-facts.mjs';
 import { auditAll } from './lib/audit.mjs';
 import { exportAll, readManifest, deliverablesDir, listFiles } from './lib/export.mjs';
 import { fontInfo } from './lib/fonts.mjs';
@@ -31,6 +34,7 @@ const MIME = {
   '.txt': 'text/plain; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
 };
@@ -39,7 +43,7 @@ const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'Content-Security-Policy':
-    "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; object-src 'self'; base-uri 'self'; form-action 'self'",
+    "default-src 'self'; media-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; object-src 'self'; base-uri 'self'; form-action 'self'",
 };
 
 const judgeStore = new JudgeAuditStore();
@@ -310,6 +314,18 @@ export async function handle(req, res) {
   try {
     const path = route(req.url || '/') || '/';
     checkSameOrigin(req);
+    if (path === '/api/owner/session') {
+      const result = studio.session(req, m === 'POST' ? await readBody(req) : {});
+      return json(res, result.status, { ok:result.status===200, ...result });
+    }
+    // 手机只读成片，审核记录、内网地址与写操作留在门店。
+    if (path.startsWith('/api/')) {
+      const viewing = req.headers['x-store-role']==='customer';
+      const privateRead = /^\/api\/(lan|ai\/judgements|compliance\/blocked|deliverables)(\/|$)/.test(path);
+      if ((m!=='GET'||privateRead) && (viewing || !studio.active(req))) {
+        return json(res, viewing ? 403 : 401, { ok:false,error:'请使用店主身份解锁后操作' });
+      }
+    }
 
     if (m === 'GET' && (path === '/' || path === '/index.html')) return serveStatic(res, PUBLIC, 'index.html');
     if (m === 'GET' && /^\/(app\.js|style\.css|ui-theme\.(?:js|css)|qr\.js|favicon\.svg|demo-autoplay\.js|demo-autoplay\.css)$/.test(path)) {
@@ -362,10 +378,11 @@ export async function handle(req, res) {
     }
 
     if (m === 'GET' && path === '/api/lan') {
+      const relay = url.pathname !== path || req.headers['x-forwarded-proto'] || req.headers['x-forwarded-host'];
       const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '');
       const hostPortMatch = hostHeader.match(/:(\d+)$/);
       const actualPort = req.socket?.localPort || (hostPortMatch ? Number(hostPortMatch[1]) : Number(process.env.PORT || 8820));
-      const ips = getLanIps();
+      const ips = relay ? [] : getLanIps();
       const urls = ips.map((ip) => `http://${ip}:${actualPort}`);
       return json(res, 200, {
         ok: true,
@@ -457,7 +474,14 @@ export async function handle(req, res) {
     if (m === 'POST' && path === '/api/ai/generate-campaign') {
       const body = await readBody(req);
       try {
-        const result = await generateCampaign(body, { currentCopy: loadCopy() });
+        const rev=loadMeta().rev;
+        const stale=()=>json(res,409,{ok:false,error:'菜单或文案已更新，请保留原稿并重新预览。'});
+        if(body.expectedRev!=null&&body.expectedRev!==rev)return stale();
+        const result=await generateCampaign({...body,dryRun:true},{currentCopy:loadCopy()});
+        if(loadMeta().rev!==rev)return stale();
+        result.rev=rev;
+        // 兼容旧版一键生成。编辑器先预览，再由店主按版本确认保存。
+        if(!body.dryRun)Object.assign(result,saveCopy(result.copy),{previewOnly:false});
         return json(res, 200, { ...result, layoutLabels: LAYOUT_LABELS });
       } catch (e) {
         return handleError(res, e, 'AI 创意海报生成');
@@ -524,8 +548,16 @@ export async function handle(req, res) {
     if (m === 'GET' && path === '/api/copy/default') return json(res, 200, { ok: true, copy: DEFAULT_COPY });
     if ((m === 'PUT' || m === 'PATCH') && path === '/api/copy') {
       const body = await readBody(req);
+      const current = loadMeta(true), id = String(req.headers['idempotency-key'] || '');
+      const key = id && digest(id);
+      const fingerprint = key && digest(m+JSON.stringify(body));
+      if (key && current.write?.key===key) {
+        if(current.write.fingerprint!==fingerprint) return json(res,409,{ok:false,error:'本次保存内容已变化，请重新检查'});
+        return json(res,200,{ok:true,rev:current.rev,updatedAt:current.updatedAt,copy:loadCopy(),replayed:true});
+      }
+      if(body.expectedRev!=null && body.expectedRev!==current.rev) return json(res,409,{ok:false,error:'已有新版本。请先保留改动，刷新后核对再保存。'});
       const next = m === 'PUT' ? (body.copy || body) : mergePatch(loadCopy(), body.patch || body);
-      try { const rec = saveCopy(next); return json(res, 200, { ok: true, rev: rec.rev, updatedAt: rec.updatedAt, copy: rec.copy }); }
+      try { const rec = saveCopy(next, key ? {key, fingerprint} : null); return json(res, 200, { ok: true, rev: rec.rev, updatedAt: rec.updatedAt, copy: rec.copy }); }
       catch (e) { return handleError(res, e, `保存文案（${m}）`); }
     }
     if (m === 'POST' && path === '/api/copy/reset') { const rec = resetCopy(); return json(res, 200, { ok: true, rev: rec.rev, copy: rec.copy }); }
@@ -535,13 +567,22 @@ export async function handle(req, res) {
       const a = assetById(body.id);
       if (!a) return json(res, 404, { ok: false, error: '未知图片' });
       const c = mergePatch(loadCopy(), body.patch || {});
-      try { assertCopy(c); return send(res, 200, svgFor(a.id, c), MIME['.svg']); }
+      try { assertCopy(c,loadCopy()); return send(res, 200, svgFor(a.id, c), MIME['.svg']); }
       catch (e) { return handleError(res, e, `实时预览 ${a.id}`); }
     }
     if (m === 'POST' && path === '/api/compliance/check') {
       const body = await readBody(req);
       const hits = body.data !== undefined ? checkDeep(body.data) : checkText(body.text ?? '', 'text');
-      if (hits.length) { logBlocked({ ctx: '文案自检', hits: hits.map((h) => ({ word: h.word, category: h.category })) }); return json(res, 422, { ok: false, error: 'COMPLIANCE_BLOCKED', message: `命中 ${hits.length} 处违禁表述`, hits }); }
+      const live=loadCopy(),menu=copyMenu(live);
+      const inspect=(value,where)=>{
+        if(typeof value==='string'){
+          hits.push(...storeClaims(value,menu,live.store).hits.map(h=>({...h,where})));
+        }else if(value&&typeof value==='object'){
+          for(const [key,child] of Object.entries(value))inspect(child,where+'.'+key);
+        }
+      };
+      inspect(body.data??body.text,'text');
+      if (hits.length) { logBlocked({ ctx: '文案自检', hits: hits.map((h) => ({ word: h.word, category: h.category })) }); return json(res, 422, { ok: false, error: 'COMPLIANCE_BLOCKED', message: `有 ${hits.length} 处表述或门店资料需要核实`, hits }); }
       return json(res, 200, { ok: true, hits: [] });
     }
     if (m === 'GET' && path === '/api/compliance/rules') return json(res, 200, { ok: true, rules: RULES.map((r) => ({ category: r.category, law: r.law, words: r.words, patterns: (r.patterns || []).map((p) => p.label) })) });
