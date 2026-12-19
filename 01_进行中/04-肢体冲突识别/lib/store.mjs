@@ -1,3 +1,4 @@
+import {DEFAULT_THRESHOLD} from './sequence-evaluator.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -34,12 +35,12 @@ function ensureElevenFrameContext(contextFrames, snapshotUrl, detection, baseDat
   if (Array.isArray(contextFrames) && contextFrames.length === 11) {
     return contextFrames.map((f, idx) => {
       const offset = f.offsetFromTrigger ?? (idx - 5);
-      const dt = new Date(baseDate.getTime() + offset * 1000);
+      const dt = new Date(baseDate.getTime() + (f.relativeSeconds ?? offset) * 1000);
       return {
         ...f,
         slotIndex: idx,
         offsetFromTrigger: offset,
-        timestampDisplay: f.timestampDisplay || formatLocalTimestamp(dt)
+        timestampDisplay: f.placeholder ? '' : (f.timestampDisplay || formatLocalTimestamp(dt))
       };
     });
   }
@@ -93,7 +94,7 @@ export class AlertStore {
       version: 1,
       revision: 1,
       config: {
-        conflictThreshold: 52,
+        conflictThreshold: DEFAULT_THRESHOLD,
         preSnapshotCount: 5,
         postSnapshotCount: 5,
         offlineOnly: true,
@@ -226,8 +227,11 @@ export class AlertStore {
       patrolReport: null,
       patrolHistory: [],
       board10Push: null,
-      preSnapshotCount: 5,
-      postSnapshotCount: 5,
+      preSnapshotCount: fullContext.filter(f=>!f.placeholder && f.role==='pre').length,
+      postSnapshotCount: fullContext.filter(f=>!f.placeholder && f.role==='post').length,
+      availableFrameCount: fullContext.filter(f=>!f.placeholder).length,
+      observedThreshold: detection?.threshold ?? this.state.config.conflictThreshold,
+      reviewEvidence: detection?.review || null,
       contextFrameCount: fullContext.length,
       contextFrames: fullContext,
       summaryMetrics: detection?.summaryMetrics || null,

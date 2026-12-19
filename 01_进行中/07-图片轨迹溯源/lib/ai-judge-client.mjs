@@ -5,11 +5,11 @@ const DEFAULT_TIMEOUT_MS = Number(process.env.SAIG_AI_TIMEOUT_MS) || 1200;
 function normalizeDecision(raw, fallback) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const fb = fallback && typeof fallback === 'object' ? fallback : {};
-  const conf = Number(src.confidence);
+  const conf = src.confidence;
   return {
     decision: typeof src.decision === 'string' && src.decision.trim() ? src.decision.trim() : (fb.decision || 'MANUAL_REVIEW'),
     verdict_label: typeof src.verdict_label === 'string' && src.verdict_label.trim() ? src.verdict_label.trim() : (fb.verdict_label || '建议人工复核'),
-    confidence: Number.isFinite(conf) ? Math.max(0, Math.min(1, Number(conf.toFixed(2)))) : (fb.confidence ?? 0.85),
+    confidence: Number.isFinite(conf) ? Math.max(0, Math.min(1, Number(conf.toFixed(2)))) : (fb.confidence ?? null),
     reasoning: typeof src.reasoning === 'string' && src.reasoning.trim() ? src.reasoning.trim() : (fb.reasoning || ''),
     evidence: Array.isArray(src.evidence) && src.evidence.length ? src.evidence.map(String).slice(0, 6) : (fb.evidence || []),
     risk_flags: Array.isArray(src.risk_flags) ? src.risk_flags.map(String).slice(0, 6) : (fb.risk_flags || []),

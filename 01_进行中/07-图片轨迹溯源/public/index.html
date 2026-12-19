@@ -115,6 +115,7 @@
           <input type="text" id="anonLabelInput" placeholder="例如：外观目标-现场测试（禁止填真实姓名）" />
         </div>
         <button class="btn btn-primary btn-block" id="btnRunSearch">开始外观检索</button>
+        <div id="thresholdPreview" class="review-guide" aria-live="polite" hidden></div>
       </div>
 
       <!-- Active Query Preview with Head-Mask Visualization -->
@@ -134,6 +135,7 @@
             <div class="qp-label" id="qpLabel">请选择目标开始检索</div>
             <div class="qp-tags" id="qpTags"></div>
             <div class="qp-perf" id="qpPerf"></div>
+          <div id="nextReview" class="review-guide" hidden></div>
           <div id="reviewGuide" class="review-guide" role="status" hidden></div>
           </div>
         </div>
@@ -399,7 +401,7 @@
       <div class="modal-header">
         <div>
           <h3>街面协查卡 · 扫码查看</h3>
-          <p class="hint-sm" id="assistModalSubtitle">仅展示强制遮头 22% 后的衣着/箱包外观 + 最后出现点位/时间 + 推断去向路线</p>
+          <p class="hint-sm" id="assistModalSubtitle">仅展示强制遮头 22% 后的衣着/箱包外观 + 最后出现点位/时间 + 相邻点位参考</p>
         </div>
         <button class="btn btn-ghost btn-sm" id="btnCloseAssistQr">关闭 ✕</button>
       </div>

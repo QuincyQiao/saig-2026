@@ -1,3 +1,4 @@
+import { limits } from './rules.mjs';
 import http from 'node:http';
 
 function callUnixJudge(socketPath, payload, timeoutMs = Math.min(1250, Math.max(50, Math.trunc(Number(process.env.SAIG_AI_TIMEOUT_MS)) || 1200))) {
@@ -40,7 +41,7 @@ function callUnixJudge(socketPath, payload, timeoutMs = Math.min(1250, Math.max(
 }
 
 function localPrudentJudge({ enabled = false, gate = 'off', findings = [], duration = 0, count = 0, coverage = 0, area = 0, volume = 0, time = '' }) {
-  const hasStay = Array.isArray(findings) && findings.includes('stay') && count >= 4 && duration >= 30;
+  const hasStay = Array.isArray(findings) && findings.includes('stay') && count >= limits.frames && duration >= limits.seconds;
   const hasLoad = Array.isArray(findings) && findings.includes('load') && area > 0 && volume > 0;
   const covPct = Math.round(Number(coverage || 0) * 100);
   const areaPct = Math.round(Number(area || 0) * 100);
@@ -50,7 +51,6 @@ function localPrudentJudge({ enabled = false, gate = 'off', findings = [], durat
     return {
       decision: 'GATE_DISABLED_SILENT',
       verdict_label: 'AI 研判建议：审慎关注开关处于关闭静默状态',
-      confidence: 0,
       reasoning: '依据最小干预原则，本模块默认关闭且不在关停期执行触发提示，仅在值班员手动开启重点时段后进行复核提醒。',
       evidence: ['总开关状态：关闭（默认静默）', '严格零自动触发、零自动处置'],
       risk_flags: ['gate_closed'],
@@ -64,7 +64,6 @@ function localPrudentJudge({ enabled = false, gate = 'off', findings = [], durat
     return {
       decision: 'OUTSIDE_TIME_WINDOW',
       verdict_label: 'AI 研判建议：当前抓拍时刻不在已保存生效时段内',
-      confidence: 0,
       reasoning: `抓拍时刻 ${time || '—'} 未落入当前配置的重点生效时段，按规则静默放行，不产生干扰提示。`,
       evidence: [`抓拍时刻：${time || '—'}`, '时段门控：未命中生效窗口'],
       risk_flags: ['outside_window'],
@@ -78,22 +77,19 @@ function localPrudentJudge({ enabled = false, gate = 'off', findings = [], durat
     return {
       decision: 'REVIEW_DUAL_CUE_PRIORITY',
       verdict_label: 'AI 研判建议：同时检出连续全脸遮挡停留与超大件携行，建议优先人工复核',
-      confidence: Number(Math.min(.96,.72 + .08*Math.min(1,coverage) + Math.min(1,duration/60)*.08 + Math.min(volNum,1)*.08).toFixed(2)),
-      reasoning: `目标连续遮挡 ${count} 帧、持续 ${duration} 秒（覆盖率 ${covPct}%），并伴随超大件包裹轮廓（面积比 ${areaPct}%、体积估算 ${volNum.toFixed(2)}），建议值班席优先人工核查确认。`,
+      reasoning: `同一位置连续遮挡 ${count} 帧、持续 ${duration} 秒（覆盖率 ${covPct}%），另有大件包裹轮廓（面积比 ${areaPct}%、体积估算 ${volNum.toFixed(2)}），建议值班席优先人工核查确认。`,
       evidence: [`连续遮挡 ${count} 帧 / 停留 ${duration} 秒`, `包裹面积比 ${areaPct}% / 相对体积 ${volNum.toFixed(2)}`, '仅基于行为时长与体积比例，不按外观风格定性'],
       risk_flags: ['stay_threshold_met', 'oversize_load_detected'],
-      suggested_action: '请分别核对停留过程和包裹尺寸，并记录人工结论。',
+      suggested_action: '请分别核对停留过程与包裹尺寸，同一画面的线索可能来自不同位置。',
       auto_executed: false,
       needs_human_review: true,
     };
   }
 
   if (hasStay) {
-    const conf = Math.min(0.93, Number((0.65 + Math.min(duration, 90) / 900 + Math.min(count,10)/110 + Math.min(1,coverage)*.12).toFixed(2)));
     return {
       decision: 'REVIEW_STAY_PRIORITY',
       verdict_label: 'AI 研判建议：全脸遮挡连续停留达阈值，建议人工核查',
-      confidence: conf,
       reasoning: `在生效时段内检出连续 ${count} 帧、停留 ${duration} 秒的全脸遮挡特征（遮挡覆盖率 ${covPct}%），未涉及身份比对，交由值班员人工复核区分正常通行。`,
       evidence: [`连续遮挡帧数：${count} 帧`, `持续停留时长：${duration} 秒`, `头面遮挡覆盖率：${covPct}%`],
       risk_flags: ['stay_threshold_met'],
@@ -104,11 +100,9 @@ function localPrudentJudge({ enabled = false, gate = 'off', findings = [], durat
   }
 
   if (hasLoad) {
-    const conf = Math.min(0.92, Number((0.68 + Math.min(volNum, 1.5) * 0.08 + Math.min(1,area)*0.22).toFixed(2)));
     return {
       decision: 'REVIEW_PARCEL_PRIORITY',
       verdict_label: 'AI 研判建议：检出超大件携行包裹轮廓，建议人工核查通行安全',
-      confidence: conf,
       reasoning: `人体旁侧检出超大件包裹轮廓（面积占比 ${areaPct}%，相对体积估算 ${volNum.toFixed(2)}），建议值班员核实是否为正常搬运物品或需引导错峰通行。`,
       evidence: [`包裹面积占比：${areaPct}%`, `相对体积估算：${volNum.toFixed(2)}`, '仅做几何尺寸评估，不自动定性'],
       risk_flags: ['oversize_load_detected'],
@@ -121,9 +115,8 @@ function localPrudentJudge({ enabled = false, gate = 'off', findings = [], durat
   return {
     decision: 'NO_CUE_PASS',
     verdict_label: 'AI 研判建议：未满足触发门槛，常态通行零打扰',
-    confidence: 0,
     reasoning: count > 0
-      ? `虽观测到局部遮挡（${count} 帧 / ${duration} 秒），但未达到连续 4 帧且满 30 秒的审慎提示门槛，保持零打扰。`
+      ? `虽观测到局部遮挡（${count} 帧 / ${duration} 秒），但未达到连续 ${limits.frames} 帧且满 ${limits.seconds} 秒的审慎提示门槛，保持零打扰。`
       : '当前画面未出现连续全脸遮挡停留或超大件包裹特征，属于常态通行，不生成提示。',
     evidence: [`连续帧计数：${count} 帧`, `停留时长：${duration} 秒`, `包裹面积比：${areaPct}%`],
     risk_flags: [],
@@ -136,6 +129,13 @@ function localPrudentJudge({ enabled = false, gate = 'off', findings = [], durat
 export async function judgeMaskParcel(ctx) {
   const started = Date.now();
   const local = localPrudentJudge(ctx);
+  // 只展示可复算的数据，分类依据没有经过概率校准。
+  local.confidence = null;
+  if (ctx.gate === 'inside' && ctx.enabled) {
+    local.progress = {frames:Math.max(0,limits.frames-(ctx.count||0)),
+      seconds:Math.max(0,limits.seconds-(ctx.duration||0))};
+    if(ctx.started && ctx.count) local.evidence.unshift(`连续观测 ${ctx.started} 至 ${ctx.time}`);
+  }
   const offline = process.env.SAIG_AI_OFFLINE === '1';
   const sock = process.env.SAIG_AI_SOCKET || '';
 

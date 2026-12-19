@@ -1,3 +1,7 @@
+export const DEFAULT_THRESHOLD = 52;
+export const MIN_CONSECUTIVE = 2;
+export const DANCE_SHARE_LIMIT = 0.55;
+
 function round2(v) { return Math.round(v * 100) / 100; }
 function clamp(v, lo, hi) { return Math.min(Math.max(v, lo), hi); }
 
@@ -57,9 +61,7 @@ function computeFrameMotion(prevAnalysis, curAnalysis) {
  *
  * - Fuses single-frame multi-person pose interaction score with frame-to-frame
  *   wrist velocity / torso displacement spike.
- * - Requires sustained intense conflict (>= 2 consecutive conflict frames or
- *   extreme score >= 82 with non-synchronous displacement) so isolated dance swings,
- *   friendly hugs, brief playful taps, and street performances yield 0 false alarms.
+ * - 连续越线才进入复核；舞蹈动作占比过高时，保留对照帧而不触发。
  */
 export async function evaluateConflictSequence({
   engine,
@@ -67,10 +69,10 @@ export async function evaluateConflictSequence({
   sequenceName = '自定义时序冲突研判',
   cameraId = 'CAM-LHP-01',
   cameraLocation = '黎黄陂路北口-CAM01',
-  conflictThreshold = 52,
+  conflictThreshold = DEFAULT_THRESHOLD,
   frames = []
 }) {
-  const threshold = clamp(Number(conflictThreshold) || 52, 30, 90);
+  const threshold = clamp(Number(conflictThreshold) || DEFAULT_THRESHOLD, 30, 90);
   const sorted = [...frames].sort((a, b) => Number(a.tSec) - Number(b.tSec));
 
   const analyzed = [];
@@ -113,30 +115,27 @@ export async function evaluateConflictSequence({
     prevAnalysis = analysis;
   }
 
-  // Sequence-level conflict confirmation:
-  // Require >= 2 consecutive conflict frames (suppresses isolated single-frame dance pose swings!)
-  // AND sequence average dance-sync must not dominate (> 70% of frames classified as dance_sync).
-  const danceFrameRatio = analyzed.length
-    ? analyzed.filter(f => f.sceneClass === 'dance_sync').length / analyzed.length
-    : 0;
-
-  let consecutive = 0;
-  let triggerIdx = -1;
+  const danceFrames = analyzed.filter(f => f.sceneClass === 'dance_sync').length;
+  const dominated = danceFrames >= analyzed.length * DANCE_SHARE_LIMIT;
+  const times = sorted.map(f => Number(f.tSec));
+  const steps = times.slice(1).map((t,i) => t-times[i]).filter(n => n > 0).sort((x,y) => x-y);
+  const cadence = steps[Math.floor((steps.length-1)/2)];
+  let consecutive = 0, longestRun = 0, triggerIdx = -1, gapCount = 0;
   for (let i = 0; i < analyzed.length; i++) {
-    if (analyzed[i].isFrameConflict) {
-      consecutive++;
-      if (consecutive >= 2 && triggerIdx === -1 && danceFrameRatio < 0.55) {
-        // Trigger on the 2nd consecutive frame (confirms sustained outbreak, also aligns with T=0s in escalation sequences!)
-        triggerIdx = i;
-      }
-    } else {
+    const f = analyzed[i], prev = analyzed[i-1];
+    // 同一张图或缺帧不能作为相邻两次观测。允许采样间隔有小幅波动。
+    const step = prev ? f.tSec - prev.tSec : 0;
+    if (prev && (!(step > 0 && step < 2 * cadence) || (f.imageUrl && f.imageUrl === prev.imageUrl))) {
       consecutive = 0;
+      gapCount++;
     }
+    consecutive = f.isFrameConflict ? consecutive + 1 : 0;
+    longestRun = Math.max(longestRun, consecutive);
+    if (consecutive >= MIN_CONSECUTIVE && triggerIdx === -1 && !dominated) triggerIdx = i;
   }
-
   const conflictTriggered = triggerIdx >= 0;
 
-  // Build exact 11-frame context strip: 前 5 张 + 触发帧 + 后 5 张 = 11 帧
+  // 11 个槽位固定中点。边界之外只记缺帧，不重复计入实有抓拍。
   let contextFrames = [];
   if (analyzed.length > 0) {
     const centerIdx = conflictTriggered
@@ -147,15 +146,23 @@ export async function evaluateConflictSequence({
       const idx = clamp(centerIdx + offset, 0, analyzed.length - 1);
       const src = analyzed[idx];
       const role = offset < 0 ? 'pre' : (offset === 0 ? 'trigger' : 'post');
-      const roleLabel = offset < 0
-        ? `前第 ${Math.abs(offset)} 张 (${offset}s)`
-        : (offset === 0 ? '触发关键帧 (T=0s)' : `后第 ${offset} 张 (+${offset}s)`);
-
+      const missing = idx !== centerIdx + offset;
+      const relativeSeconds = round2(src.tSec - analyzed[centerIdx].tSec);
+      const roleLabel = missing ? '缺少该帧' : offset === 0
+        ? (conflictTriggered ? '触发帧' : '对照中心帧')
+        : `${offset < 0 ? '前' : '后'}第 ${Math.abs(offset)} 张（${Math.abs(relativeSeconds)} 秒）`;
+      if (missing) {
+        contextFrames.push({ slotIndex: offset + 5, offsetFromTrigger: offset, role, roleLabel,
+          placeholder: true, relativeSeconds: null, sourceIndex: null, imageUrl: null, conflictScore: null, isFrameConflict: false });
+        continue;
+      }
       contextFrames.push({
         slotIndex: offset + 5, // 0..10
         offsetFromTrigger: offset,
         role,
         roleLabel,
+        placeholder: false,
+        relativeSeconds,
         sourceIndex: src.index,
         tSec: src.tSec,
         offsetLabel: src.offsetLabel,
@@ -178,22 +185,34 @@ export async function evaluateConflictSequence({
 
   // Classify dominant non-conflict distractor if not triggered
   let sequenceClass = conflictTriggered ? 'conflict_confirmed_for_review' : 'normal_non_conflict';
-  let sequenceLabel = conflictTriggered ? '冲突提示 · 待人工复核' : '非冲突场景（已排除误报）';
+  let sequenceLabel = conflictTriggered ? '冲突提示 · 待人工复核' : '未达到连续提示条件';
   if (!conflictTriggered && analyzed.length > 0) {
     const countOf = (cls) => analyzed.filter(f => f.sceneClass === cls).length;
     if (countOf('dance_sync') >= 3) {
       sequenceClass = 'dance_sync';
-      sequenceLabel = '街舞/广场舞（时序排除误报）';
+      sequenceLabel = '街舞/广场舞（请对照复核）';
     } else if (countOf('hug_friendly') >= 2) {
       sequenceClass = 'hug_friendly';
-      sequenceLabel = '朋友拥抱（时序排除误报）';
+      sequenceLabel = '朋友拥抱（请对照复核）';
     } else if (countOf('street_performance') >= 4) {
       sequenceClass = 'street_performance';
-      sequenceLabel = '街头表演/围观（时序排除误报）';
+      sequenceLabel = '街头表演/围观（请对照复核）';
     } else if (countOf('playful_horseplay') >= 2) {
       sequenceClass = 'playful_horseplay';
-      sequenceLabel = '嬉戏打闹（时序排除误报）';
+      sequenceLabel = '嬉戏打闹（请对照复核）';
     }
+  }
+
+  const available = contextFrames.filter(f => !f.placeholder);
+  const pre = available.filter(f => f.role === 'pre').length;
+  const post = available.filter(f => f.role === 'post').length;
+  const peak = available.reduce((top,f) => !top || f.conflictScore > top.conflictScore ? f : top, null);
+  const first = available.find(f => f.isFrameConflict);
+  const contrast = available.find(f => !f.isFrameConflict && ['dance_sync','hug_friendly','street_performance','playful_horseplay'].includes(f.sceneClass))
+    || available.find(f => !f.isFrameConflict);
+  const focus = [];
+  for (const [label,f] of [['首次达线',first],['分值最高',peak],['对照动作',contrast]]) {
+    if (f && !focus.some(x => x.slot === f.slotIndex)) focus.push({ label, slot:f.slotIndex, score:f.conflictScore });
   }
 
   const triggerFrame = conflictTriggered ? analyzed[triggerIdx] : null;
@@ -215,15 +234,21 @@ export async function evaluateConflictSequence({
     triggerFrameIndex: triggerIdx,
     sequenceClass,
     sequenceLabel,
-    advisoryStatus: conflictTriggered ? '冲突提示 · 待人工复核' : '非冲突场景（已排除误报）',
+    advisoryStatus: conflictTriggered ? '冲突提示 · 待人工复核' : '未达到连续提示条件',
     advisoryDisclaimer: '所有识别结果仅作「冲突提示 · 待人工复核」，系统不自动定性、不自动处置',
     autoDisposition: false,
     maxConflictScore: round2(maxConflictScore),
     avgInferenceMs,
     maxInferenceMs: round2(maxInferenceMs),
     contextFrameCount: contextFrames.length,
-    preFrameCount: contextFrames.filter(f => f.role === 'pre').length,
-    postFrameCount: contextFrames.filter(f => f.role === 'post').length,
+    availableFrameCount: available.length,
+    preFrameCount: pre, postFrameCount: post,
+    focus,
+    review: {
+      conflictScore: round2(maxConflictScore)/100, threshold,
+      totalFrames: analyzed.length, highFrames: analyzed.filter(f => f.isFrameConflict).length,
+      longestRun, danceFrames, gapCount, pre, post
+    },
     contextFrames,
     triggerInfo: triggerFrame
       ? {
@@ -234,7 +259,8 @@ export async function evaluateConflictSequence({
           conflictScore: triggerFrame.temporalConflictScore,
           inferenceMs: triggerFrame.inferenceMs,
           motion: triggerFrame.motion,
-          detection: triggerFrame.analysis
+          detection: {...triggerFrame.analysis, conflictScore:triggerFrame.temporalConflictScore,
+            isConflictSuspected:true, threshold, review:{longestRun, danceFrames, totalFrames:analyzed.length, gapCount}}
         }
       : null,
     frames: analyzed.map(({ analysis, ...rest }) => rest)

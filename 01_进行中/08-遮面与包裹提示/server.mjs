@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {existsSync,readFileSync,writeFileSync,mkdirSync,renameSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {canReview,defaults,exact,measure,newEvent,validWindows,windowAt} from './lib/rules.mjs'
+import {canReview,defaults,exact,limits,measure,newEvent,validWindows,windowAt} from './lib/rules.mjs'
 import {infer} from './lib/vision-fallback.mjs'
 import {runLiveSynth as runLiveSynth08} from './lib/live-synth.mjs'
 import {judgeMaskParcel} from './lib/ai-judge.mjs'
@@ -80,7 +80,7 @@ export function application(dir=join(here,'data'),analyzer=infer,pushBoard=pushL
   }
   if(stored.enabled!==false)save(state)
   const runs=new Map(),reported=new Map(),observed=new Map()
-  const snapshot=()=>({...state,version,boardReceipts,sampleIds:Object.values(sampleEvents)})
+  const snapshot=()=>({...state,version,limits,boardReceipts,sampleIds:Object.values(sampleEvents)})
   const sampleSite=id=>id<=16?'东门廊下':id<=22||id>=53&&id<=55?'江畔巷口':id<=37||id>=56&&id<=64?'步行街中段':'沿江路口'
   const remember=(map,key,item)=>{map.set(key,item);if(map.size>256)map.delete(map.keys().next().value)}
   return async function handler(req,res){
@@ -154,24 +154,28 @@ export function application(dir=join(here,'data'),analyzer=infer,pushBoard=pushL
         const epoch=version
         const measured=observed.get(body.token)
         if(body.event||body.token||body.version){
-          if(body.version!==epoch||!measured||measured.event!==body.event||windowAt(state,measured.time)<0)return stale()
+          if(body.version!==epoch||!measured||measured.event!==body.event||windowAt(state,measured.time)<0||
+             !state.events.some(e=>e.event===measured.event))return stale()
         }
         // 原有独立数值试算只返回本地建议，不触发检测、外发或建单。
         const enabled=measured?state.enabled:body.enabled===true
-        const gate=!enabled?'off':!body.time||windowAt({...state,enabled},body.time)<0?'outside':body.gate||'inside'
+        const gate=measured?'inside':!enabled?'off':!body.time||windowAt({...state,enabled},body.time)<0?'outside':body.gate||'inside'
         const verdict=await judgeMaskParcel(measured?{...measured,enabled,gate}:{...body,enabled,gate,verifiedSynthetic:false})
         if(epoch!==version)return stale()
         const lastOverride=body.event?state.overrides.find(o=>o.event===body.event)||null:null
-        return send(200,{...verdict,override:lastOverride})
+        return send(200,{...verdict,source:measured?'observation':'simulation',
+          time:measured?.time||body.time||null,started:measured?.started||null,override:lastOverride})
       }
       if(method==='POST'&&url==='/api/ai/override'){
         if(!String(headers['content-type']||'').startsWith('application/json'))return bad()
         const body=JSON.parse((await input(req,4096)).toString('utf8')||'{}')
         const decision=typeof body.decision==='string'?body.decision.trim().slice(0,48):''
         const reason=typeof body.reason==='string'?body.reason.trim().slice(0,200):''
-        if(decision.length<2||reason.length<2||Object.keys(body).some(k=>!['event','decision','reason'].includes(k))||
+        if(decision.length<2||reason.length<2||Object.keys(body).some(k=>!['event','decision','reason','version','token','status'].includes(k))||
           /[<>]|[a-z]{3,}|\d{7}/i.test(decision+reason)||
           (body.event!==undefined&&!state.events.some(e=>e.event===body.event)))return bad()
+        if(body.event&&(!state.enabled||body.version!==version||observed.get(body.token)?.event!==body.event||
+          state.events.find(e=>e.event===body.event)?.status!==body.status))return stale()
         const existing=state.overrides.find(o=>o.event===(body.event||null))
         if(existing&&existing.decision===decision&&existing.reason===reason)return send(200,{ok:true,override:existing})
         const record={

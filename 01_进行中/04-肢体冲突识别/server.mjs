@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { VisionEngine } from './lib/vision-engine.mjs';
 import { AlertStore } from './lib/store.mjs';
-import { evaluateConflictSequence } from './lib/sequence-evaluator.mjs';
+import { evaluateConflictSequence, DEFAULT_THRESHOLD } from './lib/sequence-evaluator.mjs';
 import { runLiveSynth as runLiveSynth04 } from './lib/live-synth.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -91,7 +91,7 @@ function pickLanIPv4() {
 
 function toPatrolTaskView(alert) {
   const frames = Array.isArray(alert.contextFrames) ? alert.contextFrames : [];
-  const keyIndices = (new Set(frames.map(f=>f.imageUrl)).size > 1 ? [1,3,5,7,9] : [5]).filter(idx => idx >= 0 && idx < frames.length);
+  const keyIndices = [1,3,5,7,9].filter(idx => frames[idx]?.imageUrl && !frames[idx].placeholder);
   const keyframes = (keyIndices.length ? keyIndices.map(i => frames[i]) : frames.slice(0, 5)).map(f => ({
     slotIndex: f.slotIndex,
     role: f.role,
@@ -299,7 +299,7 @@ export async function createServerContext(options = {}) {
             throw Object.assign(new Error('仅接受 JSON'), { status: 415 });
           }
           const payload = parseJson(raw);
-          const verdict = await judgeSynthetic(payload, '04', '疑似肢体冲突提示', { conflictScore: ['冲突评分', 0.7], duration: ['持续秒数', 5], confidence: ['置信度', 0.75] });
+          const verdict = await judgeSynthetic(payload, store.getConfig().conflictThreshold);
           return sendJson(res, 200, verdict);
         } catch (err) {
           return sendJson(res, err.status || 500, { ok: false, error: err.message });
@@ -485,7 +485,9 @@ export async function createServerContext(options = {}) {
           return sendJson(res, 400, { ok: false, error: 'Provide either samplePath or imageBase64' });
         }
 
-        const analysis = await engine.analyzeImage(absPath);
+        const observation = await engine.analyzeImage(absPath);
+        const threshold = store.getConfig().conflictThreshold ?? DEFAULT_THRESHOLD;
+        const analysis = { ...observation, threshold, isConflictSuspected: observation.personCount >= 2 && observation.conflictScore >= threshold };
         const cameraLocation = body.cameraLocation || '黎黄陂路北口-CAM01（导师现场测图）';
         const cameraId = body.cameraId || 'CAM-LIVE-01';
 
@@ -505,7 +507,7 @@ export async function createServerContext(options = {}) {
           snapshotUrl,
           cameraLocation,
           emittedAlert,
-          advisoryStatus: analysis.isConflictSuspected ? '冲突提示 · 待人工复核' : '非冲突参考（已排除干扰）',
+          advisoryStatus: analysis.isConflictSuspected ? '冲突提示 · 待人工复核' : '单帧未达提示门槛，需结合前后动作',
           advisoryDisclaimer: '所有识别结果仅作「冲突提示 · 待人工复核」，系统不自动定性、不自动处置',
           autoDisposition: false,
           analysis
@@ -539,7 +541,7 @@ export async function createServerContext(options = {}) {
         });
 
         let createdAlert = null;
-        if (body.emitAlert && evalRes.conflictTriggered && evalRes.triggerInfo) {
+        if (body.emitAlert === true && evalRes.conflictTriggered && evalRes.triggerInfo) {
           createdAlert = store.createAlert({
             cameraId: seq.cameraId,
             cameraLocation: seq.cameraLocation,

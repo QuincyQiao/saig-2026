@@ -149,15 +149,35 @@ function stage(s){
 </section>`
 }
 
+export function explainObservation(s,text='') {
+  const f=s.frames[s.pos], rule=s.state?.limits
+  if (!s.state?.enabled) return '提示默认关闭，未分析画面。仅值班员可在界面开启。'
+  if (s.busy || !f || !rule) return '请等待这组观察完成。'
+  if (f.gate!=='inside') return '该画面不在值守时段，未进行分析。'
+  if (/谁|叫什么|个人信息|人脸|身份|衣着|装束|服装|民族|宗教|危险|可疑/.test(text)) return '无法据此识别个人或判断危险性。只核对停留过程与包裹尺寸。'
+  if (/派单|出警|上报|撤销|关闭|解除|确认|排除|提交/.test(text) && !/如何|为什么|怎么|依据|还差/.test(text))return '未改动开关或复核记录。请值班员核实后在本条提示上操作。'
+  const prefix=f.restart ? f.restart+'。' : ''
+  const hints=[]
+  if (f.count) {
+    const remain=[f.count<rule.frames?'至少 '+(rule.frames-f.count)+' 帧':'',
+      f.duration<rule.seconds?(rule.seconds-f.duration)+' 秒':''].filter(Boolean)
+    hints.push(`从 ${f.started} 至 ${f.time}，连续 ${f.count} 帧，已停留 ${f.duration} 秒。`+
+      (remain.length?'若持续，还需'+remain.join('且')+'。相邻采样间隔不得超过 '+rule.gap+' 秒。':'达到停留复核条件。'))
+  }
+  if (f.findings?.includes('load')) hints.push(`本帧另需核对包裹轮廓，面积比约 ${pct(f.area)}，相对体积估算 ${f.volume.toFixed(2)}。请核对是否为正常搬运。`)
+  if (!hints.length) hints.push('当前没有持续遮挡或超大包裹依据，未生成提示。')
+  const advice=s.ai?.key===aiKey(s)&&s.ai.suggested_action
+  return prefix+hints.join('')+(advice && text?advice:'')
+}
 function result(s){
   const f=s.frames[s.pos]||{},e=f.event,gate=f.gate
   const off=!s.state.enabled,out=gate==='outside',halt=off||out||!gate
   const active=!halt&&e,load=!!f.area
-  const pending=active&&e.status==='pending'
+  const pending=active&&e.status==='pending',policy=s.state.limits
   const tone=halt?'mute':pending?'amber':active?'sky':'green'
   const title=s.busy&&s.state.enabled?'正在分析样例':off?'提示功能已关闭':out?'不在生效时段':!gate?'等待本地图片':active?'人工关注提示 · '+labels[e.status]:'未产生提示'
   const status=halt?'已暂停':pending?'需人工复核':active?'复核已记录':'无提示'
-  const summary=off?'开关关闭期间不分析，不生成提示。':out?'此抓拍时间不在已保存的时段内。':!gate?'仅使用授权的非监控图片。':active?reason(e):f.count?'遮挡尚未满足连续停留条件。':'未检出需要复核的两类情形。'
+  const summary=off?'开关关闭期间不分析，不生成提示。':out?'此抓拍时间不在已保存的时段内。':!gate?'仅使用授权的非监控图片。':active?reason(e):explainObservation(s)
   const facts=(load?[['包裹面积比',pct(f.area)],['相对体积估算',f.volume.toFixed(2)]]:[['连续停留',halt?'—':f.duration+' 秒'],['连续遮挡帧',halt?'—':f.count+' 帧']])
   const glyph=halt?'pause':active?(pending?'alert':'bell'):'check'
   let actions=''
@@ -176,7 +196,7 @@ function result(s){
     }
     actions+=btn('history','查看复核记录',{glyph:'log',kind:'ghost',cls:'wide'})
   }else{
-    actions=`<div class="rules"><h3>提示规则</h3><ul><li>全脸遮挡，连续 4 帧且停留满 30 秒</li><li>人体旁侧携带超大件包裹</li></ul><p>仅提示人工复核，系统不自动处置。</p></div>`
+    actions=`<div class="rules"><h3>提示规则</h3><ul><li>全脸遮挡，连续 ${policy.frames} 帧且停留满 ${policy.seconds} 秒</li><li>人体旁侧携带超大件包裹</li></ul><p>仅提示人工复核，系统不自动处置。</p></div>`
   }
   return `<section class="panel verdict t-${tone}" aria-label="本帧研判" aria-live="polite">
   <header class="panel-head"><h2>本帧研判</h2>${pill(status,tone)}</header>
@@ -197,7 +217,7 @@ function aiCard(s){
   }
   const d=String(ai.decision||'')
   const tone=d==='REVIEW_DUAL_CUE_PRIORITY'?'red':d.startsWith('REVIEW_')?'amber':d==='NO_CUE_PASS'?'green':'sky'
-  const conf=Math.max(0,Math.min(1,Number(ai.confidence)||0))
+  const start=s.frames.findIndex(frame=>frame.time===s.frames[s.pos]?.started)
   const label=String(ai.verdict_label||'').replace(/^AI 研判建议：/,'')
   const f=s.frames[s.pos]
   const ov=ai.override&&(ai.override.event||'')===(f?.event?.event||'')?ai.override:null
@@ -208,11 +228,11 @@ function aiCard(s){
   </div>`:''
   return `<section class="panel ai t-${tone}" aria-label="复核建议" aria-live="polite">${head}
   <p class="ai-label">${pill(d.startsWith('REVIEW_')?'建议人工复核':d==='NO_CUE_PASS'?'暂无提示':'未触发提示',tone)}<span>${esc(label)}</span></p>
-  <div class="conf"><span>置信度</span><svg class="bar" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="bar-track" width="100" height="6"/><rect class="bar-fill" width="${(conf*100).toFixed(1)}" height="6"/></svg><strong class="num">${Math.round(conf*100)}%</strong></div>
+  ${start>=0&&start<s.pos?btn('pos-'+start,'对照起始帧 · '+f.started,{glyph:'time',kind:'ghost',cls:'wide'}):''}
   <p class="ai-reason">${esc(ai.reasoning||'')}</p>
   ${ai.evidence?.length?`<ul class="chips">${ai.evidence.map(v=>`<li>${esc(v)}</li>`).join('')}</ul>`:''}
   ${ai.suggested_action?`<p class="ai-next">${icon('more')}<span>${esc(ai.suggested_action)}</span></p>`:''}
-  <p class="ai-foot"><span>${icon('eye')}不自动执行 · 须人工复核</span></p>
+  <p class="ai-foot"><span>${icon('eye')}${ai.model_source==='local-reasoning-engine'?'按本帧观测核对':'含 AI 建议'} · 须人工复核</span></p>
   ${ov?`<div class="ov-record">${icon('edit')}<div><strong>已记录 · ${esc(ov.decision==='确认正常装束排除'?'核对后排除停留提示':ov.decision)}</strong><small>${esc(ov.reason)} · <span class="num">${esc(when(ov.at))}</span></small></div></div>`:''}
   ${btn('aiform',s.aiOpen?'收起人工覆写':'人工覆写建议',{glyph:s.aiOpen?'down':'edit',kind:'ghost',cls:'wide',pressed:!!s.aiOpen})}
   ${form}

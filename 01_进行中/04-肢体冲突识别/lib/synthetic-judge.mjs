@@ -1,40 +1,48 @@
 import { judgeWithAI } from './ai-judge-client.mjs';
 import { syntheticMetrics } from './synthetic-input.mjs';
+import { DEFAULT_THRESHOLD, MIN_CONSECUTIVE, DANCE_SHARE_LIMIT } from './sequence-evaluator.mjs';
 
-export async function judgeSynthetic(body, orderId, scenario, factors) {
-  const input = syntheticMetrics(body, Object.keys(factors));
-  const context = { syntheticOnly: true, rule: '仅作风险提示，须人工复核，禁止自动定性或处置' };
-  function fallbackJudge() {
-    const units = {"duration": " 秒"};
-    const ratio = ["conflictScore", "confidence"];
-    if (ratio.some(k => input[k] > 100)) throw Object.assign(Error('观测分值不在有效范围'), {status:400});
-    const values = Object.keys(factors).filter(k => input[k] != null);
-    const normalized = k => ratio.includes(k) && input[k] > 1 ? input[k] / 100 : input[k];
-    const above = k => input[k] != null && (k === 'duration' && orderId === '03'
-      ? input[k] > factors[k][1] : normalized(k) >= factors[k][1]);
-    const evidence = values.map(k => factors[k][0] + ' ' +
-      (ratio.includes(k) ? Math.round(normalized(k)*100)+'%' : +input[k].toFixed(2) + (units[k] || '')));
-    const priority = above('conflictScore');
-    const reasoning = priority ? '互动强度达到优先核对范围，单帧的近距离接触不能直接定性。'
-      : above('duration') ? '动作持续较久，互动强度不足以单独作为冲突依据。'
-      : '当前互动评分未达到重点复核范围，仍需结合上下文。';
-    const suggestion = priority ? '对照前后各五帧，核对手臂方向、间距变化，排除拥抱或打闹。'
-      : '检查是否有同步步伐、重复节奏或表演队形。';
-    const enough = values.some(k => k !== 'confidence');
-    const flags = values.filter(k => k !== 'confidence' && above(k));
-    return {
-      decision: enough && priority ? 'PRIORITY_REVIEW' : 'MANUAL_REVIEW',
-      verdict_label: !enough ? '等待有效观测' : priority ? '优先人工核对' : '供人工核对',
-      confidence: input.confidence == null ? 0 : Math.min(1,normalized('confidence')),
-      evidence: evidence.length ? evidence : ['未提供可以核对的观测值'],
-      reasoning: enough ? evidence.join('，') + '。' + reasoning : '缺少场景观测，请先选择合成样例。',
-      risk_flags: flags, suggested_action: enough ? suggestion : '请补齐观测后再复核。',
-      needs_human_review: true, auto_executed: false
-    };
+const counters = ['totalFrames','highFrames','longestRun','danceFrames','gapCount','pre','post'];
+
+export async function judgeSynthetic(body, current = DEFAULT_THRESHOLD) {
+  const input = syntheticMetrics(body, ['conflictScore','duration','confidence','threshold',...counters]);
+  const { totalFrames:n, highFrames, longestRun, danceFrames, gapCount, pre, post } = input;
+  const threshold = input.threshold ?? (Number.isFinite(current) ? current : DEFAULT_THRESHOLD);
+  const pct = v => v == null ? null : v > 1 ? v : v*100;
+  const score = pct(input.conflictScore);
+  const hasSeries = counters.some(k => input[k] != null);
+  if (threshold < 30 || threshold > 90 || score > 100 || pct(input.confidence) > 100 ||
+      (hasSeries && (counters.some(k => !Number.isInteger(input[k])) || score == null || !n ||
+        longestRun > highFrames || highFrames > n || danceFrames > n || gapCount >= n ||
+        pre > 5 || post > 5 || pre + post >= n || Boolean(highFrames) !== Boolean(longestRun) ||
+        (score + 1e-7 >= threshold) !== Boolean(highFrames)))) {
+    throw Object.assign(Error('请核对帧数、分值和本次门槛'), { status:400 });
   }
-  const verdict = await judgeWithAI({ orderId, scenario, input: { ...input, syntheticOnly: true }, context,
-    fallbackJudge, skipRemote: !process.env.SAIG_AI_SOCKET || !Object.keys(input).length });
-  // 不向调用端暴露本机套接字路径，模型也不能取消人工复核。
-  if (verdict.fallback_reason) verdict.fallback_reason = '研判服务不可用，已转本地研判';
-  return { ...verdict, syntheticOnly: true, needs_human_review: true, auto_executed: false };
+  const priority = hasSeries && longestRun >= MIN_CONSECUTIVE && danceFrames < n * DANCE_SHARE_LIMIT;
+  const evidence = [];
+  if (score != null) evidence.push(`${hasSeries?'峰值':'互动分'} ${+score.toFixed(2)} 分，门槛 ${threshold} 分`);
+  if (hasSeries) {
+    evidence.push(`${n} 帧中有 ${highFrames} 帧达线，最长连续 ${longestRun} 帧`);
+    if (danceFrames) evidence.push(`${danceFrames} 帧呈现同步舞步特征`);
+    if (gapCount) evidence.push(`${gapCount} 处采样不连续，已分段计算`);
+    if (pre < 5 || post < 5) evidence.push(`前后仅取得 ${pre} 和 ${post} 张，需要补查`);
+  }
+  if (input.duration != null) evidence.push(`持续 ${input.duration} 秒`);
+  const fallbackJudge = () => ({
+    decision: priority ? 'PRIORITY_REVIEW' : 'MANUAL_REVIEW',
+    verdict_label: priority ? '优先人工复核' : '供人工核对',
+    confidence: input.confidence == null ? null : pct(input.confidence)/100,
+    reasoning: evidence.length ? evidence.join('。') + '。' : '暂无可复核的观测。',
+    evidence, risk_flags: priority ? ['sustained_activity'] : [],
+    suggested_action: !hasSeries ? '请补充连续抓拍，单个分值不能说明动作持续。'
+      : priority ? '请对照首次达线和峰值动作，核对双方手臂、间距及随后是否分开。'
+      : danceFrames >= n * DANCE_SHARE_LIMIT ? '同步动作较多，请对照队形和步伐，排查表演干扰。'
+      : highFrames ? '请检查短时高分前后是否恢复正常，排查拥抱或嬉闹。' : '未形成连续高分，请对照动作变化。',
+    needs_human_review:true, auto_executed:false
+  });
+  const verdict = await judgeWithAI({ orderId:'04', scenario:'合成时序动作对照', input:{...input, syntheticOnly:true},
+    context:{ syntheticOnly:true, rule:'只建议如何对照动作和排除干扰，不得定性、识别身份或处置' },
+    fallbackJudge, skipRemote:!process.env.SAIG_AI_SOCKET || !hasSeries });
+  if (verdict.fallback_reason) verdict.fallback_reason = '复核服务不可用，已按本地观测核对';
+  return { ...verdict, syntheticOnly:true, needs_human_review:true, auto_executed:false };
 }

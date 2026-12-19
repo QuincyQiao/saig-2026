@@ -242,7 +242,8 @@ export function renderShotSvg(alert, point) {
   const safeCam = short(cameraLabel(alert), 11);
   const safeTime = escapeXml(formatDisplayTime(alert.createdAt));
   const safeRegion = short(alert.cueMetrics?.regionLabel || point?.zone || '模拟街区点位', 36);
-  const safeConf = short(alert.cueMetrics?.confidenceHint || '未提供参考值', 13);
+  const safeConf = !alert.source || alert.syntheticScene || alert.source === 'simulated'
+    ? '演练示意 · 待复核' : short(alert.cueMetrics?.confidenceHint || '未提供参考值', 13);
   const safeWatermark = escapeXml(WATERMARK_TEXT);
 
   return `<?xml version="1.0" encoding="UTF-8"?>

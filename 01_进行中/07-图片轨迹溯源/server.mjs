@@ -148,7 +148,7 @@ function buildAssistCardData(session, { capturesById, cameras, presetsById }) {
     reviews: session.reviews || {}
   });
   const nodes = confirmedTrajectory.nodes;
-  if (nodes.length < 2) return null;
+  if (confirmedTrajectory.confirmedCameras < 2 || confirmedTrajectory.timeConflicts) return null;
 
   const lastNode = nodes[nodes.length - 1];
   const preset = session.presetId ? presetsById.get(session.presetId) : null;
@@ -171,7 +171,7 @@ function buildAssistCardData(session, { capturesById, cameras, presetsById }) {
     advisoryNotice: COMPLIANCE_META.advisoryNotice,
     queryPreview: session.queryPreview,
     appearanceTags,
-    confirmedCount: nodes.length,
+    confirmedCount: confirmedTrajectory.confirmedCameras,
     confirmedChain: confirmedTrajectory.summaryChain,
     confirmedNodes: nodes.map((n) => ({
       seq: n.seq,
@@ -203,7 +203,7 @@ function buildAssistCardData(session, { capturesById, cameras, presetsById }) {
       headMaskRatio: lastNode.headMaskRatio ?? 0.22,
       imageFile: `/${String(lastNode.imageFile || '').replace(/^\/+/, '')}`
     },
-    predictedRoute: confirmedTrajectory.predictedRoute || computePredictedRoute(nodes, confirmedTrajectory.segments, cameras),
+    predictedRoute: session.sourceKind==='upload' ? null : confirmedTrajectory.predictedRoute,
     status: session.assistCard?.status || 'active',
     resolutionLabel: session.assistCard?.resolutionLabel || '',
     resolutionNote: session.assistCard?.resolutionNote || '',
@@ -238,7 +238,7 @@ export function createAppServer(options = {}) {
             throw Object.assign(new Error('仅接受 JSON'), { status: 415 });
           }
           const payload = parseJson(raw);
-          const verdict = await judgeSynthetic(payload, '07', '合成轨迹候选复核', { similarity: ['外观相似度', 0.8], cameraCount: ['点位数', 3], confidence: ['置信度', 0.75] });
+          const verdict = await judgeSynthetic(payload);
           return sendJson(res, 200, verdict);
         } catch (err) {
           return sendJson(res, err.status || 500, { ok: false, error: err.message });
@@ -313,7 +313,7 @@ export function createAppServer(options = {}) {
         if (!target) {
           return sendJson(res, 200, { ok: true, ready: false, assistCard: null, cameras: manifest.cameras, compliance: COMPLIANCE_META });
         }
-        const confirmedCount = (target.hits || []).filter((h) => h.reviewStatus === 'confirmed').length;
+        const confirmedCount = new Set((target.hits || []).filter(h=>h.reviewStatus==='confirmed').map(h=>h.cameraId)).size;
         const card = confirmedCount >= 2 ? target.assistCard || null : null;
         return sendJson(res, 200, {
           ok: true,
@@ -337,7 +337,7 @@ export function createAppServer(options = {}) {
       if (method === 'GET' && assistGetMatch) {
         const session = store.getSession(assistGetMatch[1]);
         if (!session) return sendJson(res, 404, { ok: false, error: '未找到该检索会话' });
-        const confirmedCount = (session.hits || []).filter((h) => h.reviewStatus === 'confirmed').length;
+        const confirmedCount = new Set((session.hits || []).filter(h=>h.reviewStatus==='confirmed').map(h=>h.cameraId)).size;
         const card = confirmedCount >= 2 ? session.assistCard || null : null;
         return sendJson(res, 200, {
           ok: true,
@@ -504,6 +504,7 @@ export function createAppServer(options = {}) {
           advisoryNotice: COMPLIANCE_META.advisoryNotice,
           hits: enrichedHits,
           nearMissHits: enrichedNearMiss,
+          scoreBands: result.scoreBands,
           reviews,
           auditLog: [
             {
@@ -578,7 +579,7 @@ export function createAppServer(options = {}) {
         const session = store.getSession(assistCreateMatch[1]);
         if (!session) return sendJson(res, 404, { ok: false, error: '未找到检索会话' });
 
-        const confirmedCount = (session.hits || []).filter((h) => h.reviewStatus === 'confirmed').length;
+        const confirmedCount = new Set((session.hits || []).filter(h=>h.reviewStatus==='confirmed').map(h=>h.cameraId)).size;
         if (confirmedCount < 2) {
           return sendJson(res, 400, {
             ok: false,
@@ -587,7 +588,7 @@ export function createAppServer(options = {}) {
         }
 
         const assistCard = session.assistCard || buildAssistCardData(session, { capturesById, cameras: manifest.cameras, presetsById });
-        if (!assistCard) return sendJson(res, 409, {ok:false,error:'已确认的关联点不足，请刷新后核对轨迹。'});
+        if (!assistCard) return sendJson(res, 409, {ok:false,error:'请先核对不同点位的抓拍时间，排除同时出现的冲突记录。'});
         if (!session.assistCard) {
           session.assistCard = assistCard;
           const last = assistCard.lastAppearance;
@@ -693,9 +694,7 @@ export function createAppServer(options = {}) {
         }
 
         const lastNode = activeList[activeList.length - 1];
-        const predictedRoute = session.assistCard?.predictedRoute
-          || session.trajectory?.predictedRoute
-          || computePredictedRoute(activeList, session.trajectory?.segments || [], manifest.cameras);
+        const predictedRoute = computePredictedRoute(confirmedNodes, [], manifest.cameras);
 
         const nowIso = new Date().toISOString();
         const cluePacket = {

@@ -176,14 +176,55 @@ function showVerdict(v){
   const pct=Math.round(Math.max(0,Math.min(1,Number(v.confidence)||0))*100)
   $('aiCard').classList.toggle('waiting',false)
   $('aiVerdict').textContent=String(v.verdict_label||'—').replace(/^AI\s*研判建议[:：]\s*/,'')
-  $('aiSource').textContent=(current?'提示帧 ':'观察帧 ')+scene.frames[current?.index??index].time
-  $('aiConf').value=pct;$('aiConfText').textContent=pct+'%'
-  $('aiRisk').textContent=Number.isFinite(v.risk_score)?'风险分 '+v.risk_score+'/100':''
+  $('aiSource').textContent=(current?'提示帧 ':'观察帧 ')+v.reference.at
+  $('aiConf').value=pct;$('aiConfText').textContent=v.coverage.intervals?pct+'%':'待连续采样'
+  $('aiConf').title='间隔不超过 '+v.coverage.maxGapSeconds+' 秒 · '+v.coverage.covered+'/'+v.coverage.intervals+' 段'
+  $('aiRisk').textContent=v.coverage.intervals?v.coverage.covered+'/'+v.coverage.intervals+' 段':''
   $('aiReason').textContent=v.reasoning||''
   $('aiEvidence').innerHTML=(Array.isArray(v.evidence)?v.evidence:[]).map(x=>'<li>'+esc(x)+'</li>').join('')
-  $('aiAction').textContent=v.suggested_action?'建议：'+v.suggested_action:''
+  $('aiAction').textContent=v.suggested_action?(v.model_source==='local-reasoning-engine'?'本地核对 · ':'AI 建议 · ')+v.suggested_action:''
+  const preview=document.createElement('button')
+  preview.type='button';preview.className='ghost';preview.id='compareRules'
+  preview.textContent='试算'+(v.counterfactual.enabled?'开启':'关闭')+'白名单'
+  const comparison=document.createElement('span');comparison.hidden=true;comparison.className='ai-reason';comparison.id='comparisonText'
+  preview.onclick=()=>{comparison.hidden=!comparison.hidden;preview.setAttribute('aria-expanded',String(!comparison.hidden))}
+  preview.setAttribute('aria-expanded','false')
+  comparison.textContent=explainChange(v)
+  $('aiAction').append(document.createElement('br'),preview,comparison)
   showOverride(v.override)
 }
+function explainChange(v) {
+  const c=v.counterfactual
+  const list=c.events.map(e=>e.time+' '+e.type).join('、')
+  return `仅试算，白名单未改。${c.enabled?'开启':'关闭'}后，${v.reference.at} 纳入分析的人数从 ${v.metrics.count} 变为 ${c.count}。截至该帧，提示从 ${c.actualEvents} 条变为 ${c.events.length} 条。`+(list?list+'。':'')
+}
+function explainCrowd(text) {
+  if(!verdict||loading||scene.key==='upload')return '请先选择合成场景并等待当前画面核对完成。'
+  if(/身份|姓名|人脸|个人信息/.test(text))return '这里只核对匿名人数、时间和区域，无法识别个人。'
+  const {metrics:m,reference:r}=verdict
+  if(/白名单|静默|关闭|开启|开关|取消过滤|排队|排除/.test(text)){
+    const zone=verdict.evidence.find(x=>x.startsWith('生效区域'))
+    return (zone?zone+'。':'')+explainChange(verdict)
+  }
+  if(/还差|多久|几秒|多长|阈值|门槛|多少人|何时/.test(text)){
+    const rise=r.missingPeople==null?'需要连续对照帧。':`当前 ${m.count} 人，按本帧基线，突增门槛 ${r.minCount} 人，${r.missingPeople?'还差 '+r.missingPeople+' 人':'已达到'}。`
+    const dwell=r.missingSeconds==null?`围聚需连续 ${r.dwellSeconds} 秒。`:`已围聚 ${m.duration} 秒，${r.missingSeconds?'若持续还差 '+r.missingSeconds+' 秒':'已达到持续条件'}。`
+    return r.at+'。'+(/多久|几秒|多长|滞留/.test(text)?dwell+rise:rise+dwell)
+  }
+  if(/上一帧|对比|前一帧|刚才/.test(text)){
+    const before=scene.frames[verdict.frameIndex-1]
+    if(!before)return '当前是首帧，还没有上一帧。'
+    return `${before.time} 至 ${r.at}，参与分析的人数从 ${before.count} 变为 ${m.count}。`+verdict.suggested_action
+  }
+  return verdict.reasoning+verdict.suggested_action+'仅供核对，未修改记录。'
+}
+// 语音与文字都只读取当前页快照。问题与手写备注均不离开页面。
+function connectQuestion(){
+  const input=document.querySelector('#aiCard .saig-alert-question input,#aiCard .saig-alert-question textarea')
+  if(input)input.saigAnswer=explainCrowd
+}
+if(typeof MutationObserver==='function')new MutationObserver(connectQuestion).observe($('aiCard'),{childList:true,subtree:true})
+connectQuestion()
 function invalidateJudge(){
   clearTimeout(judgeTimer)
   judgeToken++;verdict=null
@@ -377,7 +418,7 @@ $('aiOvSubmit').onclick=async()=>{
   if(reason.length<2)return notice('请填写覆写依据（至少 2 字）')
   $('aiOvSubmit').disabled=true
   try{
-    const r=await api('ai/override','POST',{key:scene.key,eventId:verdict?.eventId||current?.id,decision,reason})
+    const r=await api('ai/override','POST',{key:scene.key,eventId:verdict.eventId,frameIndex:verdict.frameIndex,stamp:verdict.stamp,decision,reason})
     if(anchor!==judgedKey)return
     $('aiOvReason').value='';$('aiOverride').open=false
     showOverride(r.override);notice('人工意见已记录')

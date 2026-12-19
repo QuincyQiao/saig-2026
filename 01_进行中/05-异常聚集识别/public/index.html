@@ -74,7 +74,7 @@
 <section class="ai-card info" id="aiCard" aria-label="聚集研判" aria-live="polite">
 <div class="ai-head"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/><rect x="7" y="7" width="10" height="10" rx="2.5"/><path d="M10 12h4"/></svg><h3>聚集研判</h3><span id="aiSource" class="ai-source">—</span><div class="spacer"></div><button id="aiRefresh" class="ghost mini" aria-label="重新研判"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg></button></div>
 <p id="aiVerdict" class="ai-verdict">等待研判</p>
-<div class="ai-conf"><span>置信度</span><progress id="aiConf" max="100" value="0"></progress><b id="aiConfText">—</b><span id="aiRisk" class="ai-risk"></span></div>
+<div class="ai-conf"><span title="当前观察窗口内连续采样间隔的占比">采样连续率</span><progress id="aiConf" max="100" value="0"></progress><b id="aiConfText">—</b><span id="aiRisk" class="ai-risk"></span></div>
 <p id="aiReason" class="ai-reason"></p>
 <details class="basis"><summary>查看研判依据</summary><ul id="aiEvidence" class="ai-evidence"></ul></details>
 <p id="aiAction" class="ai-action"></p>
@@ -82,7 +82,7 @@
 <details id="aiOverride" class="ai-override">
 <summary><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>人工覆写建议<span class="ai-note">仅留痕 · 不自动处置</span></summary>
 <div class="ai-form">
-<select id="aiOvDecision" aria-label="覆写结论"><option>升级为优先复核</option><option>维持 AI 研判</option><option>降级为常态观察</option><option>判定为误报</option></select>
+<select id="aiOvDecision" aria-label="覆写结论"><option>升级为优先复核</option><option>维持提示</option><option>降级为常态观察</option><option>判定为误报</option></select>
 <input id="aiOvReason" type="text" maxlength="200" placeholder="覆写依据（必填）" aria-label="覆写依据">
 <button id="aiOvSubmit" class="primary">提交覆写</button>
 </div>

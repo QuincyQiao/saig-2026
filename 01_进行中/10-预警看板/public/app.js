@@ -1,4 +1,5 @@
 window.addEventListener('drop',e=>{e.preventDefault();e.stopImmediatePropagation()},true);
+import { compileBoardSearch, selectBoard } from './query.mjs';
 import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
 (() => {
   'use strict';
@@ -221,24 +222,32 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
   // Filtering & ordering
   // ---------------------------------------------------------------------------
 
+  function boardResults(text=appState.filterSearch, includePoint=true) {
+    const s=appState;
+    const ready=s.triage && s.triageSig===computeAlertsSig();
+    const query=compileBoardSearch(text,s.allAlerts,s.categories,ready ? s.aiDupById : null);
+    const rows=s.allAlerts.filter(a=>
+      (s.filterCategory==='all' || s.filterCategory===a.categoryCode) &&
+      (s.filterStatus==='all' || s.filterStatus===a.status) &&
+      (!includePoint || !s.selectedPointId || s.selectedPointId===a.pointId));
+    const result=selectBoard(rows,query,s.aiDupById,ready?s.aiScoreById:new Map());
+    if (!query.problem && rows.length!==s.allAlerts.length) result.summary='在当前筛选中，'+result.summary;
+    return result;
+  }
+
   function getFilteredAlerts({ includePoint = true } = {}) {
-    const kw = appState.filterSearch.trim().toLowerCase();
-    return appState.allAlerts.filter((item) => {
-      if (appState.filterCategory !== 'all' && item.categoryCode !== appState.filterCategory) {
-        return false;
-      }
-      if (appState.filterStatus !== 'all' && item.status !== appState.filterStatus) {
-        return false;
-      }
-      if (includePoint && appState.selectedPointId && item.pointId !== appState.selectedPointId) {
-        return false;
-      }
-      if (kw) {
-        const hay = `${eventNo(item.id)} ${item.id} ${item.categoryCode} ${item.categoryName} ${item.pointName} ${item.summary} ${item.cueMetrics?.regionLabel || ''}`.toLowerCase();
-        if (!hay.includes(kw)) return false;
-      }
-      return true;
-    });
+    return boardResults(appState.filterSearch,includePoint).shown;
+  }
+
+  function renderQuery() {
+    const panel=document.getElementById('boardQuery');
+    panel.hidden=!appState.filterSearch.trim();
+    if(panel.hidden) return;
+    const {summary,top}=boardResults();
+    document.getElementById('queryAnswer').textContent=summary;
+    const btn=document.getElementById('queryFirst');
+    btn.hidden=!top;
+    btn.onclick=()=>{ if(top) jumpToAlert(top.id); };
   }
 
   function sortVisible(list) {
@@ -385,6 +394,7 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
   // ---------------------------------------------------------------------------
 
   function renderAlertList(visibleAlerts) {
+    renderQuery();
     el.listCountPill.textContent = `${visibleAlerts.length} 条`;
     el.mobileListBadge.textContent = String(visibleAlerts.length);
 
@@ -490,7 +500,7 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
       appState.triageLoading = false;
       el.aiTriageBar.classList.remove('is-busy');
       renderTriageBar();
-      renderAlertList(sortVisible(getFilteredAlerts({ includePoint: true })));
+      renderAll();
     }
   }
 
@@ -516,7 +526,7 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
 
     const topBtn = top
       ? `<button type="button" class="triage-top" data-ai-jump="${escapeHtml(top.alertId)}" title="${shown(t.suggested_action || '')}">
-          <span class="k">优先复核</span>
+          <span class="k">全区优先</span>
           <span class="triage-top-name">${escapeHtml(topAlert ? `${eventNo(topAlert.id)} · ${topAlert.pointName}` : eventNo(top.alertId))}</span>
           <span class="ai-score tier-${escapeHtml(top.risk_tier || 'high')}">${top.priority_score} 分</span>
           ${ICON.arrow}
@@ -535,7 +545,7 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
         <span class="k">活跃</span><b class="v">${activeCount}</b>
       </div>
       <div class="triage-metric" title="15 分钟内同点位、同类别且仍待跟进的记录">
-        <span class="k">可合并</span><b class="v">${Number(t.dedupSavedCount || 0)}</b><span class="u">条 · ${groups} 组</span>
+        <span class="k">可合看</span><b class="v">${Number(t.dedupSavedCount || 0)}</b><span class="u">条 · ${groups} 组</span>
       </div>
       ${topBtn}
       <span class="triage-end">
@@ -658,13 +668,13 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
             <span class="tier-tag tier-${escapeHtml(tier)}">${escapeHtml(TIER_LABELS[tier] || '待核对')}</span>
           </div>
           <div class="ai-metric">
-            <span class="k">参考置信度</span>
+            <span class="k">来源检出参考</span>
             <span class="v">${conf == null ? '<small>未提供</small>' : `<b>${conf}</b><small>%</small>`}</span>
             <span ${conf == null ? 'hidden' : ''} class="conf-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${conf}" aria-label="置信度"><i style="transform:scaleX(${conf / 100})"></i></span>
           </div>
           <div class="ai-metric">
             <span class="k">去重分组</span>
-            <span class="v v-mono">${dupCount > 1 ? shown(v.duplicate_group_id) : '无重复'}</span>
+            <span class="v v-mono">${dupCount > 1 ? shown(v.duplicate_group_id) : '暂无同组'}</span>
             <span class="sub">${dupCount > 1 ? `${ICON.layers}同类 ${dupCount} 条` : '独立事件'}</span>
           </div>
         </div>
@@ -911,8 +921,16 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
     };
   }
 
+  // 复核草稿限本页，按记录及其版本隔离，切换查询后可以返回继续填写。
+  const detailDrafts = new Map();
   function renderDetail() {
     const alert = appState.allAlerts.find((a) => a.id === appState.selectedAlertId);
+    const previous = captureDetailDraft();
+    if (previous.alertId && previous.alertId !== alert?.id) {
+      if (previous.note || previous.ov?.note || previous.ov?.decision)
+        detailDrafts.set(previous.alertId,{...previous, version:el.detailBody.dataset.updatedAt});
+      else detailDrafts.delete(previous.alertId);
+    }
     if (!alert) {
       appState.detailSig = '';
       el.detailBody.removeAttribute('data-alert-id');
@@ -929,8 +947,10 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
     }
     appState.detailSig = sig;
 
-    const draft = captureDetailDraft();
-    const sameAlert = draft.alertId === alert.id;
+    const sameAlert = previous.alertId === alert.id;
+    const draft = sameAlert ? previous : detailDrafts.get(alert.id);
+    detailDrafts.delete(alert.id);
+    el.detailBody.dataset.updatedAt=alert.updatedAt;
     if (!sameAlert) el.detailBody.scrollTop = 0;
 
     const statusLabel = STATUS_LABELS[alert.status] || alert.status;
@@ -959,7 +979,7 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
         <div class="meta-item"><dt class="meta-key">点位 / 视角</dt><dd class="meta-val">${escapeHtml(alert.pointName)} · ${escapeHtml(cameraLabel(alert))}</dd></div>
         <div class="meta-item"><dt class="meta-key">产生时间</dt><dd class="meta-val mono">${escapeHtml(formatTime(alert.createdAt))}</dd></div>
         <div class="meta-item"><dt class="meta-key">参考区域</dt><dd class="meta-val">${escapeHtml(alert.cueMetrics?.regionLabel || '—')}</dd></div>
-        <div class="meta-item"><dt class="meta-key">系统参考</dt><dd class="meta-val">${shown(alert.cueMetrics?.confidenceHint || '模拟参考')}</dd></div>
+        <div class="meta-item"><dt class="meta-key">系统参考</dt><dd class="meta-val">${!alert.source || alert.syntheticScene || alert.source === 'simulated' ? '演练样例，未测置信度' : shown(alert.cueMetrics?.confidenceHint || '未提供')}</dd></div>
       </dl></details>
 
       <section class="review-box" aria-label="指挥席复核与派巡">
@@ -999,7 +1019,7 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
       </section>
     `;
 
-    if (sameAlert && appState.flashLogId !== alert.auditLog.at(-1)?.logId) {
+    if (draft && (sameAlert || draft.version === alert.updatedAt) && appState.flashLogId !== alert.auditLog.at(-1)?.logId) {
       const noteInput = document.getElementById('noteInput');
       if (noteInput && draft.note) noteInput.value = draft.note;
       restoreOverrideDraft(draft.ov);
@@ -1306,6 +1326,9 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
     }
     try {
       await apiFetch(`${API}/reset`, { method: 'POST', body: '{}' });
+      detailDrafts.clear();
+      el.detailBody.removeAttribute('data-alert-id');
+      appState.detailSig='';
       appState.selectedPointId = '';
       appState.filterCategory = 'all';
       appState.filterStatus = 'all';
@@ -1316,7 +1339,7 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
       el.filterSearch.value = '';
       await loadAlerts();
       scheduleTriage(true);
-      showToast('已重置为初始 18 条示例提示');
+      showToast(`已重置为 ${appState.allAlerts.length} 条示例提示`);
     } catch (err) {
       showToast(err.message, true);
     }
@@ -1562,6 +1585,13 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
       renderAll();
     });
 
+    // 通话只读当前范围，避免改写已输入的检索词或切走正在复核的记录。
+    el.filterSearch.saigAnswer = text => boardResults(text).summary;
+    document.getElementById('queryClear').onclick = () => {
+      appState.filterSearch = el.filterSearch.value = '';
+      renderAll();
+      el.filterSearch.focus();
+    };
     el.filterSearch.addEventListener('input', () => {
       appState.filterSearch = el.filterSearch.value;
       renderAll();

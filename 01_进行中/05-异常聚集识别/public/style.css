@@ -483,4 +483,9 @@ input::placeholder, textarea::placeholder { color:#66758D; opacity:1 }
  #slipDialog .slip-grid{margin:8px 0}
 }
 
+#compareRules{margin-top:8px}
+#comparisonText:not([hidden]){display:block;margin-top:8px;line-height:1.7}
+#aiSource{max-width:none;flex-shrink:0}
+@media(max-width:480px){.ai-head{flex-wrap:wrap}.ai-conf{gap:6px}.ai-conf progress{min-width:40px;flex:1}.ai-risk{margin-left:auto;width:auto}}
+
 [inert][hidden],#dropzone[hidden]{display:none!important}

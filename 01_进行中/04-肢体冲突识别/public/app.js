@@ -302,7 +302,7 @@ function syncVectorInspector(label, frameData) {
   const reasonBox = document.getElementById('vec-reason-box');
   if (!badge || !grid || !reasonBox || !frameData) return;
 
-  const isHigh = Boolean(frameData.isConflictSuspected || frameData.isFrameConflict || (frameData.conflictScore >= 52));
+  const isHigh = Boolean(frameData.isFrameConflict ?? frameData.isConflictSuspected);
   badge.className = `status-chip ${isHigh ? 'conflict' : 'ok'}`;
   badge.textContent = `${workLabel(label)} · ${frameData.conflictScore ?? 0} 分`;
 
@@ -325,11 +325,24 @@ function syncVectorInspector(label, frameData) {
 // ============================================================================
 function buildDistractorSummary(curFrame, alert) {
   const sum = curFrame?.summaryMetrics || alert?.summaryMetrics || {};
-  const parts = [];
-  if ((sum.maxHugSymmetry ?? 0) < 40) parts.push('非拥抱');
-  if ((sum.maxPoseSync ?? 0) < 60) parts.push('非舞蹈同步');
-  if ((sum.maxSpectatorOrder ?? 0) < 45) parts.push('非有序围观');
-  return parts.length ? `已排除${parts.join(' / ')}` : '请结合11帧动态人工快核';
+  const list = [['拥抱对称',sum.maxHugSymmetry],['姿态同步',sum.maxPoseSync],['围观秩序',sum.maxSpectatorOrder]]
+    .filter(([,value]) => Number.isFinite(value)).sort((a,b) => b[1]-a[1]);
+  return list.length ? `先核对${list[0][0]}特征（${list[0][1]} 分）` : '缺少动作指标，请对照前后帧';
+}
+
+const actualSlots = frames => frames.flatMap((f,i) => f.imageUrl && !f.placeholder ? [i] : []);
+function explainAlert(alert, message) {
+  if (/身份|姓名|人脸|住址|车牌/.test(message)) return '不核验身份，只对照匿名动作和时间。';
+  if (/派遣|派单|处理掉|确认|结案|出警|删除|撤销/.test(message)) return '复核状态未改。请先核对抓拍，再由值班员在本条记录上操作。';
+  const frames = alert.contextFrames || [];
+  const indices=actualSlots(frames);
+  const chosen=frames[state.alertSelectedSlot[alert.id] ?? 5];
+  const summary=alert.reviewEvidence;
+  if (/误报|干扰|拥抱|表演|打闹|舞/.test(message)) return buildDistractorSummary(chosen,alert)+'。对照前后姿态、间距和同步节奏，单帧不能判定冲突。';
+  if (indices.length<2) return '只有单张抓拍，缺少前后动作，无法核实是否持续。请人工复核。';
+  const peak=indices.reduce((a,i)=>frames[i].conflictScore>frames[a].conflictScore?i:a);
+  const values=summary ? `全段 ${summary.totalFrames} 帧，最长连续 ${summary.longestRun} 帧达到当时的 ${alert.observedThreshold} 分门槛。` : '';
+  return `可核对 ${indices.length} 张抓拍。${values}回放中${frames[peak].roleLabel}分值最高，${frames[peak].conflictScore} 分。请与相邻动作对照。`;
 }
 
 function stopAlertPlay(alertId) {
@@ -382,7 +395,9 @@ function renderAlertCards() {
     const slot = state.alertSelectedSlot[a.id] ?? 5;
     const frames = a.contextFrames || [];
     const curFrame = frames[slot] || frames[5] || frames[0] || {};
-    const single = new Set(frames.map(f=>f.imageUrl)).size <= 1;
+    const slots = actualSlots(frames);
+    const single = slots.length <= 1;
+    const available = `前 ${slots.filter(i=>i<5).length} 张 + 触发帧 + 后 ${slots.filter(i=>i>5).length} 张`;
     const closed = ['dismissed','marked_false_positive'].includes(a.reviewState)
       || ['arrived_controlled','false_alarm_performance'].includes(a.dispatchState);
     const reviewedCls = a.reviewState !== 'pending_review' ? 'reviewed' : '';
@@ -390,12 +405,12 @@ function renderAlertCards() {
     const dispatchState = a.dispatchState || 'none';
     const dispatchLabel = a.dispatchLabel || '未派单';
 
-    const thumbsHtml = frames.map((f, idx) => `
+    const thumbsHtml = frames.map((f, idx) => !slots.includes(idx) ? '<div class="muted-text">缺帧</div>' : `
       <div class="film-thumb ${f.role === 'trigger' ? 'role-trigger' : ''} ${idx === slot ? 'active' : ''}"
            data-alert-id="${escapeHtml(a.id)}" data-slot="${idx}">
         <img src="${escapeHtml(assetUrl(f.imageUrl))}" alt="${escapeHtml(workLabel(f.offsetLabel))}" loading="lazy" />
         <div class="ft-tag">${f.role === 'trigger' ? '触发帧' : escapeHtml(workLabel(f.offsetLabel))}</div>
-        <div class="ft-score ${f.conflictScore >= 52 ? 'high' : ''}">${f.conflictScore}分</div>
+        <div class="ft-score ${f.isFrameConflict ? 'high' : ''}">${f.conflictScore}分</div>
       </div>
     `).join('');
 
@@ -430,7 +445,7 @@ function renderAlertCards() {
             <div class="muted-text" style="margin-top:4px;">
               触发时间：<strong>${escapeHtml(workLabel(a.timestampDisplay))}</strong> ·
               涉及匿名人数：<strong>${a.personCount || (a.participantIds || []).length} 人</strong>（不识别身份） ·
-              抓拍：<strong>${single?'仅 1 张，缺少前后帧':'前 5 张 + 触发帧 + 后 5 张'}</strong>
+              抓拍：<strong>${single?'仅 1 张，缺少前后帧':available}</strong>
             </div>
           </div>
           <div style="text-align:right;">
@@ -445,7 +460,7 @@ function renderAlertCards() {
             </div>
             <div class="stage-toolbar">
               <button ${single?'hidden disabled':''} class="btn primary sm" data-play-alert="${escapeHtml(a.id)}" type="button">
-                ${matchMedia('(prefers-reduced-motion: reduce)').matches?'查看下一帧':isPlaying?'暂停回放':'连续回放 11 帧'}
+                ${matchMedia('(prefers-reduced-motion: reduce)').matches?'查看下一帧':isPlaying?'暂停回放':'连续回放 '+slots.length+' 帧'}
               </button>
               <button class="btn sm" data-inspect-vec="${escapeHtml(a.id)}" type="button">查看姿态依据</button>
             </div>
@@ -454,7 +469,7 @@ function renderAlertCards() {
           <div>
             <div class="meta-grid">
               <div class="meta-item"><span>当前检视帧</span><strong>${escapeHtml(workLabel(curFrame.roleLabel || '触发关键帧'))}</strong></div>
-              <div class="meta-item"><span>当前帧风险分</span><strong style="color:${curFrame.conflictScore >= 52 ? 'var(--danger)' : 'var(--ok)'};">${curFrame.conflictScore ?? a.conflictScore} 分</strong></div>
+              <div class="meta-item"><span>当前帧风险分</span><strong style="color:${curFrame.isFrameConflict ? 'var(--danger)' : 'var(--ok)'};">${curFrame.conflictScore ?? a.conflictScore} 分</strong></div>
               <div class="meta-item"><span>涉及匿名人数</span><strong>${curFrame.personCount ?? a.personCount ?? 2} 人</strong></div>
               <div class="meta-item"><span>防误报排除核验</span><strong style="color:var(--ok);">${escapeHtml(buildDistractorSummary(curFrame, a))}</strong></div>
             </div>
@@ -491,8 +506,8 @@ function renderAlertCards() {
 
         <div class="filmstrip-section" ${single?'hidden':''}>
           <div class="filmstrip-header">
-            <strong>前 5 张 + 触发帧 + 后 5 张 连续抓拍回放条（共 11 帧）</strong>
-            <span class="muted-text">点击任意缩略帧对比起冲突前、爆发瞬间与后续态势</span>
+            <strong>${available}（共 ${slots.length} 帧）</strong>
+            <span class="muted-text">点击任意缩略帧对比前后动作</span>
           </div>
           <div class="filmstrip-grid">${thumbsHtml}</div>
         </div>
@@ -504,6 +519,8 @@ function renderAlertCards() {
     const slot = state.alertSelectedSlot[a.id] ?? 5;
     const frames = a.contextFrames || [];
     const curFrame = frames[slot] || frames[5] || frames[0];
+    const note = document.getElementById(`note-${a.id}`);
+    if (note) note.saigAnswer = message => explainAlert(a,message);
     const canvas = document.getElementById(`alert-canvas-${a.id}`);
     if (canvas && curFrame) {
       drawConflictOverlay(
@@ -539,12 +556,14 @@ function renderAlertCards() {
         return;
       }
       stopAllAlertPlays();
+      const slots=actualSlots(state.alerts.find(x=>x.id===id)?.contextFrames||[]);
+      if (slots.length < 2) return;
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        state.alertSelectedSlot[id] = ((state.alertSelectedSlot[id] ?? 5)+1)%11;
+        state.alertSelectedSlot[id] = slots[(slots.indexOf(state.alertSelectedSlot[id] ?? 5)+1)%slots.length];
         renderAlertCards();
         return;
       }
-      state.alertSelectedSlot[id] = 0;
+      state.alertSelectedSlot[id] = slots[0];
       renderAlertCards();
       state.alertPlayTimers[id] = setInterval(() => {
         const alertObj = state.alerts.find(x => x.id === id);
@@ -553,11 +572,11 @@ function renderAlertCards() {
           return;
         }
         const cur = state.alertSelectedSlot[id] ?? 0;
-        if (cur >= alertObj.contextFrames.length - 1) {
+        if (cur >= slots.at(-1)) {
           state.alertSelectedSlot[id] = 5;
           stopAlertPlay(id);
         } else {
-          state.alertSelectedSlot[id] = cur + 1;
+          state.alertSelectedSlot[id] = slots[slots.indexOf(cur)+1];
         }
         renderAlertCards();
       }, 550);
@@ -678,7 +697,9 @@ async function selectSequence(seqId) {
 
 function renderActiveSequenceView(evalRes) {
   const frames = evalRes.contextFrames || [];
-  const cur = frames[state.activeSeqSlot] || frames[0];
+  const slots = actualSlots(frames);
+  if (!slots.includes(state.activeSeqSlot)) state.activeSeqSlot = slots[0];
+  const cur = frames[state.activeSeqSlot];
   const canvas = document.getElementById('seq-canvas');
 
   if (cur) {
@@ -694,8 +715,9 @@ function renderActiveSequenceView(evalRes) {
   const badge = document.getElementById('seq-frame-badge');
   badge.className = `status-chip ${evalRes.conflictTriggered ? 'conflict' : 'ok'}`;
   badge.textContent = evalRes.conflictTriggered
-    ? `已触发：冲突提示 · 待人工复核（完整 5+1+5 = 11 帧）`
-    : `未触发误报：${evalRes.sequenceLabel}`;
+    ? `待人工复核 · 前 ${evalRes.preFrameCount} 张 / 后 ${evalRes.postFrameCount} 张`
+    : `未触发 · ${evalRes.sequenceLabel}`;
+  if (!state.seqPlayTimer) document.getElementById('btn-seq-play').textContent=`回放 ${slots.length} 帧`;
 
   document.getElementById('seq-motion-badge').textContent =
     `当前帧：${cur?.roleLabel || '-'} | 人数：${cur?.personCount ?? 0} 人`;
@@ -704,11 +726,11 @@ function renderActiveSequenceView(evalRes) {
   emitBtn.disabled = !evalRes.conflictTriggered;
 
   const strip = document.getElementById('seq-filmstrip');
-  strip.innerHTML = frames.map((f, idx) => `
+  strip.innerHTML = frames.map((f, idx) => f.placeholder ? '<div class="muted-text">缺帧</div>' : `
     <div class="film-thumb ${f.role === 'trigger' ? 'role-trigger' : ''} ${idx === state.activeSeqSlot ? 'active' : ''}" data-slot="${idx}">
       <img src="${escapeHtml(assetUrl(f.imageUrl))}" alt="${escapeHtml(workLabel(f.offsetLabel))}" />
-      <div class="ft-tag">${f.role === 'trigger' ? '触发帧' : escapeHtml(workLabel(f.offsetLabel))}</div>
-      <div class="ft-score ${f.conflictScore >= 52 ? 'high' : ''}">${f.conflictScore}分</div>
+      <div class="ft-tag">${f.role === 'trigger' ? (evalRes.conflictTriggered?'触发帧':'对照帧') : escapeHtml(workLabel(f.roleLabel.split('（')[0]))}</div>
+      <div class="ft-score ${f.isFrameConflict ? 'high' : ''}">${f.conflictScore}分</div>
     </div>
   `).join('');
 
@@ -720,20 +742,27 @@ function renderActiveSequenceView(evalRes) {
     });
   });
 
-  reviewMetrics({conflictScore:evalRes.maxConflictScore/100});
-  document.getElementById('seq-summary-box').innerHTML = `
-    <strong>${escapeHtml(cur?.note || '')}</strong><br/>
-    序列综合研判：共分析 <strong>${evalRes.frameCount}</strong> 帧，
-    最高冲突分 <strong>${evalRes.maxConflictScore}</strong>，挂载前后各 5 张共 <strong>${evalRes.contextFrameCount}</strong> 帧回放上下文。
-    判定结论：<strong>${escapeHtml(evalRes.advisoryStatus)}</strong>（不自动定性、不自动处置）。
-  `;
+  reviewMetrics(evalRes.review);
+  const summary = document.getElementById('seq-summary-box');
+  const g = evalRes.review;
+  summary.innerHTML = `<strong>${escapeHtml(workLabel(cur?.roleLabel||''))} · ${cur?.conflictScore ?? '—'} 分</strong>
+    <br>本段 ${g.totalFrames} 帧，门槛 ${g.threshold} 分。实际可回放 ${slots.length} 张，下面可直接对照。<br>
+    ${evalRes.focus.map(f=>`<button class="btn sm" style="margin:6px 6px 0 0" type="button" data-focus-slot="${f.slot}" aria-pressed="${f.slot===state.activeSeqSlot}">${escapeHtml(f.label)} · ${f.score} 分</button>`).join('')}`;
+  summary.onclick = e => {
+    const btn=e.target.closest('[data-focus-slot]');
+    if(!btn)return;
+    stopSeqPlay();
+    state.activeSeqSlot=Number(btn.dataset.focusSlot);
+    renderActiveSequenceView(evalRes);
+    summary.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+  };
 }
 
 function stopSeqPlay() {
   if (state.seqPlayTimer) {
     clearInterval(state.seqPlayTimer);
     state.seqPlayTimer = null;
-    document.getElementById('btn-seq-play').textContent = '自动回放 11 帧';
+    document.getElementById('btn-seq-play').textContent = '回放序列';
   }
 }
 
@@ -744,11 +773,13 @@ function toggleSeqPlay() {
   }
   const evalRes = state.seqCache[state.activeSeqId];
   if (!evalRes) return;
-  state.activeSeqSlot = 0;
+  const slots=actualSlots(evalRes.contextFrames);
+  if (!slots.length) return;
+  state.activeSeqSlot = slots[0];
   renderActiveSequenceView(evalRes);
   document.getElementById('btn-seq-play').textContent = '暂停回放';
   state.seqPlayTimer = setInterval(() => {
-    state.activeSeqSlot = (state.activeSeqSlot + 1) % evalRes.contextFrames.length;
+    state.activeSeqSlot = slots[(slots.indexOf(state.activeSeqSlot)+1)%slots.length];
     renderActiveSequenceView(evalRes);
   }, 650);
 }
@@ -817,7 +848,7 @@ async function runLiveAnalyze(payload, emitAlert = false) {
 
   const sum = a.summaryMetrics || {};
   const bars = [
-    { label: '冲突综合风险分（≥52 触发提示）', val: a.conflictScore, cls: a.conflictScore >= 52 ? 'danger' : 'ok' },
+    { label: `互动风险分（门槛 ${a.threshold} 分）`, val: a.conflictScore, cls: a.isConflictSuspected ? 'danger' : 'ok' },
     { label: '手腕突刺侵占度', val: sum.maxWristIntrusion ?? 0, cls: (sum.maxWristIntrusion ?? 0) >= 50 ? 'danger' : '' },
     { label: '双臂挥舞不对称对抗', val: sum.maxArmAggression ?? 0, cls: (sum.maxArmAggression ?? 0) >= 60 ? 'danger' : '' },
     { label: '拥抱对称合围排除分', val: sum.maxHugSymmetry ?? 0, cls: 'ok' },
@@ -1004,11 +1035,15 @@ async function init() {
 
   document.getElementById('btn-save-threshold').addEventListener('click', async () => {
     const val = Number(document.getElementById('threshold-input').value);
-    await api('./api/config', {
+    const input = document.getElementById('threshold-input');
+    if (!input.reportValidity() || !Number.isFinite(val)) return;
+    const result = await api('./api/config', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ conflictThreshold: val })
     });
+    state.health.config=result.config;
+    input.value=result.config.conflictThreshold;
     state.seqCache = {};
     if (state.activeSeqId) await selectSequence(state.activeSeqId);
   });
@@ -1060,7 +1095,7 @@ async function init() {
   state.manifest = manifest;
   state.sequences = manifest.sequences || [];
 
-  document.getElementById('threshold-input').value = health.config?.conflictThreshold ?? 52;
+  document.getElementById('threshold-input').value = health.config.conflictThreshold;
   document.getElementById('engine-status-text').textContent =
     '仅核对人与人之间的互动';
 
@@ -1119,7 +1154,7 @@ async function reviewMetrics(input) {
     if (!res.ok || !advice.needs_human_review || advice.auto_executed !== false || !advice.syntheticOnly) throw Error();
     if (!box.contains(marker)) return;
     const label = document.createElement('b');
-    label.textContent = '复核提示　';
+    label.textContent = advice.model_source==='local-reasoning-engine'?'按本段观测核对　':'观测与 AI 建议　';
     box.replaceChildren(label,document.createTextNode([advice.reasoning,advice.suggested_action].filter(Boolean).join(' ')));
   } catch {
     if (!box.contains(marker)) return;

@@ -428,7 +428,6 @@ export function createStore({ seedPath = DEFAULT_SEED_PATH, statePath = DEFAULT_
     const id = `ALT-${dateStamp}-${seqStr}`;
     const tpl = SIMULATED_TEMPLATES[cat.code] || SIMULATED_TEMPLATES['#01'];
     const summary = tpl.summaries[state.sequence % tpl.summaries.length];
-    const conf = 78 + (state.sequence * 7) % 17;
 
     const newAlert = {
       id,
@@ -444,7 +443,7 @@ export function createStore({ seedPath = DEFAULT_SEED_PATH, statePath = DEFAULT_
       updatedAt: now,
       summary,
       cueMetrics: {
-        confidenceHint: `模拟参考值 ${conf}%`,
+        confidenceHint: '演练样例，未测置信度',
         regionLabel: `${point.name} · ${tpl.regionLabel}`,
         sceneHint: tpl.sceneHint,
       },
