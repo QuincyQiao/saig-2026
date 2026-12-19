@@ -29,7 +29,7 @@ async function start(t){
 test('本人明确确认才封存，拒绝夹带敏感内容或借本人令牌放开私信',async t=>{
   const {api,file,records}=await start(t);
   await api('/api/capsules',{...draft,ownerConfirmed:'true'},403);
-  await api('/api/capsules',{...draft,answers:{step2_smallThing:'联系方式 13800138000'}},403);
+  await api('/api/capsules',{...draft,answers:{step2_smallThing:'联系方式 13800000000'}},403);
   assert.deepEqual(records(),[]);
   const {capsule,ownerToken,nfcUrl}=await api('/api/capsules',{...draft,visibility:'public',publicConsent:true},201);
   const path='/api/capsules/'+capsule.id;
