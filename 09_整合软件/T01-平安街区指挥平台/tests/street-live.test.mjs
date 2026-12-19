@@ -5,7 +5,22 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import { setup, pair } from './http.mjs'
-import { selectBoxes, mergeTiles } from '../public/street/measure.mjs'
+import { planTiles, selectBoxes, mergeTiles } from '../public/street/measure.mjs'
+
+test('多尺度切片随宽高比与精度档位生成合法重叠分区',()=>{
+  const fast=planTiles(1280,720,'fast')
+  const balanced=planTiles(1280,720,'balanced')
+  const fine=planTiles(1280,720,'fine')
+  assert.equal(fast.length,4)
+  assert.equal(balanced.length,7)
+  assert.equal(fine.length,10)
+  for(const list of [fast,balanced,fine,planTiles(720,960,'balanced')]){
+    assert.deepEqual(list[0],[0,0,1,1])
+    for(const [x,y,w,h] of list){
+      assert.ok(x>=0 && y>=0 && w>0 && h>0 && x+w<=1.001 && y+h<=1.001)
+    }
+  }
+})
 
 test('街景接口不接收媒体、自由文本或未确认的请求，离线不生成',async t=>{
   const {post}=await setup(t)
@@ -25,6 +40,19 @@ test('重叠分区合并同一个目标，保留同位置的不同类物品，�
   const edge={...raw[0],x:0}
   const r=mergeTiles([raw,half,[edge]],[[0,0,1,1],[0,0,.5,1],[.5,0,.5,1]])
   assert.deepEqual(r.map(x=>x.label),['行人','双肩包'])
+})
+
+test('剔除包裹多人的巨型群体误框与同一人的局部嵌套重框',()=>{
+  const boxes=[
+    {kind:'person',label:'行人',score:.42,x:.05,y:.20,w:.82,h:.58},
+    {kind:'person',label:'行人',score:.85,x:.20,y:.40,w:.08,h:.22},
+    {kind:'person',label:'行人',score:.78,x:.45,y:.42,w:.08,h:.21},
+    {kind:'person',label:'行人',score:.51,x:.205,y:.41,w:.07,h:.10},
+    {kind:'item',label:'双肩包',score:.62,x:.21,y:.44,w:.05,h:.08},
+  ]
+  const kept=mergeTiles([boxes],[[0,0,1,1]])
+  assert.equal(kept.filter(b=>b.kind==='person').length,2)
+  assert.equal(kept.filter(b=>b.kind==='item').length,1)
 })
 
 test('合成演练清单与四个视频内容一致',async t=>{
