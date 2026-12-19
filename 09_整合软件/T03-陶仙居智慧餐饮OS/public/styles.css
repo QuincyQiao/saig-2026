@@ -631,3 +631,46 @@ textarea.inp,.field textarea{resize:vertical;line-height:1.55}
 
 
 @media print{#saig-ai-hub,.ex-ai-btn,#ex-ai-sheet{display:none!important}}
+
+/* 输入、听写和通话共用同一条草稿。 */
+[data-saig-native="T03"] .shop-compose.saig-field {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  gap:5px 6px;min-width:0;width:100%;padding:7px;container-type:inline-size;
+  background:var(--surface,#fffdf9);border-color:var(--line2,var(--line-2,#ded1bd));color:var(--ink,#332219);
+}
+[data-saig-native="T03"] .shop-compose::before{display:none}
+[data-saig-native="T03"] .shop-compose.saig-field>:is(input,textarea) {
+  grid-column:1/-1;width:100%;min-width:0;min-height:44px;padding:7px 6px;
+  font-size:16px;line-height:1.45;box-sizing:border-box;color:inherit;
+}
+[data-saig-native="T03"] .shop-compose.saig-field>textarea[data-bind=ask]{height:54px;min-height:54px}
+[data-saig-native="T03"] .shop-compose.saig-field>.btn{
+  grid-area:2/2;align-self:start;min-height:44px;padding:0 14px;white-space:nowrap;border-radius:12px;
+}
+[data-saig-native="T03"] .shop-compose .talk-tools{display:contents}
+[data-saig-native="T03"] .shop-compose .talk-buttons{grid-area:2/1;gap:3px;min-width:0}
+[data-saig-native="T03"] .shop-compose .talk-buttons button[data-talk] {
+  min-height:44px;min-width:44px;border-color:transparent;box-shadow:none;padding:5px 7px;
+  background:transparent;gap:4px;border-radius:10px;font-size:14px;white-space:nowrap;
+}
+[data-saig-native="T03"] .shop-compose .talk-buttons button[data-talk]:hover{background:#ae4d1c12}
+[data-saig-native="T03"] .shop-compose .talk-buttons button[aria-pressed=true]:not([data-talk=read]){background:#9b351d;color:#fff}
+[data-saig-native="T03"] .shop-compose [data-talk] svg {width:19px;height:19px}
+[data-saig-native="T03"] .shop-compose .talk-tip{grid-column:1/-1;margin:0 6px 4px}
+[data-saig-native="T03"] .shop-compose:focus-within{border-color:#b54829}
+[data-saig-native="T03"] .shop-compose:has([data-bind=voice]) .talk-buttons{grid-column:1/-1}
+[data-saig-native="T03"] .shop-compose .talk-buttons [data-talk=read][aria-pressed=false]{opacity:.7}
+@container (max-width:370px) {
+  [data-saig-native="T03"] .shop-compose .talk-buttons button[data-talk=read]{font-size:0;gap:0;padding-inline:7px}
+}
+@container (max-width:305px) {
+  [data-saig-native="T03"] .shop-compose .talk-buttons button[data-talk]{font-size:0;gap:0;padding-inline:5px}
+  [data-saig-native="T03"] .shop-compose.saig-field>.btn{padding-inline:10px}
+}
+@media print{[data-saig-native="T03"] .shop-compose .talk-tools{display:none}}
+.ask[data-saig-native="T03"]{padding:0;border:0;background:transparent;box-shadow:none}
+.ask[data-saig-native="T03"] .shop-compose{border:1px solid var(--line2);border-radius:var(--r)}
+/* 视图菜单 */
+.view-picker summary{white-space:nowrap}
+@media (max-width:520px){.view-picker summary .view-verb{display:none}.topbar .modes{flex-shrink:0}}
+[data-saig-native="T03"] .shop-compose [data-bind=ask]{resize:none}

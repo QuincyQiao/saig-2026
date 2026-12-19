@@ -1361,9 +1361,9 @@ async function initPreviewMode() {
   }
   const [h, a, c] = await Promise.all([api('./api/health'), api('./api/assets'), api('./api/copy')]);
   $('#status').className = 'status ' + (h.ok ? 'ok' : 'bad');
-  $('#status').innerHTML = h.ok
-    ? `<span class="dot"></span>在线 · <span class="num">${esc(h.data.assets)}</span> 张图 · 字体${h.data.fonts.mode === 'outline' ? '已转曲' : '回退模式'}${h.data.aiSocket ? ' · AI在线' : ''}`
-    : '<span class="dot"></span>离线';
+  $('#status').textContent = h.ok
+    ? '门店图库 · ' + h.data.assets + ' 张'
+    : '图库暂时未连接';
   ASSETS = a.data.assets;
   COPY = c.data.copy; savedRev=c.data.meta.rev;
   renderCampaignMeta(COPY?.visualTheme || null);

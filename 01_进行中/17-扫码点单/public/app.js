@@ -552,7 +552,7 @@ function customerView() {
       <div id="c-pill"></div>
       <div class="elder-only elder-pad" id="c-elder"></div>
       <form class="ask" id="c-ask" data-saig-native="17" autocomplete="off">
-        <div class="ask-box"><input id="c-q" maxlength="120" placeholder="两人打包，40 元，不辣免葱蒜" enterkeyhint="send" aria-label="人数、口味和预算"><button class="btn primary" type="submit">帮我搭配</button></div>
+        <div class="ask-box shop-compose saig-field"><input id="c-q" maxlength="120" placeholder="两人打包，40 元，不辣免葱蒜" enterkeyhint="send" aria-label="人数、口味和预算"><button class="btn primary" type="submit">帮我搭配</button></div>
       </form>
       <div class="quick" id="c-quick"></div>
       <div class="thread" id="c-thread"></div>
@@ -1073,7 +1073,7 @@ function customerView() {
     if (C.elder) speak(C.serverIssue);
   }
 
-  window.ShopTalk.mount('order',{field:$('#c-q'),host:$('#c-ask'),send:()=>$('#c-ask').requestSubmit(),busy:()=>!!C.thread.at(-1)?.loading});
+  window.ShopTalk.mount('order',{field:$('#c-q'),host:$('#c-ask .shop-compose'),send:()=>$('#c-ask').requestSubmit(),busy:()=>!!C.thread.at(-1)?.loading});
   $('#c-ask').addEventListener('submit', (e) => {
     e.preventDefault();
     const inp = $('#c-q');

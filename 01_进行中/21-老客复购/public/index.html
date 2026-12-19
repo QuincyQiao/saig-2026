@@ -355,7 +355,7 @@
         <details class="card audit-selfcheck mb-16" hidden id="auditSelfCheckDetails">
           <summary>合规门禁与授权策略核验（均不实际投递并记入审计）</summary>
           <div class="audit-selfcheck-body">
-            <p class="muted-line">可随时核验服务端违规宣传词拦截与未授权/已退订顾客禁发保护机制是否正常生效。</p>
+            <p class="muted-line">检查宣传用语，确认未授权和已退订的顾客不会收到提醒。</p>
             <div class="composer-actions">
               <button type="button" class="btn btn-secondary btn-sm" id="btnTestForbiddenCopy" title="仅校验禁用词，不发送消息">核验违规词拦截</button>
               <button type="button" class="btn btn-secondary btn-sm" id="btnTestBlockedSend" title="核验未授权顾客禁发保护，绝不实际发送">核验未授权禁发拦截</button>
@@ -498,7 +498,7 @@
           <ul>
             <li><strong>不留真实手机号</strong>：系统自动分配「模拟号-XXXX」，仅用于核销与积分累计。</li>
             <li><strong>未勾选绝不打扰</strong>：默认选中「暂不接收任何消息」，仅在您主动勾选渠道后才可提醒。</li>
-            <li><strong>一步退订秒级生效</strong>：在卡内点「一键退订」或回复 <code>TD</code>，店主端立即锁死禁发，积分保留，卡券按有效期使用。</li>
+            <li><strong>随时退订</strong>　点「一键退订」或回复 <code>TD</code>，门店就会停止发送提醒。积分保留，卡券仍可在有效期内使用。</li>
           </ul>
         </div>
       </div>

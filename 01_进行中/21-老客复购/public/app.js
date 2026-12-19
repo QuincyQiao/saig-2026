@@ -416,36 +416,11 @@ async function initStageView() {
         <div class="saig-phone-shell stage-phone-shell">
           <div class="saig-phone-notch">
             <span>顾客会员卡</span>
-            <span class="pill pill-sim" id="stagePhoneTag">?view=customer&amp;member=${escapeHtml(appState.stageMemberId)}</span>
+            <span class="pill pill-sim" id="stagePhoneTag">会员卡预览 · 只读</span>
           </div>
           <iframe id="stageCustomerFrame" class="stage-frame stage-frame-customer" title="顾客手机熟客卡"></iframe>
         </div>
       </aside>
-    </section>
-
-    <section hidden class="stage-guide-strip card" aria-label="双端协同联调说明">
-      <div class="stage-guide-head">
-        <h3>真机扫码与双端实时联动指引</h3>
-        <span class="pill pill-guard">前后端双重红线硬门禁</span>
-      </div>
-      <div class="stage-guide-grid">
-        <div class="stage-guide-step">
-          <strong>1. 顾客扫码一步入会</strong>
-          <p>点击右上角「手机扫码入会」，手机扫二维码填称呼与口味（默认不勾选消息通知），提交后自动跳转到本人熟客卡并送 20 积分。</p>
-        </div>
-        <div class="stage-guide-step">
-          <strong>2. 手机卡退订秒级锁死</strong>
-          <p>顾客手机端点击「一键退订」或回复 <code>TD</code>，SSE 毫秒级通知左侧店主后台，立即变红锁定禁发，再尝试发送将被服务端直接拦截并记录审计。</p>
-        </div>
-        <div class="stage-guide-step">
-          <strong>3. 自主授权与隐私隔离</strong>
-          <p>手机端内彻底移除全店会员下拉框，<code>?role=customer</code> 仅查本人档案与 SSE 事件，杜绝偷窥全店 36 位熟客隐私。</p>
-        </div>
-        <div class="stage-guide-step">
-          <strong>4. 到店核销与合规自检</strong>
-          <p>店主收银台记账满 100 分自动发券、原子防重核销；「合规审计」Tab 内置折叠红线自检区，随时核验未授权禁发与违规词拦截机制。</p>
-        </div>
-      </div>
     </section>
   `;
 
@@ -1630,7 +1605,7 @@ function buildAiDecisionHtml(member, { showApplyDraft = false } = {}) {
     appState.aiHistory.length > 0
       ? `
       <details class="td-history-details">
-        <summary>持久化裁决台账（累计 ${appState.aiHistoryMeta.total} 条 · 人工覆写 ${appState.aiHistoryMeta.overrideCount} 条）</summary>
+        <summary>审核记录（共 ${appState.aiHistoryMeta.total} 条 · 人工调整 ${appState.aiHistoryMeta.overrideCount} 条）</summary>
         <div class="td-history-list">
           ${appState.aiHistory
             .slice(0, 6)
