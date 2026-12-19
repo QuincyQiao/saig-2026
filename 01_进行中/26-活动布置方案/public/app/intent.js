@@ -1,6 +1,6 @@
 // 只解析请求。读操作、变更建议和应用分别处理，原话证据保留在本次请求内。
 import { normalizeNumbers, numberUnit, unitFits } from './quantities.js'
-import { GROUPED, kinds, typeName } from './design.js'
+import { GROUPED, kinds, lightings, typeName } from './design.js'
 export { cnNumber } from './quantities.js'
 
 // 物品词表：type -> 口语关键词（越靠前越具体）
@@ -46,7 +46,7 @@ const english = [
   [/\b(?:exhibition |display )?(?:panels?|boards?)\b/g,'展板'], [/\bround tables?\b/g,'圆桌'], [/\btables?\b/g,'桌子'],
   [/\b(?:loud)?speakers?\b/g,'音箱'], [/\bsofas?\b/g,'沙发'], [/\bpodiums?\b/g,'演讲台'],
   [/\b(?:fairy|string) lights?\b/g,'串灯'], [/\bspotlights?\b/g,'射灯'], [/\b(?:directional )?signs?\b/g,'指示牌'],
-  [/\bwarm (?:lights?|lighting)\b/g,'暖光'], [/\bdaylight\b/g,'日光'], [/\bblue\b/g,'蓝色'], [/\bred\b/g,'红色'],
+  [/\b(?:turn|switch) off\b/g,'关掉'], [/\bwarm (?:lights?|lighting)\b/g,'暖光'], [/\bdaylight\b/g,'日光'], [/\bblue\b/g,'蓝色'], [/\bred\b/g,'红色'],
   [/\b(?:leave|keep) (?:the )?budget (?:as is|unchanged|alone|intact)\b/g,'预算不变'],
   [/\b(?:as[- ]is|untouched|intact|unchanged|alone|off limits|stay put)\b/g,'不动'],
   [/\b(?:keep|leave|preserve|retain|protect|freeze|lock|hold)\b/g,'保留'],
@@ -89,6 +89,38 @@ const lighting = [
   ['warm', /暖光|暖色|暖黄|暖调|温馨|柔和|浪漫|暖一点|暖金|黄光|暖暖/],
   ['daylight', /日光|自然光|白天|明亮|亮一点|亮一些|通透|白光|采光|清爽/]
 ]
+// 灯光模式互斥。“去掉暖光”只在暖光开启时生效，不能重新点亮它或撤掉舞台布置。
+function lightingRequest(seg,ctx) {
+  const current=Object.hasOwn(lightings,ctx.lighting) ? ctx.lighting : 'daylight'
+  // 只在上一次单独开启效果后接受“把它关了”。不猜测另一项物料或试算的指代。
+  if (ctx.lastChange?.field==='lighting' && current===ctx.lastChange.after && !ctx.pending && !ctx.reference &&
+      /^(?:请|帮我|那就|还是|再|把|将)*(?:它|这个|刚才的)?(?:关掉|关了|去掉|取消|撤掉|改回去|恢复原样)(?:它|这个|刚才的)?(?:灯光|效果)?(?:吧|了)?$/.test(seg))
+    seg='去掉'+lightings[current]
+  const previous=Object.hasOwn(lightings,ctx.previousLighting) && ctx.previousLighting!==current ? ctx.previousLighting : 'daylight'
+  const reset=/(?:还原|恢复|改回|调回|换回|切回|换成|改成)(?:到)?(?:之前|原先|原来|刚才|上次|初始)?的?(?:灯光|光照|光线)|(?:灯光|光照|光线)(?:还原|恢复|改回|调回|换回|切回)/
+  // 先看明确的目标，避免“把暖光换成自然光”按词表顺序命中暖光。
+  const target=seg.split(/换成|换为|改成|改为|改用|切换到|切换为|换回|改回|调成|转为|换(?=舞台|暖|自然|日光)/).at(-1)
+  const to=lighting.find(([,re])=>re.test(target))?.[0]
+  const hit=lighting.find(([,re])=>re.test(seg))
+  const name=to || hit?.[0]
+  const restore=reset.test(seg) || name && /(?:改|换|切|调)回去/.test(seg)
+  if (!name && !restore) return null
+  const hold={note:'保留当前灯光（'+lightings[current]+'）'}
+  if (protect.test(seg) || /(?:不|别|勿)(?:要|用|想|必)?(?:再|把|将|给我|帮我|先)*(?:开|关|恢复|还原|切换|去掉|移除|修改)|(?:别|不要|不用|不必|勿)(?:把|让|将)/.test(seg)) return hold
+  // “不要暖光”取消效果，“不要修改暖光”保留。否定要修饰灯光本身。
+  const direct=hit && seg.replace(hit[1],'@')
+  const off=erase.test(seg) || /关(?:闭|掉|上|了|(?=@|灯|$))|熄灭|(?:别用|不再用|不需要|不用|不要|不喜欢|不想(?:要|用)?)(?:再|用|使用|这种|那种|现在的|刚才的|原来的)*@|@(?:效果|氛围)?(?:先)?(?:不需要|不用|不要)/.test(direct || seg)
+  if (to && target!==seg) return {mode:to,restore:off}
+  if (off && name && name!==current)
+    return {note:'当前是'+lightings[current]+'，未开启'+lightings[name]}
+  if (off || restore) {
+    if (current===previous) return {note:'当前已是'+lightings[current]}
+    return {mode:previous,restore:true}
+  }
+  if (prohibit.test(seg) || /不是|并非|维持|保持/.test(seg)) return hold
+  return {mode:name}
+}
+
 const colors = [[4,/黑白金|黑金|香槟金|金色|黑色|高级黑|黑白/],[1,/蓝|群青/],[2,/酒红|红色|红调|红系|大红|中国红/],[3,/橘|橙/],[0,/松绿|墨绿|绿色|绿调/]]
 const mask = /舞台灯光|舞台灯|舞台光|舞台效果|花费|花钱|少花|多花|花多少|花多少钱|灯光秀|背景音乐|花销|多功能|多少钱|多少|怎么|如何|少钱|少花|场地布置|活动布置|布置方案|发布会|时间表|上台/g
 const size = /\d(?:\.\d+)?(?:mm|cm|m(?![a-z])|毫米|厘米|公分|米(?!线)|英寸|平米|平方米|平方|寸|平(?:方)?(?!面)|x\d|×|\*\d|%|px)|尺寸|长宽|高度|进深|宽度|面积|像素|扩大|缩小|挪到|移动到|平移|摆在|放在/
@@ -150,11 +182,30 @@ function requestedOp(t, nums, inherited) {
   return inherited
 }
 
+// 连写两个命令时只在已出现对象后分句，避免把“不要再加暖光”拆成肯定指令。
+function splitLightingClauses(chunk) {
+  if (!lighting.some(([,re])=>re.test(chunk))) return [chunk]
+  const parts=[]
+  let start=0
+  for (const match of chunk.matchAll(/其[余他](?:保持)?不变|(?:以及|和|并|再)?(?:增加|加|换|去掉|移除|撤掉|保留|打开|关闭)/g)) {
+    const before=chunk.slice(start,match.index)
+    if (!before || /(?:不|要|别|勿|先|不用|不必|并非)$/.test(before)) continue
+    const after=chunk.slice(match.index)
+    const lightFirst=lighting.some(([,re])=>re.test(before))
+    if (lightFirst ? !/^其[余他]/.test(after) && !itemHits(after,{}).length :
+        !lighting.some(([,re])=>re.test(after)) || !itemHits(before,{}).length) continue
+    parts.push(before)
+    start=match.index
+  }
+  parts.push(chunk.slice(start))
+  return parts
+}
+
 function splitInput(raw) {
   // 不把千分位、英文小数点拆开；保留每段原文作为可回查的依据。
   const chunks = raw.split(/(?<!\d)[,，]|[,，](?!\d{3}(?!\d))|[。；;！？?!\n]|\.(?!\d)|并且|然后|同时|另外|还有|但是|不过|而且|(?<=人|位|名|来宾|观众|嘉宾)(?:和|并|及)|(?<=guests?|people|attendees?|participants?)\s+and\b|\b(?:but|then|and then)\b/iu)
   const result = []
-  for (const chunk of chunks) {
+  for (const chunk of chunks.flatMap(splitLightingClauses)) {
     let value = chunk.trim()
     if (!value) continue
     if (/^(?:(?:哦|噢|啊|哎)?不(?:是)?|错了|算了|不要了|作废|撤回|撤销|no|nope|never mind)$/i.test(value) || /^不是[零一二两三四五六七八九十百\d]+(?:把|个|张|盆|组|块)?$/.test(value)) { result.push({correction:true,source:''}); continue }
@@ -341,7 +392,7 @@ export function finishIntent(out,mode) {
   out.readOnly = readonly(mode)
   out.fallback = mode === 'clarify'
   if (out.readOnly) {
-    if (mode === 'preview') out.preview = Object.fromEntries(['actions','theme','lighting','people','budget','trim','beautify','createVariant','flavor'].map(k => [k,out[k]]))
+    if (mode === 'preview') out.preview = Object.fromEntries(['actions','theme','lighting','restoreLighting','holdLighting','people','budget','trim','beautify','createVariant','flavor'].map(k => [k,out[k]]))
     Object.assign(out, { actions:[], createVariant:false, flavor:null, budget:null, trim:false, people:null, lighting:null, theme:null,
       // 旧版创意草稿入口读取此偏好。补问本身不能执行。
       beautify:mode === 'clarify' && !out.pending && out.suggestInspiration === true })
@@ -431,12 +482,16 @@ export function parseIntent(text, ctx = {}) {
       handled = true
     }
     if (!negative && !noTrim && !brief && trim.test(source) && (copy || !ask && !trial || /预算|减配|成本|总价|开支/.test(source))) { out.trim = true; handled = true; remember('trim',source) }
+    const light=lightingRequest(seg,ctx)
+    if (light) {
+      if (light.note) { notes.add(light.note); out.holdLighting=true }
+      else { out.lighting=light.mode; out.restoreLighting=Boolean(out.restoreLighting || light.restore); remember('lighting',source) }
+      handled=true
+    }
     if (!negative) {
-      const light = lighting.find(([,re]) => re.test(seg))
-      if (light) { out.lighting = light[0]; remember('lighting',source); handled=true }
       const color = colors.find(([,re]) => re.test(seg.replace(/红毯|红地毯|网红|绿植|绿化|鲜花/g,'')))
       if (color && /色|调|系|换|改|用|群青|黑金|松绿/.test(seg)) { out.theme=color[0];remember('theme',source);handled=true }
-      if (beauty.test(source) && !items.length) { out.beautify=true;remember('beautify',source);handled=true }
+      if (beauty.test(source) && !items.length && !light) { out.beautify=true;remember('beautify',source);handled=true }
     }
     const people=[...seg.matchAll(/(\d+(?:\.\d+)?)(?:个)?(?:人(?!民|员|工|天)|名(?:来宾|观众|嘉宾)?|位(?!置|座))/g)]
     const person=people.at(-1)
@@ -464,6 +519,17 @@ export function parseIntent(text, ctx = {}) {
       }
     }
     const pieces = listParts(seg,ctx)
+    // 明确并列时共用增删动词。“关掉暖光”本身没有删除收费串灯的含义。
+    if (light && items.length && !pieces[0].item && lighting.some(([,re])=>re.test(pieces[0].phrase))) {
+      const first=pieces[0].phrase
+      const op=requestedOp(first,[])
+      if (op==='add' || op==='remove' && erase.test(first)) {
+        for (const part of pieces.slice(1)) {
+          if (!part.item || requestedOp(part.phrase,[])) break
+          part.phrase=(op==='add'?'增加':'撤掉')+part.phrase
+        }
+      }
+    }
     let inherited
     if (pieces.length>1 && pieces.every(p=>p.item) &&
         pieces.slice(0,-1).every(p=>/^(?:请|我想|帮我|把|将|让|给|现有的?|原来的?|当前的?|这次|[左右](?:边|侧|区)?的?)*$/.test(p.phrase))) {
@@ -546,7 +612,7 @@ export function parseIntent(text, ctx = {}) {
   if (named && !copy && ctx.id && named!==ctx.id) issue('请先切换到方案 '+named+'，再继续核对')
   if (out.actions.length>20) issue('请分批指定物料，每次最多 20 项')
   if (out.actions.length && out.beautify) out.beautify=false
-  if (out.actions.length === 0 && !out.trim && !out.lighting && out.theme == null && !out.budget && !out.people && !copy && !out.beautify && !out.subjects.length && !out.issues.length) {
+  if (out.actions.length === 0 && !out.trim && !out.lighting && !out.holdLighting && out.theme == null && !out.budget && !out.people && !copy && !out.beautify && !out.subjects.length && !out.issues.length) {
     out.suggestInspiration = true
     out.inspirationDraft = /随意|随便|发挥|灵感|自由创作|随心/.test(t) && !ask && !trial
   }
@@ -568,7 +634,7 @@ export function parseIntent(text, ctx = {}) {
   if (!brief && (trial || ask || out.continued && ctx.pending?.preview && !itemsAreExplicit(raw))) return finishIntent(out,changes ? 'preview' : 'query')
   if (copy) return finishIntent(out,'variant')
   if (changes) return finishIntent(out,'change')
-  if (out.protectedIds.length || out.protectedTypes.length || protect.test(t)) return finishIntent(out,'keep')
+  if (out.holdLighting || out.protectedIds.length || out.protectedTypes.length || protect.test(t)) return finishIntent(out,'keep')
   out.clarification='请说明要修改的物料、数量、配色或目标预算'
   return finishIntent(out,'clarify')
 }

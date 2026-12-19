@@ -54,7 +54,7 @@ export function applyBriefItems(scene,intent) {
 export function editState(s,context,draft=false) {
   const {selected,pending,reference,lastChange,protectedTypes,protectedIds}=context
   const state={id:s.id,version:s.version,selected,pending,reference,lastChange,protectedTypes,protectedIds}
-  if (draft) Object.assign(state,{people:s.people,budget:s.budget,points:s.pt.map(({id,type,qty,locked,protected:fixed,name})=>
+  if (draft) Object.assign(state,{people:s.people,budget:s.budget,lighting:s.lighting,previousLighting:s.previousLighting,points:s.pt.map(({id,type,qty,locked,protected:fixed,name})=>
     ({id,type,qty,locked,protected:fixed,side:name?.match(/[左右]/)?.[0]}))})
   return state
 }
@@ -216,7 +216,9 @@ export function nextContext(before,intent,result,prior={}) {
         else context.protectedTypes=mergeGuards(context.protectedTypes,[a.type])
       }
     }
-  } else if (result.changed && intent.budget!=null) context.lastChange={field:'budget'}
+  } else if (result.changed && intent.lighting && !intent.restoreLighting && result.diff.length===1 && result.diff[0].field==='lighting')
+    context.lastChange={field:'lighting',after:result.next.lighting}
+  else if (result.changed && intent.budget!=null) context.lastChange={field:'budget'}
   else if (!result.changed && prior.lastChange) context.lastChange=prior.lastChange
   return context
 }

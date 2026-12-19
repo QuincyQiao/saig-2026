@@ -25,6 +25,15 @@ export const lightings = {
   stage: '舞台灯光'
 }
 
+// 灯光单独记住上一档。撤掉效果时不回滚点位、配色或报价，也不把已撤的灯光再存回去。
+export function setLighting(s, mode, restoring=false) {
+  if (!Object.hasOwn(lightings,mode)) throw Error('请选择已有灯光方案')
+  if (mode===s.lighting) return
+  if (restoring || mode==='daylight' || s.lighting==='daylight') delete s.previousLighting
+  else s.previousLighting=s.lighting
+  s.lighting=mode
+}
+
 export const categoryNames = { M: '美陈与印刷', F: '桌椅家具', L: '灯光音响', S: '搭建与运输', D: '设计服务', X: '其他物料与服务' }
 export const codeCategory = (code = '') => (categoryNames[String(code)[0]] ? String(code)[0] : 'X')
 
@@ -445,8 +454,8 @@ export function beautify(s,guards={}) {
     if (changes.length >= 2) break
     if (!has(s,type) && !keepType(s,type,guards)) changes.push(addItem(s,type,n))
   }
-  if (s.lighting === 'daylight' && !guards.holdLighting) {
-    s.lighting='warm'
+  if (s.lighting === 'daylight' && !guards.holdLighting && !guards.lighting) {
+    setLighting(s,'warm')
     changes.push('灯光换成暖光氛围')
   }
   return changes.filter(Boolean)
@@ -561,8 +570,7 @@ export function simulateIntent(s,intent) {
   }
   changes.push(...runActions(next,intent.actions||[],intent))
   if (intent.lighting && intent.lighting!==next.lighting) {
-    if (!Object.hasOwn(lightings,intent.lighting)) throw Error('请选择已有灯光方案')
-    next.lighting=intent.lighting
+    setLighting(next,intent.lighting,intent.restoreLighting)
     changes.push('灯光换成'+lightings[next.lighting])
   }
   if (intent.theme!=null && intent.theme!==next.theme) {
@@ -613,12 +621,12 @@ export function makeVariant(src, letter, flavor) {
     const plan = trimPlan(v, target)
     applyActions(v, plan.actions)
     if (plan.actions.length) changes.push(describeActions(plan.actions))
-    if (v.lighting === 'stage') { v.lighting = 'warm'; changes.push('灯光换成暖光氛围') }
+    if (v.lighting === 'stage') { setLighting(v,'warm'); changes.push('灯光换成暖光氛围') }
   } else {
     v.theme = (src.theme + 1) % themes.length
     changes.push('配色换成' + themes[v.theme][0])
     const order = ['daylight', 'warm', 'stage']
-    v.lighting = flavor === 'richer' ? 'stage' : order[(order.indexOf(src.lighting) + 1) % 3]
+    setLighting(v,flavor === 'richer' ? 'stage' : order[(order.indexOf(src.lighting) + 1) % 3])
     changes.push('灯光换成' + lightings[v.lighting])
     changes.push(...beautify(v).filter(c => !c.startsWith('灯光')))
   }
