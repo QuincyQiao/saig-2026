@@ -90,7 +90,9 @@ async function api(path, { method = 'GET', body, role = 'customer' } = {}) {
   }
   if(role==='customer')headers['X-Diner-Key']=diner;
   const send=role==='owner' && window.SaigEnterprise?window.SaigEnterprise.authorizedFetch:fetch;
-  const res = await send('./api/' + path, {method,cache:'no-store',headers,body:encoded,credentials:role==='customer'?'omit':'same-origin'});
+  // 品牌站用本域 Cookie 定位演示门店，入口会剥离它。独立部署仍隔离顾客和店员会话。
+  const credentials = role === 'customer' && document.documentElement.dataset.product !== 'T03' ? 'omit' : 'same-origin';
+  const res = await send('./api/' + path, {method,cache:'no-store',headers,body:encoded,credentials});
   let data = {};
   try { data = await res.json(); } catch { /* 非 JSON */ }
   // 可能已出单但只收到半份回执。让顾客按原编号重试，收到匹配的小票再清空购物车。
