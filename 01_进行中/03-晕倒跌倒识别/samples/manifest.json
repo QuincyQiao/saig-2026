@@ -1,0 +1,467 @@
+{
+  "generatedAt": "2026-12-19T02:28:31.127Z",
+  "generator": "scripts/generate-samples.mjs (100% local offline synthetic renderer)",
+  "notice": "全部内置测试图由代码本地合成，显式标注 AI 合成演示图，未使用任何真实监控图片，公开模拟版。",
+  "sampleCount": 24,
+  "fallCount": 10,
+  "normalCount": 14,
+  "sequenceCount": 5,
+  "samples": [
+    {
+      "id": "fall_01_supine_sidewalk",
+      "file": "fall_01_supine_sidewalk.png",
+      "relativePath": "samples/fall_01_supine_sidewalk.png",
+      "title": "仰卧倒地（人行道）",
+      "category": "fall",
+      "expectedFall": true,
+      "cameraLocation": "黎黄陂路北口-CAM02",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "fall_02_prone_plaza",
+      "file": "fall_02_prone_plaza.png",
+      "relativePath": "samples/fall_02_prone_plaza.png",
+      "title": "俯卧晕倒（社区广场）",
+      "category": "fall",
+      "expectedFall": true,
+      "cameraLocation": "胜利街社区广场-CAM01",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "fall_03_side_curled",
+      "file": "fall_03_side_curled.png",
+      "relativePath": "samples/fall_03_side_curled.png",
+      "title": "侧卧蜷缩晕倒（街区转角）",
+      "category": "fall",
+      "expectedFall": true,
+      "cameraLocation": "黎黄陂路步行街-CAM03",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "fall_04_diagonal_street",
+      "file": "fall_04_diagonal_street.png",
+      "relativePath": "samples/fall_04_diagonal_street.png",
+      "title": "斜向摔倒（砖面步行街）",
+      "category": "fall",
+      "expectedFall": true,
+      "cameraLocation": "黎黄陂路北口-CAM02",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "fall_05_curb_collapsed",
+      "file": "fall_05_curb_collapsed.png",
+      "relativePath": "samples/fall_05_curb_collapsed.png",
+      "title": "路缘石旁倒地",
+      "category": "fall",
+      "expectedFall": true,
+      "cameraLocation": "汉口江滩步道-CAM05",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "fall_06_bench_floor_collapse",
+      "file": "fall_06_bench_floor_collapse.png",
+      "relativePath": "samples/fall_06_bench_floor_collapse.png",
+      "title": "长椅旁地面晕倒",
+      "category": "fall",
+      "expectedFall": true,
+      "cameraLocation": "巴公房子广场长椅-CAM04",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "fall_07_crosswalk_fall",
+      "file": "fall_07_crosswalk_fall.png",
+      "relativePath": "samples/fall_07_crosswalk_fall.png",
+      "title": "斑马线边缘摔倒",
+      "category": "fall",
+      "expectedFall": true,
+      "cameraLocation": "胜利街路口-CAM06",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "fall_08_park_path_faint",
+      "file": "fall_08_park_path_faint.png",
+      "relativePath": "samples/fall_08_park_path_faint.png",
+      "title": "江滩步道仰躺晕倒",
+      "category": "fall",
+      "expectedFall": true,
+      "cameraLocation": "汉口江滩步道-CAM05",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "fall_09_rainy_slip_fall",
+      "file": "fall_09_rainy_slip_fall.png",
+      "relativePath": "samples/fall_09_rainy_slip_fall.png",
+      "title": "湿滑路面滑倒平躺",
+      "category": "fall",
+      "expectedFall": true,
+      "cameraLocation": "黎黄陂路北口-CAM02",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "fall_10_elderly_cane_fall",
+      "file": "fall_10_elderly_cane_fall.png",
+      "relativePath": "samples/fall_10_elderly_cane_fall.png",
+      "title": "持拐老人跌倒侧卧",
+      "category": "fall",
+      "expectedFall": true,
+      "cameraLocation": "胜利街社区广场-CAM01",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "normal_01_standing_front",
+      "file": "normal_01_standing_front.png",
+      "relativePath": "samples/normal_01_standing_front.png",
+      "title": "正常正面站立",
+      "category": "normal_standing",
+      "expectedFall": false,
+      "cameraLocation": "黎黄陂路北口-CAM02",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "normal_02_walking_side",
+      "file": "normal_02_walking_side.png",
+      "relativePath": "samples/normal_02_walking_side.png",
+      "title": "侧面正常行走",
+      "category": "normal_walking",
+      "expectedFall": false,
+      "cameraLocation": "汉口江滩步道-CAM05",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "normal_03_walking_elderly",
+      "file": "normal_03_walking_elderly.png",
+      "relativePath": "samples/normal_03_walking_elderly.png",
+      "title": "老人缓步行走",
+      "category": "normal_walking",
+      "expectedFall": false,
+      "cameraLocation": "胜利街社区广场-CAM01",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "normal_04_sitting_bench",
+      "file": "normal_04_sitting_bench.png",
+      "relativePath": "samples/normal_04_sitting_bench.png",
+      "title": "长椅正常坐姿",
+      "category": "normal_sitting",
+      "expectedFall": false,
+      "cameraLocation": "巴公房子广场长椅-CAM04",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "normal_05_sitting_chair_side",
+      "file": "normal_05_sitting_chair_side.png",
+      "relativePath": "samples/normal_05_sitting_chair_side.png",
+      "title": "侧面座椅坐姿",
+      "category": "normal_sitting",
+      "expectedFall": false,
+      "cameraLocation": "巴公房子广场长椅-CAM04",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "normal_06_sitting_relaxed",
+      "file": "normal_06_sitting_relaxed.png",
+      "relativePath": "samples/normal_06_sitting_relaxed.png",
+      "title": "座椅微倾休息坐姿",
+      "category": "normal_sitting",
+      "expectedFall": false,
+      "cameraLocation": "汉口江滩步道-CAM05",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "normal_07_squatting_deep",
+      "file": "normal_07_squatting_deep.png",
+      "relativePath": "samples/normal_07_squatting_deep.png",
+      "title": "正常深度下蹲",
+      "category": "normal_squatting",
+      "expectedFall": false,
+      "cameraLocation": "黎黄陂路步行街-CAM03",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "normal_08_squatting_side",
+      "file": "normal_08_squatting_side.png",
+      "relativePath": "samples/normal_08_squatting_side.png",
+      "title": "侧面正常蹲姿",
+      "category": "normal_squatting",
+      "expectedFall": false,
+      "cameraLocation": "黎黄陂路步行街-CAM03",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "normal_09_tying_shoelaces_kneel",
+      "file": "normal_09_tying_shoelaces_kneel.png",
+      "relativePath": "samples/normal_09_tying_shoelaces_kneel.png",
+      "title": "单膝半跪系鞋带",
+      "category": "normal_shoelace",
+      "expectedFall": false,
+      "cameraLocation": "黎黄陂路北口-CAM02",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "normal_10_tying_shoelaces_bend",
+      "file": "normal_10_tying_shoelaces_bend.png",
+      "relativePath": "samples/normal_10_tying_shoelaces_bend.png",
+      "title": "弯腰低头系鞋带",
+      "category": "normal_shoelace",
+      "expectedFall": false,
+      "cameraLocation": "胜利街社区广场-CAM01",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "normal_11_photo_crouching_front",
+      "file": "normal_11_photo_crouching_front.png",
+      "relativePath": "samples/normal_11_photo_crouching_front.png",
+      "title": "游客下蹲举手机拍照",
+      "category": "normal_photo_crouch",
+      "expectedFall": false,
+      "cameraLocation": "巴公房子广场长椅-CAM04",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "normal_12_photo_crouching_side",
+      "file": "normal_12_photo_crouching_side.png",
+      "relativePath": "samples/normal_12_photo_crouching_side.png",
+      "title": "游客侧面半蹲单反拍照",
+      "category": "normal_photo_crouch",
+      "expectedFall": false,
+      "cameraLocation": "黎黄陂路步行街-CAM03",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "normal_13_bending_pickup",
+      "file": "normal_13_bending_pickup.png",
+      "relativePath": "samples/normal_13_bending_pickup.png",
+      "title": "弯腰俯身拾物",
+      "category": "normal_bending",
+      "expectedFall": false,
+      "cameraLocation": "汉口江滩步道-CAM05",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    },
+    {
+      "id": "normal_14_stretching_plaza",
+      "file": "normal_14_stretching_plaza.png",
+      "relativePath": "samples/normal_14_stretching_plaza.png",
+      "title": "广场伸展晨练动作",
+      "category": "normal_standing",
+      "expectedFall": false,
+      "cameraLocation": "胜利街社区广场-CAM01",
+      "syntheticWatermark": true,
+      "sourceNote": "AI 合成演示图（代码在线模拟渲染，非真实监控图像）"
+    }
+  ],
+  "sequences": [
+    {
+      "id": "SEQ-01",
+      "name": "黎黄陂路北口 · 老人绊倒持续倒地（触发待复核提示）",
+      "cameraId": "CAM-LHP-02",
+      "cameraLocation": "黎黄陂路北口-CAM02",
+      "expectedAlertAtDefault10s": true,
+      "description": "T=0s 正常行走 -> T=2s 失衡绊倒贴地 -> T=6s 持续未起 -> T=13s 倒地持续 11s（超过默认 10s 阈值），触发「救助提醒 · 待人工复核」",
+      "frames": [
+        {
+          "index": 0,
+          "tSec": 0,
+          "note": "T=0s 正常行走",
+          "file": "seq-01_f01_t0s.png",
+          "relativePath": "samples/sequences/seq-01_f01_t0s.png"
+        },
+        {
+          "index": 1,
+          "tSec": 2,
+          "note": "T=2s 绊倒贴地（开始计时）",
+          "file": "seq-01_f02_t2s.png",
+          "relativePath": "samples/sequences/seq-01_f02_t2s.png"
+        },
+        {
+          "index": 2,
+          "tSec": 6,
+          "note": "T=6s 倒地4秒未起身",
+          "file": "seq-01_f03_t6s.png",
+          "relativePath": "samples/sequences/seq-01_f03_t6s.png"
+        },
+        {
+          "index": 3,
+          "tSec": 10,
+          "note": "T=10s 倒地8秒仍未起身",
+          "file": "seq-01_f04_t10s.png",
+          "relativePath": "samples/sequences/seq-01_f04_t10s.png"
+        },
+        {
+          "index": 4,
+          "tSec": 13,
+          "note": "T=13s 持续倒地11秒 · 达到10秒阈值触发提示",
+          "file": "seq-01_f05_t13s.png",
+          "relativePath": "samples/sequences/seq-01_f05_t13s.png"
+        }
+      ]
+    },
+    {
+      "id": "SEQ-02",
+      "name": "汉口江滩步道 · 滑倒后 3 秒自行起身（不误报）",
+      "cameraId": "CAM-JT-05",
+      "cameraLocation": "汉口江滩步道-CAM05",
+      "expectedAlertAtDefault10s": false,
+      "description": "T=0s 行走 -> T=2s 滑倒贴地 -> T=5s 自行撑起 -> T=8s 恢复站立；贴地仅 3s < 10s 阈值，自动清零计时不误报",
+      "frames": [
+        {
+          "index": 0,
+          "tSec": 0,
+          "note": "T=0s 正常步行",
+          "file": "seq-02_f01_t0s.png",
+          "relativePath": "samples/sequences/seq-02_f01_t0s.png"
+        },
+        {
+          "index": 1,
+          "tSec": 2,
+          "note": "T=2s 湿滑跌倒（计时0s）",
+          "file": "seq-02_f02_t2s.png",
+          "relativePath": "samples/sequences/seq-02_f02_t2s.png"
+        },
+        {
+          "index": 2,
+          "tSec": 5,
+          "note": "T=5s 撑地起身（倒地仅3s）",
+          "file": "seq-02_f03_t5s.png",
+          "relativePath": "samples/sequences/seq-02_f03_t5s.png"
+        },
+        {
+          "index": 3,
+          "tSec": 8,
+          "note": "T=8s 恢复正常站立（计时重置）",
+          "file": "seq-02_f04_t8s.png",
+          "relativePath": "samples/sequences/seq-02_f04_t8s.png"
+        }
+      ]
+    },
+    {
+      "id": "SEQ-03",
+      "name": "黎黄陂路步行街 · 游客下蹲拍照与系鞋带（0 误报）",
+      "cameraId": "CAM-LHP-03",
+      "cameraLocation": "黎黄陂路步行街-CAM03",
+      "expectedAlertAtDefault10s": false,
+      "description": "T=0s 站立 -> T=4s 下蹲拍照 -> T=9s 半跪系鞋带 -> T=15s 持续低姿拍照；全程判定为正常动作，持续超过10s亦不误报",
+      "frames": [
+        {
+          "index": 0,
+          "tSec": 0,
+          "note": "T=0s 正常站立观景",
+          "file": "seq-03_f01_t0s.png",
+          "relativePath": "samples/sequences/seq-03_f01_t0s.png"
+        },
+        {
+          "index": 1,
+          "tSec": 4,
+          "note": "T=4s 下蹲举机拍照",
+          "file": "seq-03_f02_t4s.png",
+          "relativePath": "samples/sequences/seq-03_f02_t4s.png"
+        },
+        {
+          "index": 2,
+          "tSec": 9,
+          "note": "T=9s 弯腰系鞋带",
+          "file": "seq-03_f03_t9s.png",
+          "relativePath": "samples/sequences/seq-03_f03_t9s.png"
+        },
+        {
+          "index": 3,
+          "tSec": 15,
+          "note": "T=15s 侧面半蹲继续拍照",
+          "file": "seq-03_f04_t15s.png",
+          "relativePath": "samples/sequences/seq-03_f04_t15s.png"
+        }
+      ]
+    },
+    {
+      "id": "SEQ-04",
+      "name": "胜利街社区广场 · 老人突发晕倒侧卧（触发待复核提示）",
+      "cameraId": "CAM-SL-01",
+      "cameraLocation": "胜利街社区广场-CAM01",
+      "expectedAlertAtDefault10s": true,
+      "description": "T=0s 缓步 -> T=1s 突发晕倒侧卧 -> T=6s 无起身动作 -> T=12s 持续11秒触发「救助提醒 · 待人工复核」",
+      "frames": [
+        {
+          "index": 0,
+          "tSec": 0,
+          "note": "T=0s 广场缓步",
+          "file": "seq-04_f01_t0s.png",
+          "relativePath": "samples/sequences/seq-04_f01_t0s.png"
+        },
+        {
+          "index": 1,
+          "tSec": 1,
+          "note": "T=1s 突发侧卧晕倒（开始计时）",
+          "file": "seq-04_f02_t1s.png",
+          "relativePath": "samples/sequences/seq-04_f02_t1s.png"
+        },
+        {
+          "index": 2,
+          "tSec": 6,
+          "note": "T=6s 持续侧卧5秒",
+          "file": "seq-04_f03_t6s.png",
+          "relativePath": "samples/sequences/seq-04_f03_t6s.png"
+        },
+        {
+          "index": 3,
+          "tSec": 12,
+          "note": "T=12s 持续倒地11秒 · 立即触发提示",
+          "file": "seq-04_f04_t12s.png",
+          "relativePath": "samples/sequences/seq-04_f04_t12s.png"
+        }
+      ]
+    },
+    {
+      "id": "SEQ-05",
+      "name": "巴公房子广场长椅 · 市民长椅久坐休息（0 误报）",
+      "cameraId": "CAM-BG-04",
+      "cameraLocation": "巴公房子广场长椅-CAM04",
+      "expectedAlertAtDefault10s": false,
+      "description": "T=0s 长椅坐下 -> T=7s 侧面坐姿 -> T=15s 微微前倾休息；长椅久坐超15秒仍保持正常坐姿判断，0 误报",
+      "frames": [
+        {
+          "index": 0,
+          "tSec": 0,
+          "note": "T=0s 坐在长椅休息",
+          "file": "seq-05_f01_t0s.png",
+          "relativePath": "samples/sequences/seq-05_f01_t0s.png"
+        },
+        {
+          "index": 1,
+          "tSec": 7,
+          "note": "T=7s 侧身坐姿交谈",
+          "file": "seq-05_f02_t7s.png",
+          "relativePath": "samples/sequences/seq-05_f02_t7s.png"
+        },
+        {
+          "index": 2,
+          "tSec": 15,
+          "note": "T=15s 椅上放松久坐",
+          "file": "seq-05_f03_t15s.png",
+          "relativePath": "samples/sequences/seq-05_f03_t15s.png"
+        }
+      ]
+    }
+  ]
+}

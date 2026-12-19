@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>陶仙居鱼籽炸酱面 · 外卖评价回复助手</title>
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#FAF6EE" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="agent-simple.css" />
+</head>
+<body data-view="stage">
+  <!-- ================= 视图 1：评价与回复指挥台（/?view=stage） ================= -->
+  <div id="stageView" class="stage-shell">
+    <header class="stage-bar">
+      <div class="brand">
+        <img class="brand-seal codex-brand-icon" src="./img/brand-logo.png" alt="">
+        <div class="brand-text">
+          <h1 class="brand-title">陶仙居鱼籽炸酱面</h1>
+          <p class="brand-sub">评价管理 · 含模拟样例</p>
+        </div>
+      </div>
+
+      <div class="stage-metrics">
+        <span class="stage-pill" id="stageSsePill">
+          <span class="sse-dot" aria-hidden="true"></span>
+          <span id="stageSseText">正在连接</span>
+        </span>
+        <span class="stage-pill stage-pill-ok">
+          <svg class="ico ico-xs" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+          <span>店主确认后发送</span>
+        </span>
+      </div>
+
+      <div class="stage-actions">
+        <button id="qrBtn" class="btn btn-primary btn-sm" data-do="qr" type="button">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="6" height="6" rx="1"/><rect x="14.5" y="3.5" width="6" height="6" rx="1"/><rect x="3.5" y="14.5" width="6" height="6" rx="1"/><path d="M14.5 14.5h2v2h-2zM18.5 14.5h2v2h-2zM14.5 18.5h2v2h-2zM18.5 18.5h2v2h-2z"/></svg>
+          扫码写评价
+        </button>
+        <button id="stageSimpleBtn" class="btn btn-secondary btn-sm" type="button">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v10H8l-4 3V6z"/></svg>
+          回复助手
+        </button>
+        <div class="stage-links">
+          <a href="./?view=customer" target="_blank" rel="noopener">独立顾客端</a>
+          <a href="./?view=merchant" target="_blank" rel="noopener">独立商家台</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="stage-grid">
+      <section class="stage-col stage-col-phone" aria-label="外卖顾客端手机预览">
+        <header class="stage-col-head">
+          <div class="stage-col-title">
+            <b>外卖顾客手机端</b>
+            <span>陶仙居 · 订单评价页</span>
+          </div>
+          <button id="miniQrBtn" class="mini-qr-btn" data-do="qr" type="button" title="放大扫码：用手机微信扫一扫提交差评" aria-label="放大顾客端二维码"></button>
+        </header>
+        <div class="phone-wrap">
+          <div class="phone-frame">
+            <div class="phone-notch" aria-hidden="true">
+              <span class="phone-notch-pill"></span>
+              <span class="phone-notch-label">美团 / 饿了么 · 订单评价</span>
+            </div>
+            <iframe id="frameCustomer" title="外卖顾客评价端" src="about:blank"></iframe>
+          </div>
+        </div>
+      </section>
+
+      <section class="stage-col stage-col-merchant" aria-label="商家评价回复工作台">
+        <header class="stage-col-head">
+          <div class="stage-col-title">
+            <b>商家评价回复工作台</b>
+            <span>新差评响铃预警 · 脱敏拟稿 · 店主两阶段确认发出</span>
+          </div>
+          <span class="col-badge">实时更新</span>
+        </header>
+        <iframe id="frameMerchant" title="商家评价回复工作台" src="about:blank"></iframe>
+      </section>
+    </div>
+  </div>
+
+  <!-- ================= 视图 2：独立顾客手机端（/?view=customer） ================= -->
+  <div id="customerView" class="cust-shell">
+    <header class="cust-topbar">
+      <div class="cust-brand">
+        <img class="brand-seal cust-seal codex-brand-icon" src="./img/brand-logo.png" alt="">
+        <div class="cust-brand-text">
+          <strong>陶仙居鱼籽炸酱面</strong>
+          <span>外卖订单评价 · 餐品口味与配送反馈</span>
+        </div>
+      </div>
+      <div class="cust-sse-badge" id="custSseBadge" title="实时同步商家公开回复">
+        <span class="sse-dot" aria-hidden="true"></span>
+        <span id="custSseText">实时同步</span>
+      </div>
+    </header>
+
+    <main class="cust-main">
+      <!-- 订单评价表单卡 -->
+      <section class="cust-card cust-form-card" aria-label="填写外卖评价">
+        <div class="cust-order-meta">
+          <div class="cust-platform-seg" id="custPlatformGroup" role="group" aria-label="选择外卖平台">
+            <button type="button" class="cust-plat-btn active" data-plat="美团外卖">美团外卖</button>
+            <button type="button" class="cust-plat-btn" data-plat="饿了么">饿了么</button>
+          </div>
+          <span class="cust-order-no">请按实际用餐体验填写</span>
+        </div>
+
+        <div class="cust-section">
+          <div class="cust-section-head">
+            <span class="cust-label">本次下单菜品（可多选）</span>
+          </div>
+          <div class="cust-dish-chips" id="custDishChips">
+            <button type="button" class="cust-chip" data-dish="招牌鱼籽炸酱面">招牌鱼籽炸酱面</button>
+            <button type="button" class="cust-chip" data-dish="双倍鱼籽炸酱面">双倍鱼籽炸酱面</button>
+            <button type="button" class="cust-chip" data-dish="老武汉炸酱热干面">老武汉炸酱热干面</button>
+            <button type="button" class="cust-chip" data-dish="五香卤蛋">五香卤蛋</button>
+            <button type="button" class="cust-chip" data-dish="爽口泡萝卜">爽口泡萝卜</button>
+            <button type="button" class="cust-chip" data-dish="武汉糊米酒">武汉糊米酒</button>
+            <button type="button" class="cust-chip" data-dish="冰镇酸梅汤">冰镇酸梅汤</button>
+            <button type="button" class="cust-chip" data-dish="脆骨丸子汤">脆骨丸子汤</button>
+          </div>
+        </div>
+
+        <div class="cust-section">
+          <div class="cust-section-head">
+            <span class="cust-label">总体评分</span>
+            <button type="button" class="cust-star-clear" id="custClearRatingBtn">不标星（按文字识别）</button>
+          </div>
+          <div class="cust-stars" id="custStars" role="group" aria-label="订单星级评分">
+            <button type="button" class="cust-star-btn" data-star="1" aria-label="1 星"><svg viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/></svg></button>
+            <button type="button" class="cust-star-btn" data-star="2" aria-label="2 星"><svg viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/></svg></button>
+            <button type="button" class="cust-star-btn" data-star="3" aria-label="3 星"><svg viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/></svg></button>
+            <button type="button" class="cust-star-btn" data-star="4" aria-label="4 星"><svg viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/></svg></button>
+            <button type="button" class="cust-star-btn" data-star="5" aria-label="5 星"><svg viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/></svg></button>
+            <span class="cust-star-hint" id="custStarHint">未标星</span>
+          </div>
+        </div>
+
+        <div class="cust-section" hidden>
+          <div class="cust-section-head">
+            <span class="cust-label">评价样例</span>
+          </div>
+          <div class="cust-preset-chips" id="custPresetChips">
+            <button type="button" class="cust-preset-btn is-neg" data-cpreset="late">送太慢面全坨了</button>
+            <button type="button" class="cust-preset-btn is-neg" data-cpreset="pii">漏卤蛋+留电话地址</button>
+            <button type="button" class="cust-preset-btn is-neg" data-cpreset="spill">袋里洒了一半油</button>
+            <button type="button" class="cust-preset-btn" data-cpreset="salty">口味略微偏咸</button>
+            <button type="button" class="cust-preset-btn is-pos" data-cpreset="good">双倍鱼籽脆香光盘</button>
+          </div>
+        </div>
+
+        <form id="custReviewForm" class="cust-form">
+          <label class="cust-field">
+            <span class="cust-label">写下真实用餐感受</span>
+            <textarea id="custContent" rows="3" required placeholder="说说面条口感、鱼籽酱料或配送速度…"></textarea>
+          </label>
+
+          <div class="cust-nick-row">
+            <label class="cust-field cust-nick-field">
+              <span class="cust-label">我的昵称</span>
+              <input id="custAuthor" type="text" value="汉口食客" placeholder="汉口食客" maxlength="24" />
+            </label>
+            <button id="custSubmitBtn" class="btn btn-primary cust-submit-btn" type="submit">
+              提交外卖评价
+            </button>
+          </div>
+          <div id="custFeedback" class="cust-feedback hidden" role="status"></div>
+        </form>
+      </section>
+
+      <!-- 顾客评价 -->
+      <section class="cust-card cust-list-card" aria-label="顾客评价">
+        <div class="cust-list-head">
+          <h2>顾客评价</h2>
+          <span class="cust-list-tip">商家确认发出后实时显示回复</span>
+        </div>
+        <div id="custReviewList" class="cust-review-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ================= 视图 3：商家评价回复工作台（/?view=merchant） ================= -->
+  <div id="merchantView" class="merchant-shell">
+    <!-- 顶部差评即时预警横幅 -->
+    <div id="urgentBanner" class="urgent-banner hidden" role="alert" aria-live="assertive">
+      <div class="urgent-banner-inner">
+        <div class="urgent-left">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span class="urgent-tag">差评即时提醒</span>
+          <span id="urgentSummaryText" class="urgent-text"></span>
+        </div>
+        <div class="urgent-actions">
+          <button id="toggleSoundBtn" class="btn-ghost-light" type="button" title="新差评声音提示">提示音：开</button>
+          <button id="jumpUrgentBtn" class="btn-urgent-jump" type="button">
+            立即处理优先差评
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 主顶栏 -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <img class="brand-seal codex-brand-icon" src="./img/brand-logo.png" alt="">
+          <div class="brand-text">
+            <h1 class="brand-title">陶仙居鱼籽炸酱面</h1>
+            <p class="brand-sub">商家评价回复台 · 先审后发</p>
+          </div>
+        </div>
+
+        <div class="kpi-strip" id="kpiStrip">
+          <div class="kpi-pill">
+            <span class="kpi-label">评价总数</span>
+            <strong id="kpiTotal" class="kpi-value">--</strong>
+          </div>
+          <div class="kpi-pill kpi-danger">
+            <span class="kpi-label">待处理差评</span>
+            <strong id="kpiNegPending" class="kpi-value">--</strong>
+          </div>
+          <div class="kpi-pill kpi-accent">
+            <span class="kpi-label">好评率</span>
+            <strong id="kpiPositiveRate" class="kpi-value">--</strong>
+          </div>
+          <div class="kpi-pill kpi-ok">
+            <span class="kpi-label">已回复</span>
+            <strong id="kpiSent" class="kpi-value">--</strong>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button id="openGuardrailBtn" class="btn btn-secondary" type="button">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+            质量与合规
+          </button>
+          <button id="openAddModalBtn" class="btn btn-primary" type="button">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>
+            录入评价
+          </button>
+          <button id="merchantSimpleBtn" class="btn btn-secondary embed-hide" type="button">
+            回复助手
+          </button>
+          <a class="btn btn-secondary embed-hide" href="./?view=stage">评价与回复</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- 核心双栏工作台 -->
+    <main class="workspace">
+      <!-- 左栏：优先队列与评价筛选 -->
+      <section class="queue-panel" aria-label="评价列表">
+        <div class="queue-controls">
+          <div class="filter-tabs" id="filterTabs" role="tablist">
+            <button class="tab-btn active" data-filter="urgent" type="button">
+              优先差评 <span id="tabUrgentBadge" class="badge-red">0</span>
+            </button>
+            <button class="tab-btn" data-filter="all" type="button">全部</button>
+            <button class="tab-btn" data-filter="negative" type="button">差评</button>
+            <button class="tab-btn" data-filter="neutral" type="button">中评</button>
+            <button class="tab-btn" data-filter="positive" type="button">好评</button>
+            <button class="tab-btn" data-filter="pending_owner_confirm" type="button">待确认</button>
+            <button class="tab-btn" data-filter="sent" type="button">已发出</button>
+          </div>
+
+          <div class="search-row">
+            <label class="search-field">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+              <input id="searchInput" class="input-search" type="search" placeholder="搜索菜品、评价或编号" aria-label="搜索评价" />
+            </label>
+            <select id="topicSelect" class="select-topic" aria-label="按议题筛选">
+              <option value="">全部议题</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="reviewList" class="review-list"></div>
+      </section>
+
+      <!-- 右栏：评价详情与店主确认回复台 -->
+      <section class="detail-panel" aria-label="回复工作台">
+        <div id="emptyDetail" class="empty-detail">
+          <svg class="ico ico-xl" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11h17a8.5 8.5 0 0 1-17 0z"/><path d="M8 19.5h8"/><path d="M13 3.5l-2.5 7.5M18 4.5l-4.5 6.5"/></svg>
+          <p>选择一条外卖评价开始回复</p>
+        </div>
+
+        <div id="detailContent" class="detail-content hidden">
+          <!-- 顾客评价卡：情绪识别与痛点归因 -->
+          <article class="card review-detail-card">
+            <div class="detail-head">
+              <div class="detail-head-left">
+                <span id="detailSentiment" class="pill"></span>
+                <span id="detailStatus" class="pill"></span>
+                <span id="detailSarcasmBadge" class="pill pill-sarcasm hidden">
+                  <svg class="ico ico-xs" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>
+                  反讽识别
+                </span>
+                <span id="detailPiiBadge" class="pill pill-pii hidden">
+                  <svg class="ico ico-xs" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>
+                  隐私已脱敏
+                </span>
+              </div>
+              <div class="detail-meta-right">
+                <span id="detailPlatform"></span>
+                <span aria-hidden="true">·</span>
+                <span id="detailOrderNo"></span>
+                <span aria-hidden="true">·</span>
+                <span id="detailTime"></span>
+              </div>
+            </div>
+
+            <div class="detail-author-row">
+              <strong id="detailAuthor" class="author-name"></strong>
+              <span id="detailRating" class="rating-stars"></span>
+              <span class="confidence-wrap">
+                <span id="detailConfidence" class="confidence-chip"></span>
+                <span class="confidence-meter" aria-hidden="true"><i id="detailConfidenceBar"></i></span>
+              </span>
+            </div>
+
+            <blockquote id="detailBody" class="review-quote"></blockquote>
+
+            <div id="detailSarcasmBox" class="callout callout-warn hidden"></div>
+
+            <div class="detail-tags-row">
+              <div class="tag-group">
+                <span class="tag-group-label">下单餐品</span>
+                <div id="detailDishes" class="chips"></div>
+              </div>
+              <div class="tag-group">
+                <span class="tag-group-label">议题</span>
+                <div id="detailTopics" class="chips"></div>
+              </div>
+              <div class="tag-group tag-group-wide">
+                <span class="tag-group-label">痛点归因</span>
+                <div id="detailAspects" class="chips"></div>
+              </div>
+            </div>
+          </article>
+
+          <!-- 评价分析与合规建议卡 -->
+          <article id="aiJudgeCard" class="card ai-judge-card" aria-label="评价分析与合规建议">
+            <div class="ai-judge-head">
+              <h2 class="section-title">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+                评价分析与合规建议
+              </h2>
+              <div class="ai-judge-head-actions">
+                <span id="aiJudgeModelPill" class="ai-meta-pill">待裁决</span>
+                <button id="runAiJudgeBtn" class="btn btn-outline-sm" type="button">
+                  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.5l1.9 4.9 4.9 1.6-4.9 1.6L12 16.5l-1.9-4.9L5.2 10l4.9-1.6z"/></svg>
+                  复核当前草稿
+                </button>
+              </div>
+            </div>
+
+            <div id="aiJudgeVerdictBar" class="ai-verdict-bar ai-verdict-idle">
+              <div class="ai-verdict-top">
+                <span id="aiJudgeDecisionBadge" class="ai-decision-badge">待运行</span>
+                <strong id="aiJudgeVerdictLabel" class="ai-verdict-label">选择评价或点击右侧按钮，自动完成差评情绪归因与合规不逾矩回复定稿</strong>
+              </div>
+              <div class="ai-verdict-meta">
+                <span id="aiJudgeConfidence">置信度 --</span>
+                <span aria-hidden="true">·</span>
+                <span id="aiJudgeReviewState">未裁决</span>
+                <span aria-hidden="true">·</span>
+                <span id="aiJudgeLatency">待复核</span>
+              </div>
+            </div>
+
+            <div class="ai-judge-grid">
+              <div class="ai-judge-subbox">
+                <div class="ai-sub-label">情绪强度判定</div>
+                <div class="ai-sentiment-row">
+                  <strong id="aiJudgeSentimentLabel">--</strong>
+                  <span id="aiJudgeIntensityScore" class="ai-score-num">--/100</span>
+                </div>
+                <div class="ai-meter" aria-hidden="true"><i id="aiJudgeIntensityBar"></i></div>
+              </div>
+              <div class="ai-judge-subbox">
+                <div class="ai-sub-label">顾客关注点</div>
+                <div id="aiJudgePainPoints" class="chips">
+                  <span class="chip chip-muted">等待归因</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="aiJudgeReasoningBox" class="ai-reasoning-box">
+              <p id="aiJudgeReasoning" class="ai-reasoning-text">裁决完成后将在此展示情绪归因依据、红线校验结果与处理建议。</p>
+              <div id="aiJudgeRiskFlags" class="ai-flag-row hidden"></div>
+              <ul id="aiJudgeEvidenceList" class="ai-evidence-list hidden"></ul>
+              <div id="aiJudgeSuggestedAction" class="ai-suggested-action hidden"></div>
+            </div>
+
+            <div class="ai-recommended-box">
+              <div class="ai-recommended-head">
+                <span class="ai-sub-label">建议回复</span>
+                <span id="aiJudgeIdTag" class="ai-judge-id"></span>
+              </div>
+              <p id="aiJudgeRecommendedReply" class="ai-recommended-text">正在等待 AI 裁决生成合规回复定稿…</p>
+              <div class="ai-recommended-actions">
+                <button id="adoptAiReplyBtn" class="btn btn-primary btn-sm" type="button" disabled>
+                  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                  一键采纳合规回复
+                </button>
+                <button id="toggleOverrideBtn" class="btn btn-secondary btn-sm" type="button" disabled>
+                  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                  人工一键覆写并留痕
+                </button>
+              </div>
+            </div>
+
+            <!-- 人工覆写并留痕审计区 -->
+            <div id="aiJudgeOverrideBox" class="ai-override-box hidden">
+              <div class="ai-override-head">
+                <strong>修改处理意见并留存原因</strong>
+                <span class="ai-override-hint">记录将原子落盘，服务重启不丢失</span>
+              </div>
+              <div class="ai-override-fields">
+                <label class="field">
+                  <span>覆写结论</span>
+                  <select id="overrideDecisionSelect">
+                    <option value="REPLY_APPROVED">确认合规通过（待店主确认发出）</option>
+                    <option value="REWRITE_REQUIRED">退回改写草稿</option>
+                    <option value="ESCALATE_OWNER">升级店主人工核实</option>
+                    <option value="REDLINE_BLOCKED">维持红线拦截</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>覆写操作人</span>
+                  <input id="overrideOperatorInput" type="text" value="陶仙居店主" maxlength="40" />
+                </label>
+              </div>
+              <label class="field">
+                <span>覆写理由（2~200 字，必填，严禁含顾客隐私）</span>
+                <input id="overrideReasonInput" type="text" maxlength="200" placeholder="例如：已复核后厨记录与订单备注，改用合规致歉回复" />
+              </label>
+              <div id="overrideErrorBox" class="callout callout-danger hidden" role="alert"></div>
+              <div class="ai-override-actions">
+                <button id="cancelOverrideBtn" class="btn btn-secondary btn-sm" type="button">收起</button>
+                <button id="submitOverrideBtn" class="btn btn-confirm-send btn-sm" type="button">确认人工覆写并留痕</button>
+              </div>
+            </div>
+
+            <div id="aiJudgeOverrideLog" class="ai-override-log hidden"></div>
+          </article>
+
+          <!-- AI 拟回复与店主两阶段确认卡 -->
+          <article class="card composer-card">
+            <div class="composer-header">
+              <h2 class="section-title">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.5l1.9 4.9 4.9 1.6-4.9 1.6L12 16.5l-1.9-4.9L5.2 10l4.9-1.6z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>
+                AI 拟回复
+              </h2>
+              <div class="stepper" id="workflowStepper">
+                <span class="step" data-step="1">生成</span>
+                <span class="step-sep" aria-hidden="true"><svg class="ico ico-xs" viewBox="0 0 24 24" focusable="false"><path d="M9 6l6 6-6 6"/></svg></span>
+                <span class="step" data-step="2">红线校验</span>
+                <span class="step-sep" aria-hidden="true"><svg class="ico ico-xs" viewBox="0 0 24 24" focusable="false"><path d="M9 6l6 6-6 6"/></svg></span>
+                <span class="step" data-step="3">店主确认</span>
+              </div>
+            </div>
+
+            <ul class="guard-row" aria-label="回复红线守卫">
+              <li class="guard-badge">
+                <svg class="ico ico-xs" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/></svg>
+                不删评返现
+              </li>
+              <li class="guard-badge">
+                <svg class="ico ico-xs" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>
+                不写顾客隐私
+              </li>
+              <li class="guard-badge">
+                <svg class="ico ico-xs" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6h14M12 6v13"/><path d="M4 20L20 4"/></svg>
+                不用极限 / 功效词
+              </li>
+              <li class="guard-badge guard-badge-owner">
+                <svg class="ico ico-xs" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.5 3.4-5.5 6.5-5.5 1.4 0 2.7.4 3.8 1.2"/><path d="M15 18l2 2 4-4"/></svg>
+                店主确认才发
+              </li>
+            </ul>
+
+            <!-- 已发出只读态 -->
+            <div id="sentBox" class="sent-box hidden">
+              <div class="sent-box-head">
+                <span class="sent-stamp">
+                  <svg class="ico ico-xs" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                  已由店主确认发出
+                </span>
+                <span id="sentMeta" class="sent-meta"></span>
+              </div>
+              <p id="sentReplyText" class="sent-reply-text"></p>
+            </div>
+
+            <!-- 编辑与确认态 -->
+            <div id="editorBox">
+              <div class="tone-toolbar" data-web-ai-button="native">
+                <div class="tone-group" id="toneGroup" role="group" aria-label="回复语气">
+                  <button class="tone-btn" data-tone="sincere" type="button">诚恳致歉补救</button>
+                  <button class="tone-btn" data-tone="neighborly" type="button">幽默街坊熟客</button>
+                  <button class="tone-btn" data-tone="concise" type="button">简明务实</button>
+                </div>
+                <button id="regenerateBtn" class="btn btn-outline-sm" type="button">
+                  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg>
+                  <span class="regen-label">换一种说法</span>
+                </button>
+              </div>
+
+              <div class="textarea-wrap">
+                <textarea
+                  id="draftTextarea"
+                  class="draft-textarea"
+                  rows="5"
+                  placeholder="选一种语气生成，或直接手写"
+                ></textarea>
+                <div class="textarea-footer">
+                  <div class="textarea-footer-left">
+                    <span id="complianceLiveStatus" class="compliance-pill compliance-idle">待生成</span>
+                    <span id="draftSourcePill" class="ai-meta-pill hidden"></span>
+                  </div>
+                  <span id="draftCharCount" class="char-count">0 字</span>
+                </div>
+              </div>
+
+              <!-- 红线拦截错误提示区 -->
+              <div id="complianceAlertBox" class="callout callout-danger hidden" role="alert"></div>
+
+              <!-- 两阶段操作区 -->
+              <div class="composer-actions">
+                <button id="saveDraftBtn" class="btn btn-secondary" type="button">
+                  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                  保存草稿
+                </button>
+                <button id="requestConfirmBtn" class="btn btn-primary" type="button">
+                  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                  店主确认发出
+                </button>
+              </div>
+
+              <!-- 二次确认条（防止误点直发） -->
+              <div id="ownerConfirmStrip" class="confirm-strip hidden">
+                <div class="confirm-strip-text">
+                  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.5 3.4-5.5 6.5-5.5 1.4 0 2.7.4 3.8 1.2"/><path d="M15 18l2 2 4-4"/></svg>
+                  <strong>确认以店主身份发出这条回复？</strong>
+                </div>
+                <div class="confirm-strip-actions">
+                  <button id="cancelConfirmBtn" class="btn btn-secondary btn-sm" type="button">再改改</button>
+                  <button id="finalSendBtn" class="btn btn-confirm-send btn-sm" type="button">
+                    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12l16-8-6 16-2.5-6.5L4 12z"/></svg>
+                    确认正式发出
+                  </button>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 模态框：扫码写评价 -->
+  <div id="qrModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="modal-backdrop" data-close="qrModal"></div>
+    <div class="modal-dialog modal-qr">
+      <div class="modal-head">
+        <h2 id="qrModalTitle">同一 Wi-Fi 扫码写评价</h2>
+        <button class="icon-close" data-close="qrModal" type="button" aria-label="关闭">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body qr-modal-body">
+        <p class="qr-modal-lead">请顾客根据实际用餐体验填写。差评会在商家工作台置顶提醒，店主确认回复后，顾客可在原页面查看。</p>
+        <div id="qrLanRow" class="qr-lan-row hidden">
+          <label class="field">
+            <span>局域网网卡地址</span>
+            <select id="qrLanSelect"></select>
+          </label>
+        </div>
+        <div class="qr-card-box">
+          <div id="qrModalSvg" class="qr-svg-wrap"></div>
+          <strong>陶仙居鱼籽炸酱面 · 顾客订单评价页</strong>
+          <code id="qrModalUrl" class="qr-url-code"></code>
+        </div>
+        <div class="qr-modal-actions">
+          <button id="copyQrUrlBtn" class="btn btn-secondary btn-sm" type="button">复制链接</button>
+          <a id="openCustomerTabLink" class="btn btn-primary btn-sm" href="./?view=customer" target="_blank" rel="noopener">新窗口打开顾客端</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 模态框：现场录入新评价 -->
+  <div id="addModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
+    <div class="modal-backdrop" data-close="addModal"></div>
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h2 id="addModalTitle">录入评价</h2>
+        <button class="icon-close" data-close="addModal" type="button" aria-label="关闭">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="preset-row">
+          <span class="preset-label">示例</span>
+          <button class="chip-btn" data-sample="sarcasm" type="button">反讽差评</button>
+          <button class="chip-btn" data-sample="pii" type="button">含手机号住址差评</button>
+          <button class="chip-btn" data-sample="neutral" type="button">口味偏咸中评</button>
+          <button class="chip-btn" data-sample="positive" type="button">老客鱼籽好评</button>
+        </div>
+
+        <form id="addReviewForm" class="form-stack">
+          <div class="form-row-2">
+            <label class="field">
+              <span>外卖平台</span>
+              <select id="newPlatform">
+                <option value="美团外卖">美团外卖</option>
+                <option value="饿了么">饿了么</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>星级</span>
+              <select id="newRating">
+                <option value="">不填（按文字判断）</option>
+                <option value="1">1 星</option>
+                <option value="2">2 星</option>
+                <option value="3">3 星</option>
+                <option value="4">4 星</option>
+                <option value="5">5 星</option>
+              </select>
+            </label>
+          </div>
+          <div class="form-row-2">
+            <label class="field">
+              <span>顾客昵称</span>
+              <input id="newAuthor" type="text" placeholder="如：江城食客小王" value="汉口食客" />
+            </label>
+            <label class="field">
+              <span>订单实名（可选，仅用于防泄露比对）</span>
+              <input id="newCustomerName" type="text" placeholder="可选，如：张建国" />
+            </label>
+          </div>
+          <label class="field">
+            <span>评价正文</span>
+            <textarea id="newContent" rows="4" required placeholder="粘贴顾客评价原文"></textarea>
+          </label>
+          <div id="addFormError" class="callout callout-danger hidden"></div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" data-close="addModal" type="button">取消</button>
+            <button class="btn btn-primary" type="submit">入库并分类</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 模态框：质量与合规（分类准确率混淆矩阵与红线硬拦截演练台） -->
+  <div id="guardrailModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="guardrailModalTitle">
+    <div class="modal-backdrop" data-close="guardrailModal"></div>
+    <div class="modal-dialog modal-lg">
+      <div class="modal-head">
+        <h2 id="guardrailModalTitle">回复质量与合规台账</h2>
+        <button class="icon-close" data-close="guardrailModal" type="button" aria-label="关闭">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="guardrail-grid">
+          <div class="subcard">
+            <h3>分类准确率</h3>
+            <div id="accuracySummary" class="accuracy-summary"></div>
+            <div class="table-scroll">
+              <table class="matrix-table" id="confusionMatrix">
+                <thead>
+                  <tr>
+                    <th>标注 \ 预测</th>
+                    <th>好评</th>
+                    <th>中评</th>
+                    <th>差评</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="export-row">
+              <h3>复盘台账（已脱敏）</h3>
+              <div class="export-actions">
+                <a id="exportCsvLink" class="btn btn-secondary btn-sm" href="api/export/ledger.csv" download>
+                  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+                  导出 CSV
+                </a>
+                <a id="exportMdLink" class="btn btn-secondary btn-sm" href="api/export/ledger.md" download>
+                  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+                  导出 Markdown
+                </a>
+              </div>
+            </div>
+            <ol id="auditList" class="audit-list"></ol>
+          </div>
+
+          <div class="subcard" hidden>
+            <div class="subcard-head">
+              <h3>合规规则核验</h3>
+              <button id="runRedlineSuiteBtn" class="btn btn-primary btn-sm" type="button">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.5 5.5l11 6.5-11 6.5z"/></svg>
+                执行核验
+              </button>
+            </div>
+            <div class="table-scroll">
+              <table class="redline-table" id="redlineTable">
+                <thead>
+                  <tr>
+                    <th>核验项</th>
+                    <th>规则要求</th>
+                    <th>当前结果</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <pre id="redlineResultBox" class="result-console">选择一行查看合规核验明细</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 自动演示进度条（?autodemo=1） -->
+  <div id="saig-demo-bar" class="demo-bar" hidden>
+    <span class="demo-step-index" id="demoStepIndex"></span>
+    <span class="demo-step-text" id="demoStepText"></span>
+    <button id="demoStopBtn" class="btn-ghost-light" type="button">结束演示</button>
+  </div>
+
+  <!-- 轻提示 Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script defer src="qr.js"></script>
+  <script type="module" src="app.js"></script>
+  <script defer src="agent-simple.js"></script>
+</body>
+</html>

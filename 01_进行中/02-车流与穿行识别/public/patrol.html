@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>平安街区 · 步行街口劝导手机端</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --surface-2: #f3f7fc;
+      --border: #dce4ef;
+      --text: #213a54;
+      --muted: #526780;
+      --cyan: #1d5dbc;
+      --amber: #975707;
+      --green: #087456;
+      --red: #bd3430;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .shell {
+      max-width: 520px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 24px;
+    }
+    .phone-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #ffffff;
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .head-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .badge-id {
+      background: linear-gradient(135deg, #0284c7, #0d9488);
+      color: #fff;
+      font-weight: 800;
+      font-size: 11px;
+      padding: 4px 7px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    h1 {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #142944;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .phone-header h1 { white-space:normal;overflow:visible;line-height:1.35 }
+    .head-links {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .mini-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: #243956;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .compliance-bar {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.30);
+      color: #86470c;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .warn-tag {
+      background: rgba(239, 68, 68, 0.30);
+      color: #b32925;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 10.5px;
+    }
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 10px 12px 6px;
+    }
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 6px;
+      text-align: center;
+    }
+    .stat-val {
+      font-size: 17px;
+      font-weight: 800;
+      color: #142944;
+    }
+    .stat-lbl {
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+    .stat-box.is-urgent .stat-val { color: #b82728; }
+    .stat-box.is-done .stat-val { color: var(--green); }
+    .stat-box.is-sync .stat-val { color: var(--cyan); }
+
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 12px 10px;
+      flex-wrap: wrap;
+    }
+    .seg-pills {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .seg-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #174ba1;
+    }
+    select.cam-select {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 11.5px;
+      max-width: 145px;
+    }
+
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 0 12px;
+    }
+    .task-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--red);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .task-card.status-dispatched {
+      border-left-color: var(--amber);
+      border-color: rgba(245, 158, 11, 0.42);
+    }
+    .task-card.status-persuaded {
+      border-left-color: var(--green);
+      border-color: rgba(52, 211, 153, 0.35);
+      opacity: 0.92;
+    }
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .status-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .pill-dispatched { background: rgba(245, 158, 11, 0.22); color: #905109; }
+    .pill-pending { background: rgba(248, 113, 113, 0.20); color: #b82728; }
+    .pill-persuaded { background: rgba(52, 211, 153, 0.20); color: #037450; }
+    .veh-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.16);
+      color: #15559b;
+    }
+    .point-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #142944;
+    }
+    .point-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .shot-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #050b14;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      overflow: hidden;
+    }
+    .shot-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .shot-box svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .shot-caption {
+      position: absolute;
+      left: 8px;
+      bottom: 8px;
+      background: #ffffff;
+      border: 1px solid rgba(248, 113, 113, 0.55);
+      color: #b32925;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .detail-text {
+      font-size: 12px;
+      color: #445972;
+    }
+    .note-input {
+      width: 100%;
+      background: #fff;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+    .action-btn {
+      width: 100%;
+      min-height: 44px;
+      border: 0;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: opacity 0.15s ease;
+    }
+    .action-btn:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+    .btn-persuade {
+      background: linear-gradient(135deg, #059669, #0d9488);
+      color: #ffffff;
+    }
+    .btn-closed {
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.40);
+      color: #037450;
+    }
+    .sync-meta {
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .empty-msg {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 24px 14px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%) translateY(12px);
+      background: #edf4fd;
+      color: #174ba1;
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 99;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  
+    body{background:#f5f7fa;color:#1b304a}
+    .btn-persuade{background:#05735f}
+    .shot-caption{background:#173653;color:#fff}
+    .note-input{background:#fff;color:#1b304a}
+    @media(prefers-reduced-motion:reduce),print{*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+    @media print{button,select,.note-input{display:none!important}.task-card{break-inside:avoid}}
+  
+/* 独立街面端与同屏页的语音入口，避免遮住回执和证据。 */
+@supports (anchor-name:--voice-head) {
+  @media screen {
+    :where(header){position:relative}
+    body:has(#saig-ai-hub) :is(header.p-header,header.phone-header,header.mobile-head,header.p-head,header.assist-topbar,header.patrol-header),
+    body:has(#saig-ai-hub)>header {padding-inline-end:70px;min-height:52px;box-sizing:border-box;flex-wrap:wrap}
+    body:has(#saig-ai-hub) :is(header.p-header,header.phone-header,header.mobile-head,header.p-head,header.assist-topbar,header.patrol-header)::after,
+    body:has(#saig-ai-hub)>header::after {content:"";position:absolute;top:calc(50% - 22px);right:10px;width:48px;height:44px;anchor-name:--voice-head}
+    body #saig-ai-hub .saig-ai-dock {position:fixed;position-anchor:--voice-head;position-visibility:anchors-visible;inset:auto;left:anchor(center);top:anchor(center);translate:-50% -50%;padding:0;border:none;box-shadow:none;background:none;backdrop-filter:none}
+    body #saig-ai-hub .saig-ai-dock:not(.is-collapsed) .saig-ai-dock-toggle,body #saig-ai-hub .saig-ai-dock-main :is(.saig-ai-dock-app,.saig-ai-online-dot){display:none}
+    body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main,body #saig-ai-hub .saig-ai-dock.is-collapsed .saig-ai-dock-toggle {width:48px;min-height:44px;flex-direction:column;justify-content:center;gap:2px;font-size:11px;letter-spacing:0;padding:0 2px;background:#eaf2ff;border:1px solid #cbdffa;color:#174f9f;box-shadow:none;border-radius:10px;white-space:nowrap}
+  }
+}
+@media print{body #saig-ai-hub{display:none!important}}
+
+/* 沿用样例原图，中文角标与当前帧同步。 */
+[data-frame-label]{position:relative;container-type:inline-size}
+[data-frame-label]::after{content:attr(data-frame-label);position:absolute;top:.65cqi;left:.9%;width:39.7%;height:max(12px,2.8cqi);font-size:clamp(8px,1.85cqi,16px);font-weight:600;line-height:1;white-space:nowrap;color:white;background:#24364b;display:grid;place-items:center;pointer-events:none;border-radius:3px;print-color-adjust:exact}
+</style>
+</head>
+<body>
+  <div class="shell">
+    <header class="phone-header">
+      <div class="head-top">
+        <div class="brand-row">
+          <span class="badge-id">#02 劝导</span>
+          <h1>街口劝导端</h1>
+        </div>
+        <div class="head-links">
+          <button class="mini-btn" id="btnRefresh" type="button">↻ 刷新</button>
+          <a class="mini-btn" href="/">大屏</a>
+        </div>
+      </div>
+      <div class="compliance-bar">
+        <span class="warn-tag">提示 · 待人工复核</span>
+        <span>仅作街口安全引导与劝离，系统不自动定性与处置（合成演练）</span>
+      </div>
+    </header>
+
+    <section class="stats-strip">
+      <div class="stat-box is-urgent">
+        <div class="stat-val" id="statDispatched">0</div>
+        <div class="stat-lbl">已派待劝离</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statStandby">0</div>
+        <div class="stat-lbl">候选预警</div>
+      </div>
+      <div class="stat-box is-done">
+        <div class="stat-val" id="statPersuaded">0</div>
+        <div class="stat-lbl">已劝离闭环</div>
+      </div>
+      <div class="stat-box is-sync">
+        <div class="stat-val" id="statPush10">0</div>
+        <div class="stat-lbl">看板已接收</div>
+      </div>
+    </section>
+
+    <section class="filter-bar">
+      <div class="seg-pills" id="statusFilter">
+        <button class="seg-btn active" data-sf="all" type="button">全部</button>
+        <button class="seg-btn" data-sf="active" type="button">待劝离</button>
+        <button class="seg-btn" data-sf="persuaded" type="button">已劝离</button>
+      </div>
+      <select class="cam-select" id="camFilter">
+        <option value="ALL">全部步行街点位</option>
+        <option value="CAM-01">机位 01 黎黄陂路</option>
+        <option value="CAM-02">机位 02 延庆里</option>
+        <option value="CAM-03">机位 03 江汉路广场</option>
+      </select>
+    </section>
+
+    <main class="task-list" id="taskList">
+      <div class="empty-msg">正在连接平安街区本地节点获取劝导任务...</div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const state = {
+        tasks: [],
+        statusFilter: 'all',
+        camFilter: 'ALL'
+      };
+
+
+function sceneLabel(value) {
+  return String(value??'')
+    .replace(/(\d)\s*px\b/gi,'$1 像素')
+    .replace(/CAM-?(\d+)/gi,'机位 $1')
+    .replace(/CAP-?(\d+)/gi,'抓拍 $1')
+    .replace(/SEQ-?(\d+)/gi,'序列 $1')
+    .replace(/(?:TRK|TRACK)-?(\d+)/gi,'轨迹 $1')
+    .replace(/(?:CLUE-07|AST|CARD|ASSIST|SES)-[0-9A-Za-z-]+/g,'本次记录')
+    .replace(/(?:IMG|SHOT|FRAME)-?(\d+)/gi,'画面 $1')
+    .replace(/no_entry/g,'禁行区').replace(/pedestrian/g,'行人')
+    .replace(/non_motor_vehicle/g,'非机动车').replace(/motor_vehicle/g,'机动车')
+    .replace(/high_speed_weaving/g,'高速穿行').replace(/(?:non_)?motor_intrusion/g,'进入禁行区')
+    .replace(/(\d+)\s*km\/h/gi,'$1 千米/时')
+    .replace(/(\d+)\s*m\b/g,'$1 米').replace(/(\d+)\s*s\b/g,'$1 秒')
+    .replace(/(\d\d:\d\d:\d\d)\.\d{3}/g,'$1');
+}
+      function esc(v) {
+        return String(v ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove('show'), 2500);
+      }
+
+      function renderBoxOverlay(t) {
+        if (!t.bbox) return '';
+        const x = (t.bbox.x * 960).toFixed(1);
+        const y = (t.bbox.y * 540).toFixed(1);
+        const w = (t.bbox.w * 960).toFixed(1);
+        const h = (t.bbox.h * 540).toFixed(1);
+        const fx = ((t.footPoint ? t.footPoint[0] : t.bbox.x + t.bbox.w * 0.5) * 960).toFixed(1);
+        const fy = ((t.footPoint ? t.footPoint[1] : t.bbox.y + t.bbox.h * 0.88) * 540).toFixed(1);
+        const tag = `${t.targetLabelZh || '车辆'} · ${t.zoneName || '步行禁行区'}`;
+        return `
+          <svg viewBox="0 0 960 540" preserveAspectRatio="none">
+            <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="rgba(239,68,68,0.18)" stroke="#f87171" stroke-width="4" />
+            <circle cx="${fx}" cy="${fy}" r="6" fill="#fde047" stroke="#070f1b" stroke-width="2" />
+            <rect x="${x}" y="${Math.max(6, Number(y) - 30)}" width="${Math.max(150, tag.length * 16)}" height="24" rx="5" fill="rgba(185,28,28,0.92)" />
+            <text x="${Number(x) + 8}" y="${Math.max(22, Number(y) - 13)}" fill="#fff" font-size="14" font-weight="700">${esc(tag)}</text>
+          </svg>
+        `;
+      }
+
+      function render() {
+        if (state.offline) return;
+        let list = state.tasks.slice();
+        if (state.camFilter !== 'ALL') {
+          list = list.filter((t) => t.cameraId === state.camFilter);
+        }
+        if (state.statusFilter === 'active') {
+          list = list.filter((t) => t.status !== 'persuaded');
+        } else if (state.statusFilter === 'persuaded') {
+          list = list.filter((t) => t.status === 'persuaded');
+        }
+
+        const box = document.getElementById('taskList');
+        if (!list.length) {
+          box.innerHTML = '<div class="empty-msg">当前筛选下暂无劝导任务</div>';
+          return;
+        }
+
+        box.innerHTML = list.map((t) => {
+          const isPersuaded = t.status === 'persuaded';
+          const isDispatched = t.status === 'dispatched';
+          const pillCls = isPersuaded ? 'pill-persuaded' : isDispatched ? 'pill-dispatched' : 'pill-pending';
+          
+          const p10Txt = t.pushedTo10?.ok ? '统一看板已收原事件摘要' : '统一看板尚未回执';
+          const shotHtml = t.imageUrl
+            ? `
+              <div class="shot-box" ${t.imageUrl.includes("samples/") ? `data-frame-label="${esc(sceneLabel(t.cameraId))} · ${esc(t.cameraName)}"` : ""}>
+                <img src="${esc(t.imageUrl.startsWith('/'+'samples/')?'./'+t.imageUrl.slice(1):t.imageUrl)}" alt="${esc(t.cameraName)} 车种截图" />
+                ${renderBoxOverlay(t)}
+                <div class="shot-caption">${esc(sceneLabel(t.cameraId))} · ${esc(t.targetLabelZh || '闯入车辆')}</div>
+              </div>
+            `
+            : '';
+
+          return `
+            <article class="task-card status-${esc(t.status)}" data-id="${esc(t.alertId)}">
+              <div class="card-top">
+                <span class="status-pill ${pillCls}">${esc(isDispatched || isPersuaded ? t.statusLabelZh : '待指挥席复核派单')}</span>
+                <span class="veh-pill">${esc(t.targetLabelZh || '闯入车辆')} · ${esc(t.zoneName || '步行区')}</span>
+              </div>
+              <div>
+                <div class="point-title">${esc(sceneLabel(t.cameraId))} ${esc(t.cameraName || '')}</div>
+                <div class="point-sub">${esc(sceneLabel(t.title))} · ${esc(t.updatedAt || '')}</div>
+              </div>
+              ${shotHtml}
+              <div class="detail-text">${esc(sceneLabel(t.detail || '请现场核实并友好引导车辆退出步行禁行区'))}</div>
+              ${
+                isPersuaded
+                  ? `
+                    <div class="sync-meta">
+                      <span>✓ 劝离时间：${esc(t.persuadedAt || t.updatedAt)}</span>
+                      <span>${esc(p10Txt)}</span>
+                    </div>
+                    <button class="action-btn btn-closed" type="button" disabled>✓ 已劝离步行区（已完成闭环）</button>
+                  `
+                  : !isDispatched ? '<div class="sync-meta">待指挥席人工复核派发</div>' : `
+                    <input class="note-input" type="text" maxlength="100" data-note-for="${esc(t.alertId)}"
+                      placeholder="可选备注：如已口头劝离并引导至外侧车道" />
+                    <button class="action-btn btn-persuade" type="button" data-persuade="${esc(t.alertId)}">✓ 已劝离步行区</button>
+                    <div class="sync-meta">
+                      <span>指挥席已派单，待现场确认</span>
+                      <span>${esc(p10Txt)}</span>
+                    </div>
+                  `
+              }
+            </article>
+          `;
+        }).join('');
+
+        box.querySelectorAll('[data-persuade]').forEach((btn) => {
+          btn.addEventListener('click', () => handlePersuade(btn.dataset.persuade, btn));
+        });
+      }
+
+      async function handlePersuade(alertId, btn) {
+        const task = state.tasks.find((x) => x.alertId === alertId);
+        const noteEl = document.querySelector(`[data-note-for="${CSS.escape(alertId)}"]`);
+        const note = noteEl ? noteEl.value.trim() : '';
+        btn.disabled = true;
+        btn.textContent = '正在回传闭环...';
+        try {
+          const res = await fetch(`/api/alerts/${encodeURIComponent(alertId)}/dispatch`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'persuade',
+              note: note || '步行街口已口头劝导并引导退出步行区',
+              operatorRole: '街口劝导员',
+              cameraId: task?.cameraId || '',
+              cameraName: task?.cameraName || '',
+              captureId: task?.captureId || '',
+              sequenceId: task?.sequenceId || '',
+              zoneName: task?.zoneName || '',
+              targetClass: task?.targetClass || '',
+              targetLabelZh: task?.targetLabelZh || '',
+              title: task?.title || '',
+              detail: task?.detail || '',
+              imageUrl: task?.imageUrl || '',
+              bbox: task?.bbox || null,
+              footPoint: task?.footPoint || null
+            })
+          });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || '提交失败');
+          showToast('已劝离步行区，结果已回传指挥席');
+          await loadTasks();
+        } catch (err) {
+          showToast('回传未确认，请先刷新核对进度。');
+          btn.disabled = false;
+          btn.textContent = '✓ 已劝离步行区';
+        }
+      }
+
+      let revision = 0;
+      async function loadTasks() {
+        const activeInput = document.activeElement;
+        if (activeInput && activeInput.classList?.contains('note-input') && activeInput.value) {
+          return; // Do not clobber user typing
+        }
+        const current = ++revision;
+        let data;
+        try {
+          const res = await fetch('/api/patrol/tasks');
+          data = await res.json();
+          if (!res.ok || !data.ok || !Array.isArray(data.tasks)) throw Error();
+        } catch {
+          if (current !== revision) return false;
+          state.offline = true;
+          for (const id of ['statDispatched','statStandby','statPersuaded','statPush10']) document.getElementById(id).textContent = '—';
+          document.getElementById('taskList').innerHTML = '<div class="empty-msg">尚未取得劝导任务，连接恢复后会自动刷新。</div>';
+          return false;
+        }
+        if (current !== revision) return false;
+        state.offline = false;
+        state.tasks = data.tasks;
+        document.getElementById('statDispatched').textContent = data.counts?.dispatched ?? 0;
+        document.getElementById('statStandby').textContent = data.counts?.standby ?? 0;
+        document.getElementById('statPersuaded').textContent = data.counts?.persuaded ?? 0;
+        document.getElementById('statPush10').textContent = data.counts?.pushed10 ?? 0;
+        render();
+        return true;
+      }
+
+      document.getElementById('statusFilter').querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.statusFilter = btn.dataset.sf;
+          document.getElementById('statusFilter').querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+          render();
+        });
+      });
+
+      document.getElementById('camFilter').addEventListener('change', (e) => {
+        state.camFilter = e.target.value;
+        render();
+      });
+
+      document.getElementById('btnRefresh').addEventListener('click', () => {
+        loadTasks().then(ok => { if (ok) showToast('已刷新劝导任务队列'); });
+      });
+
+      loadTasks();
+      setInterval(() => {
+        if (!document.hidden) loadTasks().catch(() => {});
+      }, 2800);
+    })();
+  </script>
+</body>
+</html>

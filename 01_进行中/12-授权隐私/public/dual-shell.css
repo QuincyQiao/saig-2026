@@ -1,0 +1,239 @@
+/* SAIG 2026 双机协同演示 + 真机单角色沉浸 参考样式 */
+.saig-role-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-radius: 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.saig-role-bar .role-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  background: rgba(15, 23, 42, 0.05);
+  padding: 3px;
+  border-radius: 9px;
+}
+.saig-role-bar button,
+.saig-role-bar a.role-link {
+  border: 0;
+  background: transparent;
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms;
+}
+.saig-role-bar button.is-active {
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+  font-weight: 600;
+}
+.saig-phone-shell {
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  border-radius: 24px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.saig-phone-notch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  background: rgba(248, 250, 252, 0.9);
+}
+.saig-qr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+.saig-qr-card {
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 12px;
+  padding: 12px;
+  text-align: center;
+  background: #ffffff;
+}
+.saig-qr-card svg {
+  width: 156px;
+  height: 156px;
+  display: block;
+  margin: 8px auto;
+}
+.saig-qr-card code {
+  display: block;
+  font-size: 11px;
+  word-break: break-all;
+  opacity: 0.78;
+  margin-top: 6px;
+}
+@media (max-width: 820px) {
+  .saig-phone-shell {
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    box-shadow: none;
+  }
+  .saig-dual-only {
+    display: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .saig-role-bar button,
+  .saig-role-bar a.role-link {
+    transition: none;
+  }
+}
+/* Keep the site's single streaming assistant in the header, clear of action buttons. */
+body:has(#saig-ai-hub)>header .nav{padding-right:124px}
+body #saig-ai-hub .saig-ai-dock{top:7px;right:16px;bottom:auto!important;padding:0;box-shadow:none;border:0;background:transparent;height:42px;width:auto;border-radius:13px}
+body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main{display:flex!important;min-height:42px;align-items:center;padding-inline:12px;gap:6px;border-radius:12px}
+body #saig-ai-hub .saig-ai-dock :is(.saig-ai-dock-app,.saig-ai-dock-toggle,.saig-ai-online-dot){display:none!important}
+body #saig-ai-hub :is(.saig-ai-mic-btn,.saig-ai-quick-call-btn,.saig-ai-send-btn){min-height:40px;min-width:40px}
+body #saig-ai-hub .saig-ai-input-shell{min-width:0}
+body #saig-ai-hub .saig-ai-input{min-width:0}
+@media(max-width:760px){
+ body:has(#saig-ai-hub)>header .nav{padding-right:66px!important}
+ body #saig-ai-hub .saig-ai-dock{right:10px;top:6px}
+ body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main{width:42px;justify-content:center}
+ body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main span{display:none!important}
+ body:has(#saig-ai-hub) .top .sync span{display:none}
+}
+@media print{body #saig-ai-hub,body .ex-ai-btn,body #ex-ai-sheet{display:none!important}}
+.link-locked{max-width:540px;background:white;border:1px solid var(--line);border-radius:22px;padding:26px;margin:12vh auto}
+.guard-notice{padding:10px 14px;margin:4px 0 12px;color:#126957;border-radius:14px;background:#e8f6f2}
+.managePeer,.point-limit{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;min-height:48px}
+.managePeer select,.point-limit input{padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;height:42px;min-width:76px}
+.point-limit input{max-width:90px;text-align:center}
+.point-limit{padding:10px 0}
+[data-mode=dual] .managePeer{display:none}
+.limits-tools summary{cursor:pointer;font-size:13px;color:var(--primary);line-height:42px}
+body .saig-role-bar,body .saig-phone-shell{border-color:#dce7ef}
+body .saig-role-bar{border-radius:18px;margin-top:12px;padding:6px 12px}
+body .saig-role-bar button,nav button,body :is(.outline.sm,.prompts button,.case,#reset,.link,.primary,.outline,#contact,.filters select){min-height:42px}
+body .saig-role-bar button{height:auto}
+body .profile{padding:14px 18px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center}
+body .profile .live{margin:0;place-self:center start}
+body .profile .eyebrow{grid-column:1/-1}
+body .profile h2{font-size:20px}
+body .profile>svg{max-height:80px;max-width:90px;right:12px;top:4px}
+#peerPhone .prompts{gap:5px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#peerPhone .prompts button{padding:4px}
+#peerPhone .stream{min-height:185px}
+body .saig-qr-card svg{width:min(100%,265px);height:auto;aspect-ratio:1}
+body .saig-qr-card small{font-size:12px;color:var(--sub)}
+body .qrHead button{flex:none}
+body .qrOpenLink{display:block}
+body .heading{margin:10px 0 14px}
+.heading .eyebrow{display:none}
+.heading h1{font-size:23px}
+body .inset{padding:14px 16px}
+#aiVerdictCard .vSec{line-height:1.55}
+body .safety{padding-block:14px 6px}
+.ownerScroll{min-height:0;scrollbar-width:thin}
+body .stream{scrollbar-width:thin}
+@media(min-width:1060px){
+ [data-mode=dual] #desk:not([hidden]){height:clamp(620px,calc(100dvh - 220px),940px);align-items:stretch}
+ [data-mode=dual] #desk>:is(article,div){min-height:0}
+ [data-mode=dual] #ownerPhone{display:flex;flex-direction:column}
+ [data-mode=dual] #ownerPhone>:not(.ownerScroll){flex:none}
+ [data-mode=dual] .ownerScroll,[data-mode=dual] #firewallCol{overflow-y:auto;scrollbar-width:thin}
+ [data-mode=dual] #firewallCol>article{flex:none}
+ [data-mode=dual] #peerPhone:not([hidden]){display:flex;flex-direction:column}
+ [data-mode=dual] #peerPhone .stream{min-height:90px}
+}
+@media(max-width:760px){
+ .shell{max-width:100%}
+ .headerActions:has(.peerHeaderBadge:not([hidden])){display:none}
+ body:has(#saig-ai-hub) header .nav nav{width:calc(100% + 51px);flex-basis:calc(100% + 51px)}
+ body header .nav{height:auto;min-height:56px}
+ body .heading{flex-direction:row;align-items:center}
+ body .heading h1{font-size:20px}
+ body .heading .tag{display:none}
+ body #roleBar{gap:5px;padding:5px}
+ body #roleBar .role-pills button{padding:5px 9px}
+ body #roleBar .sse-pill{display:none}
+ body #roleBar #qrBtn{margin-left:auto;padding:5px}
+ body #roleBar #qrBtn svg{display:none}
+ body .saig-phone-shell{border-radius:19px}
+ body:not([data-mode=dual]) .heading{margin:11px 0}
+ [data-mode=peer] #peerPhone:not([hidden]){height:calc(100dvh - 145px);min-height:590px;display:flex;flex-direction:column}
+ [data-mode=peer] #peerPhone .stream{flex:1 1 0;min-height:120px}
+ [data-mode=peer] .composer{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+ body .saig-qr-grid{grid-template-columns:1fr}
+ body .qrHead{flex-wrap:wrap}
+ body #qrDialog{padding:16px}
+ .point-limit input,body .filters input{font-size:16px}
+ body :is(.outline.sm,.prompts button,.primary,.outline,#contact,.link){min-height:44px}
+}
+@media(prefers-reduced-motion:reduce),print{*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media print{
+ body .nav{height:48px!important;padding:0!important}
+ @page{margin:12mm}
+ #events #filters{display:none}
+ #events .entry{display:flex;gap:9px;padding:4px 0;font-size:9pt;line-height:1.35;margin:0}
+ #events .entry small{font-size:8.5pt;line-height:1.35;margin-top:1px}
+ #events .titleRow{margin-bottom:9px}
+ #events .entry .badge{white-space:nowrap}
+ #events .entry:first-child{border-top:1px solid var(--line-soft)}
+ .shell{max-width:none!important;width:100%!important}
+ body,#desk,.panel,.saig-phone-shell{background:white!important;color:#111;box-shadow:none!important}
+ nav,#roleBar,.headerActions,button,dialog,.composer,.profile,.ownerSafety,.settings,.limits-tools,.tag,#backendTag,.saig-phone-notch,.heading .eyebrow,.point-limit,.managePeer,.chatHead,.detail,.control,footer,.filters,.vConf,.guard-notice{display:none!important}
+ #desk:not([hidden]){display:block!important;height:auto!important;max-width:none!important}
+ #desk :is(.stream,.ownerScroll,.side,#firewallCol,#peerPhone){height:auto!important;max-height:none!important;contain:none!important;overflow:visible!important;min-height:0!important}
+ #desk article,.ticket,.entry{break-inside:avoid;margin:0 0 10px}
+ #messages,.stream{display:block!important;padding:7px 16px}
+ #decision :is(.preview,.quote),[data-mode=dual] #peerPhone{display:none!important}
+}
+#stress button{min-height:42px}
+#toggles .row .switch{height:44px;border-radius:14px;background:linear-gradient(#d3dde5,#d3dde5) center/100% 26px no-repeat;background-clip:content-box;padding:9px 0}
+#toggles .row .switch:before{inset:9px 0;border-radius:18px}
+#toggles .row .switch:after{top:11px}
+#toggles .row .switch:not([aria-checked=true]):before{background:#c8d4de;opacity:1}
+#toggles .row .switch{background:transparent}
+body .link-locked{margin-inline:auto}
+body [inert]{opacity:.78}
+body #peerPhone #contact:disabled{opacity:1;color:var(--ink)}
+body #peerPhone .selWrap:has(:disabled)>svg{display:none}
+@media(max-width:760px){body .nav{padding-block:8px}body .qr-dialog{max-height:92dvh}}
+
+/* Personal pages keep consent close to the question. Tools live in 双端详情. */
+@media screen{
+ [data-mode=owner] .saig-phone-notch,[data-mode=peer] .saig-phone-notch{display:none}
+ :is([data-mode=owner],[data-mode=peer]) #roleBar{max-width:680px;margin:14px auto 16px}
+ :is([data-mode=owner],[data-mode=peer]) :is(#desk,.heading){max-width:680px}
+ :is([data-mode=owner],[data-mode=peer]) .saig-phone-shell{margin-inline:0}
+ body[data-mode=owner] .ticket,body[data-mode=owner] .inset{padding:17px 20px}
+ body[data-mode=owner] .ticket .controls button{min-height:46px}
+ [data-mode=owner] nav [hidden]{display:none}
+ [data-mode=owner] #desk .profile{padding-block:16px}
+}
+@media screen and (max-width:760px){
+ :is([data-mode=owner],[data-mode=peer]) #roleBar{margin-block:8px 12px}
+ body[data-mode=owner] #roleBar .role-pills button{padding-inline:7px}
+ body[data-mode=owner] .ticket,body[data-mode=owner] .inset{padding:14px}
+ body[data-mode=owner] .ticket .controls button{padding-inline:10px}
+ :is([data-mode=owner],[data-mode=peer]) #roleBar .role-pills{flex:1;justify-content:space-around}
+}
+@media screen and (max-width:760px){
+ body header .nav{padding-block:9px;gap:8px}
+ body .nav .brand{min-height:36px}
+}

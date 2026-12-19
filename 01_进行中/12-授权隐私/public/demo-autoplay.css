@@ -1,0 +1,21 @@
+.campus-walk{--walk-key:#11665e;--walk-soft:#edf7f6;--walk-ink:#152e37;--walk-muted:#516775;--walk-paper:#fff;color:var(--walk-ink);background:var(--walk-paper);width:min(476px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:86dvh;box-sizing:border-box;position:fixed;margin:auto;inset:0;border:0;border-radius:23px;padding:0;text-align:left;box-shadow:0 18px 64px #103c4521;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+.campus-walk.walk-paper{--walk-key:#8d452c;--walk-soft:#f6eddc;--walk-ink:#423020;--walk-muted:#7a6350;--walk-paper:#fffdf6}
+.campus-walk::backdrop{background:#0c232f55;backdrop-filter:blur(4px)}
+.campus-walk .walk-inner{padding:18px clamp(16px,5vw,28px) 23px}
+.campus-walk header,.campus-walk footer{display:flex;align-items:center;flex-wrap:wrap;background:none;justify-content:space-between;gap:5px;padding:0;margin:0;border:none;position:static;font-size:14px}
+.campus-walk button{display:inline-flex;justify-content:center;align-items:center;min-height:44px;color:var(--walk-key);border-radius:11px;min-width:44px;cursor:pointer;font-family:inherit;font-size:13px;line-height:1.4;font-weight:600;box-shadow:none;border:none;background:none;padding:0 7px;width:auto;height:auto}
+.campus-walk button:hover,.campus-walk button:focus-visible{background:var(--walk-soft)}
+.campus-walk button:disabled{opacity:.45}
+.campus-walk button[data-close]{margin-right:-10px;font-weight:400;font-size:24px;color:var(--walk-muted)}
+.campus-walk button.walk-next{background:var(--walk-key);color:var(--walk-paper);padding:0 14px}
+.campus-walk .walk-points{display:flex;gap:6px;padding:4px 0 24px}
+.campus-walk .walk-points i{height:4px;flex:1;background:var(--walk-soft);border-radius:5px}
+.campus-walk .walk-points i.read{background:var(--walk-key)}
+.campus-walk .walk-body>span,.campus-walk small{font-size:12px;letter-spacing:.02em;color:var(--walk-muted)}
+.campus-walk h2{font:600 24px/1.35 -apple-system,"PingFang SC",sans-serif;color:var(--walk-ink);margin:6px 0 10px;padding:0;border:none;letter-spacing:0}
+.campus-walk.walk-paper h2{font-family:"Songti SC",serif}
+.campus-walk p{color:var(--walk-muted);font-size:15px;line-height:1.7;min-height:78px;margin:8px 0}
+.campus-walk .walk-case{padding:16px;background:var(--walk-soft);color:var(--walk-key);border-radius:13px;font-size:15px;margin:14px 0 22px;font-weight:550;line-height:1.6}
+.campus-walk small{display:block;margin-top:13px;text-align:center}
+@media(max-width:360px){.campus-walk footer{display:grid;grid-template-columns:1fr 1fr}}
+@media print{.campus-walk,.campus-walk::backdrop{display:none!important}}

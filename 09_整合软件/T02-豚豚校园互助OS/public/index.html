@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6F9FC">
+<meta name="color-scheme" content="light">
+<title>豚豚校园</title>
+<link rel="icon" type="image/png" href="./img/brand-logo.png">
+<link rel="stylesheet" href="./style.css">
+<script src="./qr-browser.js" defer></script>
+<script type="module" src="./app.mjs"></script>
+<link rel="stylesheet" href="./enterprise-console.css">
+<script defer src="./enterprise-console.js"></script>
+</head>
+<body>
+<header class="top" id="top">
+  <div class="brand">
+    <span class="brand-mark" id="brandLogo"></span>
+    <b class="brand-name">豚豚校园</b>
+    
+  </div>
+  <nav id="studentTabs" aria-label="校园互助" hidden>
+    <button type="button" data-act="view" data-v="requester">发单求助</button>
+    <button type="button" data-act="view" data-v="helper">顺路接单</button>
+  </nav>
+  <details class="views" id="viewPicker" hidden><summary id="viewLabel">校园总览</summary>
+  <nav class="seg view-seg" id="viewSeg" role="tablist" aria-label="视角切换"></nav></details>
+  <div class="top-act">
+    <span class="sync" id="sync" data-state="wait"><i></i><span>连接中</span></span>
+    <button class="btn ghost sm" type="button" data-act="qr" id="qrBtn" aria-label="扫码接力"></button>
+  </div>
+</header>
+<nav class="rail" id="rail" aria-label="互助流程"></nav>
+<main class="work" id="work" data-view="requester">
+  <section class="pane phone" id="paneReq" aria-label="发单同学手机"></section>
+  <section class="pane hub" id="paneHub" aria-label="互助管家"></section>
+  <section class="pane phone" id="paneHelp" aria-label="接单同学手机"></section>
+</main>
+<dialog class="dlg personal-dlg" id="creditDlg" aria-label="我的积分和信用"></dialog>
+<dialog class="dlg" id="qrDlg" aria-label="双端接力"></dialog>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+</body>
+</html>

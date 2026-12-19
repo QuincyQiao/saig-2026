@@ -1,0 +1,202 @@
+[
+  {
+    "camera" : "CAM-01",
+    "id" : "S001",
+    "time" : "15:26"
+  },
+  {
+    "camera" : "CAM-02",
+    "id" : "S002",
+    "time" : "06:12"
+  },
+  {
+    "camera" : "CAM-03",
+    "id" : "S003",
+    "time" : "11:41"
+  },
+  {
+    "camera" : "CAM-04",
+    "id" : "S004",
+    "time" : "17:35"
+  },
+  {
+    "camera" : "CAM-01",
+    "id" : "S005",
+    "time" : "21:07"
+  },
+  {
+    "camera" : "CAM-02",
+    "id" : "S006",
+    "time" : "08:03"
+  },
+  {
+    "camera" : "CAM-03",
+    "id" : "S007",
+    "time" : "14:35"
+  },
+  {
+    "camera" : "CAM-04",
+    "id" : "S008",
+    "time" : "19:42"
+  },
+  {
+    "camera" : "CAM-01",
+    "id" : "S009",
+    "time" : "09:18"
+  },
+  {
+    "camera" : "CAM-02",
+    "id" : "S010",
+    "time" : "16:10"
+  },
+  {
+    "camera" : "CAM-03",
+    "id" : "S011",
+    "time" : "15:44"
+  },
+  {
+    "camera" : "CAM-02",
+    "id" : "S012",
+    "time" : "17:18"
+  },
+  {
+    "camera" : "CAM-01",
+    "id" : "S013",
+    "time" : "12:31"
+  },
+  {
+    "camera" : "CAM-04",
+    "id" : "S014",
+    "time" : "23:42"
+  },
+  {
+    "camera" : "CAM-03",
+    "id" : "S015",
+    "time" : "05:08"
+  },
+  {
+    "camera" : "CAM-02",
+    "id" : "S016",
+    "time" : "13:04"
+  },
+  {
+    "camera" : "CAM-04",
+    "id" : "S017",
+    "time" : "10:12"
+  },
+  {
+    "camera" : "CAM-01",
+    "id" : "S018",
+    "time" : "18:06"
+  },
+  {
+    "camera" : "CAM-02",
+    "id" : "S019",
+    "time" : "20:21"
+  },
+  {
+    "camera" : "CAM-03",
+    "id" : "S020",
+    "time" : "07:22"
+  },
+  {
+    "camera" : "CAM-04",
+    "id" : "S021",
+    "time" : "15:02"
+  },
+  {
+    "camera" : "CAM-01",
+    "id" : "S022",
+    "time" : "16:52"
+  },
+  {
+    "camera" : "CAM-02",
+    "id" : "S023",
+    "time" : "12:08"
+  },
+  {
+    "camera" : "CAM-03",
+    "id" : "S024",
+    "time" : "14:12"
+  },
+  {
+    "camera" : "CAM-04",
+    "id" : "S025",
+    "time" : "09:41"
+  },
+  {
+    "camera" : "CAM-02",
+    "id" : "S026",
+    "time" : "18:31"
+  },
+  {
+    "camera" : "CAM-01",
+    "id" : "S027",
+    "time" : "22:27"
+  },
+  {
+    "camera" : "CAM-03",
+    "id" : "S028",
+    "time" : "11:01"
+  },
+  {
+    "camera" : "CAM-04",
+    "id" : "S029",
+    "time" : "13:28"
+  },
+  {
+    "camera" : "CAM-01",
+    "id" : "S030",
+    "time" : "16:09"
+  },
+  {
+    "camera" : "CAM-02",
+    "id" : "S031",
+    "time" : "07:54"
+  },
+  {
+    "camera" : "CAM-03",
+    "id" : "S032",
+    "time" : "19:30"
+  },
+  {
+    "camera" : "CAM-04",
+    "id" : "S033",
+    "time" : "00:23"
+  },
+  {
+    "camera" : "CAM-01",
+    "id" : "S034",
+    "time" : "17:52"
+  },
+  {
+    "camera" : "CAM-02",
+    "id" : "S035",
+    "time" : "10:28"
+  },
+  {
+    "camera" : "CAM-03",
+    "id" : "S036",
+    "time" : "15:37"
+  },
+  {
+    "camera" : "CAM-04",
+    "id" : "S037",
+    "time" : "08:49"
+  },
+  {
+    "camera" : "CAM-01",
+    "id" : "S038",
+    "time" : "20:16"
+  },
+  {
+    "camera" : "CAM-02",
+    "id" : "S039",
+    "time" : "12:49"
+  },
+  {
+    "camera" : "CAM-03",
+    "id" : "S040",
+    "time" : "18:57"
+  }
+]

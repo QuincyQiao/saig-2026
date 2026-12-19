@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F6F9FC">
+  <title>豚豚互助 · 互助单担保结算</title>
+  <link rel="icon" type="image/png" href="./brand-logo.png">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./qr.js"></script>
+  <link rel="stylesheet" href="./demo-autoplay.css">
+  <script defer src="./demo-autoplay.js"></script>
+</head>
+<body data-role="dual">
+  <header class="banner">
+    <div class="brand">
+      <img class="logo codex-brand-icon" src="./brand-logo.png" width="40" height="40" alt="">
+      <div class="brand-text">
+        <h1>豚豚互助 <small>积分担保</small></h1>
+      </div>
+    </div>
+    <div class="redline" role="note">
+      <span class="redline-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.3-2.9 8-7 9.5-4.1-1.5-7-5.2-7-9.5V6l7-3z"/><path d="M9.2 12.2l2 2 3.8-4"/></svg></span>
+      <div class="redline-text">
+        <strong>仅虚拟校园互助积分沙盒 · 不接真实支付</strong>
+        <span>虚拟同学 · 每单最多  <b id="bannerSingle">50.00</b><i>（硬顶 50）</i> · 每日 <b id="bannerDaily">200.00</b></span>
+      </div>
+    </div>
+  </header>
+
+  <section class="saig-role-bar" aria-label="双端角色与扫码接力">
+    <div class="role-pills" id="rolePills">
+      <button type="button" data-role-switch="requester" class="is-active">发单求助</button>
+      <button type="button" data-role-switch="runner">顺路接单</button>
+      <details class="more-roles"><summary>更多</summary><div>
+        <button type="button" data-role-switch="dual">担保工作台</button>
+        <button type="button" data-role-switch="arb">仲裁与对账</button>
+      </div></details>
+    </div>
+    <div class="role-tools">
+      <span id="roleIdentityChip" class="tag">发单与履约</span>
+      <span id="sseStatus" class="sse-pill">连接中…</span>
+      <button type="button" id="qrBtn" class="btn saig-qr-btn">扫码接力</button>
+      <button id="endLink" type="button" hidden class="btn">结束接力</button>
+      <label id="authBox" class="auth-inline" hidden>当前角色令牌<input id="token" type="password" autocomplete="off" placeholder="仅用于本页写操作"></label>
+    </div>
+  </section>
+
+  <nav class="row dual-nav" aria-label="页面分区">
+    <a href="#dualStage">担保工作台</a><a href="#ordersCard">订单与仲裁</a><a href="#riskCard">风控变更</a>
+    <a href="#ledgerCard">复式流水</a><a href="#guardCard">风控拦截</a><a href="#accountsCard">账户与冻结</a><a hidden href="#demoCard">演示</a>
+  </nav>
+
+  <section id="recon" class="recon role-dual role-arb" aria-live="polite">
+    <div class="recon-head">
+      <span class="recon-title"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16"/><path d="M5 8h14"/><path d="M5 8l-2.5 6a3 3 0 0 0 5 0L5 8z"/><path d="M19 8l-2.5 6a3 3 0 0 0 5 0L19 8z"/><path d="M8 20h8"/></svg>全局对账守恒校验</span>
+      <span id="reconBadge" class="badge">校验中…</span>
+      <span class="recon-meta" id="reconMeta"></span>
+    </div>
+    <details id="reportBox">
+      <summary>日终对账核验报告 · 查看与导出</summary>
+      <div class="row report-tools">
+        <label class="inline">账期（北京时间）<input type="date" id="reportDate"></label>
+        <button id="today" class="btn">回到今天</button>
+        <a class="btn" id="jsonReport" href="./api/report.json" download><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/></svg>导出 JSON</a>
+        <a class="btn" id="csvReport" href="./api/report.csv" download><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/></svg>导出 CSV</a>
+      </div>
+      <div id="reportBody"></div>
+      <h3>当前账本 · 全量回放</h3>
+      <div id="reconChecks" class="recon-checks"></div>
+      <details class="verify"><summary>核对账本完整性</summary><p id="auditHead" class="mono"></p></details>
+    </details>
+  </section>
+
+  <main id="dualStage" class="dual-stage">
+    <!-- 左：发单人手机（默认 S01） -->
+    <section id="requesterPhone" class="saig-phone-shell phone-col role-dual role-requester" aria-label="发单人手机端">
+      <div class="saig-phone-notch">
+        <span class="phone-role-name">发单人手机</span>
+        <span id="reqHeaderBadge" class="phone-id-pill mono">S01</span>
+      </div>
+      <div class="phone-body">
+        <div class="campus-scene"><strong>找人帮忙，安心交接</strong><span>积分先冻结，收到后由你放款。</span></div>
+        <details class="balance-fold"><summary>我的积分与额度</summary><div id="reqWalletSummary" class="wallet-strip"></div>
+          <div id="crQuota" class="quota"></div>
+        </details>
+
+        <section class="card inner-card" id="createCard">
+          <h2>想请同学帮什么忙？</h2>
+          <form id="createForm" data-web-ai-button="private" autocomplete="off">
+            <label id="crRequesterLabel">发起人<select id="crRequester" required></select></label>
+            <label>互助内容<input id="crTitle" maxlength="40" required placeholder="例如，帮带二食堂热干面"></label>
+            <label>感谢积分<input id="crAmount" inputmode="decimal" value="12.50" required></label>
+            <div class="row">
+              <label class="simple-toggle">允许自动接单<input type="checkbox" role="switch" id="autoOffer" checked></label>
+              <button type="submit" class="btn primary">发布并冻结积分</button>
+            </div>
+            <details class="subtle-fold inline-fold">
+              <summary>按单笔上限填写</summary>
+              <div class="row" style="margin-top:8px">
+                <button type="button" class="btn ghost" data-quick="50.00">填入上限 50.00</button>
+                <button type="button" class="btn ghost" hidden disabled data-quick="50.01">验证超额 50.01</button>
+              </div>
+            </details>
+            <p id="crMsg" class="msg"></p>
+          </form>
+        </section>
+
+        <section class="card inner-card" id="reqMyOrdersCard">
+          <h2>我的求助 <span class="tag" id="reqOrderCount">0 笔</span></h2>
+          <div id="reqOrdersPanel" class="phone-list"></div>
+        </section>
+
+        <section class="card inner-card role-only-requester">
+          <h2>积分何时转出</h2>
+          <ul class="guide-list">
+            <li>如果一直无人接单，积分到期自动退回。</li>
+            <li>核对送达凭证和实际物品后，由你本人确认放款。</li>
+            <li>重复提交只记账一次。出现争议后，积分会一直冻结，等待人工裁决。</li>
+          </ul>
+        </section>
+      </div>
+    </section>
+
+    <!-- 中：托管池状态机 + 复式对账 + AI 仲裁与风控台 -->
+    <section id="arbCenter" class="center-col role-dual role-arb" aria-label="托管池与仲裁风控台">
+      <section id="ordersCard" class="card">
+        <h2>担保单列表 <span class="tag" id="orderCount">0</span></h2>
+        <div class="row filters">
+          <span class="search-wrap"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" id="search" aria-label="搜索订单" placeholder="单号、同学或互助内容"></span>
+          <select id="statusFilter" aria-label="订单状态"><option value="">全部状态</option></select>
+          <select id="studentFilter" aria-label="参与同学"><option value="">全部同学</option></select>
+          <button class="btn" id="clearFilters">清空筛选</button>
+        </div>
+        <div class="table-wrap mid">
+          <table class="orders">
+            <thead><tr><th>单号</th><th>内容</th><th>发起人</th><th>接单人</th><th class="num">金额</th><th>状态</th><th class="num">倒计时</th></tr></thead>
+            <tbody id="orderRows"><tr><td colspan="7" class="empty">发单后，这里会列出担保记录。</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="detailCard">
+        <h2>状态流转图 <span class="tag" id="selTag">未选中订单</span></h2>
+        <ol id="stepper" class="stepper" aria-label="担保状态步骤"></ol>
+        <details class="diagram-box" id="diagramBox" open>
+          <summary>查看所有可能的处理结果</summary>
+          <div id="diagram" class="diagram" aria-label="交互式状态流转图"></div>
+        </details>
+        <section id="aiJudgeCard" aria-labelledby="aiTitle">
+          <div class="row ai-head">
+            <h2 id="aiTitle"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l1.8 5.2 5.2 1.8-5.2 1.8L12 17.5l-1.8-5.2L5 10.5l5.2-1.8z"/><path d="M18.5 16v4M16.5 18h4"/></svg>争议材料与分账建议</h2>
+            <button class="btn primary" id="aiJudge" data-web-ai-button="private" disabled><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l1.8 5.2 5.2 1.8-5.2 1.8L12 17.5l-1.8-5.2L5 10.5l5.2-1.8z"/><path d="M18.5 16v4M16.5 18h4"/></svg>核对材料并生成建议</button>
+          </div>
+          <div id="aiResult" aria-live="polite">选中担保单，核对履约材料与冻结积分。</div>
+          <div class="row" id="aiActions" hidden>
+            <button class="btn primary" id="aiAdopt"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>填入建议分配</button>
+            <a class="btn" href="#arbName"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>前往人工裁决 ↓</a>
+          </div>
+        </section>
+        <div class="detail-grid" id="timeline">
+          <div id="orderDetail" class="order-detail"><p class="muted">点击上方列表中的任一担保单，状态图会高亮当前状态与已走过的路径。</p></div>
+          <div id="actionPanel" class="action-panel"></div>
+        </div>
+      </section>
+
+      <section class="card" id="riskCard">
+        <h2>风控配置 <span class="tag">实时生效</span></h2>
+        <form id="configForm" data-web-ai-button="private" autocomplete="off">
+          <label>操作人<input id="cfgOperator" maxlength="40" required value="风控管理员"></label>
+          <div class="field-pair">
+            <label>单笔上限（积分）<input id="cfgSingle" name="singleLimit" inputmode="decimal" required></label>
+            <label>每日累计上限（积分）<input id="cfgDaily" name="dailyLimit" inputmode="decimal" required></label>
+          </div>
+          <label>接单超时（秒）<input id="cfgTimeout" name="timeoutSeconds" inputmode="numeric" required></label>
+          <div class="row">
+            <button type="submit" class="btn primary">保存配置</button>
+            <button type="button" id="cfgReset" class="btn">一键恢复默认（50 / 200）</button>
+          </div>
+          <p class="hint">红线：单笔硬顶 50.00 · 每日最高 1000 · 退回不恢复当日额度 · 超时 5–86400 秒，仅影响新单</p>
+          <p id="cfgMsg" class="msg"></p>
+        </form>
+        <details><summary>风控变更审计 <span id="cfgCount"></span></summary>
+          <ol id="cfgLog" class="guard-log table-wrap mid"></ol>
+        </details>
+      </section>
+    </section>
+
+    <!-- 右：接单人手机（默认 S02） -->
+    <section id="runnerPhone" class="saig-phone-shell phone-col role-dual role-runner" aria-label="接单人手机端">
+      <div class="saig-phone-notch">
+        <span class="phone-role-name">接单人手机</span>
+        <select id="runnerSelect" class="phone-select" aria-label="接单人身份"></select>
+      </div>
+      <div class="phone-body">
+        <div class="campus-scene"><strong>顺路帮个忙</strong><span>对方已冻结积分，交接后记得提交凭证。</span></div>
+        <details class="balance-fold"><summary>我的积分与收入</summary><div id="runnerWalletSummary" class="wallet-strip"></div></details>
+        <section class="card inner-card" id="receiveCard">
+          <label class="simple-toggle">自动接单<input type="checkbox" id="autoTake" role="switch" checked></label>
+          <p class="take-hint" id="takeHint"></p>
+          <details class="floor-fold"><summary>设置接单起点</summary>
+            <form id="floorForm" data-web-ai-button="private" autocomplete="off">
+              <label>至少多少积分<input id="takeFloor" inputmode="decimal" maxlength="6" required></label>
+              <button class="btn" type="submit">保存</button>
+            </form>
+          </details>
+          <p class="msg" role="status" id="takeResult"></p>
+        </section>
+
+        <section class="card inner-card" id="runnerHallCard">
+          <h2>同学的求助 <span class="tag tag-amber" id="hallCount">0 待接</span></h2>
+          <div id="runnerHall" class="phone-list"></div>
+        </section>
+
+        <section class="card inner-card" id="runnerTasksCard">
+          <h2>我接的单 <span class="tag" id="runnerTaskCount">0 笔</span></h2>
+          <div id="runnerTasks" class="phone-list"></div>
+        </section>
+
+        <details class="card inner-card subtle-fold" id="runnerDrillCard" hidden inert>
+          <summary>角色权限边界核验</summary>
+          <p class="hint">接单人仅可接单、提交送达凭证与发起争议，无法代发单人放款或修改限额。</p>
+          <div class="row drill-actions">
+            <button type="button" id="runnerForbiddenBtn" disabled class="btn">核验越权放款拦截</button>
+          </div>
+          <p id="runnerDrillMsg" class="msg"></p>
+          <div id="runnerGuardFeed" class="mini-guard"></div>
+        </details>
+
+        <section class="card inner-card role-only-runner">
+          <h2>接单后怎么做</h2>
+          <ul class="guide-list">
+            <li>接单后，积分继续由平台冻结保管。</li>
+            <li>送达后可提交「送达凭证」（备注送达位置与时间），同步写入订单时间轴供发起人核验。</li>
+            <li>如遇货品不符或交接争议，可随时发起争议并追加证据，由仲裁员核对证据并作出决定。</li>
+          </ul>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <section id="bottomPanels" class="bottom-panels">
+    <details class="card role-dual subtle-fold" id="demoCard" hidden inert>
+      <summary>场景剧本与沙盒管理</summary>
+      <div class="demo-buttons row" style="margin-top:10px">
+        <button type="button" id="btnScript" class="btn primary"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5L8 5.5z"/></svg>运行完整流程剧本</button>
+        <button type="button" id="btnReplay" class="btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6L13 3z"/></svg>一键模拟重复点击防重放</button>
+        <button type="button" id="btnReset" class="btn ghost"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5v4.2h4.2"/></svg>重置沙盒数据</button>
+      </div>
+      <ol id="scriptLog" class="script-log"></ol>
+    </details>
+
+    <section class="card role-dual role-arb" id="ledgerCard">
+      <h2>复式记账流水</h2>
+      <div class="row ledger-tools">
+        <label class="inline">按单号筛选
+          <select id="ledgerFilter"><option value="">全部流水</option></select>
+        </label>
+        <a id="csvLink" class="btn" href="./api/ledger.csv" download><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/></svg>导出 CSV</a>
+        <span id="ledgerSum" class="muted"></span>
+      </div>
+      <div class="table-wrap tall">
+        <table class="ledger">
+          <thead><tr>
+            <th class="num">#</th><th>时间</th><th>动作</th><th>单号</th><th>记账凭号</th>
+            <th>借方（转入）</th><th class="num">前→后</th>
+            <th>贷方（转出）</th><th class="num">前→后</th>
+            <th class="num">金额</th><th>冻结明细</th>
+          </tr></thead>
+          <tbody id="ledgerRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="bottom-two role-dual role-arb">
+      <section class="card" id="guardCard">
+        <h2>重复提交与风险记录</h2>
+        <div class="table-wrap mid"><ul id="guardLog" class="guard-log"></ul></div>
+      </section>
+      <section class="card" id="accountsCard">
+        <h2>账户余额 <span class="tag">20 名虚拟同学 + 托管</span></h2>
+        <div class="table-wrap mid">
+          <table class="accounts">
+            <thead><tr><th>账户</th><th class="num">可用</th><th class="num">冻结</th><th class="num">今日已用</th><th class="num">今日剩余</th><th>冻结明细 · 点击查单</th></tr></thead>
+            <tbody id="accountRows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <dialog id="qrDialog" class="qr-dialog" aria-labelledby="qrDialogTitle">
+    <div class="qr-head">
+      <div>
+        <h2 id="qrDialogTitle">扫码进入本人一端</h2>
+        <p class="hint">每个码 10 分钟内限用一次。发出邀请后，请在各自设备上确认操作。</p>
+      </div>
+      <button type="button" id="qrClose" class="btn">关闭</button>
+    </div>
+    <div class="row qr-origin-bar">
+      <label class="inline">访问地址
+        <select id="qrOriginSelect" aria-label="扫码访问地址前缀"></select>
+      </label>
+    </div>
+    <div id="qrGrid" class="saig-qr-grid"></div>
+  </dialog>
+
+  <footer class="foot">
+    仅使用虚拟积分与虚构身份。提交争议后，由仲裁员核对双方证据并作出裁决。
+  </footer>
+  <dialog id="reviewAction" aria-labelledby="reviewTitle">
+    <form method="dialog">
+      <h2 id="reviewTitle"></h2><p id="reviewCopy"></p>
+      <div class="row"><button class="btn" value="back" autofocus>返回核对</button><button id="reviewConfirm" class="btn primary" value="yes">确认</button></div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

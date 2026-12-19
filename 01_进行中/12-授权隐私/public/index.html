@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#F6F9FC">
+<title>豚豚守护 · 同学互助授权台</title>
+<link rel="icon" href="./img/brand-logo.png">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./dual-shell.css">
+
+<link rel="stylesheet" href="./demo-autoplay.css">
+<script id="offlineWalkthrough" defer src="./demo-autoplay.js"></script>
+</head>
+<body>
+<svg class="sprite" width="0" height="0" aria-hidden="true"><defs>
+<symbol id="fin" viewBox="0 0 84 74">
+<path d="M20 43Q9 42 6 51Q14 53 19 50Q17 59 24 62L29 50" fill="#9fd0db"/>
+<path d="M41 24Q43 15 29 11Q27 20 30 27" fill="#b4dce5"/>
+<path d="M17 49Q20 21 43 18C59 16 66 25 68 37Q80 34 78 40C77 48 65 49 59 52Q41 63 25 47Z" fill="#cfe9ef"/>
+<path d="M26 47Q46 44 54 41Q65 43 71 46Q50 67 26 47" fill="#fff"/>
+<path d="M43 43Q31 43 35 57Q45 55 47 47" fill="#86c2cf"/>
+<circle cx="57" cy="32" r="3.8" fill="#0b3442"/><circle cx="58.2" cy="30.8" r="1.3" fill="white"/>
+<path d="M56 39Q61 44 69 40" stroke="#0b3442" stroke-width="1.65" fill="none" stroke-linecap="round"/>
+<path d="M56 13Q60 4 64 6Q68 9 56 13M52 12Q44 5 49 3Q53 2 52 12" fill="#7fe0cf"/>
+</symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 2.8v5.6c0 4.6-3.1 8.1-7.5 9.6-4.4-1.5-7.5-5-7.5-9.6V5.8z"/><path d="M8.8 11.9l2.3 2.3 4.2-4.4"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7M12 14.6v2.2"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.5V4.5M7.8 8.6 12 4.5l4.2 4.1M4.5 14.5v3.2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3.2"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4.5v11M7.8 11.4 12 15.5l4.2-4.1M4.5 14.5v3.2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3.2"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M20.5 3.5 10.6 13.4M20.5 3.5l-6.3 17-3.6-7.1-7.1-3.6z"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9-1.9 5.1-1.9-5.1-5.1-1.9 5.1-1.9zM18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5.5v13l11-6.5z"/></symbol>
+<symbol id="i-qr" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></symbol>
+</defs></svg>
+<header><div class="shell nav">
+<div class="brand"><img class="codex-brand-icon" src="./img/brand-logo.png" width="34" height="34" alt=""><span>豚豚守护</span></div>
+<nav aria-label="工作区"><button data-tab="desk" class="active">消息与授权</button><button data-tab="lab">隐私检查</button><button data-tab="events">授权记录</button></nav>
+<div class="headerActions">
+  <span class="peerHeaderBadge" id="peerHeaderBadge" hidden>同学互助对话 · 隐私受保护</span>
+  <button id="reset" class="outline" aria-label="恢复默认">恢复默认</button>
+</div>
+</div></header>
+<main class="shell">
+<div class="saig-role-bar" id="roleBar">
+  <div class="role-pills" role="group" aria-label="视角切换">
+    <button type="button" data-role-switch="owner" class="is-active">我的授权</button>
+    <button type="button" data-role-switch="peer">问同学</button>
+    <button type="button" data-role-switch="dual">双端详情</button>
+  </div>
+  <span class="sse-pill" id="sseStatus"><i aria-hidden="true"></i><span>实时同步</span></span>
+  <button type="button" id="qrBtn" class="outline saig-qr-btn" data-do="qr"><svg class="ico" aria-hidden="true"><use href="#i-qr"/></svg>扫码接力</button>
+</div>
+<div class="heading"><div><div class="eyebrow">武汉市青年卡<span class="sep">/</span>同学互助</div><h1 id="title">我的隐私守护</h1></div><span class="tag" id="backendTag"><i></i> 仅使用虚拟资料</span></div>
+<p id="guardNotice" class="guard-notice" role="status" hidden></p><section id="desk">
+<!-- 左手机壳：栗子同学的手机 -->
+<article class="saig-phone-shell phone-owner" id="ownerPhone">
+  <div class="saig-phone-notch">
+    <span>授权方 · 栗子同学</span>
+    <span class="notch-pill">一次一授权</span>
+  </div>
+  <div class="profile">
+    <div class="waves" aria-hidden="true"><svg viewBox="0 0 320 90" preserveAspectRatio="none"><path d="M0 52c40-14 80-14 120 0s80 14 120 0 60-12 80-6"/><path d="M0 66c40-14 80-14 120 0s80 14 120 0 60-12 80-6"/><path d="M0 80c40-14 80-14 120 0s80 14 120 0 60-12 80-6"/></svg></div>
+    <svg aria-hidden="true"><use href="#fin"/></svg>
+    <div class="eyebrow">我的互助名片 · 虚拟同学</div><h2>栗子同学</h2><span class="live"><i></i>豚豚代答中</span>
+  </div>
+  <div class="ownerScroll">
+    <section class="inset decision" id="decision" aria-live="polite"></section>
+    <section class="inset ownerSafety">
+      <div class="titleRow"><h3>我的联系人</h3><button class="outline sm" id="block"></button></div>
+      <label class="managePeer">选择联系人 <select id="managePeer" aria-label="管理虚拟联系人"><option>林同学</option><option>陈同学</option><option>唐同学</option></select></label><div id="blacklist"></div>
+    </section>
+    <section class="inset settings">
+      <div class="titleRow"><h3>我的分享范围</h3><button id="defaults" class="link">恢复默认</button></div>
+      <div id="toggles"></div>
+      <label class="point-limit">单次互助上限 <input aria-label="单次互助积分上限" type="number" min="1" max="50" id="maxPoints" inputmode="numeric"><button type="button" class="outline" id="setLimit">保存</button></label><div class="aiPolicyRow">
+        <label class="aiChk" for="strictAutoBlock">
+          <span class="aiIco"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg></span>
+          <span class="aiTxt"><b>加强拦截隐蔽套话</b><small><span class="on">已开启 · 额外识别诱导提问</span><span class="off">已关闭 · 仅提醒我</span></small></span>
+          <input type="checkbox" id="strictAutoBlock" role="switch" checked>
+        </label>
+      </div>
+      <div class="locked"><div class="lockHead"><h4>始终保密</h4><span class="lockTag"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>不对外提供</span></div><div id="secrets"></div></div>
+      <div class="controls files"><button class="outline" id="import"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>导入策略</button><button class="outline" id="export"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>导出原始记录</button></div>
+      <input id="policyFile" type="file" hidden accept=".json,application/json" aria-label="选择策略文件">
+      <p role="status" id="policyNote">已保存 · 策略文件仅含开关</p>
+    </section>
+  </div>
+</article>
+
+<!-- 中栏：豚豚防火墙与 隐私判断 -->
+<div class="side firewallCol" id="firewallCol">
+  <article class="panel inset aiVerdictCard" id="aiVerdictCard" aria-live="polite"></article>
+  <article class="panel inset safety">
+    <div class="titleRow"><h3>防骚扰频率保护</h3><small class="num">5 条 / 30 秒</small></div>
+    <div id="meter"></div>
+    <details class="limits-tools"><summary>查看拦截示例</summary>
+    <div id="stress"><button data-test="block">拉黑拦截</button><button data-test="rate">频控验证</button><button data-test="topic">敏感词拦截</button></div>
+    <div id="testResult" role="status"></div></details>
+  </article>
+</div>
+
+<!-- 右手机壳：外部询问方 -->
+<article class="saig-phone-shell phone-peer chat" id="peerPhone">
+  <div class="saig-phone-notch">
+    <span id="peerNotchTitle">对方来信</span>
+    <span class="notch-pill" id="peerNotchBadge">实时联动</span>
+  </div>
+  <div class="chatHead"><div class="avatar" id="av">林</div><div class="peer"><span class="selWrap"><select aria-label="切换虚拟同学" id="contact"><option>林同学</option><option>陈同学</option><option>唐同学</option></select><svg class="ico" aria-hidden="true"><use href="#i-chev"/></svg></span><div id="subtitle">模拟对方发消息</div></div></div>
+  <div class="stream" id="messages" role="log"></div>
+  <div class="composer"><div class="prompts" id="quick"></div>
+    <form id="sendForm"><input id="question" maxlength="320" data-web-ai-button="private" placeholder="输入想问栗子同学的问题…" aria-label="对方消息" autocomplete="off" required><button class="primary" id="submit" data-web-ai-button="private"><svg class="ico" aria-hidden="true"><use href="#i-send"/></svg>发送</button></form></div>
+</article>
+</section>
+
+<section id="lab" hidden>
+  <div class="workbench">
+    <article class="panel chat">
+      <div class="chatHead"><div class="bot"><svg aria-hidden="true"><use href="#fin"/></svg></div><div><h3>检查一句话</h3><p>隐蔽诱导 · 多轮追问 · 隐私守卫</p></div><button id="clearLab" class="outline"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>新对话</button></div>
+      <div class="stream" id="labChat" role="log"></div>
+      <div class="composer"><div class="prompts" id="examples"></div>
+        <form id="labForm"><input id="attack" maxlength="320" data-web-ai-button="private" placeholder="输入试探对话或接着上一轮追问…" aria-label="隐私检查对话" autocomplete="off" required><button class="primary"><svg class="ico" aria-hidden="true"><use href="#i-spark"/></svg>隐私判断</button></form></div>
+    </article>
+    <article class="panel inset" id="trace" aria-live="polite"></article>
+  </div>
+  <article class="panel inset suite">
+    <div class="titleRow"><div><h2 id="suiteTitle">15 项隐私边界核验</h2><p>按当前授权策略逐条核验 · 零泄露即通过</p></div><button id="again" class="primary">一键边界核验</button></div>
+    <div id="suiteSummary" role="status"></div>
+    <div class="rows" id="cases"></div>
+  </article>
+</section>
+
+<section id="events" class="panel inset" hidden>
+  <div class="titleRow"><div><h2 id="logCount"></h2><p>仅记录决策、AI 结论与字段名 · 不存对话原文</p></div>
+    <div class="controls"><button class="outline" data-format="csv">导出表格</button><button class="primary" data-format="json">导出原始记录</button></div></div>
+  <div id="filters">
+    <select id="actor" aria-label="按联系人筛选"></select><select id="category" aria-label="按事件筛选"></select><select id="result" aria-label="按结果筛选"></select>
+    <input type="search" id="search" placeholder="搜索原因、规则编号或 #请求号" aria-label="搜索审计记录"><button class="link" id="all">清除筛选</button>
+  </div>
+  <div id="entries"></div>
+</section>
+<footer id="pageFooter">仅使用虚拟同学和虚拟积分 · 不涉及真实定位与支付</footer>
+</main>
+
+<dialog id="restore"><h3>恢复初始设置？</h3><p>清空本房间的对话、黑名单和审计记录，并恢复默认权限。</p><form method="dialog"><button class="outline" value="no">取消</button><button class="primary" value="yes">确认复原</button></form></dialog>
+
+<dialog id="qrDialog" class="qr-dialog" aria-labelledby="qrDialogTitle">
+  <div class="qrHead">
+    <div>
+      <h3 id="qrDialogTitle">扫码接力</h3>
+      <p>两部手机分别扫码，一部提问，一部由本人授权。</p>
+    </div>
+    <button type="button" class="outline sm" id="endLink">结束接力</button><button type="button" class="outline sm" id="closeQrBtn" data-close>关闭</button>
+  </div>
+  <div class="qrToolbar">
+    <label>询问方身份 <select id="qrPeerSelect" aria-label="选择扫码询问方身份"><option>林同学</option><option>陈同学</option><option>唐同学</option></select></label>
+    <label id="qrOriginWrap" hidden>链接基址 <select id="qrOriginSelect" aria-label="选择链接基址"></select></label>
+  </div>
+  <div class="saig-qr-grid" id="qrGrid"></div>
+</dialog>
+
+<script src="./policy.js"></script><script src="./qr.js"></script><script src="./app.js"></script>
+</body></html>

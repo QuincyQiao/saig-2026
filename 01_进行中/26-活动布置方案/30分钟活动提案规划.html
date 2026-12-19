@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>蜂鸟创意 · 30 分钟活动提案规划</title>
+<style>
+:root{--paper:#fffdf7;--ink:#162f30;--soft:#526662;--jade:#096255;--pale:#e6f0e8;--red:#b94326;--line:#d5dbd1;--mono:"SF Mono",Menlo,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:var(--ink);background:#e6e7df;font:16px/1.68 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p,ul,ol,figure{margin:0}strong,b{font-weight:650}a{color:var(--jade);text-underline-offset:.25em}a:hover{color:var(--red)}
+nav{background:var(--ink);color:white;position:sticky;z-index:4;top:0}nav>div{display:flex;align-items:center;max-width:1020px;margin:auto;gap:30px;padding:15px 24px}nav a{color:#fff;text-decoration:none;font-size:14px}nav a:hover{color:#ffad77}nav strong{margin-right:auto;letter-spacing:.08em}nav small{font:11px var(--mono);color:#bfd3c5;margin-left:10px}
+main{max-width:1020px;margin:auto;padding:0 18px}section{position:relative;background:var(--paper);margin:24px 0;padding:40px 58px 38px;scroll-margin-top:72px;box-shadow:0 2px 15px #12251a09}
+header,footer,.spread,.row,.cost,.scenehead{display:flex;align-items:center;justify-content:space-between;gap:15px}
+header{padding-bottom:14px;border-bottom:1.5px solid var(--ink);font-weight:650;letter-spacing:.05em;font-size:15px}
+header span,footer span,.tag,.tick{font:600 13px/1.4 var(--mono);letter-spacing:.045em}header span,.tag,.tick{color:var(--red)}
+footer{margin-top:27px;padding-top:13px;border-top:1px solid var(--line);color:var(--soft);font-size:13px}
+footer span{white-space:nowrap;font-weight:400}
+h1,h2{font-weight:700;line-height:1.2;letter-spacing:-.04em}
+h1{font-size:clamp(35px,5.7vw,66px);margin:28px 0 14px}h1 em{font:inherit;color:var(--red)}
+h2{font-size:clamp(29px,4vw,42px);margin:27px 0 12px}
+h3{font-size:20px;letter-spacing:-.02em;line-height:1.42;margin:25px 0 10px}
+.lead{font-size:18px;line-height:1.66;max-width:44em;color:var(--soft)}
+.brief{margin-top:22px;border-left:4px solid var(--red);background:#f7eee2;padding:16px 20px}
+.brief strong{display:block;margin-bottom:5px;color:#883820}.brief p{font-size:16px}.note{font-size:14px;color:var(--soft);line-height:1.65}
+section p+p{margin-top:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.grid>div{padding:16px 16px 16px 0}.grid>div:nth-child(even){padding-left:22px;border-left:1px solid var(--line);padding-right:0}
+.grid>div:nth-child(n+3){border-top:1px solid var(--line)}.grid b{display:block;margin-bottom:4px;font-size:17px}.grid b i{font:600 14px var(--mono);color:var(--red);margin-right:9px}.grid p{font-size:15px;color:var(--soft)}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:15px;line-height:1.55}
+td,th{border-bottom:1px solid var(--line);padding:10px 14px 10px 0;vertical-align:top}th{padding-top:7px;padding-bottom:7px;font-weight:550;color:var(--soft);font-size:13px}
+td:last-child,th:last-child{padding-right:0}td:first-child{font-weight:600}td b{font-weight:620}td.num,th.num{text-align:right;white-space:nowrap}
+.tint{background:var(--pale);padding:16px 20px;margin-top:17px}.tint b{color:var(--jade)}
+.stages td:first-child{font:600 14px/1.65 var(--mono);color:var(--red);white-space:nowrap}
+.stages td:nth-child(2){width:24%;font-weight:600}.stages td{padding-top:12px;padding-bottom:12px}
+.flag{color:var(--red);font-weight:600}
+.controls{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:20px 0 12px;flex-wrap:wrap}
+button{cursor:pointer;line-height:1.4;font-family:inherit;font-weight:600;font-size:15px;border-radius:5px;border:1px solid var(--jade);color:var(--jade);padding:10px 14px;background:transparent}
+button.action{background:var(--jade);color:white}button:hover{filter:brightness(1.15)}button:focus-visible{outline:3px solid #ec9430;outline-offset:3px}
+.scene{display:grid;grid-template-columns:1fr 1fr;gap:10px}.scene figure{background:#f1eee3;position:relative}
+.scene svg{display:block;width:100%;height:auto}.scenehead{font-size:13px;color:var(--soft);padding:9px 13px 0}
+.scenehead b{color:var(--ink)}svg text{font-family:"PingFang SC",sans-serif;fill:var(--ink)}
+#demo.plain .layer,#demo.cut .frame,#demo:not(.cut) .revised,#demo.cut .initial{display:none}
+.cost{background:var(--ink);color:white;padding:16px 20px;margin-top:17px;align-items:stretch}
+.cost b{font-size:28px;letter-spacing:-.03em;line-height:1.3}.cost div:last-child{text-align:right}
+.cost small{display:block;color:#cadbd1;font-size:13px;line-height:1.5}.cost .initial{color:#ffb793}.cost .revised{color:#b8f2d5}
+#demo .note{margin-top:9px}.case td{padding-top:8px;padding-bottom:8px}.case th:first-child{width:16%}.case th:nth-child(2){width:29%}
+#demo.cut .cancelled{color:var(--soft);text-decoration:line-through}
+ol{padding-left:1.35em}li{padding-left:3px}li+li{margin-top:6px}li::marker{font-weight:650;color:var(--red)}
+code{font:90% var(--mono);overflow-wrap:anywhere}
+.sources{border-top:1px solid var(--line);padding-top:13px;margin-top:20px;font-size:13px;color:var(--soft)}.sources p+p{margin-top:4px}
+@media(max-width:760px){body{font-size:15px}nav>div{padding:11px 14px;justify-content:space-between;gap:0}nav small{display:none}nav a{font-size:13px}nav strong{margin:0;font-size:14px}main{padding:0}section{margin:10px 0;padding:22px 18px;scroll-margin-top:46px}
+h1{letter-spacing:-.055em}h2{margin-top:22px}.lead{font-size:16px}header{font-size:13px}header span,footer span{font-size:11px}.grid,.scene{grid-template-columns:1fr}
+.grid>div:nth-child(n){border:0;padding:12px 0}.grid>div+div:nth-child(n){border-top:1px solid var(--line)}
+td,th{font-size:13px;padding-right:7px;overflow-wrap:anywhere}.case td:first-child{min-width:47px}.case th:nth-child(2){width:24%}.cost b{font-size:22px}.cost{padding:13px 14px}
+.stages thead{display:none}.stages tr{display:grid;grid-template-columns:auto 1fr;gap:4px 13px;border-bottom:1px solid var(--line);padding:12px 0}.stages td{border:0;font-size:15px;padding:0}.stages td:nth-child(2){width:auto}.stages td:last-child{grid-column:1/-1;color:var(--soft);font-size:14px}
+.brief,.tint{padding:13px 15px}.brief p{font-size:15px}button{font-size:14px;padding:9px}.controls button.action{width:100%}.controls button:not(.action){flex:1}#demo h2{font-size:clamp(21px,6.9vw,29px)}footer{font-size:12px}.sources{font-size:13px}}
+@page{size:A4;margin:0}
+@media print{
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{background:white;font-size:10.6pt;line-height:1.56}#proposal .grid>div{padding-top:17px;padding-bottom:17px}#flow .stages td{padding-top:11px;padding-bottom:11px}#demo .case td{padding-top:10px;padding-bottom:10px}main{padding:0}nav,.controls{display:none}
+section{margin:0;padding:12mm 15mm 10mm;box-shadow:none;break-after:page;min-height:296mm;display:flex;flex-direction:column;scroll-margin-top:0}section:last-child{break-after:auto}
+header{font-size:10pt;padding-bottom:8px}header span,footer span{font-size:9pt}h1{font-size:36pt;margin:22px 0 9px}h2{font-size:24pt;margin:20px 0 8px}h3{font-size:13.5pt;margin:17px 0 7px}
+.lead{font-size:11.5pt}.brief,.tint{padding:12px 15px;margin-top:13px}.brief p,.grid p,table,.stages td{font-size:10pt}.note,.sources,th{font-size:9.5pt}
+.grid b{font-size:11pt}.grid>div{padding:12px 13px 12px 0}.grid>div:nth-child(even){padding-left:15px}.stages td,td,th{padding:7px 8px 7px 0}.stages td:first-child{font-size:9.8pt}
+footer{margin-top:auto;padding-top:8px;font-size:9pt}.scene{margin-top:12px}.cost{padding:10px 16px}.cost b{font-size:18pt}.case td{padding-top:6px;padding-bottom:6px}.sources{margin-top:12px;padding-top:9px}
+#demo.plain .layer{display:inline}#demo.cut .frame{display:none}a{text-decoration:none}
+}
+#price{border:1px solid #87aca0;border-radius:3px;color:var(--jade);background:#f2f9f2;padding:2px 4px;font-size:inherit;font-weight:650;width:65px;appearance:textfield;font-variant-numeric:tabular-nums}
+#price::-webkit-inner-spin-button{display:none}.case th:nth-child(2){width:36%}.case th:first-child{width:15%}.cost div:nth-child(2){text-align:center}
+@media screen and (max-width:760px){#proposal header{font-size:12px;letter-spacing:0}header span{white-space:nowrap}.cost{gap:6px;padding:12px 8px}.cost small{font-size:11px}.cost b{font-size:18px}.case th:nth-child(2){width:33%}.case th:first-child{width:15%}#price{width:45px}.case td{font-size:12px}.scenehead{font-size:12px;padding:8px 8px 0}.cost div:first-child{width:32%}.cost{align-items:end}}
+@media print{#proposal .grid>div{padding-top:10px;padding-bottom:10px}#demo .case td{padding-top:6px;padding-bottom:6px}#flow .stages td{padding-top:9px;padding-bottom:9px}#price{border:none;padding:0;background:transparent}footer{min-height:24px}}
+@media (prefers-reduced-motion:reduce),print{*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<nav aria-label="方案目录"><div><strong>蜂鸟创意<small>WUHAN / 2026</small></strong><a href="#proposal">产品</a><a href="#demo">试改</a><a href="#flow">流程</a><a href="#sprint">验收</a></div></nav>
+<main>
+<section id="proposal">
+<header>江岸区蜂鸟创意　/　活动布置方案智能体<span>T05　#26　S · 100 分</span></header>
+<h1><em>30 分钟</em>活动提案</h1>
+<p class="lead">客户交来场地照、基础平面图和一句需求。设计师在一张图上改点位，效果图、物料和报价跟着更新。第一轮把两个场地都跑通。</p>
+<div class="brief"><strong>先拿稳 75 分对应的三项，守住一条红线</strong><p>30 分钟内四件齐套占 30 分，点位尺寸与底图一致占 25 分，按价目算对占 20 分。效果图质量占 15 分，说明占 10 分。<b>效果图漏标“示意”，本单记 0 分。</b> 所有预览、下载、截图和导出都保留图内标识。</p></div>
+<h3>正式订单要求的四件交付</h3>
+<div class="grid">
+<div><b><i>01</i>布置方案与点位图</b><p>保留原始平面图。另交一页主题、玩法与动线，附可切换标注的点位图和 PDF。编号、占地尺寸、机位、入口、固定物和禁放区清楚可查。</p></div>
+<div><b><i>02</i>设计效果图</b><p>原照和同机位设计对照，保留门窗、立柱与透视，独立输出 PNG。图内固定显示“效果图示意 · AI 生成合成”，导出后复看文字与遮挡。</p></div>
+<div><b><i>03</i>活动与物料清单</b><p>可编辑 Excel 以物料为主表，列点位、品名、尺寸、材质、数量和单位。附活动流程页，写时段、玩法和岗位。自带或复用的物件也列明来源。</p></div>
+<div><b><i>04</i>按价格表生成的报价</b><p>设计费和物料制作费分别小计。系统可改价目，按规格、单位与数量算出每行金额及合计。缺价提示补录。附 Excel 供设计师修改，避免把制作费算进设计费。</p></div>
+</div>
+<h3>不等企业给资料，先准备两套独立输入</h3>
+<p>蜂鸟团队曾分享汉口历史风貌区的品牌、空间和活动运营案例。建议一单验证室内布置，一单验证街区互动。以下为候选场景，须先确认可拍范围和可用尺寸。</p>
+<table style="margin-top:9px"><thead><tr><th>候选场地</th><th>模拟客户需求</th><th>重点验证</th></tr></thead><tbody>
+<tr><td>平和打包厂</td><td>室内发布会，接待、主背景、展示桌、出口导视</td><td>背景尺寸、避柱、出入口、按面积报价</td></tr>
+<tr><td>智民里</td><td>街区快闪，领卡、叠印、取景、进店领取纪念贴</td><td>门面保真、装置可删、印量与设计费分开</td></tr>
+</tbody></table>
+<div class="tint"><b>现在采集</b>　每处拍一张正面全景和一张侧照，记主机位、可用宽深、门柱位置和一条复核尺寸。优先拍空场，避开肖像、工牌与屏幕。自绘底图，自拟价格表。素材仅用自有、授权或公有领域内容。</div>
+<footer>开幕式现场发单　·　按 12 月 18 日正式订单 #26 规划<span>01 / 04</span></footer>
+</section>
+<section id="demo">
+<header>汉口叠印社　/　现场试改<span>虚构案例 · 非企业报价</span></header>
+<h2>“设计费能压到六千吗？”</h2>
+<p class="lead">周末快闪，首批 <span class="people">100</span> 人。游客领一张空白街景卡，叠印砖墙与窗影，最后进店兑换一枚纪念贴。保留这条体验，只删掉额外的拍照装置。</p>
+<div class="controls">
+<button type="button" id="original" aria-pressed="false">查看模拟原图</button>
+<button type="button" id="more" aria-pressed="false">增至 200 人</button>
+<button type="button" class="action" id="change" aria-pressed="false">取消 C 取景框　− ¥2,700</button>
+</div>
+<div class="scene">
+<figure><figcaption class="scenehead"><b>01　布置示意 · 12 × 3.3 m</b><span id="layerLabel">布置层已开</span></figcaption>
+<svg viewBox="0 0 440 242" role="img" aria-label="模拟点位区域 12 米乘 3.3 米，从下方向上看店面，左进右出">
+<defs>
+<pattern id="grid" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M14 0H0V14" fill="none" stroke="#dad9cd" stroke-width=".8"/></pattern>
+<pattern id="no" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 7L7 0" stroke="#bbb6a8" stroke-width="1.5"/></pattern>
+<marker id="arrow" markerWidth="6" markerHeight="5" refX="4.6" refY="2.5" orient="auto"><path d="M0 0L5 2.5 0 5Z" fill="#05715c"/></marker>
+<g id="block"><rect x="-15" y="-15" width="30" height="30" rx="3" fill="#146653"/><path d="M-10 -19H10" stroke="#146653" stroke-width="3"/></g>
+</defs>
+<path fill="url(#grid)" d="M21 15H420V208H21Z"/>
+<g fill="none" stroke="#455651" stroke-width="5"><path d="M23 177V23H416V177M23 68H335M375 68H416"/><path d="M23 177H48M103 177H131M308 177H416"/></g>
+<path d="M335 68V29A39 39 0 0 1 374 68" stroke="#455651" stroke-width="1.4" fill="none"/>
+<path d="M131 177H308" stroke="#899589" stroke-dasharray="5 4"/><path d="M49 177V124A53 53 0 0 1 102 177" stroke="#778079" fill="none"/>
+<path d="M252 64H298M146 64H192M40 64H86" stroke="#f1eee3" stroke-width="6"/>
+<path d="M252 65H298M146 65H192M40 65H86" stroke="#778079" stroke-width="2"/>
+<path d="M110 63H122V78H110ZM215 63H227V78H215ZM312 63H324V78H312Z" fill="#455651"/>
+<path d="M25 71H66V117H25Z" fill="url(#no)"/>
+<g text-anchor="middle" font-size="13"><text x="195" y="48">既有店面</text><text x="77" y="197">入口</text><text x="386" y="49">店门</text><text x="45" y="100">禁放</text></g>
+<g class="layer">
+<g stroke="#05715c" stroke-width="2.7" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow)">
+<path d="M79 169L101 145H133"/><path d="M150 145L183 131H212"/>
+<path class="frame" d="M221 131L255 146H292"/><path class="frame" d="M303 146L352 128V80"/><path class="revised" d="M221 131H340Q353 131 353 118V80"/>
+</g>
+<use href="#block" x="127" y="112"/><rect x="176" y="84" width="55" height="29" rx="3" fill="#146653"/><path d="M181 80H226" stroke="#146653" stroke-width="3"/>
+<use href="#block" x="387" y="98"/>
+<g fill="#fffdf7" text-anchor="middle" font-size="17" font-weight="600">
+<text x="127" y="118" style="fill:white">A</text><text x="204" y="104" style="fill:white">B</text><text x="387" y="104" style="fill:white">D</text>
+<g class="frame"><rect x="265" y="95" width="46" height="33" rx="3" fill="#c34d2f"/><text x="288" y="117" style="fill:white">C</text></g>
+</g>
+<path d="M206 210L172 184M234 210L268 184" stroke="#a89776" fill="none"/><rect x="209" y="202" width="23" height="13" rx="2" fill="#30453e"/><text x="220" y="232" font-size="13" text-anchor="middle">P1 主机位</text><path d="M321 203H386.5M321 198V208M386.5 198V208" stroke="#2f4e42" stroke-width="2"/><text x="353" y="224" text-anchor="middle" font-size="13">2 m</text>
+</g></svg></figure>
+<figure><figcaption class="scenehead"><b>02　P1 视角示意</b><span>矢量演示，非实拍</span></figcaption>
+<svg viewBox="0 0 440 242" role="img" aria-label="正看红砖店铺，叠印桌与绿色兑换牌在取景框两侧">
+<defs>
+<pattern id="brick" width="25" height="13" patternUnits="userSpaceOnUse"><rect width="25" height="13" fill="#a96248"/><path d="M0 0H25M0 6.5H25M0 0V6.5M13 6.5V13" stroke="#ddab83" fill="none" stroke-width=".8"/></pattern>
+<pattern id="floor" width="60" height="11" patternUnits="userSpaceOnUse"><rect width="60" height="11" fill="#d5c8ae"/><path d="M0 0H60M0 0V11" stroke="#efe4d2" stroke-width="2" fill="none"/></pattern>
+<g id="window"><path d="M0 134V71A32 32 0 0 1 64 71V134Z" fill="#203a36" stroke="#e3b98c" stroke-width="6"/>
+<path d="M8 126V72A24 24 0 0 1 56 72V126Z" fill="#88a196"/><path d="M9 73H55M9 98H55M32 48V127" stroke="#203a36" stroke-width="4"/><path d="M9 112L54 78V100L20 126H9Z" opacity=".22" fill="white"/>
+<path d="M-6 136H70" stroke="#f1d2a6" stroke-width="7"/></g>
+<g id="table"><path d="M0 144L13 132H85L79 144Z" fill="#f9dbaa"/><path d="M0 144H79V179H0Z" fill="#226858"/><path d="M79 144L85 132V166L79 179Z" fill="#164d42"/><path d="M8 154H28M8 160H21" stroke="#ead9ad" stroke-width="3"/></g>
+<g id="pin"><circle r="12" fill="#123d35" stroke="#fffdf7" stroke-width="2"/></g>
+</defs>
+<path d="M0 13H440V159H0Z" fill="url(#brick)"/><path d="M0 158H440V242H0Z" fill="url(#floor)"/>
+<path d="M0 20H440M0 153H440" stroke="#744732" stroke-width="11"/>
+<use href="#window" x="19"/><use href="#window" x="130"/><use href="#window" x="239"/>
+<path d="M341 158V70A36 36 0 0 1 413 70V158" fill="#263b33" stroke="#eed3a7" stroke-width="6"/>
+<path d="M350 158V70A27 27 0 0 1 404 70V158" fill="#14231c"/><path d="M348 70H408" stroke="#dab284" stroke-width="5"/>
+<path d="M98 25H114V158H98ZM208 25H224V158H208ZM318 25H334V158H318Z" fill="#885038"/>
+<path d="M0 24L440 24V31L0 55Z" fill="#382616" opacity=".22"/>
+<path d="M0 233L200 158H240L440 233V242H0Z" fill="#f6ead4" opacity=".36"/>
+<path d="M15 181H203L226 193H42Z" fill="#8d7c61" opacity=".44"/>
+<use href="#table" transform="translate(18 13) scale(.84 .94)"/><use href="#table" transform="translate(110 -2) scale(1.15 1)"/>
+<path d="M137 134V123H142V134M176 134V123H181V134" stroke="#573c2c" stroke-width="4"/><path d="M130 133H149M169 133H188" stroke="#e99261" stroke-width="5"/>
+<path d="M31 145L38 137H60L54 145" fill="#fff1cb"/>
+<path d="M398 120H429V168H398Z" fill="#225e50" stroke="#ffecbd" stroke-width="3"/>
+<path d="M420 145H406L411 140M406 145L411 150" fill="none" stroke="#ffecbd" stroke-width="2"/>
+<g class="frame"><path d="M244 187H336L366 203H264Z" fill="#8d7c61" opacity=".6"/>
+<path d="M240 188V108A48 48 0 0 1 336 108V188" fill="none" stroke="#9d3821" stroke-width="15" transform="translate(6 -2)"/>
+<path d="M240 188V108A48 48 0 0 1 336 108V188" fill="none" stroke="#ec643a" stroke-width="15"/>
+<path d="M240 188V108A48 48 0 0 1 336 108V188" fill="none" stroke="#ffe0a0" stroke-width="2"/>
+<path d="M228 189H254M324 189H350" stroke="#972e1c" stroke-width="6"/>
+<circle cx="289" cy="206" r="12" fill="#b94326" stroke="#fffdf7" stroke-width="2"/><text x="289" y="211" style="fill:white" font-size="14" text-anchor="middle" font-weight="600">C</text></g>
+<use href="#pin" x="51" y="201"/><use href="#pin" x="157" y="195"/><use href="#pin" x="413" y="186"/>
+<g font-size="14" font-weight="600" text-anchor="middle"><text x="51" y="206" style="fill:white">A</text><text x="157" y="200" style="fill:white">B</text><text x="413" y="191" style="fill:white">D</text></g>
+<rect x="0" y="217" width="440" height="25" fill="#142f2a"/><text x="220" y="235" font-weight="600" font-size="14" text-anchor="middle" style="fill:white">效果图示意 · AI 生成合成</text>
+</svg></figure>
+</div>
+<p class="note" id="route" aria-live="polite"><span class="initial">A 领卡 → B 叠印 → C 合影 → D 进店兑换。C 占地 1.4 × 1 m，高 2.1 m。</span><span class="revised">A 领卡 → B 叠印 → D 进店兑换。撤掉 C，保留原店面、印台和兑换牌。</span></p>
+<h3>活动物料与报价　<span class="note">模拟含税单价 · 可改卡片单价</span></h3>
+<table class="case"><thead><tr><th>点位</th><th>物料与规格（mm）</th><th>数量 × 单价</th><th class="num">制作费</th></tr></thead>
+<tbody>
+<tr><td>A 领卡</td><td>棉纸卡 148 × 105</td><td><span class="people">100</span> 张 × ¥<input id="price" aria-label="每张街景卡含税价" type="number" min="0" max="999" step="0.01" value="2"></td><td class="num" id="cards">¥200</td></tr>
+<tr><td>B 叠印</td><td>橡胶章 60 × 40</td><td>2 枚 × ¥80</td><td class="num">¥160</td></tr>
+<tr><td class="cancelled">C 取景</td><td>木框 1400 × 1000 × 2100</td><td><span class="initial">1</span><span class="revised">0</span> 组 × ¥1,500</td><td class="num"><span class="initial">¥1,500</span><span class="revised">¥0</span></td></tr>
+<tr><td>D 兑换</td><td>铝塑导视牌 600 × 900</td><td>1 块 × ¥180</td><td class="num">¥180</td></tr>
+<tr><td>D 兑换</td><td>不干胶贴 Φ40</td><td><span class="people">100</span> 枚 × ¥1</td><td class="num" id="stickers">¥100</td></tr>
+</tbody></table>
+<p class="note">设计费单列。策划与布置 ¥1,800，主视觉与卡面 ¥2,200，印章图样 2 款 × ¥500，导视 ¥600，取景框 <span class="initial">¥1,200</span><span class="revised">未开工，取消后 ¥0</span>。桌台由场地方提供。不含搭建及人员。</p>
+<div class="cost" aria-live="polite"><div><small>设计费 · 预算 ¥6,000</small><b><span class="initial">¥6,800</span><span class="revised">¥5,600</span></b></div><div><small>物料制作费</small><b id="materials">¥2,140</b></div><div><small>两项合计</small><b id="overall">¥8,940</b></div></div>
+<p class="note" id="summary" aria-live="polite"></p>
+<footer>模拟交互，仅说明联动规则。实际成果需分别出两套。<span>02 / 04</span></footer>
+</section>
+<section id="flow">
+<header>生产流程　/　每个场地独立计时<span>目标 ≤ 30 分钟</span></header>
+<h2>同一个点位，从底图查到报价</h2>
+<p class="lead">以照片、尺寸图和需求齐备时为起点，四份成果逐一打开并复核后停表。下表是单场时间预算，含读图、人工调整和导出。</p>
+<table class="stages" style="margin-top:14px">
+<thead><tr><th>分钟</th><th>负责人 / 工具</th><th>具体动作与通过条件</th></tr></thead>
+<tbody>
+<tr><td>00–03</td><td>项目经理</td><td>核对场地、人数、日期、预算和素材授权，保留主照与平面图原件。录入场地实测宽、深，缺尺寸时先向场地方补取。</td></tr>
+<tr><td>03–07</td><td>图纸校准<br>设计师</td><td>选取图纸中对应实测场地的左上与右下两点，检查宽深比和边界。对照照片核对门、窗、立柱、出口与禁放区。复尺后重新校准。</td></tr>
+<tr><td>07–10</td><td>布置推演<br>点位图</td><td>依活动目的、人数和场地尺寸布置主视觉与动线。按编号核对坐标、占地和数量，拖动越界或重叠的物料，为通道留出净空。</td></tr>
+<tr><td>10–20</td><td>视角合成<br>物料核算</td><td>在主照上调整视角和舞台灯光。平面图、物料清单与报价跟随点位更新。按基准价目表核对计价单位、数量、单价及税率。</td></tr>
+<tr><td>20–24</td><td>画面复核<br>设计师</td><td>切换原照与效果图，查门窗、透视、装置位置和文字。画面外的设施参照点位索引。下载后核对图内“效果图示意 · AI 生成合成”标识。</td></tr>
+<tr><td>24–27</td><td>项目经理</td><td>从清单反查物料的名称、点号和实际外形，逐行核对计价面和基准单价。修正漏价、重项与单位错误，若启用了审批，提交本版复核。</td></tr>
+<tr><td>27–30</td><td>交付复核</td><td>分别导出点位图、效果图、物料清单与报价表。查看项目名、方案、版本和总价。缺件、漏标或使用旧图时补正后再计完成。</td></tr>
+</tbody></table>
+<h3>让尺寸和金额有据可查</h3>
+<p>点位图以左上角为原点，坐标用米，施工图以毫米绘制。以两块 3 × 2 米背景板为例，单面计价面积 12 平方米，未税单价 80 元时小计 960 元。占地看长与深，画面核价看长与高。</p>
+<div class="tint"><b>图纸与原件</b>　现场照片只用于已获授权的项目。校准依据来自实测宽深，点位图默认省略原始底图。效果图供沟通，安全条件由现场负责人复核，签收须甲方本人完成。</div>
+<footer>复核顺序　·　场地尺寸、点位索引、物料数量、计价依据、版本<span>03 / 04</span></footer>
+</section>
+<section id="sprint">
+<header>样例复核　/　两处场地<span>活动布置</span></header>
+<h2>同一套工具，跑通两个场地</h2>
+<p class="lead">前两页用街区示例说明需求拆分与联动。下表来自工作台内置的天窗画廊和滨江多功能厅。每处均可切换方案并分别下载四份成果。</p>
+<h3>从点位查到含税总价</h3>
+<table class="stages">
+<thead><tr><th>场地</th><th>数量</th><th>核对结果</th></tr></thead>
+<tbody>
+<tr><td>天窗画廊</td><td>15 个点位</td><td>10 × 7 米，60 人展览。对照作品展板、轨道射灯和休息区的位置，核对 19 行清单与报价。</td></tr>
+<tr><td>画廊报价</td><td>税率 6%</td><td>未税 9,611.75 元，税额 576.71 元，含税 10,188.46 元。</td></tr>
+<tr><td>滨江多功能厅</td><td>20 个点位</td><td>18 × 12 米，100 人发布会。核对舞台、灯光桁架和通道的独立编号，检查 24 行清单与报价。</td></tr>
+<tr><td>会厅报价</td><td>税率 6%</td><td>未税 24,857.64 元，税额 1,491.46 元，含税 26,349.10 元。</td></tr>
+<tr><td>独立复算</td><td>43 行</td><td>按单价、数量和计价面逐行四舍五入到分。汇总后计算税额，检查数字与中文大写是否相符。</td></tr>
+</tbody></table>
+<h3>5 分钟现场演示</h3>
+<ol>
+<li><b>0:00–0:40　接单。</b>选择天窗画廊，核对原照、场地尺寸、活动类型与来宾人数。</li>
+<li><b>0:40–1:40　点位。</b>选择一块展板，核对中心坐标和长宽。移到另一块展板上，观察提示再撤销。</li>
+<li><b>1:40–2:30　效果。</b>切换原照与设计，检查主视觉、门窗位置和图内“示意”标识。</li>
+<li><b>2:30–3:50　报价。</b>查展板数量、计价面积与基准单价。改一项单价，复算税差，再恢复。</li>
+<li><b>3:50–5:00　交付。</b>切到发布会，查看坐席和中央通道。打开两组四份成果，逐项复核版本与总价。</li>
+</ol>
+<div class="tint"><b>计时口径</b>　样例已经备好照片和尺寸，可用于核对点位、图纸和算术。真实项目需另计收件、读图、复尺、修改和交付复核时间，不用样例切换速度代替。</div>
+<div class="sources">
+<p><b>验收依据</b>　12 月 18 日订单手册　·　第 26 题活动布置方案　·　第 27 题报价核算</p>
+<p><b>街区示例参考</b>　华中师范大学 · 蜂鸟设计案例分享　　湖北经济学院 · 汉口街区实践　　长江网 · 平和坊市集</p>
+</div>
+<footer>样例复核　·　价格仅用于演示，正式报价以双方核定的价目为准。<span>04 / 04</span></footer>
+</section>
+</main>
+<script>
+const demo=document.querySelector('#demo'),change=document.querySelector('#change'),original=document.querySelector('#original');
+function setLayer(plain){
+  demo.classList.toggle('plain',plain);
+  original.setAttribute('aria-pressed',String(plain));
+  original.textContent=plain?'显示布置与动线':'查看模拟原图';
+  document.querySelector('#layerLabel').textContent=plain?'只看底图':'布置层已开';
+}
+const more=document.querySelector('#more'),price=document.querySelector('#price');
+const money=cents=>'¥'+(cents/100).toLocaleString('en-US',{maximumFractionDigits:2});
+function recalculate(){
+  const raised=more.getAttribute('aria-pressed')==='true',n=raised?200:100,cut=demo.classList.contains('cut');
+  const valid=price.validity.valid&&price.value.trim()!=='';
+  const cards=Math.round(price.valueAsNumber*100)*n, materials=cards+16000+(cut?0:150000)+18000+n*100;
+  document.querySelectorAll('.people').forEach(el=>el.textContent=n);
+  document.querySelector('#cards').textContent=valid?money(cards):'待核价';
+  document.querySelector('#stickers').textContent=money(n*100);
+  document.querySelector('#materials').textContent=valid?money(materials):'待核价';
+  document.querySelector('#overall').textContent=valid?money(materials+(cut?560000:680000)):'待核价';
+  document.querySelector('#summary').textContent=(cut?'设计预算结余 ¥400。取消 C 共省 ¥2,700。':'设计预算超出 ¥800。')+(raised?'卡片与贴纸各增加 100 份，沿用原版不加设计费。':'改动卡片单价，只重算制作费。')+(valid?'':'请补入 0 至 999 元的单价，最多两位小数。');
+}
+more.onclick=()=>{
+  const raised=more.getAttribute('aria-pressed')!=='true';
+  more.setAttribute('aria-pressed',String(raised));
+  more.textContent=raised?'恢复 100 人':'增至 200 人';
+  recalculate();
+};
+price.oninput=recalculate;
+recalculate();
+
+original.onclick=()=>setLayer(!demo.classList.contains('plain'));
+change.onclick=()=>{
+  const cut=demo.classList.toggle('cut');
+  change.setAttribute('aria-pressed',String(cut));
+  change.textContent=cut?'恢复 C 取景框　+ ¥2,700':'取消 C 取景框　− ¥2,700';
+  setLayer(false);recalculate();
+};
+</script>
+</body>
+</html>

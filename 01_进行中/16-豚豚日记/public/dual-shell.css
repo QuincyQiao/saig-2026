@@ -1,0 +1,212 @@
+/* SAIG #16 豚豚日记 · 双端同屏布局、视图分段、设备眉条、真机扫码 */
+
+/* ── 顶栏视图分段 ── */
+.saig-role-bar{display:flex;justify-content:center;min-width:0}
+.saig-role-bar .role-pills{display:inline-flex;gap:2px;padding:3px;background:#EDF2F6;border:1px solid var(--line);border-radius:12px;max-width:100%;min-width:0}
+.saig-role-bar button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border:0;border-radius:9px;background:transparent;color:var(--ink-2);font:inherit;font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer;transition:transform var(--t) var(--ease),opacity var(--t) var(--ease)}
+.saig-role-bar button:hover{color:var(--ink)}
+.saig-role-bar button:active{transform:scale(.97)}
+.saig-role-bar button[aria-pressed=true]{background:#fff;color:var(--brand);font-weight:600;box-shadow:0 1px 2px rgba(15,42,54,.08),0 0 0 1px rgba(15,42,54,.04)}
+.saig-role-bar .saig-qr-btn{color:var(--brand)}
+
+/* ── 主工作台网格 ── */
+.dual-grid{display:grid;gap:16px;align-items:start;grid-template-columns:minmax(0,1.14fr) minmax(0,.96fr) minmax(360px,1fr)}
+body[data-facts=closed] .dual-grid{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr) 56px}
+body[data-view=owner] .dual-grid{grid-template-columns:minmax(0,1.3fr) minmax(360px,1fr);max-width:1240px;margin:0 auto}
+body[data-view=owner][data-facts=closed] .dual-grid{grid-template-columns:minmax(0,1fr) 56px}
+body[data-view=owner] #peerShell{display:none}
+body[data-view=peer] .dual-grid{grid-template-columns:minmax(0,1.1fr) minmax(340px,1fr);max-width:1180px;margin:0 auto}
+body[data-view=peer][data-facts=closed] .dual-grid{grid-template-columns:minmax(0,1fr) 56px}
+body[data-view=peer] #ownerShell{display:none}
+
+/* ── 面板 + 设备眉条（替代黑边手机壳） ── */
+.saig-phone-shell,.pane{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);min-width:0;display:flex;flex-direction:column}
+.saig-phone-notch{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:0 14px 0 16px;border-bottom:1px solid var(--line-soft);font-size:13px;font-weight:600;color:var(--ink)}
+.saig-phone-notch small{color:var(--ink-3);font-weight:400;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brow-who{display:inline-flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.brow-dot{width:8px;height:8px;border-radius:50%;background:var(--brand);flex:none}
+.phone-peer .brow-dot{background:var(--brand-2)}
+.facts-panel .brow-dot{background:#8A9AA5}
+.brow-btn{min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--brand);font:inherit;font-size:13px;font-weight:500;border-radius:8px;cursor:pointer}
+.brow-btn:hover{background:var(--brand-soft)}
+.phone-body{padding:16px;display:flex;flex-direction:column;gap:16px;min-width:0}
+#peerBody{gap:14px}
+
+/* 核验抽屉：桌面吸顶，可收成细轨 */
+.facts-panel{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:hidden}
+.facts-scroll{overflow:auto;padding:14px;display:flex;flex-direction:column;gap:14px;overscroll-behavior:contain;min-width:0}
+.facts-rail{display:none}
+body[data-facts=closed] .facts-panel .saig-phone-notch,body[data-facts=closed] .facts-scroll{display:none}
+body[data-facts=closed] .facts-rail{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;min-height:160px;padding:16px 0;border:0;background:transparent;color:var(--ink-2);font:inherit;font-size:13px;cursor:pointer;border-radius:14px}
+body[data-facts=closed] .facts-rail:hover{color:var(--brand)}
+.rail-text{writing-mode:vertical-rl;letter-spacing:.2em}
+.rail-dot{width:10px;height:10px;border-radius:50%;background:#B8C6CF}
+.rail-dot[data-tone=ok]{background:var(--brand-2)}
+.rail-dot[data-tone=warn]{background:var(--amber)}
+.rail-dot[data-tone=block]{background:var(--rose)}
+
+/* ── 真机扫码 ── */
+.saig-qr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.saig-qr-card{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px;border:1px solid var(--line);border-radius:12px;background:#fff;text-align:center;min-width:0}
+.saig-qr-card .qr-role{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:14px;color:var(--ink)}
+.saig-qr-card svg[role=img]{width:168px;height:168px;display:block}
+.saig-qr-card code{display:block;width:100%;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink-3);word-break:break-all;background:var(--canvas);border-radius:8px;padding:6px 8px}
+.saig-qr-card button{width:100%}
+
+/* ── 响应式 ── */
+@media (max-width:1280px){
+ body[data-view=dual] .dual-grid,body[data-view=dual][data-facts=closed] .dual-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ body[data-view=dual] #factsShell{grid-column:1 / -1}
+ body[data-view=dual] .facts-panel{position:static;max-height:none}
+ body[data-view=dual][data-facts=closed] .facts-rail{flex-direction:row;justify-content:center;min-height:48px;padding:0}
+ body[data-view=dual] .rail-text{writing-mode:horizontal-tb}
+}
+@media (max-width:900px){
+ .dual-grid,body[data-view] .dual-grid,body[data-view][data-facts=closed] .dual-grid{grid-template-columns:minmax(0,1fr);max-width:none;gap:12px}
+ #factsShell{grid-column:auto}
+ .facts-panel{position:static;max-height:none}
+ body[data-facts=closed] .facts-rail{flex-direction:row;justify-content:center;min-height:48px;padding:0}
+ .rail-text{writing-mode:horizontal-tb}
+}
+@media (max-width:820px){
+ .saig-dual-only{display:none!important}
+ .saig-phone-shell,.pane{border-radius:12px}
+ .phone-body{padding:12px}
+ .facts-scroll{padding:12px}
+}
+@media (max-width:560px){
+ .saig-role-bar{width:100%}
+ .saig-role-bar .role-pills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+ .saig-role-bar button{padding:0 6px;min-width:0}
+ .saig-role-bar .seg-role{display:none}
+ .saig-phone-notch small{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+ .saig-role-bar button{transition:none}
+}
+/* Keep the site's single streaming assistant in the header, clear of action buttons. */
+body:has(#saig-ai-hub)>header.topbar{padding-right:124px}
+body #saig-ai-hub .saig-ai-dock{top:7px;right:16px;bottom:auto!important;padding:0;box-shadow:none;border:0;background:transparent;height:42px;width:auto;border-radius:13px}
+body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main{display:flex!important;min-height:42px;align-items:center;padding-inline:12px;gap:6px;border-radius:12px}
+body #saig-ai-hub .saig-ai-dock :is(.saig-ai-dock-app,.saig-ai-dock-toggle,.saig-ai-online-dot){display:none!important}
+body #saig-ai-hub :is(.saig-ai-mic-btn,.saig-ai-quick-call-btn,.saig-ai-send-btn){min-height:40px;min-width:40px}
+body #saig-ai-hub .saig-ai-input-shell{min-width:0}
+body #saig-ai-hub .saig-ai-input{min-width:0}
+@media(max-width:760px){
+ body:has(#saig-ai-hub)>header.topbar{padding-right:66px!important}
+ body #saig-ai-hub .saig-ai-dock{right:10px;top:6px}
+ body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main{width:42px;justify-content:center}
+ body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main span{display:none!important}
+ body:has(#saig-ai-hub) .top .sync span{display:none}
+}
+@media print{body #saig-ai-hub,body .ex-ai-btn,body #ex-ai-sheet{display:none!important}}
+[hidden]{display:none!important}
+#qrGrid small{display:block;font-size:13px;color:#48676c}
+#qrGrid [data-role-mode]{display:none}
+#qrGrid svg[role=img]{width:min(240px,100%);height:auto}
+.link-locked{max-width:480px;margin:12vh auto;background:white;padding:28px;border-radius:22px}
+.receipt-box{padding:15px;border-radius:18px;background:#e6f6f4;margin-top:14px}
+.receipt-box>small{display:block;margin:4px 0 8px;color:#4a676a}
+.decide button,.receipt-box button{min-height:44px}
+.verify{font-size:13px;margin-top:12px}.verify summary{cursor:pointer}
+.verify code{display:block;overflow-wrap:anywhere;padding-top:8px}
+body[data-paired=phone] #list,body[data-paired=phone] #share+.await,body[data-paired=phone] #storage .conn-sub{display:none}
+body[data-paired=phone] #storage{opacity:1;cursor:default}
+body[data-paired=phone] .wide-seg{display:none}
+body[data-paired=phone] .phone-body{padding-top:4px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.persona-detail summary{cursor:pointer;display:flex;align-items:center;min-height:48px;gap:9px;font-size:13px;border-radius:12px;background:#f0f7f7;color:#284f56;padding:5px 9px 5px 5px}
+.persona-detail summary span{display:inline-flex;align-items:center;margin-left:auto;color:#176a79;white-space:nowrap;gap:4px}
+.persona-detail summary img{width:40px;height:40px;object-fit:cover;border-radius:9px}
+.persona-detail[open] .pc-stage{margin:16px 0 12px;grid-template-columns:minmax(90px,.78fr) 1.22fr}
+.persona-detail[open] summary img{display:none}
+.pc-portrait .tuntun-real{width:100%;height:100%;object-fit:cover;max-width:none;aspect-ratio:auto}
+.pc-stage .pc-portrait{aspect-ratio:4/5}
+.verify summary{min-height:44px;line-height:44px}
+.diary-scene img{max-height:144px}
+body[data-paired=phone] .phone-body{padding-top:12px}
+body[data-paired=phone] .facts-panel,body[data-paired=phone] .facts-rail{display:none}
+@media(max-width:650px){
+ .persona-detail[open] .pc-stage{grid-template-columns:1fr}
+ .pc-stage .pc-portrait{aspect-ratio:2.3;max-width:none}
+ .diary-scene img{max-height:115px}
+ .topbar .actor,.topbar #storage .conn-sub{display:none}
+ .topbar .role-pills:has([data-end-link]){grid-template-columns:repeat(4,minmax(0,1fr));font-size:12px}
+}
+@media print{
+ @page{size:A4;margin:16mm}
+ body,main,.dual-grid,body[data-view] .dual-grid,body[data-view][data-facts] .dual-grid{display:block!important;margin:0!important;padding:0!important;background:#fff!important;width:100%!important;max-width:none!important}
+ body .topbar,#list,#hero,#factsShell,.saig-phone-notch,.paper-actions,.tabs,.peer-hero,.peer-notify,.peer-judge-mini,button,.stepper,.ai-note,dialog,[role=alert],.decide,.role-guard,.receipt-box,.waiting,.paper-head button,.event.ghost,.messages,.event details,.verify,.ex-ai-btn{display:none!important}
+ #ownerShell,#peerShell,.phone-body,.paper{overflow:visible;max-height:none;background:#fff;border:0;box-shadow:none;padding:0;margin:0}
+ body:not([data-view=peer]) #peerShell{display:none!important}
+ .diary-scene img{max-height:114px}
+ .event,.gain,.signature,footer{break-inside:avoid}
+ body>footer{display:block!important;text-align:center;font-size:12px;color:#456269;line-height:1.5;margin-top:18px}
+ body>footer span{display:block}
+}
+
+.agree-line,.automatic-terms>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.agree-line{background:#eef7f5;border-radius:13px;padding:11px 14px}
+.agree-line b,.automatic-terms b{font-weight:600;font-size:15px;color:#123c41}
+.agree-line small,.automatic-terms+small{display:block;color:#416465;line-height:1.6;font-size:13px}
+.agree-line .switch{flex:none;min-width:44px}
+.automatic-terms{margin:15px 0;border:1px solid #cde6e2;background:#f4faf9;border-radius:14px;padding:15px}
+.automatic-terms>div:first-child{flex-wrap:wrap}
+.automatic-terms [data-remaining]{font-variant-numeric:tabular-nums;font-weight:600;color:#067567}
+.automatic-terms .decide button{min-height:46px;flex:1;font-size:14px;white-space:normal}
+.automatic-terms .decide [data-answer=no]{color:#984234}
+dialog.agreeing{max-width:min(460px,94vw)}
+dialog.agreeing .dlg-body{padding-block:15px}
+@media screen and (min-width:900px){
+ body:is([data-view=owner],[data-view=peer])[data-facts=closed] main{max-width:1056px;margin-inline:auto}
+}
+@media print{.agree-line,.automatic-terms .decide{display:none}}
+/* 三种性格要能看清完整的面部表情，宽卡片把名称放到画面右侧。 */
+.persona-seg{container-type:inline-size}
+.persona-seg .thumb{height:auto;aspect-ratio:360/220;width:100%;align-self:center}
+.persona-seg .thumb svg{transform:none}
+@container (min-width:630px){
+ .persona-seg button{display:grid;grid-template-columns:minmax(0,1fr) minmax(98px,.91fr);align-items:center}
+ .persona-seg .ps-text{padding-inline:13px}
+}
+#personaOptions{display:flex;flex-direction:column;gap:12px;min-width:0}
+.my-voice{display:none}
+@media screen{
+ body[data-view] .dual-grid{width:100%}
+}
+@media screen and (min-width:960px){
+ body[data-view=owner][data-paired=none][data-facts=closed] #ownerShell .phone-body{display:grid;grid-template-columns:278px minmax(0,1fr);align-items:start;gap:20px}
+ body[data-view=owner][data-paired=none][data-facts=closed] #personaOptions .persona-seg{grid-template-columns:1fr;gap:10px}
+ body[data-view=owner][data-paired=none][data-facts=closed] #personaOptions .persona-seg button{display:grid;grid-template-columns:122px 1fr;align-items:center}
+ body[data-view=owner][data-paired=none][data-facts=closed] #personaOptions .ps-text{padding:10px 14px;gap:5px}
+ body[data-view=owner][data-paired=none][data-facts=closed] #personaOptions .ps-text b{font-size:15px}
+ body[data-view=owner][data-paired=none][data-facts=closed] #personaOptions .ps-text small{font-size:13px}
+ body[data-view=owner][data-paired=none][data-facts=closed] .pc-stage{grid-template-columns:1fr;padding:12px}
+ body[data-view=owner][data-paired=none][data-facts=closed] .pc-portrait{aspect-ratio:2.1}
+}
+@media screen and (max-width:959px){
+ .my-voice{display:flex;width:100%;gap:10px;min-height:52px;border:none;border-radius:12px;background:#eef7f5;padding:8px 12px;align-items:center;color:var(--ink)}
+ .my-voice img{border-radius:9px}
+ .my-voice span{margin-left:auto;display:flex;align-items:center;gap:4px;color:var(--brand);font-size:14px}
+ .my-voice[aria-expanded=true] svg{transform:rotate(180deg)}
+ .my-voice[aria-expanded=false]+#personaOptions{display:none}
+ .saig-phone-notch{min-height:40px}
+ .phone-body #page{scroll-margin-top:120px}
+}
+@media screen and (max-width:560px){
+ .new-btn{width:auto;padding-inline:11px;gap:4px}
+ .new-btn span{display:inline;font-size:13px}
+ .user{gap:7px}
+ .brand{gap:7px}
+ .diary-strip{gap:8px;padding:10px 12px}
+ .strip-head{row-gap:8px}
+ .phone-body{gap:10px}
+}
+@media screen and (max-width:368px){
+ .user .conn-main{display:none}
+ .user .conn-pill{padding-inline:12px}
+}
+/* 在说明框失焦时保留语音工具行，避免按下提交与松手之间按钮跳位。 */
+@media screen{
+ html[data-saig-id="16"] body .saig-field.saig-secondary:not([data-mode]):has(> :is(textarea,input)) > .saig-tools:not([hidden]){display:flex}
+}
