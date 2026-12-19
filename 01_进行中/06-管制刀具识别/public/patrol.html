@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>平安街区 · 街面安全核查手机端</title>
+<link rel="stylesheet" href="/patrol.css">
+<script type="module" src="/patrol.js"></script>
+</head>
+<body>
+<header class="p-head">
+  <div class="p-brand">
+    <span class="dot"></span>
+    <div>
+      <strong>平安街区 · 街面安全核查端</strong>
+      <small>在线模拟 · 已联动指挥席与 #10</small>
+    </div>
+  </div>
+  <nav class="p-nav">
+    <a href="/">指挥席</a>
+    <a href="/split.html">双端分屏</a>
+  </nav>
+</header>
+
+<main class="p-main">
+  <section class="p-summary">
+    <div><span class="label">待核查任务</span><strong id="pendingNum">0</strong></div>
+    <div><span class="label">已核查回传</span><strong id="doneNum">0</strong></div>
+    <div><span class="label">执勤状态</span><strong class="sync-ok" id="syncState">实时同步</strong></div>
+  </section>
+
+  <section id="emptyState" class="p-card p-empty">
+    <div class="p-badge-row"><span class="pill warn">待命中</span><span class="small">仅作人工辅助核查，不自动处置</span></div>
+    <h1>等待指挥席下发核查任务</h1>
+    <p>指挥席在主台点击「✓ 确认提示核查」后，本机将实时收到<strong>高清局部放大图 + 原图定位框 + 点位</strong>，由一线巡逻人员核实后回传结果。</p>
+    <div class="p-standby-posts">
+      <div class="small">当前值守点位：</div>
+      <div class="post-chips">
+        <span>江城茶铺门口 · 1号岗</span>
+        <span>春日书屋巷口 · 2号岗</span>
+        <span>花与咖啡转角 · 3号岗</span>
+        <span>老街小站通道 · 4号岗</span>
+      </div>
+    </div>
+    <button id="refreshBtn" class="btn secondary" type="button">立即刷新核查队列</button>
+  </section>
+
+  <section id="activeCard" class="p-card" hidden>
+    <div class="p-card-head">
+      <div>
+        <div class="p-point" id="pPoint">—</div>
+        <h1 id="pTitle">—</h1>
+      </div>
+      <div class="p-score-box">
+        <span>置信度</span>
+        <strong id="pScore">—</strong>
+      </div>
+    </div>
+
+    <div class="p-meta-row">
+      <span class="pill" id="pStatus">—</span>
+      <span class="small" id="pTime">—</span>
+    </div>
+
+    <div class="p-visuals">
+      <div class="p-frame p-crop-frame">
+        <img id="pCrop" alt="高清局部放大图">
+        <span class="frame-tag" id="pZoom">高清局部放大</span>
+      </div>
+      <div class="p-frame p-scene-frame">
+        <img id="pScene" alt="原图定位框">
+        <canvas id="pOverlay" aria-label="原图定位框"></canvas>
+        <span class="frame-tag">原图定位框</span>
+      </div>
+    </div>
+
+    <div class="p-evidence" id="pEvidence"></div>
+
+    <div class="p-report-box">
+      <div class="p-quick-tags" id="quickTags">
+        <button type="button" class="chip" data-fill="现场核查系长柄黑伞，已解除疑似">长柄黑伞</button>
+        <button type="button" class="chip" data-fill="现场核查系折叠自拍杆，属误报">自拍杆误报</button>
+        <button type="button" class="chip" data-fill="现场已核查并安全稳控，无风险扩散">已稳控现场</button>
+      </div>
+      <div class="p-inputs">
+        <input id="pUnit" type="text" maxlength="24" value="街面巡逻1组" aria-label="执勤小组" placeholder="执勤小组">
+        <input id="pNote" type="text" maxlength="160" aria-label="核查备注" placeholder="核查备注（选填，如实物说明）">
+      </div>
+      <div class="p-actions">
+        <button class="btn primary" id="btnStabilized" data-outcome="stabilized" type="button">✓ 已核查稳控</button>
+        <button class="btn warn-btn" id="btnFalse" data-outcome="false_alarm" type="button">✕ 实为长柄伞/自拍杆误报</button>
+      </div>
+    </div>
+
+    <div id="pReports" class="p-reports"></div>
+  </section>
+
+  <section class="p-card">
+    <div class="p-list-head">
+      <h2>核查任务列表</h2>
+      <span class="small" id="listCount">0 条</span>
+    </div>
+    <div id="dispatchList" class="p-list"></div>
+  </section>
+
+  <section class="p-card p-sop">
+    <h2>一线核查三步规范</h2>
+    <ol class="sop-steps">
+      <li><strong>先看局部放大图</strong>：重点辨识金属冷光、刃面与独立握柄衔接，排除折叠伞面褶皱与反光杆件。</li>
+      <li><strong>再核原图定位框</strong>：确认人员所在街区点位与手持/腰侧位置，防止周边海报卷筒或环境栏杆干扰。</li>
+      <li><strong>现场核实后回传</strong>：确认属长柄伞、自拍杆、拐杖等生活物品时点「实为长柄伞/自拍杆误报」；完成稳控处置后点「已核查稳控」，结果自动同步指挥席与 #10 看板。</li>
+    </ol>
+    <div class="sop-foot">安全红线：不做人脸识别与身份比对，不自动定性，仅作街面协同辅助核查。</div>
+  </section>
+</main>
+
+<div id="pToast" class="p-toast" role="status" hidden></div>
+</body>
+</html>

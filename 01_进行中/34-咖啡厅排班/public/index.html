@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>暖屿咖啡 · 残疾人同胞远程上岗排班系统</title>
+<link rel="icon" href="./cup.svg">
+<link rel="stylesheet" href="./demo-autoplay.css">
+<link rel="stylesheet" href="./style.css">
+<script defer src="./qr.js"></script>
+<script type="module" src="./app.mjs"></script>
+<script defer src="./demo-autoplay.js"></script>
+<link rel="stylesheet" href="./enterprise-console.css">
+<script defer src="./enterprise-console.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到主要内容</a>
+<header aria-label="暖屿咖啡">
+  <div class="wrap bar">
+    <div class="brand"><img src="./cup.svg" width="46" height="46" alt=""><div>暖屿咖啡<small>远程上岗排班系统</small></div></div>
+    <div id="roles" class="saig-role-bar"></div>
+    <div class="tools" role="group" aria-label="无障碍工具">
+      <button id="large" aria-label="大字高对比模式" aria-pressed="false" aria-keyshortcuts="Alt+Shift+L" title="大字高对比模式 · Alt + Shift + L"><b aria-hidden="true">Aa</b><span>大字高对比<span class="long">模式</span></span></button>
+      <button id="auto" aria-pressed="false" aria-keyshortcuts="Alt+Shift+A" title="自动朗读操作反馈 · Alt + Shift + A">自动朗读</button>
+      <button id="voice" class="primary" aria-haspopup="dialog" aria-keyshortcuts="Alt+Shift+V" title="语音助手 · Alt + Shift + V">语音助手</button>
+      <button id="keys" class="plain" aria-haspopup="dialog" aria-label="键盘快捷键" title="键盘快捷键 · Tab 切换，Enter 操作，Escape 止读" aria-keyshortcuts="Alt+Shift+K">键盘</button>
+    </div>
+  </div>
+  <nav aria-label="主要功能" class="wrap" id="nav"></nav>
+</header>
+<main class="wrap" tabindex="-1" id="main" aria-label="咖啡厅远程工作台"><p>正在读取排班…</p></main>
+<div id="status" role="status" aria-live="polite" aria-atomic="true"></div>
+<dialog id="panel" aria-labelledby="dialogTitle"></dialog>
+<footer class="wrap">
+  <span>残疾人同胞远程上岗服务 · 20 位虚拟演示员工</span>
+  <span>机器人插画由 AI 生成</span>
+  <span class="key-guide"><kbd>Tab</kbd> 切换 <kbd>Enter</kbd> 操作 <kbd>Escape</kbd> 止读</span>
+</footer>
+</body>
+</html>

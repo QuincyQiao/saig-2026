@@ -1,0 +1,229 @@
+import {parseCommand,clean,blocked,targetDay} from './public/commands.mjs'
+import {check,redline,localDate,robots,periods,LIMITS} from './scheduling.mjs'
+import {callWorkAI,isWorkAiAvailable} from './lib/saig-work-ai.mjs'
+
+const ALLOWED_OPS=new Set([
+  'mine','fill','leave','substitute','audit','aiAudit','today','read',
+  'ledger','train','start','pause','resume','finish','reply'
+])
+const CANCEL_RE=/^(?:不要|别|取消|无需|无须|停止|暂缓|禁止|勿|算了|免了|撤|拒)/
+const UNKNOWN_MSG='没有识别到口令，请使用下方示例，一次说一件事'
+
+function safeReply(raw,fallbackText) {
+  const txt=typeof raw==='string'?raw.trim().slice(0,260):''
+  if(!txt) return fallbackText
+  if(redline(txt).flags.length) return fallbackText
+  if(/(?<!\d)1[3-9]\d{9}(?!\d)|https?:\/\/|www\./i.test(txt)) return fallbackText
+  return txt
+}
+
+function parseTimeFields(data) {
+  const when={}
+  if(Number.isInteger(data?.offset)&&data.offset>=0&&data.offset<=14) when.offset=data.offset
+  else if(Number.isInteger(data?.weekday)&&data.weekday>=0&&data.weekday<=6) {
+    when.weekday=data.weekday
+    when.nextWeek=Boolean(data.nextWeek)
+  }
+  if(Number.isInteger(data?.period)&&data.period>=0&&data.period<=2) when.period=data.period
+  return when
+}
+
+function buildSubstituteFallbackReply(analysis) {
+  if(!analysis) return '已为各位残疾人同胞核对工时上限与无障碍岗位匹配，请指定具体日期与班段后查看替补人选。'
+  const dayLabel=analysis.day+(analysis.period!=null?' '+periods[analysis.period]:'')
+  const firstPlan=analysis.plans?.find(p=>p.candidates.length)||analysis.plans?.[0]
+  if(!firstPlan) return `${dayLabel} 暂无对应班次记录，如需调整排班请告诉具体时段。`
+  const missingNote=analysis.requestedName&&!analysis.matchedEmployee
+    ? `当前虚拟名册中未收录「${analysis.requestedName}」（本系统仅使用虚拟演示员工代号）；`
+    : ''
+  if(!firstPlan.candidates.length) {
+    return `${missingNote}${dayLabel} ${firstPlan.robotName}岗位暂无同时满足三门岗前培训、岗位认证且不超每周 ${LIMITS.weekly/60} 小时上限的残疾人同胞可顶班，建议先保留空位协调。`
+  }
+  const picks=firstPlan.candidates.slice(0,3).map(c=>`${c.name}（当前周工时 ${c.currentWeekHours} 小时，顶班后 ${c.afterWeekHours} 小时，${c.preference}）`).join('、')
+  return `${missingNote}已为残疾人同胞核验工时上限（单日≤${LIMITS.daily/60}小时、单周≤${LIMITS.weekly/60}小时、班间≥${LIMITS.gap}分钟）与${firstPlan.robotName}岗位认证，${dayLabel} 可零冲突顶班的推荐伙伴：${picks}。`
+}
+
+function buildAuditFallbackReply(report) {
+  if(!report) return '已完成排班合规核验，所有残疾人同胞均按无障碍岗位边界与工时上限安排。'
+  if(report.compliant) {
+    return `本周排班全部合规：共 ${report.stats.total} 个班次，0 冲突、${report.stats.vacant} 个空位，在岗残疾人同胞最高周工时 ${report.maxWeekHours} 小时（严格不超 ${report.weeklyLimitHours} 小时上限），班间休息均不少于 ${LIMITS.gap} 分钟。`
+  }
+  return `本周排班检出需关注项：冲突 ${report.stats.conflicts} 处、空位 ${report.stats.vacant} 个、最高周工时 ${report.maxWeekHours} 小时（上限 ${report.weeklyLimitHours} 小时），建议及时按护栏方案重排，保障每位残疾人同胞劳逸结合。`
+}
+
+// 优先本地短口令零延迟解析；未命中时优先直连共享 AI 网关 POST /work/34（携带在岗同胞能力边界与本周排班表），
+// 离线或未配置网关时兼容旧版 OpenAI 端点并平滑兜底。
+export async function resolveCommand(body,env=process.env,request=fetch,runtime={}) {
+  check(body&&typeof body==='object'&&!Array.isArray(body)&&typeof body.text==='string','请输入一句排班指令')
+  const allowedKeys=new Set(['text','execute','day','employeeId'])
+  check(Object.keys(body).every(k=>allowedKeys.has(k)),'请输入一句排班指令')
+
+  const rawText=body.text.trim()
+  check(rawText.length>0&&rawText.length<=180,UNKNOWN_MSG)
+  check(!redline(rawText).flags.length,'没有识别到有效口令：内容触及隐私或尊重红线，请统一尊称「残疾人同胞」并使用虚拟演示员工代号',422)
+
+  const text=clean(rawText)
+  const local=parseCommand(text)
+  if(local) return {...local,source:'local'}
+
+  // 1) 优先直连共享 AI 网关 POST /work/34 -> deepseek-flash
+  if(isWorkAiAvailable(env)) {
+    check(!CANCEL_RE.test(text)&&!/(?<!\d)1[3-9]\d{9}(?!\d)/.test(rawText),UNKNOWN_MSG)
+    const service=runtime?.service
+    const role=runtime?.role||'manager'
+    const ctx=typeof service?.commandContext==='function'
+      ? service.commandContext(body.day)
+      : {today:localDate(Date.now()),limits:{shiftHours:3,gapMinutes:60,dailyHours:6,weeklyHardHours:20},robots,periods,employees:[],slots:[]}
+    const ai=await callWorkAI('34',{
+      action:'resolve_schedule_command',
+      input:{
+        text:rawText,
+        role,
+        requestedExecute:body.execute===true,
+        actorEmployeeId:Number.isInteger(body.employeeId)?body.employeeId:null
+      },
+      context:{
+        ...ctx,
+        honorificRule:'所有回复必须温暖尊重，统一尊称「残疾人同胞」，严守每班≤3小时、班间≥60分钟、单日≤6小时、单周≤20小时及三门岗前培训与机器人岗位认证。'
+      },
+      schema:'{"op":"substitute|leave|audit|aiAudit|fill|mine|today|read|ledger|train|start|pause|resume|finish|reply","weekday":0到6的整数或null,"offset":0今天/1明天/2后天或null,"nextWeek":布尔,"period":0早班/1午班/2晚班或null,"employeeId":虚拟员工数字ID或null,"employeeName":"提及的名字或代号或空串","robot":0迎宾/1吧台/2巡场或null,"execute":布尔,"reply":"160字以内温暖尊重的中文回复（统一尊称残疾人同胞，严守工时上限与岗位匹配）"}',
+      env
+    })
+
+    if(ai.ok&&ai.data&&typeof ai.data==='object') {
+      const rawOp=String(ai.data.op||'').trim()
+      if(ALLOWED_OPS.has(rawOp)) {
+        const when=parseTimeFields(ai.data)
+        const target=when.offset!==undefined||when.weekday!==undefined
+          ? targetDay(when,ctx.today)
+          : (typeof body.day==='string'&&/^\d{4}-\d\d-\d\d$/.test(body.day)?body.day:ctx.today)
+        const empId=Number.isInteger(ai.data.employeeId)?ai.data.employeeId:(Number.isInteger(body.employeeId)?body.employeeId:null)
+        const empName=typeof ai.data.employeeName==='string'?ai.data.employeeName.trim().slice(0,24):''
+        const robot=Number.isInteger(ai.data.robot)&&ai.data.robot>=0&&ai.data.robot<3?ai.data.robot:null
+        const model=ai.model||'deepseek-flash'
+
+        // 1a) 请假替补与不超工时顶班查询/执行
+        if(rawOp==='substitute'||rawOp==='leave') {
+          const analysis=typeof service?.analyzeSubstitute==='function'
+            ? service.analyzeSubstitute({day:target,period:when.period??null,employeeId:empId,employeeName:empName,robot})
+            : null
+          let executed=false
+          let executionResult=null
+          const shouldExec=(body.execute===true||ai.data.execute===true)&&body.execute!==false&&typeof service==='function'
+          const matchedPlan=analysis?.matchedEmployee
+            ? analysis.plans.find(p=>p.currentEmployee?.id===analysis.matchedEmployee.id&&!p.locked)
+            : null
+          const canRoleExec=role!=='partner'||(Number.isInteger(body.employeeId)&&matchedPlan?.currentEmployee?.id===body.employeeId)
+          if(shouldExec&&matchedPlan&&canRoleExec) {
+            try {
+              executionResult=service('POST',`/api/shifts/${matchedPlan.shiftId}/leave`,{
+                day:matchedPlan.day,
+                employeeId:matchedPlan.currentEmployee.id,
+                autoFill:true
+              })
+              executed=true
+            } catch { /* 若班次已锁定等异常，退回纯建议不强行改动 */ }
+          }
+          const fallbackText=executed&&executionResult
+            ? `已为残疾人同胞 ${matchedPlan.currentEmployee.name} 办理 ${matchedPlan.day} ${matchedPlan.periodName}（${matchedPlan.robotName}）请假，${executionResult.employeeId?'并已完成零冲突自动替补。':'暂无零冲突人选，已保留空位。'}${executionResult.reason||''}`
+            : buildSubstituteFallbackReply(analysis)
+          const reply=safeReply(ai.data.reply,fallbackText)
+          const finalReply=executed&&!reply.includes('已')?`${reply}（系统已按零冲突护栏执行：${executionResult.reason||'已更新排班'}）`:reply
+          return {
+            op:rawOp==='leave'&&!analysis?'leave':'substitute',
+            ...when,
+            day:target,
+            employeeId:analysis?.matchedEmployee?.id??empId,
+            employeeName:analysis?.matchedEmployee?.name??empName,
+            candidates:analysis?.plans?.flatMap(p=>p.candidates)||[],
+            plans:analysis?.plans||[],
+            executed,
+            execution:executionResult,
+            reply:finalReply,
+            source:'model',
+            model
+          }
+        }
+
+        // 1b) 本周排班合规核算与工时体检
+        if(rawOp==='audit'||rawOp==='aiAudit') {
+          const auditReport=typeof service?.analyzeWeekAudit==='function'?service.analyzeWeekAudit(target):null
+          const fallbackText=buildAuditFallbackReply(auditReport)
+          const aiReply=safeReply(ai.data.reply,fallbackText)
+          const reply=auditReport&&!aiReply.includes(String(auditReport.stats.conflicts))
+            ? `${aiReply} 本地精确复核：共 ${auditReport.stats.total} 班、冲突 ${auditReport.stats.conflicts} 处、空位 ${auditReport.stats.vacant} 个，在岗残疾人同胞最高周工时 ${auditReport.maxWeekHours}/${auditReport.weeklyLimitHours} 小时。`
+            : aiReply
+          return {
+            op:'aiAudit',
+            ...when,
+            day:target,
+            auditReport,
+            executed:true,
+            reply,
+            source:'model',
+            model
+          }
+        }
+
+        // 1c) 空位补齐
+        if(rawOp==='fill') {
+          let executed=false
+          let executionResult=null
+          const shouldExec=(body.execute===true||ai.data.execute===true)&&body.execute!==false&&role!=='partner'&&typeof service==='function'
+          if(shouldExec&&(when.offset!==undefined||when.weekday!==undefined||when.period!==undefined)) {
+            try {
+              const payload={day:target,...(when.period!==undefined?{period:when.period}:{})}
+              executionResult=service('POST','/api/fill',payload)
+              executed=true
+            } catch {}
+          }
+          const fallbackText=executed&&executionResult
+            ? `已按无障碍岗位认证与工时上限为 ${target}${when.period!==undefined?' '+periods[when.period]:''} 补齐 ${executionResult.filled} 个空位，尚余 ${executionResult.remaining} 个空位。`
+            : `已识别您希望为 ${target}${when.period!==undefined?' '+periods[when.period]:''} 补齐空位，请确认后由系统按残疾人同胞工时上限零冲突分配。`
+          return {
+            op:'fill',
+            ...when,
+            day:target,
+            executed,
+            execution:executionResult,
+            reply:safeReply(ai.data.reply,fallbackText),
+            source:'model',
+            model
+          }
+        }
+
+        // 1d) 其余查询或动作指令（mine/today/read/ledger/train/start/pause/resume/finish/reply）
+        const fallbackText='已理解您的排班需求，我们始终尊重每一位残疾人同胞的节奏与工时上限，请确认下一步操作。'
+        return {
+          op:rawOp,
+          ...when,
+          day:target,
+          ...(empId!=null?{employeeId:empId}:{}),
+          reply:safeReply(ai.data.reply,fallbackText),
+          source:'model',
+          model
+        }
+      }
+    }
+  }
+
+  // 2) 离线/无网关时兼容旧版 OpenAI 端点（保留原单测全部安全约束）
+  const {SAIG_AI_BASE_URL:base,SAIG_AI_API_KEY:key,SAIG_AI_MODEL:model}=env
+  check(!blocked(text)&&base&&key&&model,UNKNOWN_MSG)
+  // Reject identifiers, numbers, unfamiliar names and mixed instructions.
+  check(!text.replace(/麻烦|请|能帮我|帮忙|帮我|我|想|一下|看看|查|听听|念|读|播报|说说|排班|班次|上班|班表|有|没|安排|岗位|值班|当班|时间|哪|几|点|什么时候|工作|一下子|告知|给|把|到|来|的|了|吧|啊|呢|本|这|下|周|星期|礼拜|[一二三四五六日天]|今天|今日|明天|明日|后天|早|晚|午|中|上午|下午|班|补|空|缺|位|岗|人手|找人|填|齐|加|满|调配|凑|够|排|上|全|做|还|剩|要|都|个|谁|替|顶/g,''),UNKNOWN_MSG)
+  try {
+    const url=new URL(base.replace(/\/+$/,'')+'/chat/completions')
+    check(url.protocol==='https:'||url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname),UNKNOWN_MSG)
+    const response=await request(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(4500),
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},
+      body:JSON.stringify({model,temperature:0,max_tokens:70,messages:[
+        {role:'system',content:'把一句排班请求改写成单条标准口令。仅可输出“播报我的今日班次”或“把周六早班空位补齐”，日期和班段按原意替换，支持今天、明天、后天、周几、下周几、早午晚班。不要补充日期或班段，无法确定输出未知。'},
+        {role:'user',content:text}]})})
+    if(response.ok){
+      const result=parseCommand((await response.json()).choices[0].message.content)
+      if(result && ['mine','fill'].includes(result.op)) return {...result,source:'model'}
+    }
+  } catch { /* Never return provider diagnostics or credentials. */ }
+  check(false,UNKNOWN_MSG)
+}

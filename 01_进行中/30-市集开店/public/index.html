@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFDF8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#221E1A" media="(prefers-color-scheme: dark)">
+<title>巷口市集 · 黎黄陂路</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="icon" type="image/png" href="./img/brand-logo.png">
+<script type="module" src="./app.js"></script>
+<link rel="stylesheet" href="./enterprise-console.css">
+<script defer src="./enterprise-console.js"></script>
+</head>
+<body>
+<header><div class="bar">
+  <div class="brand"><img class="codex-brand-icon" src="./img/brand-logo.png" width="36" height="36" alt="">巷口市集</div>
+  <span class="district">武汉 · 黎黄陂路</span>
+  <nav id="shops" aria-label="切换店铺"></nav>
+  <button id="qrBtn" class="outline saig-qr-btn" data-do="qr"><span data-icon="qr"></span>生成摊位二维码</button>
+</div></header>
+
+<div id="roleBar" class="saig-role-bar" role="region" aria-label="双端协同视图切换">
+  <div class="role-pills" role="tablist" aria-label="工作模式">
+    <button type="button" data-view-mode="split" class="is-active">双屏协同</button>
+    <button type="button" data-view-mode="vendor">独立摊主端</button>
+    <a id="customer" class="role-link" target="_blank" rel="noopener">新窗口顾客端<span data-icon="open"></span></a>
+  </div>
+  <span class="sync-pill" id="syncPill"><i aria-hidden="true"></i><span id="syncText">双端实时同步就绪</span></span>
+</div>
+
+<main id="workspace">
+  <div id="vendorPane">
+    <section id="desk">
+      <div class="row"><h1>介绍一下你的摊位</h1></div>
+      <form id="build">
+        <textarea id="shop-story" rows="5" maxlength="1800" required aria-label="店铺介绍、商品和价格、地点和时间" placeholder="说说店名、卖什么、多少钱，以及摆摊的时间和地点。也可以分三行粘贴。"></textarea>
+        <details id="itemize">
+          <summary>分项核对</summary>
+        <label for="who"><b>01</b>我是谁，卖什么</label>
+        <textarea id="who" maxlength="600" required placeholder="我是小乔，在汉口做手工陶器。"></textarea>
+        <label for="what"><b>02</b>招牌好物与价格</label>
+        <textarea id="what" maxlength="600" required placeholder="陶杯 68 元、闻香皿 36 元、茶托 42 元"></textarea>
+        <label for="where"><b>03</b>摊位、时间与小贴士</label>
+        <textarea id="where" maxlength="600" required placeholder="黎黄陂路 A07，周六 14:00–20:00，自备布袋。"></textarea>
+        </details>
+        <div id="check" class="check" role="status"></div>
+        <button class="primary" id="go">确认生成并上线<span data-icon="arrow"></span></button>
+        <div class="row tools"><button type="button" id="reset" class="plain"><span data-icon="undo"></span>重新填入本店</button><button type="button" class="plain" id="clear">清空输入</button></div>
+      </form>
+      <details id="supervisorPanel" class="supervisor-fold">
+        <summary>
+          <span class="supervisor-title"><span data-icon="safe"></span>市集督导核验（AI 裁决与人工覆写）</span>
+          <span id="supervisorBadge" class="judge-mini">待核验</span>
+        </summary>
+        <section id="aiJudge" class="judge-card" aria-live="polite">
+          <div class="row judge-head">
+            <h2><span data-icon="safe"></span>AI 品类合规与定价裁决</h2>
+            <button type="button" id="runJudge" class="plain judge-run">立即裁决</button>
+          </div>
+          <p class="judge-role-note">仅摊主与市集督导可见，与顾客扫码端严格隔离。</p>
+          <div id="judgeBody" class="judge-body">
+            <p class="judge-empty">正在评估当前摊位品类、定价区间与合规红线…</p>
+          </div>
+          <div class="judge-actions">
+            <button type="button" id="adoptJudge" class="outline judge-btn" hidden>一键采纳建议</button>
+            <button type="button" id="overrideJudge" class="plain judge-btn" hidden>人工一键覆写并留痕</button>
+          </div>
+          <details id="judgeHistoryWrap" class="judge-log" hidden>
+            <summary id="judgeHistoryTitle">裁决与覆写留痕</summary>
+            <ul id="judgeHistoryList"></ul>
+          </details>
+        </section>
+      </details>
+    </section>
+
+    <section id="store">
+      <div id="viewbar" class="row">
+        <span class="live">店铺已上线</span>
+        <div class="row">
+          <button id="edit" class="plain"><span data-icon="pen"></span>编辑店铺</button>
+          <button id="share" class="plain"><span data-icon="qr"></span>海报与二维码</button>
+        </div>
+      </div>
+      <div id="hero"></div>
+      <div id="meta"></div>
+      <div class="row title"><h2>摊上好物</h2><span id="total"></span></div>
+      <div id="products"></div>
+
+      <section id="vendorIntents" class="intent-panel" aria-live="polite">
+        <div class="row intent-head">
+          <h2><span data-icon="clock"></span>顾客预约自提意向单</h2>
+          <span id="vendorIntentCount" class="intent-count">0 条待备货</span>
+        </div>
+        <p class="intent-sub">备好货品后点击「已备好待取」，状态将即时同步至顾客手机。</p>
+        <div id="vendorIntentList" class="intent-list"></div>
+      </section>
+
+      <section id="intentCard" class="intent-panel customer-intent" hidden aria-live="polite">
+        <div class="row intent-head">
+          <h2><span data-icon="clock"></span>预约摊位自提</h2>
+          <span class="intent-safe-tag">不收集手机号/隐私</span>
+        </div>
+        <button type="button" id="toggleIntentForm" class="primary intent-cta">想买 / 预约摊位自提<span data-icon="arrow"></span></button>
+        <form id="intentForm" class="intent-form" hidden>
+          <label for="intentNickname">称呼 / 昵称</label>
+          <input id="intentNickname" maxlength="20" required placeholder="例如：阿橘、小林（勿填手机号）" autocomplete="off">
+          <label for="intentItem">想留哪件好物</label>
+          <select id="intentItem"></select>
+          <label for="intentSlot">预计自提时段</label>
+          <div class="slot-pills" id="slotPills">
+            <button type="button" data-slot="15 分钟内到摊">15 分钟内</button>
+            <button type="button" data-slot="今天 16:00 前">今天 16:00 前</button>
+            <button type="button" data-slot="今天 18:00 前">今天 18:00 前</button>
+          </div>
+          <input id="intentSlot" maxlength="40" required placeholder="如：今天 16:00–16:30" autocomplete="off">
+          <label for="intentNote">轻量备注（选填）</label>
+          <input id="intentNote" maxlength="80" placeholder="例如：自备布袋、到摊再挑釉色" autocomplete="off">
+          <div class="row intent-form-actions">
+            <button type="button" id="cancelIntent" class="outline">收起</button>
+            <button type="submit" class="primary" id="submitIntent">提交自提预约</button>
+          </div>
+        </form>
+        <div id="customerIntentStatus" class="intent-status-list"></div>
+      </section>
+
+      <section id="service">
+        <div class="row"><h2><span data-icon="chat"></span>问问摊主</h2><small id="topic">仅依据本店登记资料</small></div>
+        <div id="history" aria-live="polite"></div>
+        <div id="quick"></div>
+        <form id="chat"><input id="question" aria-label="向店铺客服提问" placeholder="问价格、材质或库存，也可以接着问" required maxlength="300" autocomplete="off"><button aria-label="发送"><span data-icon="send"></span></button></form>
+      </section>
+      <footer>黎黄陂路市集 · 虚构摊位演示 <span>原创 SVG 插画 · AI 生成</span></footer>
+    </section>
+  </div>
+
+  <aside id="splitPhone" class="saig-phone-shell" aria-label="顾客扫码端实时预览">
+    <div class="saig-phone-notch">
+      <span>顾客扫码预览</span>
+      <span class="notch-pill" id="phoneShopLabel">同步中</span>
+    </div>
+    <iframe id="customerFrame" title="顾客扫码端手机预览"></iframe>
+  </aside>
+</main>
+
+<dialog id="modal"><div class="row"><h2 id="heading"></h2><button id="close" class="plain" aria-label="关闭"><span data-icon="close"></span></button></div><div id="content"></div><div id="error" role="alert"></div></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>

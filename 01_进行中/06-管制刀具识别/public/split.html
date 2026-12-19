@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>平安街区 · 06 指挥大屏 &amp; 街面安全核查双端协同</title>
+<link rel="stylesheet" href="/split.css">
+<script defer src="/qr.js"></script>
+<script defer src="/split.js"></script>
+</head>
+<body>
+<header>
+  <h1>平安街区 06 · 指挥席复核台 &amp; 街面安全核查手机端 双端协同（在线模拟）</h1>
+  <div class="qr-box">
+    <a class="pill" href="./">独立指挥大屏</a>
+    <a class="pill" href="./patrol.html">独立街面核查手机端</a>
+    <button class="pill" id="qrOpen" type="button">局域网扫码连巡逻端</button>
+  </div>
+</header>
+<main class="stage">
+  <section class="pane">
+    <div class="pane-head"><span>指挥中心值班席（待复核队列 / 阈值自测 / 确认下发）</span><span>PC 端</span></div>
+    <iframe src="./" title="指挥中心大屏"></iframe>
+  </section>
+  <section class="pane">
+    <div class="pane-head"><span>街面安全核查手机端（局部放大图 / 原图定位框 / 核查回传）</span><span>390px 移动端</span></div>
+    <iframe src="./patrol.html" title="街面安全核查端"></iframe>
+  </section>
+</main>
+<dialog id="qrDlg">
+  <div class="dlg-head">
+    <strong>街面安全核查手机端局域网扫码</strong>
+    <button class="pill" id="qrClose" type="button">关闭</button>
+  </div>
+  <div id="qrCanvas" class="qr-canvas"></div>
+  <p id="qrUrl" class="qr-url"></p>
+</dialog>
+</body>
+</html>

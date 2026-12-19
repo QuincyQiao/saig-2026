@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>平安街区 #02 · 指挥席大屏 & 步行街口劝导手机 双端协同</title>
+  <style>
+    :root { --bg:#f5f7fa; --card:#ffffff; --line:#dce4ef; --text:#213a54; --muted:#526780; --accent:#1d5dbc; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 16px; border-bottom:1px solid var(--line); background:#eff4fa; flex-wrap:wrap; }
+    header h1 { font-size:15px; margin:0; font-weight:700; }
+    .sub { font-size:11.5px; color:var(--muted); margin-top:2px; }
+    .pill { font-size:12px; padding:5px 11px; border-radius:999px; border:1px solid var(--line); color:#243956; background:var(--card); text-decoration:none; cursor:pointer; font-weight:600; }
+    .pill:hover { border-color:var(--accent); color:#fff; }
+    .stage { flex:1; display:grid; grid-template-columns:1fr 400px; gap:12px; padding:12px; min-height:0; }
+    .pane { border:1px solid var(--line); border-radius:14px; overflow:hidden; background:#eff4fa; display:flex; flex-direction:column; }
+    .pane-head { display:flex; align-items:center; justify-content:space-between; padding:8px 12px; font-size:12px; color:var(--muted); border-bottom:1px solid var(--line); background:var(--card); }
+    iframe { width:100%; flex:1; border:0; background:var(--bg); min-height:760px; }
+    .qr-box { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    dialog { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:14px; padding:18px; max-width:360px; margin:auto; }
+    dialog::backdrop { background:#f2f6fb; }
+    @media (max-width: 980px) { .stage { grid-template-columns:1fr; } }
+  
+    body{background:#f5f7fa;color:#1b304a}
+    .btn-persuade{background:#05735f}
+    .shot-caption{background:#173653;color:#fff}
+    .note-input{background:#fff;color:#1b304a}
+    @media(prefers-reduced-motion:reduce),print{*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+    @media print{button,select,.note-input{display:none!important}.task-card{break-inside:avoid}}
+  
+/* 独立街面端与同屏页的语音入口，避免遮住回执和证据。 */
+@supports (anchor-name:--voice-head) {
+  @media screen {
+    :where(header){position:relative}
+    body:has(#saig-ai-hub) :is(header.p-header,header.phone-header,header.mobile-head,header.p-head,header.assist-topbar,header.patrol-header),
+    body:has(#saig-ai-hub)>header {padding-inline-end:70px;min-height:52px;box-sizing:border-box;flex-wrap:wrap}
+    body:has(#saig-ai-hub) :is(header.p-header,header.phone-header,header.mobile-head,header.p-head,header.assist-topbar,header.patrol-header)::after,
+    body:has(#saig-ai-hub)>header::after {content:"";position:absolute;top:calc(50% - 22px);right:10px;width:48px;height:44px;anchor-name:--voice-head}
+    body #saig-ai-hub .saig-ai-dock {position:fixed;position-anchor:--voice-head;position-visibility:anchors-visible;inset:auto;left:anchor(center);top:anchor(center);translate:-50% -50%;padding:0;border:none;box-shadow:none;background:none;backdrop-filter:none}
+    body #saig-ai-hub .saig-ai-dock:not(.is-collapsed) .saig-ai-dock-toggle,body #saig-ai-hub .saig-ai-dock-main :is(.saig-ai-dock-app,.saig-ai-online-dot){display:none}
+    body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main,body #saig-ai-hub .saig-ai-dock.is-collapsed .saig-ai-dock-toggle {width:48px;min-height:44px;flex-direction:column;justify-content:center;gap:2px;font-size:11px;letter-spacing:0;padding:0 2px;background:#eaf2ff;border:1px solid #cbdffa;color:#174f9f;box-shadow:none;border-radius:10px;white-space:nowrap}
+  }
+}
+@media print{body #saig-ai-hub{display:none!important}}
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>平安街区 #02 · 指挥席大屏 &amp; 步行街口劝导手机 双端协同（在线模拟）</h1>
+      <div class="sub">左侧：车流与穿行监控 / 禁行区配置 / 时序复核 / 派发劝导与推 #10 · 右侧：步行街口劝导手机端接单与「已劝离步行区」闭环</div>
+    </div>
+    <div class="qr-box">
+      <a class="pill" href="./">独立指挥大屏</a>
+      <a class="pill" href="./patrol.html">独立劝导手机端</a>
+      <button class="pill" id="qrOpen" type="button">局域网扫码连劝导端</button>
+    </div>
+  </header>
+  <main class="stage">
+    <section class="pane">
+      <div class="pane-head"><span>指挥中心值班席（监控 / 禁行区 / 时序复核 / 派单推 #10）</span><span>PC 实战大屏</span></div>
+      <iframe src="./?embed=1" title="指挥中心大屏"></iframe>
+    </section>
+    <section class="pane">
+      <div class="pane-head"><span>步行街口劝导手机端（收点位+车种截图 / 已劝离步行区闭环）</span><span>390px 移动端</span></div>
+      <iframe src="./patrol.html?embed=1" title="步行街口劝导手机端"></iframe>
+    </section>
+  </main>
+  <dialog id="qrDlg">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <strong>街口劝导手机端局域网扫码</strong>
+      <button class="pill" id="qrClose" type="button">关闭</button>
+    </div>
+    <div id="qrCanvas" style="background:#fff;padding:10px;border-radius:10px;text-align:center;"></div>
+    <p id="qrUrl" style="font-size:11px;word-break:break-all;color:var(--muted);margin:10px 0 0;"></p>
+  </dialog>
+  <script src="./qr.js"></script>
+  <script>
+    (function () {
+      const btn = document.getElementById('qrOpen');
+      const dlg = document.getElementById('qrDlg');
+      document.getElementById('qrClose').onclick = () => dlg.close();
+      btn.onclick = async () => {
+        let base = new URL('./', location.href).href;
+        try {
+          const r = await fetch('./api/health');
+          const d = await r.json();
+          if (new URL('./',location.href).pathname === '/' && ['127.0.0.1','localhost'].includes(location.hostname) && d && d.lanUrl) base = d.lanUrl;
+        } catch {}
+        const target = new URL('patrol.html', base).href;
+        const mobilePage = document.createElement('a');
+    mobilePage.href = target;
+    mobilePage.textContent='在本机打开街面端';
+    mobilePage.target='_blank'; mobilePage.rel='noopener';
+    document.getElementById('qrUrl').replaceChildren(mobilePage);
+        if (window.SAIG_QR_SVG) {
+          document.getElementById('qrCanvas').innerHTML = window.SAIG_QR_SVG(target, { border: 2, label: '步行街口劝导手机端' });
+        }
+        dlg.showModal();
+      };
+    })();
+  
+// 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
+if (typeof window !== 'undefined' && window.self === window.top &&
+    window.location?.pathname?.startsWith('/saig26/') &&
+    new URLSearchParams(window.location.search).get('embed') !== '1') {
+  const mountExhibitGuide = () => {
+    if (window.__SAIG_AI_CHAT_MOUNTED__ || window.SAIG_CHAT_PROFILES) return;
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
+  else mountExhibitGuide();
+}
+</script>
+</body>
+</html>

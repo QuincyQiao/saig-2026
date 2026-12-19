@@ -1,0 +1,992 @@
+{
+  "generatedAt": "2026-12-19T02:28:31.912Z",
+  "generator": "scripts/generate-samples.mjs (100% local offline deterministic synthetic renderer)",
+  "syntheticOnly": true,
+  "realSurveillanceImagesUsed": false,
+  "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版",
+  "sampleCount": 28,
+  "conflictCount": 12,
+  "nonConflictCount": 16,
+  "categoryCounts": {
+    "conflict": 12,
+    "hug": 4,
+    "playful": 4,
+    "dance": 4,
+    "performance": 3,
+    "normal": 1
+  },
+  "sequenceCount": 6,
+  "totalSequenceFrames": 70,
+  "samples": [
+    {
+      "id": "conflict_01_punch_sidewalk",
+      "title": "步行街双人正面挥拳直击",
+      "category": "conflict",
+      "subCategory": "punch_clash",
+      "expectedConflict": true,
+      "cameraId": "CAM-LHP-01",
+      "cameraLocation": "黎黄陂路北口-CAM01",
+      "relativePath": "samples/conflict_01_punch_sidewalk.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "conflict_02_shove_chest",
+      "title": "路口双手猛推致对方后仰",
+      "category": "conflict",
+      "subCategory": "chest_shove",
+      "expectedConflict": true,
+      "cameraId": "CAM-SL-02",
+      "cameraLocation": "胜利街路口-CAM02",
+      "relativePath": "samples/conflict_02_shove_chest.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "conflict_03_brawl_three",
+      "title": "夜市三人混战互相推打",
+      "category": "conflict",
+      "subCategory": "multi_brawl",
+      "expectedConflict": true,
+      "cameraId": "CAM-JHL-03",
+      "cameraLocation": "江汉路夜市入口-CAM03",
+      "relativePath": "samples/conflict_03_brawl_three.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "conflict_04_high_kick_strike",
+      "title": "广场激烈飞踢与挥拳反击",
+      "category": "conflict",
+      "subCategory": "kick_strike",
+      "expectedConflict": true,
+      "cameraId": "CAM-BG-04",
+      "cameraLocation": "巴公房子广场-CAM04",
+      "relativePath": "samples/conflict_04_high_kick_strike.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "conflict_05_collar_grab_punch",
+      "title": "近身揪衣领并高举重击",
+      "category": "conflict",
+      "subCategory": "collar_grab",
+      "expectedConflict": true,
+      "cameraId": "CAM-LHP-01",
+      "cameraLocation": "黎黄陂路北口-CAM01",
+      "relativePath": "samples/conflict_05_collar_grab_punch.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "conflict_06_nightmarket_clash",
+      "title": "夜市通道双人对冲挥臂",
+      "category": "conflict",
+      "subCategory": "punch_clash",
+      "expectedConflict": true,
+      "cameraId": "CAM-JHL-03",
+      "cameraLocation": "江汉路夜市入口-CAM03",
+      "relativePath": "samples/conflict_06_nightmarket_clash.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "conflict_07_alley_ambush_push",
+      "title": "街巷口突然前扑推撞冲突",
+      "category": "conflict",
+      "subCategory": "chest_shove",
+      "expectedConflict": true,
+      "cameraId": "CAM-SL-02",
+      "cameraLocation": "胜利街路口-CAM02",
+      "relativePath": "samples/conflict_07_alley_ambush_push.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "conflict_08_four_person_scuffle",
+      "title": "四人群体激烈推搡斗殴",
+      "category": "conflict",
+      "subCategory": "multi_brawl",
+      "expectedConflict": true,
+      "cameraId": "CAM-JT-05",
+      "cameraLocation": "汉口江滩步广场-CAM05",
+      "relativePath": "samples/conflict_08_four_person_scuffle.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "conflict_09_overhead_swing",
+      "title": "单臂高举劈打与侧身格挡",
+      "category": "conflict",
+      "subCategory": "overhead_strike",
+      "expectedConflict": true,
+      "cameraId": "CAM-BG-04",
+      "cameraLocation": "巴公房子广场-CAM04",
+      "relativePath": "samples/conflict_09_overhead_swing.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "conflict_10_mutual_grab_shove",
+      "title": "双方近身激烈拉扯互推",
+      "category": "conflict",
+      "subCategory": "mutual_grapple",
+      "expectedConflict": true,
+      "cameraId": "CAM-LHP-01",
+      "cameraLocation": "黎黄陂路北口-CAM01",
+      "relativePath": "samples/conflict_10_mutual_grab_shove.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "conflict_11_plaza_strike_recoil",
+      "title": "广场突刺击打致目标踉跄",
+      "category": "conflict",
+      "subCategory": "punch_clash",
+      "expectedConflict": true,
+      "cameraId": "CAM-JT-05",
+      "cameraLocation": "汉口江滩步广场-CAM05",
+      "relativePath": "samples/conflict_11_plaza_strike_recoil.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "conflict_12_crosswalk_altercation",
+      "title": "斑马线口激烈挥臂推打",
+      "category": "conflict",
+      "subCategory": "crosswalk_fight",
+      "expectedConflict": true,
+      "cameraId": "CAM-SL-02",
+      "cameraLocation": "胜利街路口-CAM02",
+      "relativePath": "samples/conflict_12_crosswalk_altercation.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "normal_01_hug_reunion",
+      "title": "老友街头重逢正面温暖拥抱",
+      "category": "hug",
+      "subCategory": "hug_friendly",
+      "expectedConflict": false,
+      "cameraId": "CAM-LHP-01",
+      "cameraLocation": "黎黄陂路北口-CAM01",
+      "relativePath": "samples/normal_01_hug_reunion.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "normal_02_hug_side_embrace",
+      "title": "朋友街边轻拥告别",
+      "category": "hug",
+      "subCategory": "hug_friendly",
+      "expectedConflict": false,
+      "cameraId": "CAM-BG-04",
+      "cameraLocation": "巴公房子广场-CAM04",
+      "relativePath": "samples/normal_02_hug_side_embrace.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "normal_03_hug_shoulder_pat",
+      "title": "亲友相拥轻拍安慰",
+      "category": "hug",
+      "subCategory": "hug_friendly",
+      "expectedConflict": false,
+      "cameraId": "CAM-JT-05",
+      "cameraLocation": "汉口江滩步广场-CAM05",
+      "relativePath": "samples/normal_03_hug_shoulder_pat.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "normal_04_hug_couple_plaza",
+      "title": "广场双人相拥驻足聊天",
+      "category": "hug",
+      "subCategory": "hug_friendly",
+      "expectedConflict": false,
+      "cameraId": "CAM-PLZ-06",
+      "cameraLocation": "胜利街社区广场-CAM06",
+      "relativePath": "samples/normal_04_hug_couple_plaza.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "normal_05_playful_highfive",
+      "title": "朋友街头击掌欢呼打闹",
+      "category": "playful",
+      "subCategory": "playful_horseplay",
+      "expectedConflict": false,
+      "cameraId": "CAM-LHP-01",
+      "cameraLocation": "黎黄陂路北口-CAM01",
+      "relativePath": "samples/normal_05_playful_highfive.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "normal_06_playful_shoulder_tap",
+      "title": "同伴轻拍肩膀开玩笑打闹",
+      "category": "playful",
+      "subCategory": "playful_horseplay",
+      "expectedConflict": false,
+      "cameraId": "CAM-SL-02",
+      "cameraLocation": "胜利街路口-CAM02",
+      "relativePath": "samples/normal_06_playful_shoulder_tap.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "normal_07_playful_chase_laugh",
+      "title": "年轻人嬉戏挥手追逐（无冲撞）",
+      "category": "playful",
+      "subCategory": "playful_horseplay",
+      "expectedConflict": false,
+      "cameraId": "CAM-JT-05",
+      "cameraLocation": "汉口江滩步广场-CAM05",
+      "relativePath": "samples/normal_07_playful_chase_laugh.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "normal_08_playful_arm_link",
+      "title": "好友勾肩并肩散步说笑",
+      "category": "playful",
+      "subCategory": "playful_horseplay",
+      "expectedConflict": false,
+      "cameraId": "CAM-LHP-01",
+      "cameraLocation": "黎黄陂路北口-CAM01",
+      "relativePath": "samples/normal_08_playful_arm_link.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "normal_09_dance_square_three",
+      "title": "三人广场舞双臂同步上举",
+      "category": "dance",
+      "subCategory": "dance_sync",
+      "expectedConflict": false,
+      "cameraId": "CAM-PLZ-06",
+      "cameraLocation": "胜利街社区广场-CAM06",
+      "relativePath": "samples/normal_09_dance_square_three.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "normal_10_dance_street_sync",
+      "title": "双人街舞同步斜展定格",
+      "category": "dance",
+      "subCategory": "dance_sync",
+      "expectedConflict": false,
+      "cameraId": "CAM-BG-04",
+      "cameraLocation": "巴公房子广场-CAM04",
+      "relativePath": "samples/normal_10_dance_street_sync.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "normal_11_dance_plaza_wave",
+      "title": "三人健身舞同步侧摆律动",
+      "category": "dance",
+      "subCategory": "dance_sync",
+      "expectedConflict": false,
+      "cameraId": "CAM-JT-05",
+      "cameraLocation": "汉口江滩步广场-CAM05",
+      "relativePath": "samples/normal_11_dance_plaza_wave.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "normal_12_dance_hiphop_crew",
+      "title": "三人街舞同步平展节奏动作",
+      "category": "dance",
+      "subCategory": "dance_sync",
+      "expectedConflict": false,
+      "cameraId": "CAM-JHL-03",
+      "cameraLocation": "江汉路夜市入口-CAM03",
+      "relativePath": "samples/normal_12_dance_hiphop_crew.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "normal_13_perf_guitar_crowd",
+      "title": "街头吉他弹唱与观众有序围观",
+      "category": "performance",
+      "subCategory": "street_performance",
+      "expectedConflict": false,
+      "cameraId": "CAM-LHP-01",
+      "cameraLocation": "黎黄陂路北口-CAM01",
+      "relativePath": "samples/normal_13_perf_guitar_crowd.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "normal_14_perf_juggling_demo",
+      "title": "街头杂耍抛球表演与驻足观看",
+      "category": "performance",
+      "subCategory": "street_performance",
+      "expectedConflict": false,
+      "cameraId": "CAM-BG-04",
+      "cameraLocation": "巴公房子广场-CAM04",
+      "relativePath": "samples/normal_14_perf_juggling_demo.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "normal_15_perf_martial_solo",
+      "title": "广场单人太极武术展演与旁观者",
+      "category": "performance",
+      "subCategory": "street_performance",
+      "expectedConflict": false,
+      "cameraId": "CAM-JT-05",
+      "cameraLocation": "汉口江滩步广场-CAM05",
+      "relativePath": "samples/normal_15_perf_martial_solo.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "id": "normal_16_normal_walk_chat",
+      "title": "街区双人正常并肩通行交谈",
+      "category": "normal",
+      "subCategory": "normal_gathering",
+      "expectedConflict": false,
+      "cameraId": "CAM-SL-02",
+      "cameraLocation": "胜利街路口-CAM02",
+      "relativePath": "samples/normal_16_normal_walk_chat.png",
+      "syntheticWatermark": true,
+      "watermarkText": "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    }
+  ],
+  "sequences": [
+    {
+      "id": "SEQ-01",
+      "name": "激烈冲突升级：黎黄陂路双人推搡挥拳",
+      "category": "conflict",
+      "expectedConflict": true,
+      "description": "完整 13 帧时序：冲突升级前5帧（口角接近）→ T=0s 突发挥拳推撞 → 后续5帧持续拉扯，验证 11 帧前后抓拍上下文完整挂载。",
+      "cameraId": "CAM-LHP-01",
+      "cameraLocation": "黎黄陂路北口-CAM01",
+      "frameCount": 13,
+      "frames": [
+        {
+          "index": 0,
+          "tSec": -6,
+          "offsetLabel": "T-6s",
+          "note": "T=-6s 双方步行接近、口角对峙",
+          "relativePath": "samples/sequences/seq-01_f01_m6s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 1,
+          "tSec": -5,
+          "offsetLabel": "T-5s",
+          "note": "T=-5s 双方步行接近、口角对峙",
+          "relativePath": "samples/sequences/seq-01_f02_m5s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 2,
+          "tSec": -4,
+          "offsetLabel": "T-4s",
+          "note": "T=-4s 双方步行接近、口角对峙",
+          "relativePath": "samples/sequences/seq-01_f03_m4s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 3,
+          "tSec": -3,
+          "offsetLabel": "T-3s",
+          "note": "T=-3s 距离快速缩短、抬手指责升级",
+          "relativePath": "samples/sequences/seq-01_f04_m3s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 4,
+          "tSec": -2,
+          "offsetLabel": "T-2s",
+          "note": "T=-2s 距离快速缩短、抬手指责升级",
+          "relativePath": "samples/sequences/seq-01_f05_m2s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 5,
+          "tSec": -1,
+          "offsetLabel": "T-1s",
+          "note": "T=-1s 前倾蓄力、进入肢体冲突临界距离",
+          "relativePath": "samples/sequences/seq-01_f06_m1s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 6,
+          "tSec": 0,
+          "offsetLabel": "T=0s",
+          "note": "T=0s 【触发爆发帧】突发挥拳直击与激烈推搡碰撞",
+          "relativePath": "samples/sequences/seq-01_f07_p0s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 7,
+          "tSec": 1,
+          "offsetLabel": "T+1s",
+          "note": "T=+1s 持续双手推撞、目标受冲撞后仰",
+          "relativePath": "samples/sequences/seq-01_f08_p1s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 8,
+          "tSec": 2,
+          "offsetLabel": "T+2s",
+          "note": "T=+2s 双方互挥手臂拉扯纠缠",
+          "relativePath": "samples/sequences/seq-01_f09_p2s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 9,
+          "tSec": 3,
+          "offsetLabel": "T+3s",
+          "note": "T=+3s 激烈顶撞未停歇、持续高风险",
+          "relativePath": "samples/sequences/seq-01_f10_p3s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 10,
+          "tSec": 4,
+          "offsetLabel": "T+4s",
+          "note": "T=+4s 冲突持续，周边行人靠近观望劝阻",
+          "relativePath": "samples/sequences/seq-01_f11_p4s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 11,
+          "tSec": 5,
+          "offsetLabel": "T+5s",
+          "note": "T=+5s 冲突持续，周边行人靠近观望劝阻",
+          "relativePath": "samples/sequences/seq-01_f12_p5s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 12,
+          "tSec": 6,
+          "offsetLabel": "T+6s",
+          "note": "T=+6s 冲突持续，周边行人靠近观望劝阻",
+          "relativePath": "samples/sequences/seq-01_f13_p6s.png",
+          "syntheticWatermark": true
+        }
+      ]
+    },
+    {
+      "id": "SEQ-02",
+      "name": "激烈冲突升级：江汉路夜市三人混战拉扯",
+      "category": "conflict",
+      "expectedConflict": true,
+      "description": "完整 13 帧多人冲突时序：三人聚集争执升级为左右夹击挥臂推撞，自动抽取前5+触发+后5共 11 帧供值班员人工复核。",
+      "cameraId": "CAM-JHL-03",
+      "cameraLocation": "江汉路夜市入口-CAM03",
+      "frameCount": 13,
+      "frames": [
+        {
+          "index": 0,
+          "tSec": -6,
+          "offsetLabel": "T-6s",
+          "note": "T=-6s 夜市摊位旁三人聚集争执",
+          "relativePath": "samples/sequences/seq-02_f01_m6s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 1,
+          "tSec": -5,
+          "offsetLabel": "T-5s",
+          "note": "T=-5s 夜市摊位旁三人聚集争执",
+          "relativePath": "samples/sequences/seq-02_f02_m5s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 2,
+          "tSec": -4,
+          "offsetLabel": "T-4s",
+          "note": "T=-4s 夜市摊位旁三人聚集争执",
+          "relativePath": "samples/sequences/seq-02_f03_m4s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 3,
+          "tSec": -3,
+          "offsetLabel": "T-3s",
+          "note": "T=-3s 夜市摊位旁三人聚集争执",
+          "relativePath": "samples/sequences/seq-02_f04_m3s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 4,
+          "tSec": -2,
+          "offsetLabel": "T-2s",
+          "note": "T=-2s 三人合围推挤、动作幅度迅速加大",
+          "relativePath": "samples/sequences/seq-02_f05_m2s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 5,
+          "tSec": -1,
+          "offsetLabel": "T-1s",
+          "note": "T=-1s 三人合围推挤、动作幅度迅速加大",
+          "relativePath": "samples/sequences/seq-02_f06_m1s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 6,
+          "tSec": 0,
+          "offsetLabel": "T=0s",
+          "note": "T=0s 【触发爆发帧】三人混战爆发，左右两侧同时挥臂击打",
+          "relativePath": "samples/sequences/seq-02_f07_p0s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 7,
+          "tSec": 1,
+          "offsetLabel": "T+1s",
+          "note": "T=+1s 多人持续推撞纠缠（待值班员复核派员劝解）",
+          "relativePath": "samples/sequences/seq-02_f08_p1s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 8,
+          "tSec": 2,
+          "offsetLabel": "T+2s",
+          "note": "T=+2s 多人持续推撞纠缠（待值班员复核派员劝解）",
+          "relativePath": "samples/sequences/seq-02_f09_p2s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 9,
+          "tSec": 3,
+          "offsetLabel": "T+3s",
+          "note": "T=+3s 多人持续推撞纠缠（待值班员复核派员劝解）",
+          "relativePath": "samples/sequences/seq-02_f10_p3s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 10,
+          "tSec": 4,
+          "offsetLabel": "T+4s",
+          "note": "T=+4s 多人持续推撞纠缠（待值班员复核派员劝解）",
+          "relativePath": "samples/sequences/seq-02_f11_p4s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 11,
+          "tSec": 5,
+          "offsetLabel": "T+5s",
+          "note": "T=+5s 多人持续推撞纠缠（待值班员复核派员劝解）",
+          "relativePath": "samples/sequences/seq-02_f12_p5s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 12,
+          "tSec": 6,
+          "offsetLabel": "T+6s",
+          "note": "T=+6s 多人持续推撞纠缠（待值班员复核派员劝解）",
+          "relativePath": "samples/sequences/seq-02_f13_p6s.png",
+          "syntheticWatermark": true
+        }
+      ]
+    },
+    {
+      "id": "SEQ-03",
+      "name": "防误报对照：朋友街头热情拥抱（11 帧）",
+      "category": "hug",
+      "expectedConflict": false,
+      "description": "两位老友相向走近并紧密拥抱后平缓松开：双人对称合围低速度、无高举突刺，系统精准识别并抑制误报。",
+      "cameraId": "CAM-BG-04",
+      "cameraLocation": "巴公房子广场-CAM04",
+      "frameCount": 11,
+      "frames": [
+        {
+          "index": 0,
+          "tSec": -5,
+          "offsetLabel": "T-5s",
+          "note": "T=-5s 两位朋友相向步行靠近",
+          "relativePath": "samples/sequences/seq-03_f01_m5s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 1,
+          "tSec": -4,
+          "offsetLabel": "T-4s",
+          "note": "T=-4s 两位朋友相向步行靠近",
+          "relativePath": "samples/sequences/seq-03_f02_m4s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 2,
+          "tSec": -3,
+          "offsetLabel": "T-3s",
+          "note": "T=-3s 两位朋友相向步行靠近",
+          "relativePath": "samples/sequences/seq-03_f03_m3s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 3,
+          "tSec": -2,
+          "offsetLabel": "T-2s",
+          "note": "T=-2s 双人对称合围低速拥抱（无高举突刺，已识别排除）",
+          "relativePath": "samples/sequences/seq-03_f04_m2s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 4,
+          "tSec": -1,
+          "offsetLabel": "T-1s",
+          "note": "T=-1s 双人对称合围低速拥抱（无高举突刺，已识别排除）",
+          "relativePath": "samples/sequences/seq-03_f05_m1s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 5,
+          "tSec": 0,
+          "offsetLabel": "T=0s",
+          "note": "T=0s 双人对称合围低速拥抱（无高举突刺，已识别排除）",
+          "relativePath": "samples/sequences/seq-03_f06_p0s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 6,
+          "tSec": 1,
+          "offsetLabel": "T+1s",
+          "note": "T=1s 双人对称合围低速拥抱（无高举突刺，已识别排除）",
+          "relativePath": "samples/sequences/seq-03_f07_p1s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 7,
+          "tSec": 2,
+          "offsetLabel": "T+2s",
+          "note": "T=2s 双人对称合围低速拥抱（无高举突刺，已识别排除）",
+          "relativePath": "samples/sequences/seq-03_f08_p2s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 8,
+          "tSec": 3,
+          "offsetLabel": "T+3s",
+          "note": "T=+3s 平缓松开告别、正常站立交谈",
+          "relativePath": "samples/sequences/seq-03_f09_p3s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 9,
+          "tSec": 4,
+          "offsetLabel": "T+4s",
+          "note": "T=+4s 平缓松开告别、正常站立交谈",
+          "relativePath": "samples/sequences/seq-03_f10_p4s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 10,
+          "tSec": 5,
+          "offsetLabel": "T+5s",
+          "note": "T=+5s 平缓松开告别、正常站立交谈",
+          "relativePath": "samples/sequences/seq-03_f11_p5s.png",
+          "syntheticWatermark": true
+        }
+      ]
+    },
+    {
+      "id": "SEQ-04",
+      "name": "防误报对照：广场舞/街舞同步律动（11 帧）",
+      "category": "dance",
+      "expectedConflict": false,
+      "description": "三人大幅度挥臂跳舞但节奏与骨架姿态高度同步（高同步率、无互相侵占），系统精准排除跳舞误报。",
+      "cameraId": "CAM-PLZ-06",
+      "cameraLocation": "胜利街社区广场-CAM06",
+      "frameCount": 11,
+      "frames": [
+        {
+          "index": 0,
+          "tSec": -5,
+          "offsetLabel": "T-5s",
+          "note": "T=-5s 三人节奏同步律动（姿态相似度高，已排除误报）",
+          "relativePath": "samples/sequences/seq-04_f01_m5s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 1,
+          "tSec": -4,
+          "offsetLabel": "T-4s",
+          "note": "T=-4s 三人节奏同步律动（姿态相似度高，已排除误报）",
+          "relativePath": "samples/sequences/seq-04_f02_m4s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 2,
+          "tSec": -3,
+          "offsetLabel": "T-3s",
+          "note": "T=-3s 三人节奏同步律动（姿态相似度高，已排除误报）",
+          "relativePath": "samples/sequences/seq-04_f03_m3s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 3,
+          "tSec": -2,
+          "offsetLabel": "T-2s",
+          "note": "T=-2s 三人节奏同步律动（姿态相似度高，已排除误报）",
+          "relativePath": "samples/sequences/seq-04_f04_m2s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 4,
+          "tSec": -1,
+          "offsetLabel": "T-1s",
+          "note": "T=-1s 三人节奏同步律动（姿态相似度高，已排除误报）",
+          "relativePath": "samples/sequences/seq-04_f05_m1s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 5,
+          "tSec": 0,
+          "offsetLabel": "T=0s",
+          "note": "T=+0s 三人节奏同步律动（姿态相似度高，已排除误报）",
+          "relativePath": "samples/sequences/seq-04_f06_p0s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 6,
+          "tSec": 1,
+          "offsetLabel": "T+1s",
+          "note": "T=+1s 三人节奏同步律动（姿态相似度高，已排除误报）",
+          "relativePath": "samples/sequences/seq-04_f07_p1s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 7,
+          "tSec": 2,
+          "offsetLabel": "T+2s",
+          "note": "T=+2s 三人节奏同步律动（姿态相似度高，已排除误报）",
+          "relativePath": "samples/sequences/seq-04_f08_p2s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 8,
+          "tSec": 3,
+          "offsetLabel": "T+3s",
+          "note": "T=+3s 三人节奏同步律动（姿态相似度高，已排除误报）",
+          "relativePath": "samples/sequences/seq-04_f09_p3s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 9,
+          "tSec": 4,
+          "offsetLabel": "T+4s",
+          "note": "T=+4s 三人节奏同步律动（姿态相似度高，已排除误报）",
+          "relativePath": "samples/sequences/seq-04_f10_p4s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 10,
+          "tSec": 5,
+          "offsetLabel": "T+5s",
+          "note": "T=+5s 三人节奏同步律动（姿态相似度高，已排除误报）",
+          "relativePath": "samples/sequences/seq-04_f11_p5s.png",
+          "syntheticWatermark": true
+        }
+      ]
+    },
+    {
+      "id": "SEQ-05",
+      "name": "防误报对照：好友击掌嬉戏打闹（11 帧）",
+      "category": "playful",
+      "expectedConflict": false,
+      "description": "朋友街头击掌开玩笑并迅速收手：手腕未侵入对方躯干核心、无前倾冲撞，系统准确识别为打闹不误报。",
+      "cameraId": "CAM-SL-02",
+      "cameraLocation": "胜利街路口-CAM02",
+      "frameCount": 11,
+      "frames": [
+        {
+          "index": 0,
+          "tSec": -5,
+          "offsetLabel": "T-5s",
+          "note": "T=-5s 朋友并肩说笑打闹（无剧烈冲撞）",
+          "relativePath": "samples/sequences/seq-05_f01_m5s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 1,
+          "tSec": -4,
+          "offsetLabel": "T-4s",
+          "note": "T=-4s 朋友并肩说笑打闹（无剧烈冲撞）",
+          "relativePath": "samples/sequences/seq-05_f02_m4s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 2,
+          "tSec": -3,
+          "offsetLabel": "T-3s",
+          "note": "T=-3s 朋友并肩说笑打闹（无剧烈冲撞）",
+          "relativePath": "samples/sequences/seq-05_f03_m3s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 3,
+          "tSec": -2,
+          "offsetLabel": "T-2s",
+          "note": "T=-2s 朋友并肩说笑打闹（无剧烈冲撞）",
+          "relativePath": "samples/sequences/seq-05_f04_m2s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 4,
+          "tSec": -1,
+          "offsetLabel": "T-1s",
+          "note": "T=-1s 轻快抬手嬉笑、迅速收手保持间距",
+          "relativePath": "samples/sequences/seq-05_f05_m1s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 5,
+          "tSec": 0,
+          "offsetLabel": "T=0s",
+          "note": "T=0s 好友空中击掌嬉戏（无躯干侵占，快收手排除误报）",
+          "relativePath": "samples/sequences/seq-05_f06_p0s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 6,
+          "tSec": 1,
+          "offsetLabel": "T+1s",
+          "note": "T=+1s 轻快抬手嬉笑、迅速收手保持间距",
+          "relativePath": "samples/sequences/seq-05_f07_p1s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 7,
+          "tSec": 2,
+          "offsetLabel": "T+2s",
+          "note": "T=+2s 朋友并肩说笑打闹（无剧烈冲撞）",
+          "relativePath": "samples/sequences/seq-05_f08_p2s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 8,
+          "tSec": 3,
+          "offsetLabel": "T+3s",
+          "note": "T=+3s 朋友并肩说笑打闹（无剧烈冲撞）",
+          "relativePath": "samples/sequences/seq-05_f09_p3s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 9,
+          "tSec": 4,
+          "offsetLabel": "T+4s",
+          "note": "T=+4s 朋友并肩说笑打闹（无剧烈冲撞）",
+          "relativePath": "samples/sequences/seq-05_f10_p4s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 10,
+          "tSec": 5,
+          "offsetLabel": "T+5s",
+          "note": "T=+5s 朋友并肩说笑打闹（无剧烈冲撞）",
+          "relativePath": "samples/sequences/seq-05_f11_p5s.png",
+          "syntheticWatermark": true
+        }
+      ]
+    },
+    {
+      "id": "SEQ-06",
+      "name": "防误报对照：街头杂耍表演与观众围观（11 帧）",
+      "category": "performance",
+      "expectedConflict": false,
+      "description": "街头艺人抛球表演伴随 2 名观众在安全距离外平静观看：秩序良好、无双向攻防碰撞，精准排除表演误报。",
+      "cameraId": "CAM-JT-05",
+      "cameraLocation": "汉口江滩步广场-CAM05",
+      "frameCount": 11,
+      "frames": [
+        {
+          "index": 0,
+          "tSec": -5,
+          "offsetLabel": "T-5s",
+          "note": "T=-5s 街头杂耍表演与观众有序围观（安全间距，已排除误报）",
+          "relativePath": "samples/sequences/seq-06_f01_m5s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 1,
+          "tSec": -4,
+          "offsetLabel": "T-4s",
+          "note": "T=-4s 街头杂耍表演与观众有序围观（安全间距，已排除误报）",
+          "relativePath": "samples/sequences/seq-06_f02_m4s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 2,
+          "tSec": -3,
+          "offsetLabel": "T-3s",
+          "note": "T=-3s 街头杂耍表演与观众有序围观（安全间距，已排除误报）",
+          "relativePath": "samples/sequences/seq-06_f03_m3s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 3,
+          "tSec": -2,
+          "offsetLabel": "T-2s",
+          "note": "T=-2s 街头杂耍表演与观众有序围观（安全间距，已排除误报）",
+          "relativePath": "samples/sequences/seq-06_f04_m2s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 4,
+          "tSec": -1,
+          "offsetLabel": "T-1s",
+          "note": "T=-1s 街头杂耍表演与观众有序围观（安全间距，已排除误报）",
+          "relativePath": "samples/sequences/seq-06_f05_m1s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 5,
+          "tSec": 0,
+          "offsetLabel": "T=0s",
+          "note": "T=+0s 街头杂耍表演与观众有序围观（安全间距，已排除误报）",
+          "relativePath": "samples/sequences/seq-06_f06_p0s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 6,
+          "tSec": 1,
+          "offsetLabel": "T+1s",
+          "note": "T=+1s 街头杂耍表演与观众有序围观（安全间距，已排除误报）",
+          "relativePath": "samples/sequences/seq-06_f07_p1s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 7,
+          "tSec": 2,
+          "offsetLabel": "T+2s",
+          "note": "T=+2s 街头杂耍表演与观众有序围观（安全间距，已排除误报）",
+          "relativePath": "samples/sequences/seq-06_f08_p2s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 8,
+          "tSec": 3,
+          "offsetLabel": "T+3s",
+          "note": "T=+3s 街头杂耍表演与观众有序围观（安全间距，已排除误报）",
+          "relativePath": "samples/sequences/seq-06_f09_p3s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 9,
+          "tSec": 4,
+          "offsetLabel": "T+4s",
+          "note": "T=+4s 街头杂耍表演与观众有序围观（安全间距，已排除误报）",
+          "relativePath": "samples/sequences/seq-06_f10_p4s.png",
+          "syntheticWatermark": true
+        },
+        {
+          "index": 10,
+          "tSec": 5,
+          "offsetLabel": "T+5s",
+          "note": "T=+5s 街头杂耍表演与观众有序围观（安全间距，已排除误报）",
+          "relativePath": "samples/sequences/seq-06_f11_p5s.png",
+          "syntheticWatermark": true
+        }
+      ]
+    }
+  ]
+}

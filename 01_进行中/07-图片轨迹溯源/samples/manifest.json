@@ -1,0 +1,1082 @@
+{
+  "cameras" : [
+    {
+      "area" : "黎黄陂路历史风貌区西口",
+      "fovDeg" : 68,
+      "headingDeg" : 35,
+      "id" : "CAM-01",
+      "mapX" : 185,
+      "mapY" : 155,
+      "name" : "巴公房子路口",
+      "sceneStyle" : "bagong"
+    },
+    {
+      "area" : "步行街中段法桐路口",
+      "fovDeg" : 72,
+      "headingDeg" : 25,
+      "id" : "CAM-02",
+      "mapX" : 420,
+      "mapY" : 225,
+      "name" : "黎黄陂路北段",
+      "sceneStyle" : "lihuangpi"
+    },
+    {
+      "area" : "老里份拱门商业巷口",
+      "fovDeg" : 66,
+      "headingDeg" : 40,
+      "id" : "CAM-03",
+      "mapX" : 620,
+      "mapY" : 318,
+      "name" : "延庆里口",
+      "sceneStyle" : "yanqingli"
+    },
+    {
+      "area" : "江滩漫步道与沿江大道交汇",
+      "fovDeg" : 75,
+      "headingDeg" : 80,
+      "id" : "CAM-04",
+      "mapX" : 790,
+      "mapY" : 432,
+      "name" : "沿江大道口",
+      "sceneStyle" : "yanjiang"
+    }
+  ],
+  "captures" : [
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "巴公房子路口",
+      "description" : "巴公房子路口东侧斑马线：明黄外套蓝书包儿童与路人同行",
+      "epochSec" : 1797573912,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.334074074074074,
+          "label" : "外观目标-A（明黄外套+蓝色书包）",
+          "targetCode" : "TARGET-A",
+          "w" : 0.11756066666666666,
+          "x" : 0.274553,
+          "y" : 0.49000000000000005
+        },
+        {
+          "category" : "person",
+          "h" : 0.40611111111111114,
+          "label" : "干扰路人-米色风衣",
+          "w" : 0.14291050000000002,
+          "x" : 0.61604475,
+          "y" : 0.3901851851851852
+        }
+      ],
+      "id" : "CAP-01",
+      "imageFile" : "samples/cap-01_cam-01.png",
+      "isSynthetic" : true,
+      "targets" : [
+        "TARGET-A"
+      ],
+      "timestamp" : "2026-12-18 14:05:12",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "巴公房子路口",
+      "description" : "巴公房子路口公交站旁：亮红拉杆箱静置路边，路人经过",
+      "epochSec" : 1797574105,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.4074074074074074,
+          "label" : "干扰路人-墨绿大衣",
+          "w" : 0.14336666666666667,
+          "x" : 0.6366499999999999,
+          "y" : 0.39814814814814814
+        },
+        {
+          "category" : "person",
+          "h" : 0.3755555555555556,
+          "label" : "干扰路人-炭黑西装",
+          "w" : 0.13215800000000003,
+          "x" : 0.13183766666666666,
+          "y" : 0.39296296296296296
+        },
+        {
+          "category" : "object",
+          "h" : 0.324,
+          "label" : "外观目标-B（亮红拉杆箱+黑拉杆）",
+          "targetCode" : "TARGET-B",
+          "w" : 0.10316666666666667,
+          "x" : 0.4015416666666667,
+          "y" : 0.5270370370370371
+        }
+      ],
+      "id" : "CAP-02",
+      "imageFile" : "samples/cap-02_cam-01.png",
+      "isSynthetic" : true,
+      "targets" : [
+        "TARGET-B"
+      ],
+      "timestamp" : "2026-12-18 14:08:25",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "巴公房子路口",
+      "description" : "巴公房子路口非机动车道：白色折叠电动车（橙色车筐）驶过",
+      "epochSec" : 1797574324,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.35555555555555557,
+          "label" : "干扰路人-紫罗兰卫衣",
+          "w" : 0.12512,
+          "x" : 0.15619,
+          "y" : 0.4222222222222222
+        },
+        {
+          "category" : "object",
+          "h" : 0.24992592592592594,
+          "label" : "外观目标-C（白折叠电动车+橙车筐）",
+          "targetCode" : "TARGET-C",
+          "w" : 0.22108333333333335,
+          "x" : 0.45195833333333335,
+          "y" : 0.6130370370370369
+        }
+      ],
+      "id" : "CAP-03",
+      "imageFile" : "samples/cap-03_cam-01.png",
+      "isSynthetic" : true,
+      "targets" : [
+        "TARGET-C"
+      ],
+      "timestamp" : "2026-12-18 14:12:04",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "巴公房子路口",
+      "description" : "巴公房子路口北角：深青蓝冲锋衣银灰背包行人向东步行",
+      "epochSec" : 1797575410,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.4222222222222222,
+          "label" : "外观目标-D（深青蓝冲锋衣+银灰背包）",
+          "targetCode" : "TARGET-D",
+          "w" : 0.14858000000000002,
+          "x" : 0.42571,
+          "y" : 0.4111111111111111
+        },
+        {
+          "category" : "person",
+          "h" : 0.3568518518518518,
+          "label" : "干扰路人-浅粉夹克",
+          "w" : 0.12557616666666666,
+          "x" : 0.73929525,
+          "y" : 0.43574074074074076
+        }
+      ],
+      "id" : "CAP-04",
+      "imageFile" : "samples/cap-04_cam-01.png",
+      "isSynthetic" : true,
+      "targets" : [
+        "TARGET-D"
+      ],
+      "timestamp" : "2026-12-18 14:30:10",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "巴公房子路口",
+      "description" : "巴公房子路口常规通行：两名行人经过路口",
+      "epochSec" : 1797574600,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.39814814814814814,
+          "label" : "干扰路人-墨绿大衣",
+          "w" : 0.14010833333333336,
+          "x" : 0.25286250000000005,
+          "y" : 0.4074074074074074
+        },
+        {
+          "category" : "person",
+          "h" : 0.39925925925925926,
+          "label" : "干扰路人-棕褐毛衣",
+          "w" : 0.14049933333333334,
+          "x" : 0.5860003333333333,
+          "y" : 0.41555555555555557
+        },
+        {
+          "category" : "object",
+          "h" : 0.11527777777777778,
+          "label" : "干扰物-墨绿旅行包",
+          "w" : 0.11223958333333334,
+          "x" : 0.4490885416666667,
+          "y" : 0.7291666666666666
+        }
+      ],
+      "id" : "CAP-05",
+      "imageFile" : "samples/cap-05_cam-01.png",
+      "isSynthetic" : true,
+      "targets" : [
+
+      ],
+      "timestamp" : "2026-12-18 14:16:40",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "巴公房子路口",
+      "description" : "巴公房子路口常规通行：行人推银灰箱经过",
+      "epochSec" : 1797575055,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.4275555555555555,
+          "label" : "干扰路人-炭黑西装",
+          "w" : 0.15045680000000003,
+          "x" : 0.36227159999999997,
+          "y" : 0.39096296296296296
+        },
+        {
+          "category" : "person",
+          "h" : 0.352,
+          "label" : "干扰路人-紫罗兰卫衣",
+          "w" : 0.12386879999999997,
+          "x" : 0.7088989333333334,
+          "y" : 0.43503703703703706
+        },
+        {
+          "category" : "object",
+          "h" : 0.2848888888888889,
+          "label" : "干扰物-银灰小箱子",
+          "w" : 0.09183333333333335,
+          "x" : 0.4905416666666667,
+          "y" : 0.5470370370370371
+        }
+      ],
+      "id" : "CAP-06",
+      "imageFile" : "samples/cap-06_cam-01.png",
+      "isSynthetic" : true,
+      "targets" : [
+
+      ],
+      "timestamp" : "2026-12-18 14:24:15",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "巴公房子路口",
+      "description" : "巴公房子路口常规通行：非机动车与路人通过",
+      "epochSec" : 1797575990,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.4042222222222222,
+          "label" : "干扰路人-米色风衣",
+          "w" : 0.1422458,
+          "x" : 0.19971043333333333,
+          "y" : 0.4068888888888889
+        },
+        {
+          "category" : "object",
+          "h" : 0.22666666666666668,
+          "label" : "干扰物-蓝灰自行车",
+          "w" : 0.2046875,
+          "x" : 0.5434895833333333,
+          "y" : 0.6233333333333334
+        }
+      ],
+      "id" : "CAP-07",
+      "imageFile" : "samples/cap-07_cam-01.png",
+      "isSynthetic" : true,
+      "targets" : [
+
+      ],
+      "timestamp" : "2026-12-18 14:39:50",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-02",
+      "cameraName" : "黎黄陂路北段",
+      "description" : "黎黄陂路北段法桐步道：明黄外套蓝书包儿童朝东步行",
+      "epochSec" : 1797574298,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.32192592592592595,
+          "label" : "外观目标-A（明黄外套+蓝色书包）",
+          "targetCode" : "TARGET-A",
+          "w" : 0.11328573333333333,
+          "x" : 0.5579404666666666,
+          "y" : 0.5206666666666666
+        },
+        {
+          "category" : "person",
+          "h" : 0.3888888888888889,
+          "label" : "干扰路人-墨绿大衣",
+          "w" : 0.13685,
+          "x" : 0.181575,
+          "y" : 0.4111111111111111
+        }
+      ],
+      "id" : "CAP-08",
+      "imageFile" : "samples/cap-08_cam-02.png",
+      "isSynthetic" : true,
+      "targets" : [
+        "TARGET-A"
+      ],
+      "timestamp" : "2026-12-18 14:11:38",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-02",
+      "cameraName" : "黎黄陂路北段",
+      "description" : "黎黄陂路北段商铺门前：亮红拉杆箱出现于步行街中段",
+      "epochSec" : 1797574490,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.3568518518518518,
+          "label" : "干扰路人-浅粉夹克",
+          "w" : 0.12557616666666666,
+          "x" : 0.20804525000000001,
+          "y" : 0.4542592592592593
+        },
+        {
+          "category" : "person",
+          "h" : 0.3665925925925926,
+          "label" : "干扰路人-棕褐毛衣",
+          "w" : 0.12900393333333335,
+          "x" : 0.7271647,
+          "y" : 0.4222962962962963
+        },
+        {
+          "category" : "object",
+          "h" : 0.3093333333333333,
+          "label" : "外观目标-B（亮红拉杆箱+黑拉杆）",
+          "targetCode" : "TARGET-B",
+          "w" : 0.09891666666666668,
+          "x" : 0.4922083333333333,
+          "y" : 0.5544444444444444
+        }
+      ],
+      "id" : "CAP-09",
+      "imageFile" : "samples/cap-09_cam-02.png",
+      "isSynthetic" : true,
+      "targets" : [
+        "TARGET-B"
+      ],
+      "timestamp" : "2026-12-18 14:14:50",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-02",
+      "cameraName" : "黎黄陂路北段",
+      "description" : "黎黄陂路北段石板路：白色折叠电动车（橙色车筐）穿行",
+      "epochSec" : 1797574533,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.3966666666666667,
+          "label" : "干扰路人-米色风衣",
+          "w" : 0.13958700000000002,
+          "x" : 0.7322898333333333,
+          "y" : 0.3996296296296296
+        },
+        {
+          "category" : "object",
+          "h" : 0.2431111111111111,
+          "label" : "外观目标-C（白折叠电动车+橙车筐）",
+          "targetCode" : "TARGET-C",
+          "w" : 0.21491666666666667,
+          "x" : 0.2675416666666667,
+          "y" : 0.6124444444444445
+        }
+      ],
+      "id" : "CAP-10",
+      "imageFile" : "samples/cap-10_cam-02.png",
+      "isSynthetic" : true,
+      "targets" : [
+        "TARGET-C"
+      ],
+      "timestamp" : "2026-12-18 14:15:33",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-02",
+      "cameraName" : "黎黄陂路北段",
+      "description" : "黎黄陂路北段咖啡馆外：深青蓝冲锋衣银灰背包行人途经",
+      "epochSec" : 1797575802,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.3644444444444444,
+          "label" : "干扰路人-紫罗兰卫衣",
+          "w" : 0.128248,
+          "x" : 0.15462599999999999,
+          "y" : 0.42814814814814817
+        },
+        {
+          "category" : "person",
+          "h" : 0.4074074074074074,
+          "label" : "外观目标-D（深青蓝冲锋衣+银灰背包）",
+          "targetCode" : "TARGET-D",
+          "w" : 0.14336666666666667,
+          "x" : 0.5793583333333333,
+          "y" : 0.44074074074074077
+        }
+      ],
+      "id" : "CAP-11",
+      "imageFile" : "samples/cap-11_cam-02.png",
+      "isSynthetic" : true,
+      "targets" : [
+        "TARGET-D"
+      ],
+      "timestamp" : "2026-12-18 14:36:42",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-02",
+      "cameraName" : "黎黄陂路北段",
+      "description" : "黎黄陂路北段常规抓拍：游客步行游览",
+      "epochSec" : 1797574158,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.3655555555555555,
+          "label" : "干扰路人-浅粉夹克",
+          "w" : 0.128639,
+          "x" : 0.33151383333333334,
+          "y" : 0.4492592592592593
+        },
+        {
+          "category" : "person",
+          "h" : 0.41985185185185186,
+          "label" : "干扰路人-炭黑西装",
+          "w" : 0.14774586666666664,
+          "x" : 0.6240437333333333,
+          "y" : 0.39125925925925925
+        }
+      ],
+      "id" : "CAP-12",
+      "imageFile" : "samples/cap-12_cam-02.png",
+      "isSynthetic" : true,
+      "targets" : [
+
+      ],
+      "timestamp" : "2026-12-18 14:09:18",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-02",
+      "cameraName" : "黎黄陂路北段",
+      "description" : "黎黄陂路北段常规抓拍：路边停放蓝灰自行车与路人",
+      "epochSec" : 1797575225,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.38837037037037037,
+          "label" : "干扰路人-棕褐毛衣",
+          "w" : 0.13666753333333334,
+          "x" : 0.23374956666666666,
+          "y" : 0.43014814814814817
+        },
+        {
+          "category" : "object",
+          "h" : 0.22992592592592592,
+          "label" : "干扰物-蓝灰自行车",
+          "w" : 0.20770833333333333,
+          "x" : 0.5107291666666667,
+          "y" : 0.621925925925926
+        }
+      ],
+      "id" : "CAP-13",
+      "imageFile" : "samples/cap-13_cam-02.png",
+      "isSynthetic" : true,
+      "targets" : [
+
+      ],
+      "timestamp" : "2026-12-18 14:27:05",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-02",
+      "cameraName" : "黎黄陂路北段",
+      "description" : "黎黄陂路北段常规抓拍：行人携带旅行包经过",
+      "epochSec" : 1797576270,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.4111111111111111,
+          "label" : "干扰路人-墨绿大衣",
+          "w" : 0.14467,
+          "x" : 0.41724833333333333,
+          "y" : 0.412962962962963
+        },
+        {
+          "category" : "object",
+          "h" : 0.1162962962962963,
+          "label" : "干扰物-墨绿旅行包",
+          "w" : 0.11333333333333334,
+          "x" : 0.6204166666666667,
+          "y" : 0.7337037037037036
+        }
+      ],
+      "id" : "CAP-14",
+      "imageFile" : "samples/cap-14_cam-02.png",
+      "isSynthetic" : true,
+      "targets" : [
+
+      ],
+      "timestamp" : "2026-12-18 14:44:30",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-03",
+      "cameraName" : "延庆里口",
+      "description" : "延庆里口拱门外：明黄外套蓝书包儿童由西向东经过",
+      "epochSec" : 1797574685,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.4082962962962963,
+          "label" : "干扰路人-炭黑西装",
+          "w" : 0.1436794666666667,
+          "x" : 0.6989935999999999,
+          "y" : 0.39170370370370367
+        },
+        {
+          "category" : "person",
+          "h" : 0.3158518518518519,
+          "label" : "外观目标-A（明黄外套+蓝色书包）",
+          "targetCode" : "TARGET-A",
+          "w" : 0.11114826666666668,
+          "x" : 0.37150920000000004,
+          "y" : 0.5211851851851852
+        }
+      ],
+      "id" : "CAP-15",
+      "imageFile" : "samples/cap-15_cam-03.png",
+      "isSynthetic" : true,
+      "targets" : [
+        "TARGET-A"
+      ],
+      "timestamp" : "2026-12-18 14:18:05",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-03",
+      "cameraName" : "延庆里口",
+      "description" : "延庆里口巷口石阶旁：亮红拉杆箱停放于拱门右侧",
+      "epochSec" : 1797574935,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.40611111111111114,
+          "label" : "干扰路人-米色风衣",
+          "w" : 0.14291050000000002,
+          "x" : 0.16812808333333332,
+          "y" : 0.39944444444444444
+        },
+        {
+          "category" : "object",
+          "h" : 0.3191111111111111,
+          "label" : "外观目标-B（亮红拉杆箱+黑拉杆）",
+          "targetCode" : "TARGET-B",
+          "w" : 0.10175000000000001,
+          "x" : 0.6105833333333333,
+          "y" : 0.5374074074074074
+        }
+      ],
+      "id" : "CAP-16",
+      "imageFile" : "samples/cap-16_cam-03.png",
+      "isSynthetic" : true,
+      "targets" : [
+        "TARGET-B"
+      ],
+      "timestamp" : "2026-12-18 14:22:15",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-03",
+      "cameraName" : "延庆里口",
+      "description" : "延庆里口东侧人行道：明黄外套蓝书包儿童短暂停留后继续前行",
+      "epochSec" : 1797574904,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.3067407407407407,
+          "label" : "外观目标-A（明黄外套+蓝色书包）",
+          "targetCode" : "TARGET-A",
+          "w" : 0.10794206666666667,
+          "x" : 0.6387373,
+          "y" : 0.522888888888889
+        },
+        {
+          "category" : "person",
+          "h" : 0.38222222222222224,
+          "label" : "干扰路人-紫罗兰卫衣",
+          "w" : 0.134504,
+          "x" : 0.2035813333333333,
+          "y" : 0.4325925925925926
+        }
+      ],
+      "id" : "CAP-17",
+      "imageFile" : "samples/cap-17_cam-03.png",
+      "isSynthetic" : true,
+      "targets" : [
+        "TARGET-A"
+      ],
+      "timestamp" : "2026-12-18 14:21:44",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-03",
+      "cameraName" : "延庆里口",
+      "description" : "延庆里口机动车道边缘：白色折叠电动车（橙色车筐）向东南骑行",
+      "epochSec" : 1797574758,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.3702222222222222,
+          "label" : "干扰路人-棕褐毛衣",
+          "w" : 0.1302812,
+          "x" : 0.7577760666666667,
+          "y" : 0.4223703703703704
+        },
+        {
+          "category" : "object",
+          "h" : 0.25333333333333335,
+          "label" : "外观目标-C（白折叠电动车+橙车筐）",
+          "targetCode" : "TARGET-C",
+          "w" : 0.22416666666666665,
+          "x" : 0.361875,
+          "y" : 0.6133333333333333
+        }
+      ],
+      "id" : "CAP-18",
+      "imageFile" : "samples/cap-18_cam-03.png",
+      "isSynthetic" : true,
+      "targets" : [
+        "TARGET-C"
+      ],
+      "timestamp" : "2026-12-18 14:19:18",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-03",
+      "cameraName" : "延庆里口",
+      "description" : "延庆里口斑马线前：深青蓝冲锋衣银灰背包行人经过",
+      "epochSec" : 1797576195,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.4166666666666667,
+          "label" : "外观目标-D（深青蓝冲锋衣+银灰背包）",
+          "targetCode" : "TARGET-D",
+          "w" : 0.14662499999999998,
+          "x" : 0.2704375,
+          "y" : 0.42592592592592593
+        },
+        {
+          "category" : "person",
+          "h" : 0.3962962962962963,
+          "label" : "干扰路人-墨绿大衣",
+          "w" : 0.13945666666666667,
+          "x" : 0.669855,
+          "y" : 0.4111111111111111
+        }
+      ],
+      "id" : "CAP-19",
+      "imageFile" : "samples/cap-19_cam-03.png",
+      "isSynthetic" : true,
+      "targets" : [
+        "TARGET-D"
+      ],
+      "timestamp" : "2026-12-18 14:43:15",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-03",
+      "cameraName" : "延庆里口",
+      "description" : "延庆里口常规抓拍：街坊行人通行",
+      "epochSec" : 1797574402,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.36903703703703705,
+          "label" : "干扰路人-浅粉夹克",
+          "w" : 0.12986413333333333,
+          "x" : 0.4038179333333333,
+          "y" : 0.455037037037037
+        },
+        {
+          "category" : "person",
+          "h" : 0.3928888888888889,
+          "label" : "干扰路人-米色风衣",
+          "w" : 0.13825760000000004,
+          "x" : 0.6496212,
+          "y" : 0.4126666666666667
+        }
+      ],
+      "id" : "CAP-20",
+      "imageFile" : "samples/cap-20_cam-03.png",
+      "isSynthetic" : true,
+      "targets" : [
+
+      ],
+      "timestamp" : "2026-12-18 14:13:22",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-03",
+      "cameraName" : "延庆里口",
+      "description" : "延庆里口常规抓拍：银灰行李箱与行人",
+      "epochSec" : 1797575688,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.41600000000000004,
+          "label" : "干扰路人-炭黑西装",
+          "w" : 0.14639040000000003,
+          "x" : 0.2497214666666667,
+          "y" : 0.4025185185185185
+        },
+        {
+          "category" : "object",
+          "h" : 0.2995555555555556,
+          "label" : "干扰物-银灰小箱子",
+          "w" : 0.09608333333333334,
+          "x" : 0.48320833333333335,
+          "y" : 0.5492592592592592
+        }
+      ],
+      "id" : "CAP-21",
+      "imageFile" : "samples/cap-21_cam-03.png",
+      "isSynthetic" : true,
+      "targets" : [
+
+      ],
+      "timestamp" : "2026-12-18 14:34:48",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-04",
+      "cameraName" : "沿江大道口",
+      "description" : "沿江大道口常规抓拍：江滩步道散步市民",
+      "epochSec" : 1797574255,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.37333333333333335,
+          "label" : "干扰路人-紫罗兰卫衣",
+          "w" : 0.131376,
+          "x" : 0.27806200000000003,
+          "y" : 0.43777777777777777
+        },
+        {
+          "category" : "person",
+          "h" : 0.392,
+          "label" : "干扰路人-棕褐毛衣",
+          "w" : 0.1379448,
+          "x" : 0.6393609333333333,
+          "y" : 0.4265185185185185
+        }
+      ],
+      "id" : "CAP-22",
+      "imageFile" : "samples/cap-22_cam-04.png",
+      "isSynthetic" : true,
+      "targets" : [
+
+      ],
+      "timestamp" : "2026-12-18 14:10:55",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-04",
+      "cameraName" : "沿江大道口",
+      "description" : "沿江大道口江滩入口：明黄外套蓝书包儿童到达江滩步道口",
+      "epochSec" : 1797575179,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.36207407407407405,
+          "label" : "干扰路人-浅粉夹克",
+          "w" : 0.12741386666666668,
+          "x" : 0.16545973333333333,
+          "y" : 0.44533333333333336
+        },
+        {
+          "category" : "person",
+          "h" : 0.32799999999999996,
+          "label" : "外观目标-A（明黄外套+蓝色书包）",
+          "targetCode" : "TARGET-A",
+          "w" : 0.11542319999999998,
+          "x" : 0.5047884,
+          "y" : 0.5127407407407407
+        }
+      ],
+      "id" : "CAP-23",
+      "imageFile" : "samples/cap-23_cam-04.png",
+      "isSynthetic" : true,
+      "targets" : [
+        "TARGET-A"
+      ],
+      "timestamp" : "2026-12-18 14:26:19",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-04",
+      "cameraName" : "沿江大道口",
+      "description" : "沿江大道口护栏旁：亮红拉杆箱出现于沿江大道公交停靠区",
+      "epochSec" : 1797575380,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.40370370370370373,
+          "label" : "干扰路人-墨绿大衣",
+          "w" : 0.14206333333333332,
+          "x" : 0.689385,
+          "y" : 0.4074074074074074
+        },
+        {
+          "category" : "object",
+          "h" : 0.32888888888888895,
+          "label" : "外观目标-B（亮红拉杆箱+黑拉杆）",
+          "targetCode" : "TARGET-B",
+          "w" : 0.10458333333333333,
+          "x" : 0.301875,
+          "y" : 0.5314814814814816
+        }
+      ],
+      "id" : "CAP-24",
+      "imageFile" : "samples/cap-24_cam-04.png",
+      "isSynthetic" : true,
+      "targets" : [
+        "TARGET-B"
+      ],
+      "timestamp" : "2026-12-18 14:29:40",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-04",
+      "cameraName" : "沿江大道口",
+      "description" : "沿江大道口非机动车道：白色折叠电动车（橙色车筐）沿江向南骑行",
+      "epochSec" : 1797574985,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.3967407407407408,
+          "label" : "干扰路人-炭黑西装",
+          "w" : 0.13961306666666667,
+          "x" : 0.14894346666666666,
+          "y" : 0.40325925925925926
+        },
+        {
+          "category" : "object",
+          "h" : 0.24651851851851853,
+          "label" : "外观目标-C（白折叠电动车+橙车筐）",
+          "targetCode" : "TARGET-C",
+          "w" : 0.218,
+          "x" : 0.5264166666666666,
+          "y" : 0.6164444444444445
+        }
+      ],
+      "id" : "CAP-25",
+      "imageFile" : "samples/cap-25_cam-04.png",
+      "isSynthetic" : true,
+      "targets" : [
+        "TARGET-C"
+      ],
+      "timestamp" : "2026-12-18 14:23:05",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-04",
+      "cameraName" : "沿江大道口",
+      "description" : "沿江大道口江滩广场：深青蓝冲锋衣银灰背包行人到达沿江大道",
+      "epochSec" : 1797576668,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.3966666666666667,
+          "label" : "干扰路人-米色风衣",
+          "w" : 0.13958700000000002,
+          "x" : 0.19062316666666665,
+          "y" : 0.40703703703703703
+        },
+        {
+          "category" : "person",
+          "h" : 0.4148148148148148,
+          "label" : "外观目标-D（深青蓝冲锋衣+银灰背包）",
+          "targetCode" : "TARGET-D",
+          "w" : 0.14597333333333334,
+          "x" : 0.5207633333333334,
+          "y" : 0.42962962962962964
+        }
+      ],
+      "id" : "CAP-26",
+      "imageFile" : "samples/cap-26_cam-04.png",
+      "isSynthetic" : true,
+      "targets" : [
+        "TARGET-D"
+      ],
+      "timestamp" : "2026-12-18 14:51:08",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-04",
+      "cameraName" : "沿江大道口",
+      "description" : "沿江大道口常规抓拍：骑行蓝灰自行车市民经过",
+      "epochSec" : 1797575712,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.3925925925925926,
+          "label" : "干扰路人-墨绿大衣",
+          "w" : 0.13815333333333335,
+          "x" : 0.7225900000000001,
+          "y" : 0.4148148148148148
+        },
+        {
+          "category" : "object",
+          "h" : 0.2331851851851852,
+          "label" : "干扰物-蓝灰自行车",
+          "w" : 0.21072916666666666,
+          "x" : 0.3321354166666667,
+          "y" : 0.6223703703703704
+        }
+      ],
+      "id" : "CAP-27",
+      "imageFile" : "samples/cap-27_cam-04.png",
+      "isSynthetic" : true,
+      "targets" : [
+
+      ],
+      "timestamp" : "2026-12-18 14:35:12",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-04",
+      "cameraName" : "沿江大道口",
+      "description" : "沿江大道口常规抓拍：市民手提墨绿旅行包散步",
+      "epochSec" : 1797576446,
+      "groundTruthBoxes" : [
+        {
+          "category" : "person",
+          "h" : 0.3956296296296296,
+          "label" : "干扰路人-棕褐毛衣",
+          "w" : 0.13922206666666667,
+          "x" : 0.33663896666666665,
+          "y" : 0.42659259259259263
+        },
+        {
+          "category" : "person",
+          "h" : 0.36207407407407405,
+          "label" : "干扰路人-浅粉夹克",
+          "w" : 0.12741386666666668,
+          "x" : 0.6550430666666666,
+          "y" : 0.44533333333333336
+        },
+        {
+          "category" : "object",
+          "h" : 0.11833333333333335,
+          "label" : "干扰物-墨绿旅行包",
+          "w" : 0.11552083333333334,
+          "x" : 0.5047395833333334,
+          "y" : 0.7335185185185186
+        }
+      ],
+      "id" : "CAP-28",
+      "imageFile" : "samples/cap-28_cam-04.png",
+      "isSynthetic" : true,
+      "targets" : [
+
+      ],
+      "timestamp" : "2026-12-18 14:47:26",
+      "watermark" : "AI合成模拟抓拍图 · 平安街区公开模拟版"
+    }
+  ],
+  "generatedAt" : "2026-12-18T11:30:00+08:00",
+  "notice" : "全部抓拍图与目标示例图均为本地脚本合成模拟图，严格标注 AI 合成标识，不含真实监控画面与真实人脸信息，平安街区公开模拟版。",
+  "queryPresets" : [
+    {
+      "anonymousTitle" : "外观目标-A（走失儿童 · 明黄外套 + 蓝色书包）",
+      "appearanceTags" : [
+        "明黄色上衣外套",
+        "蓝色双肩书包",
+        "深色长裤",
+        "头部22%强制遮蔽"
+      ],
+      "category" : "person",
+      "code" : "TARGET-A",
+      "expectedCaptureIds" : [
+        "CAP-01",
+        "CAP-08",
+        "CAP-15",
+        "CAP-17",
+        "CAP-23"
+      ],
+      "id" : "preset-a",
+      "imageFile" : "samples/queries/target-a.png",
+      "travelMode" : "步行"
+    },
+    {
+      "anonymousTitle" : "外观目标-B（遗落物品 · 亮红色硬壳拉杆箱）",
+      "appearanceTags" : [
+        "亮红色硬壳箱体",
+        "黄色束带特征",
+        "黑色伸缩拉杆与万向轮"
+      ],
+      "category" : "object",
+      "code" : "TARGET-B",
+      "expectedCaptureIds" : [
+        "CAP-02",
+        "CAP-09",
+        "CAP-16",
+        "CAP-24"
+      ],
+      "id" : "preset-b",
+      "imageFile" : "samples/queries/target-b.png",
+      "travelMode" : "手推步行"
+    },
+    {
+      "anonymousTitle" : "外观目标-C（遗落车辆 · 白色折叠电动车+橙色车筐）",
+      "appearanceTags" : [
+        "白色折叠车架",
+        "橙色前置车筐",
+        "双黑轮紧凑结构"
+      ],
+      "category" : "object",
+      "code" : "TARGET-C",
+      "expectedCaptureIds" : [
+        "CAP-03",
+        "CAP-10",
+        "CAP-18",
+        "CAP-25"
+      ],
+      "id" : "preset-c",
+      "imageFile" : "samples/queries/target-c.png",
+      "travelMode" : "骑行"
+    },
+    {
+      "anonymousTitle" : "外观目标-D（寻人线索 · 深青蓝冲锋衣 + 银灰背包）",
+      "appearanceTags" : [
+        "深青蓝冲锋衣",
+        "银灰色双肩包",
+        "卡其色长裤",
+        "头部22%强制遮蔽"
+      ],
+      "category" : "person",
+      "code" : "TARGET-D",
+      "expectedCaptureIds" : [
+        "CAP-04",
+        "CAP-11",
+        "CAP-19",
+        "CAP-26"
+      ],
+      "id" : "preset-d",
+      "imageFile" : "samples/queries/target-d.png",
+      "travelMode" : "步行"
+    }
+  ]
+}

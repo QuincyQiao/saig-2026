@@ -1,0 +1,104 @@
+/* SAIG 2026 双机协同演示 + 真机单角色沉浸 参考样式 */
+.saig-role-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-radius: 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.saig-role-bar .role-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  background: rgba(15, 23, 42, 0.05);
+  padding: 3px;
+  border-radius: 9px;
+}
+.saig-role-bar button,
+.saig-role-bar a.role-link {
+  border: 0;
+  background: transparent;
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms;
+}
+.saig-role-bar button.is-active {
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+  font-weight: 600;
+}
+.saig-phone-shell {
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  border-radius: 24px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.saig-phone-notch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  background: rgba(248, 250, 252, 0.9);
+}
+.saig-qr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+.saig-qr-card {
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 12px;
+  padding: 12px;
+  text-align: center;
+  background: #ffffff;
+}
+.saig-qr-card svg {
+  width: 156px;
+  height: 156px;
+  display: block;
+  margin: 8px auto;
+}
+.saig-qr-card code {
+  display: block;
+  font-size: 11px;
+  word-break: break-all;
+  opacity: 0.78;
+  margin-top: 6px;
+}
+@media (max-width: 820px) {
+  .saig-phone-shell {
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    box-shadow: none;
+  }
+  .saig-dual-only {
+    display: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .saig-role-bar button,
+  .saig-role-bar a.role-link {
+    transition: none;
+  }
+}

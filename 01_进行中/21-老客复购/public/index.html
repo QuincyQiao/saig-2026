@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>陶仙居鱼籽炸酱面 · 老顾客复购助手</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="icon" type="image/png" href="./img/brand-logo.png">
+</head>
+<body>
+  <!-- 视图 1：默认桌面宽屏双端联演指挥台（由 app.js 按 ?view=stage 动态激活） -->
+  <div id="stageShell" class="stage-shell hidden" aria-label="双端协同联演指挥台"></div>
+
+  <!-- 视图 2：独立店主营销收银后台（?view=merchant 或嵌入 stage 左侧） -->
+  <header class="topbar" id="merchantTopbar">
+    <div class="brand">
+      <span class="brand-seal codex-brand-icon" aria-hidden="true"></span>
+      <div class="brand-text">
+        <div class="brand-title-row">
+          <h1>陶仙居鱼籽炸酱面</h1>
+          <span class="brand-subtitle">老顾客复购助手 · 店主工作台</span>
+        </div>
+        <div class="brand-meta">
+          <span class="pill pill-sim">全模拟会员数据 · 零真实隐私</span>
+          <span class="pill pill-guard" id="headerGuardBadge">红线门禁运行中</span>
+          <span class="pill pill-live" id="merchantSseBadge">实时同步中</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button type="button" class="btn btn-ghost" id="btnBackToStage">返回双端指挥台</button>
+      <button type="button" class="btn btn-ghost" id="btnResetDemo" title="恢复为初始 36 名模拟熟客数据">重置模拟数据</button>
+    </div>
+  </header>
+
+  <main class="workspace layout-merchant" id="workspace">
+    <!-- 店主工作台 -->
+    <section class="pane pane-merchant" aria-label="店主工作台">
+      <nav class="merchant-tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="analytics">
+          <span>复购看板</span>
+          <span class="tab-badge" id="badgeRepurchaseRate">--%</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="pos">
+          <span>收银与核销</span>
+          <span class="tab-badge" id="badgeOrdersCount">--</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="members">
+          <span>老客与提醒</span>
+          <span class="tab-badge" id="badgeMembersCount">--</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="compliance">
+          <span>合规审计</span>
+          <span class="tab-badge tab-badge-alert" id="badgeBlockedCount">0</span>
+        </button>
+      </nav>
+
+      <!-- TAB 1: 复购看板 -->
+      <div class="tab-panel active" id="panel-analytics">
+        <div class="section-head">
+          <div>
+            <h2>复购经营总览</h2>
+            <p class="muted-line" id="analyticsWindowDesc">近 30 天</p>
+          </div>
+          <div class="window-switch">
+            <button type="button" class="chip active" data-window="30">近 30 天</button>
+            <button type="button" class="chip" data-window="60">近 60 天</button>
+            <button type="button" class="chip" data-window="90">近 90 天</button>
+          </div>
+        </div>
+
+        <nav class="export-row" aria-label="下载对账表">
+          <strong><svg class="i i-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>对账 CSV</strong>
+          <a download href="./api/export/members.csv">会员台账</a>
+          <a download href="./api/export/redemptions.csv">核销流水</a>
+          <a download id="exportRepurchase">复购明细</a>
+        </nav>
+        <div class="kpi-grid" id="kpiGrid">
+          <!-- 动态渲染 4 个可下钻 KPI 卡片 -->
+        </div>
+
+        <div class="drilldown-box hidden" id="drilldownBox">
+          <div class="drilldown-head">
+            <div>
+              <h3 id="drilldownTitle">指标明细复核</h3>
+              <p class="formula-line" id="drilldownFormula"></p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnCloseDrilldown">收起明细</button>
+          </div>
+          <div class="drilldown-body" id="drilldownBody"></div>
+        </div>
+
+        <article class="card rfm">
+          <div class="card-head">
+            <h3>复购周期 <span id="cycleWindow"></span></h3>
+            <span id="cycleMetrics"></span>
+          </div>
+          <details>
+            <summary id="rfmSummary">逐人核对 RFM</summary>
+            <div class="table-wrap compact-table">
+              <table>
+                <thead><tr><th>会员</th><th>R · 距上次</th><th>F · 订单</th><th>M · 实付</th><th>平均间隔</th></tr></thead>
+                <tbody id="rfmRows"></tbody>
+              </table>
+            </div>
+          </details>
+        </article>
+
+        <article class="card ai-judge-overview-card" id="analyticsAiJudgeCard" aria-label="AI 老客分层与合规触达决策">
+          <div class="card-head">
+            <div>
+              <h3>AI 老客分层与合规触达决策</h3>
+              <span class="card-sub" id="analyticsAiJudgeSub">自动分层 · 防打扰冷却 · 毛利券额护栏 · 授权红线硬拦截</span>
+            </div>
+            <div class="ai-judge-picker">
+              <select id="analyticsAiMemberSelect" class="input input-sm" aria-label="选择评估熟客"></select>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnAnalyticsRunAiJudge">刷新 AI 决策</button>
+            </div>
+          </div>
+          <div class="tier-decision" id="analyticsAiJudgeBody" aria-live="polite"></div>
+        </article>
+
+        <div class="grid-two-wide">
+          <article class="card">
+            <div class="card-head">
+              <h3>消费与复购趋势</h3>
+              <div class="chart-legend">
+                <span class="legend-item"><i class="dot dot-total"></i>全部订单</span>
+                <span class="legend-item"><i class="dot dot-repeat"></i>复购会员订单</span>
+              </div>
+            </div>
+            <div class="chart-wrap" id="trendChart"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h3>待唤醒老客名单</h3>
+                <span class="card-sub" id="dormantSummary">超 21 天未到店</span>
+              </div>
+            </div>
+            <div class="table-wrap compact-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>熟客</th>
+                    <th>未到店</th>
+                    <th>偏好口味</th>
+                    <th>授权状态</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="dormantTableBody"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <!-- TAB 2: 收银与核销 -->
+      <div class="tab-panel" id="panel-pos">
+        <div class="section-head">
+          <div>
+            <h2>到店收银 · 积分累计与券核销</h2>
+            <p class="muted-line">规则：实付每 1 元积 1 分 · 每满 100 累计积分自动发满20减5回馈券 · 当月生日自动发满25减8生日券</p>
+            <div class="rule-chips" aria-label="积分与发券规则">
+              <span class="rule-chip">实付 1 元 = 1 分</span>
+              <span class="rule-chip">每满 100 分 · 满20减5</span>
+              <span class="rule-chip">生日月 · 满25减8</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-secondary" id="btnIssueBirthdayBatch">核发本月生日券</button>
+        </div>
+
+        <div class="pos-grid">
+          <article class="card">
+            <div class="card-head">
+              <h3>1. 选择熟客与点单金额</h3>
+              <span class="card-sub" id="posSelectedMemberHint">当前会员：--</span>
+            </div>
+
+            <div class="form-row">
+              <label for="posMemberSelect">消费会员</label>
+              <select id="posMemberSelect" class="input"></select>
+            </div>
+
+            <div class="menu-picker" id="menuPicker"></div>
+
+            <div class="cart-summary" id="posCartSummary">
+              <div class="cart-items" id="posCartItems">尚未点选菜品，可点击上方菜品或直接输入消费金额</div>
+              <div class="form-row inline-row">
+                <label for="posSubtotalInput">消费小计（元）</label>
+                <div class="input-with-btn">
+                  <input type="number" id="posSubtotalInput" class="input" min="0.01" max="10000" step="0.01" placeholder="如 34" />
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnClearCart">清空</button>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h3>2. 券码核销校验与结算</h3>
+              <span class="card-sub">原子化防重复 / 防过期 / 防超额</span>
+            </div>
+
+            <div class="form-row">
+              <label for="posCouponInput">核销券码（可选）</label>
+              <div class="input-with-btn">
+                <input type="text" id="posCouponInput" class="input mono" placeholder="点击下方可用券或手动输入券码" />
+                <button type="button" class="btn btn-ghost btn-sm" id="btnVerifyCoupon">校验</button>
+              </div>
+            </div>
+
+            <div class="coupon-quick-list" id="posCouponQuickList"></div>
+            <div class="validation-banner hidden" id="posCouponBanner"></div>
+
+            <div class="settlement-box">
+              <div class="settle-row"><span>消费小计</span><strong id="settleSubtotal">¥0.00</strong></div>
+              <div class="settle-row"><span>卡券抵扣</span><strong class="text-clay" id="settleDiscount">-¥0.00</strong></div>
+              <div class="settle-row settle-total"><span>本单实付</span><strong id="settleFinal">¥0.00</strong></div>
+              <div class="settle-row"><span>预计累计积分</span><strong class="text-jade" id="settlePoints">+0 分</strong></div>
+            </div>
+
+            <button type="button" class="btn btn-primary btn-block" id="btnSubmitOrder">确认收款 · 核销并记积分</button>
+            <div class="receipt-box hidden" id="posReceiptBox"></div>
+          </article>
+        </div>
+
+        <article class="card mt-16">
+          <div class="card-head">
+            <h3>近期到店流水与核销台账</h3>
+            <span class="card-sub" id="recentOrdersCount">最新记录</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>订单号</th>
+                  <th>时间</th>
+                  <th>熟客</th>
+                  <th>消费明细</th>
+                  <th>小计</th>
+                  <th>核销券码</th>
+                  <th>实付</th>
+                  <th>积分</th>
+                </tr>
+              </thead>
+              <tbody id="recentOrdersBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+
+      <!-- TAB 3: 老客与提醒 -->
+      <div class="tab-panel" id="panel-members">
+        <div class="section-head">
+          <div>
+            <h2>熟客名册与合规到店提醒</h2>
+            <p class="muted-line">仅允许向明确授权且未退订的熟客按约定渠道发送提醒，发送前强制通过极限词与功效词合规检测</p>
+          </div>
+          <div class="search-box">
+            <input type="search" id="memberSearchInput" class="input input-sm" placeholder="搜称呼 / 口味 / 编号..." />
+          </div>
+        </div>
+
+        <div class="filter-bar" id="memberFilterBar">
+          <button type="button" class="chip active" data-filter="all">全部熟客</button>
+          <button type="button" class="chip" data-filter="consented">已授权可发</button>
+          <button type="button" class="chip" data-filter="birthday">本月生日</button>
+          <button type="button" class="chip" data-filter="no_consent">仅积分未授权</button>
+          <button type="button" class="chip" data-filter="unsubscribed">已退订禁发</button>
+        </div>
+
+        <div class="members-split">
+          <article class="card member-list-card">
+            <div class="table-wrap member-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>熟客</th>
+                    <th>偏好口味</th>
+                    <th>积分/券</th>
+                    <th>授权状态</th>
+                  </tr>
+                </thead>
+                <tbody id="memberTableBody"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="card composer-card">
+            <div class="card-head">
+              <h3>发送个性化到店提醒</h3>
+              <span class="card-sub" id="composerTargetLabel">未选择会员</span>
+            </div>
+
+            <div class="tier-decision" id="tierDecisionCard" aria-live="polite"></div>
+
+            <div class="consent-gate-box" id="composerConsentGate"></div>
+
+            <div class="form-row">
+              <label for="composerTemplateSelect">合规消息模板</label>
+              <select id="composerTemplateSelect" class="input"></select>
+            </div>
+
+            <div class="form-row">
+              <label for="composerMessageInput">发送文案（支持编辑，实时合规扫描）</label>
+              <textarea id="composerMessageInput" class="input textarea" rows="4" placeholder="选择模板或输入自然温和的街坊问候..."></textarea>
+            </div>
+
+            <div class="compliance-meter" id="composerComplianceMeter"></div>
+
+            <div class="composer-actions">
+              <button type="button" class="btn btn-primary" id="btnSendReminder">按授权渠道发送提醒</button>
+            </div>
+
+            <div class="composer-result hidden" id="composerResult"></div>
+
+            <details class="template-creator">
+              <summary>新增自定义消息模板（同样强制校验禁用词）</summary>
+              <div class="template-creator-body">
+                <div class="form-row">
+                  <label for="newTplName">模板名称</label>
+                  <input type="text" id="newTplName" class="input input-sm" placeholder="如：冬日热汤面回访" />
+                </div>
+                <div class="form-row">
+                  <label for="newTplContent">模板正文（可用 {name}、{favoriteDish}、{points}、{couponSummary}）</label>
+                  <textarea id="newTplContent" class="input textarea" rows="2" placeholder="{name}您好，店里今日现煮{favoriteDish}已备好，欢迎常来。回复TD可随时退订。"></textarea>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnSaveTemplate">校验并保存模板</button>
+              </div>
+            </details>
+
+            <div class="divider"></div>
+            <h4 class="subhead">最近已合规送达的提醒</h4>
+            <div class="reminder-feed" id="merchantReminderFeed"></div>
+          </article>
+        </div>
+      </div>
+
+      <!-- TAB 4: 合规审计 -->
+      <div class="tab-panel" id="panel-compliance">
+        <div class="section-head">
+          <div>
+            <h2>红线合规审计日志</h2>
+            <p class="muted-line">所有未授权发送拦截、极限词/功效词拦截、顾客授权与一键退订事件均由确认后保存留痕</p>
+          </div>
+          <div class="audit-pills" id="auditSummaryPills"></div>
+        </div>
+
+        <details class="card audit-selfcheck mb-16" id="auditSelfCheckDetails">
+          <summary>合规门禁与授权策略核验（均不实际投递并记入审计）</summary>
+          <div class="audit-selfcheck-body">
+            <p class="muted-line">可随时核验店内系统违规宣传词拦截与未授权/已退订顾客禁发保护机制是否正常生效。</p>
+            <div class="composer-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnTestForbiddenCopy" title="仅校验禁用词，不发送消息">核验违规词拦截</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnTestBlockedSend" title="核验未授权顾客禁发保护，绝不实际发送">核验未授权禁发拦截</button>
+            </div>
+            <div class="composer-result hidden" id="auditSelfCheckResult"></div>
+          </div>
+        </details>
+
+        <article class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>事件类型</th>
+                  <th>涉及对象</th>
+                  <th>渠道/代码</th>
+                  <th>详情说明</th>
+                </tr>
+              </thead>
+              <tbody id="complianceLogBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- 视图 3：独立顾客手机卡（?view=customer&member=M1003，彻底无全店下拉框） -->
+  <section id="customerView" class="customer-standalone hidden" aria-label="顾客专属熟客卡">
+    <div class="phone-standalone-shell">
+      <div class="phone-notch">
+        <span class="phone-notch-brand">陶仙居 · 我的熟客卡</span>
+        <span class="live-dot" id="customerSseDot">本人视角 · 实时同步</span>
+      </div>
+
+      <div class="phone-body" id="phoneCardView">
+        <div class="vip-card" id="phoneVipCard">
+          <!-- 动态渲染当前单会员卡 -->
+        </div>
+
+        <div class="phone-consent-bar" id="phoneConsentBar">
+          <!-- 消息提醒授权开关卡片：一键退订 / 顾客自主开启授权 -->
+        </div>
+
+        <div class="phone-subtabs">
+          <button type="button" class="phone-subtab active" data-ptab="coupons">我的卡券 <span id="pTabCouponNum">0</span></button>
+          <button type="button" class="phone-subtab" data-ptab="inbox">消息盒子 <span id="pTabInboxNum">0</span></button>
+          <button type="button" class="phone-subtab" data-ptab="points">积分账本</button>
+        </div>
+
+        <div class="phone-subpanel active" id="pPanel-coupons"></div>
+        <div class="phone-subpanel" id="pPanel-inbox"></div>
+        <div class="phone-subpanel" id="pPanel-points"></div>
+
+        <div class="customer-footer-note" id="customerFooterNote"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 视图 4：独立顾客扫码一步入会页（?view=enroll） -->
+  <section id="enrollView" class="enroll-standalone hidden" aria-label="顾客扫码一步入会">
+    <div class="phone-standalone-shell enroll-shell">
+      <div class="phone-notch">
+        <span class="phone-notch-brand">陶仙居 · 扫码一步入会</span>
+        <span class="live-dot">全模拟 · 自愿授权</span>
+      </div>
+
+      <div class="phone-body">
+        <div class="h5-welcome-banner">
+          <div class="h5-shop-tag">陶仙居鱼籽炸酱面 · 街坊熟客计划</div>
+          <h2>扫码一步自愿入会</h2>
+          <p>入会即送 20 积分 · 生日月领满 25 减 8 专属面券 · 消息提醒全凭自愿，随时一键或回复 TD 退订</p>
+        </div>
+
+        <form id="enrollForm" class="h5-form">
+          <div class="form-row">
+            <label for="enrollNickname">您的称呼 *</label>
+            <input type="text" id="enrollNickname" class="input" required maxlength="20" placeholder="如：张姐、小刘" />
+          </div>
+
+          <div class="form-row">
+            <label for="enrollMockPhone">虚拟会员号（模拟数据，无需真实手机）</label>
+            <input type="text" id="enrollMockPhone" class="input mono" placeholder="留空自动生成 模拟号-XXXX" />
+          </div>
+
+          <div class="form-two">
+            <div class="form-row">
+              <label for="enrollDish">常点口味</label>
+              <select id="enrollDish" class="input"></select>
+            </div>
+            <div class="form-row">
+              <label for="enrollBirthday">生日月份</label>
+              <select id="enrollBirthday" class="input"></select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label>到店提醒授权方式（自愿选择，默认不打扰）</label>
+            <div class="consent-options">
+              <label class="consent-card">
+                <input type="radio" name="enrollConsentChannel" value="wechat" />
+                <div>
+                  <strong>微信服务通知</strong>
+                  <span>仅发送生日券与常吃口味提醒</span>
+                </div>
+              </label>
+              <label class="consent-card">
+                <input type="radio" name="enrollConsentChannel" value="sms" />
+                <div>
+                  <strong>短信提醒</strong>
+                  <span>回复 TD 随时停发</span>
+                </div>
+              </label>
+              <label class="consent-card">
+                <input type="radio" name="enrollConsentChannel" value="none" checked />
+                <div>
+                  <strong>暂不接收任何消息</strong>
+                  <span>仍享积分与到店领券，零打扰</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-row hidden" id="enrollFreqRow">
+            <label for="enrollFreq">最高接收频次</label>
+            <select id="enrollFreq" class="input">
+              <option value="biweekly_1" selected>每两周最多 1 次</option>
+              <option value="weekly_1">每周最多 1 次</option>
+              <option value="monthly_2">每月最多 2 次</option>
+            </select>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="btnSubmitEnroll">自愿加入熟客卡</button>
+        </form>
+
+        <div class="enroll-pledge-card">
+          <h3>街坊熟客隐私与合规守则</h3>
+          <ul>
+            <li><strong>不留真实手机号</strong>：系统自动分配「模拟号-XXXX」，仅用于核销与积分累计。</li>
+            <li><strong>未勾选绝不打扰</strong>：默认选中「暂不接收任何消息」，仅在您主动勾选渠道后才可提醒。</li>
+            <li><strong>一步退订秒级生效</strong>：在卡内点「一键退订」或回复 <code>TD</code>，店主端立即锁死禁发，积分与卡券永久保留。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 顾客手机扫码弹窗 -->
+  <dialog id="qrDialog" class="qr-dialog" aria-label="手机扫码一步入会">
+    <div class="qr-dialog-head">
+      <div>
+        <h3>顾客手机扫码直连</h3>
+        <p class="muted-line">手机与本机同处同一局域网时，直接微信/相机扫码即可实时同步联动</p>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" id="btnCloseQrDialog">关闭</button>
+    </div>
+    <div class="qr-dialog-body" id="qrDialogBody"></div>
+  </dialog>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="./agent-simple.css" />
+  <script defer src="./agent-simple.js"></script>
+</body>
+</html>

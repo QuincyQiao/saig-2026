@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>豚豚需求匹配 · 派给最合适的几个豚豚</title>
+<link rel="icon" type="image/png" href="./brand-logo.png">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body data-mode="dual">
+<header class="top">
+  <div class="brand">
+    <img class="logo codex-brand-icon" src="./brand-logo.png" width="38" height="38" alt="">
+    <div>
+      <h1>豚豚需求匹配</h1>
+    </div>
+  </div>
+  <div class="pills">
+    <span class="pill">每轮 ≤ 3 只</span>
+    <span class="pill">虚拟积分 ≤ 50</span>
+    <span class="pill" id="weightPill">权重：默认</span>
+    <span class="pill" id="auditPill">合规核验…</span>
+    <button class="ghost" id="resetBtn" title="恢复 24 名虚拟同学、默认权重，清空现场工单">恢复初始</button>
+  </div>
+</header>
+
+<nav class="saig-role-bar" aria-label="双端协同角色切换">
+  <div class="role-pills" id="rolePills">
+    <button type="button" data-role-mode="dual" class="is-active">三端同屏</button>
+    <button type="button" data-role-mode="requester">发单手机</button>
+    <button type="button" data-role-mode="dispatcher">AI 调度雷达</button>
+    <button type="button" data-role-mode="candidate">候选接单手机</button>
+  </div>
+  <div class="role-right">
+    <span class="sse-badge" id="sseBadge"><i class="dot"></i>实时同步中</span>
+    <button type="button" id="qrBtn" class="saig-qr-btn" data-do="qr">扫码真机联调</button>
+  </div>
+</nav>
+
+<div class="grid" id="mainGrid">
+  <!-- 左：发单人手机壳 -->
+  <aside class="col col-requester saig-phone-shell">
+    <div class="saig-phone-notch">
+      <span>发单人手机 · 求助端</span>
+      <span class="phone-sub" id="reqPhoneStatus">待发单</span>
+    </div>
+    <div class="phone-body">
+      <section class="card">
+        <div class="row between">
+          <h2>发求助</h2>
+          <div class="quick-fills">
+            <button type="button" class="mini-btn" id="fillDemoBtn" title="填入常规互助样例">填入样例</button>
+            <button type="button" class="mini-btn" id="fillRedlineBtn" title="填入边界拦截样例">边界样例</button>
+          </div>
+        </div>
+        <textarea id="reqText" rows="3" maxlength="200" placeholder="中午12:00-13:00帮我从薄荷食堂带份饭到薄荷苑4栋，10积分"></textarea>
+        <div class="guard" id="guardHint"></div>
+        <div class="row">
+          <label>类别<select id="reqCat"><option value="">自动识别</option></select></label>
+          <label>地点<select id="reqBld"><option value="">自动识别</option></select></label>
+        </div>
+        <div class="row">
+          <label>开始<input type="time" id="reqStart"></label>
+          <label>结束<input type="time" id="reqEnd"></label>
+          <label class="narrow">积分<input type="number" id="reqPts" min="1" max="50" value="" placeholder="AI / 10" title="留空自动解析积分，未识别时默认 10 积分"></label>
+        </div>
+        <div class="row">
+          <label>发起人<select id="reqFrom"><option value="">校园访客</option></select></label>
+        </div>
+        <button class="primary wide" id="createBtn">发出求助</button>
+        <div class="err" id="createErr"></div>
+      </section>
+
+      <section class="card">
+        <h2>我的历史单 <small id="liveSummary"></small></h2>
+        <div class="row filter">
+          <select id="histStatus" aria-label="状态筛选">
+            <option value="all">全部状态</option><option value="open">派单中</option><option value="matched">已成交</option>
+            <option value="exhausted">无人可派</option><option value="cancelled">已撤回</option>
+          </select>
+          <input id="histQ" placeholder="搜索内容 / 编号 / 地点">
+        </div>
+        <div class="reqlist" id="reqList"></div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- 中：AI 匹配调度雷达 + 防骚扰统计 + 权重实验台 + 导师压测台 -->
+  <main class="col col-dispatcher">
+    <section class="card" id="reqHead">
+      <div class="empty">发一条求助，或在左侧选一条历史工单</div>
+    </section>
+
+    <section class="card aiCard" id="aiCard" hidden></section>
+
+    <section class="card">
+      <div class="row between">
+        <h2>分轮精准派单雷达</h2>
+        <div class="controls">
+          <label class="mini">本轮请求人数<input type="number" id="maxCand" min="1" max="10" value="3"></label>
+          <button class="primary" id="dispatchBtn" disabled>派出第 1 轮</button>
+          <button id="aiBtn" disabled title="AI 判断该不该派 / 是否扩圈 / 是否需要人工，并自动执行">AI 裁决派单</button>
+          <button id="simBtn" disabled>豚豚问主人</button>
+          <button id="autoBtn" disabled>一键到成交</button>
+          <button class="ghost" id="cancelBtn" disabled>撤回</button>
+        </div>
+      </div>
+      <div class="clampNote" id="clampNote"></div>
+      <div class="radarWrap">
+        <svg id="radar" viewBox="-160 -160 320 320" role="img" aria-label="派单雷达"></svg>
+        <div class="timeline" id="timeline"></div>
+      </div>
+    </section>
+
+    <section class="card antispam">
+      <div class="row between">
+        <h2>防骚扰统计</h2>
+        <span class="muted small">相比全员群发</span>
+      </div>
+      <div class="big"><span id="savedNum">0</span><em>次打扰被省下</em><b id="savedPct"></b></div>
+      <div class="bar"><i id="savedBar"></i></div>
+      <div class="kv kv-grid" id="spamKv"></div>
+    </section>
+
+    <section class="card">
+      <h2>未入选 / 延后原因 <small id="exclCount"></small></h2>
+      <div class="whyNext" id="whyNext"></div>
+      <div class="excl" id="excl"></div>
+    </section>
+
+    <section class="card lab">
+      <div class="row between">
+        <h2>权重实验台 <small id="labTarget">实时重排 Top-3</small></h2>
+        <div class="controls">
+          <button id="applyW">应用到派单</button>
+          <button class="ghost" id="resetW">恢复默认</button>
+        </div>
+      </div>
+      <div class="sliders" id="sliders"></div>
+      <div class="labOut" id="labOut"><div class="empty">拖动滑块即可实时对比默认权重与自定义权重下的 Top-3</div></div>
+    </section>
+
+    <details class="card stressCard subtle-fold" id="stressCard">
+      <summary>批量匹配模拟（10 条多场景）</summary>
+      <div class="stress-inner" style="margin-top:10px">
+      <textarea id="stressText" rows="6" aria-label="批量求助（每行一条）"></textarea>
+      <div class="row tools">
+        <button id="demoLinesBtn" title="载入内置 10 条样例">内置 10 条</button>
+        <button id="randLinesBtn" title="随机生成 10 条不同类别/地点/时段的口语求助">随机 10 条</button>
+        <label class="filebtn">导入文件<input type="file" id="stressFile" accept=".txt,.csv,.json,text/plain,text/csv,application/json"></label>
+        <span class="muted" id="lineCount"></span>
+      </div>
+      <div class="row between">
+        <label class="check"><input type="checkbox" id="busyMode"> 高峰模拟（接单率 ×0.7）</label>
+        <button class="primary" id="stressBtn">执行批量匹配</button>
+      </div>
+      <div class="metrics" id="stressMetrics"></div>
+      <div class="checks" id="stressChecks"></div>
+      <div class="exports" id="stressExports"></div>
+      <div class="stresslist" id="stressList"></div>
+      <details class="hist"><summary>历史模拟报告</summary><div id="reportList"></div></details>
+      </div>
+    </details>
+  </main>
+
+  <!-- 右：本轮 ≤3 位候选接单人联排手机卡 + 同学池 -->
+  <aside class="col col-candidates saig-phone-shell">
+    <div class="saig-phone-notch">
+      <span>候选接单手机 · 本轮 ≤3 台</span>
+      <span class="phone-sub" id="candPhoneStatus">等待派单</span>
+    </div>
+    <div class="phone-body">
+      <div class="cands-banner" id="candsBanner">派单后，仅向本轮选出的 ≤3 位候选手机推单；1 人接单，其余同学不再收到提醒</div>
+      <section class="cands cands-phones" id="cands"></section>
+      <section class="card poolCard">
+        <h2>虚拟同学池 <small id="poolCount"></small></h2>
+        <div class="pool" id="pool"></div>
+      </section>
+    </div>
+  </aside>
+</div>
+
+<!-- 独立真机角色：候选接单人手机 (?role=candidate&student=S01) -->
+<main class="cand-solo-wrap" id="candidateApp" hidden>
+  <div class="saig-phone-shell cand-solo-shell">
+    <div class="saig-phone-notch">
+      <span>候选人抢单手机端</span>
+      <span class="phone-sub" id="candSoloBadge">连接中…</span>
+    </div>
+    <div class="phone-body">
+      <section class="card cand-profile" id="candProfile"></section>
+      <div class="cand-toast" id="candToast" hidden></div>
+      <section class="cand-inbox" id="candInbox"></section>
+      <div class="cand-privacy-note">仅接收发给本人的任务卡，看不到其他同学的个人资料</div>
+    </div>
+  </div>
+</main>
+
+<!-- 二维码真机联调弹窗 -->
+<div class="qr-backdrop" id="qrModal" hidden>
+  <div class="qr-dialog" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="row between">
+      <h2 id="qrModalTitle">扫码真机联调 <small>同一局域网下手机扫码即开各端</small></h2>
+      <button type="button" class="ghost" id="closeQrBtn">关闭</button>
+    </div>
+    <div class="qr-origin-row">
+      <label>扫码基地址<select id="qrOriginSelect"></select></label>
+    </div>
+    <div class="saig-qr-grid" id="qrGrid"></div>
+  </div>
+</div>
+
+<script defer src="./qr.js"></script>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

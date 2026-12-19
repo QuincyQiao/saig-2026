@@ -1,0 +1,2393 @@
+{
+  "cameras" : [
+    {
+      "area" : "平安街区 · 历史步行街入口段",
+      "defaultZones" : [
+        {
+          "id" : "z-cam01-ped",
+          "name" : "黎黄陂路步行区",
+          "points" : [
+            {
+              "x" : 0.04,
+              "y" : 0.46
+            },
+            {
+              "x" : 0.96,
+              "y" : 0.46
+            },
+            {
+              "x" : 0.96,
+              "y" : 0.92
+            },
+            {
+              "x" : 0.04,
+              "y" : 0.92
+            }
+          ],
+          "type" : "pedestrian"
+        },
+        {
+          "id" : "z-cam01-noentry",
+          "name" : "步行街口车辆禁行区",
+          "points" : [
+            {
+              "x" : 0.1,
+              "y" : 0.49
+            },
+            {
+              "x" : 0.9,
+              "y" : 0.49
+            },
+            {
+              "x" : 0.92,
+              "y" : 0.89
+            },
+            {
+              "x" : 0.08,
+              "y" : 0.89
+            }
+          ],
+          "type" : "no_entry"
+        }
+      ],
+      "id" : "CAM-01",
+      "metersPerNormWidth" : 24,
+      "name" : "黎黄陂路步行街口",
+      "sceneStyle" : "lihuangpi"
+    },
+    {
+      "area" : "平安街区 · 里份商业人行廊道",
+      "defaultZones" : [
+        {
+          "id" : "z-cam02-ped",
+          "name" : "延庆里人行通道区",
+          "points" : [
+            {
+              "x" : 0.04,
+              "y" : 0.46
+            },
+            {
+              "x" : 0.96,
+              "y" : 0.46
+            },
+            {
+              "x" : 0.96,
+              "y" : 0.92
+            },
+            {
+              "x" : 0.04,
+              "y" : 0.92
+            }
+          ],
+          "type" : "pedestrian"
+        },
+        {
+          "id" : "z-cam02-noentry",
+          "name" : "延庆里机动车禁行核心区",
+          "points" : [
+            {
+              "x" : 0.12,
+              "y" : 0.49
+            },
+            {
+              "x" : 0.88,
+              "y" : 0.49
+            },
+            {
+              "x" : 0.9,
+              "y" : 0.89
+            },
+            {
+              "x" : 0.1,
+              "y" : 0.89
+            }
+          ],
+          "type" : "no_entry"
+        }
+      ],
+      "id" : "CAM-02",
+      "metersPerNormWidth" : 22,
+      "name" : "延庆里人行通道",
+      "sceneStyle" : "yanqingli"
+    },
+    {
+      "area" : "平安街区 · 商圈核心广场",
+      "defaultZones" : [
+        {
+          "id" : "z-cam03-ped",
+          "name" : "江汉路步行广场区",
+          "points" : [
+            {
+              "x" : 0.03,
+              "y" : 0.46
+            },
+            {
+              "x" : 0.97,
+              "y" : 0.46
+            },
+            {
+              "x" : 0.97,
+              "y" : 0.92
+            },
+            {
+              "x" : 0.03,
+              "y" : 0.92
+            }
+          ],
+          "type" : "pedestrian"
+        },
+        {
+          "id" : "z-cam03-noentry",
+          "name" : "商圈广场核心禁行区",
+          "points" : [
+            {
+              "x" : 0.09,
+              "y" : 0.49
+            },
+            {
+              "x" : 0.91,
+              "y" : 0.49
+            },
+            {
+              "x" : 0.92,
+              "y" : 0.89
+            },
+            {
+              "x" : 0.08,
+              "y" : 0.89
+            }
+          ],
+          "type" : "no_entry"
+        }
+      ],
+      "id" : "CAM-03",
+      "metersPerNormWidth" : 25,
+      "name" : "江汉路商业广场段",
+      "sceneStyle" : "jianghan"
+    }
+  ],
+  "captures" : [
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "黎黄陂路步行街口",
+      "epochSec" : 1797552910,
+      "expectedIntrusionCount" : 0,
+      "groundTruth" : [
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.13,
+          "id" : "CAP-01-gt-1",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "深蓝轿车",
+          "w" : 0.16,
+          "x" : 0.08,
+          "y" : 0.27
+        },
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.13,
+          "id" : "CAP-01-gt-2",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "青灰轿车",
+          "w" : 0.16,
+          "x" : 0.46,
+          "y" : 0.28
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.125,
+          "id" : "CAP-01-gt-3",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "绿色电动车",
+          "w" : 0.095,
+          "x" : 0.76,
+          "y" : 0.29
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-01-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.22,
+          "y" : 0.58
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-01-gt-6",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.78,
+          "y" : 0.6
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-01-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.52,
+          "y" : 0.64
+        }
+      ],
+      "hourSlot" : "08:00",
+      "id" : "CAP-01",
+      "imageFile" : "samples\/cap-01_cam-01.png",
+      "isSynthetic" : true,
+      "scenario" : "compliant",
+      "simulatedHours" : 0.25,
+      "timestamp" : "2026-12-18 08:15:10",
+      "title" : "黎黄陂路 · 早高峰合规通行",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "黎黄陂路步行街口",
+      "epochSec" : 1797555924,
+      "expectedIntrusionCount" : 1,
+      "groundTruth" : [
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.13,
+          "id" : "CAP-02-gt-1",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧合规轿车",
+          "w" : 0.16,
+          "x" : 0.72,
+          "y" : 0.27
+        },
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.15,
+          "id" : "CAP-02-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "白色厢式车",
+          "w" : 0.18,
+          "x" : 0.34,
+          "y" : 0.55
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-02-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.8,
+          "y" : 0.58
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-02-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.16,
+          "y" : 0.63
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-02-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.64,
+          "y" : 0.66
+        }
+      ],
+      "hourSlot" : "09:00",
+      "id" : "CAP-02",
+      "imageFile" : "samples\/cap-02_cam-01.png",
+      "isSynthetic" : true,
+      "scenario" : "motor_intrusion",
+      "simulatedHours" : 0.1,
+      "timestamp" : "2026-12-18 09:05:24",
+      "title" : "黎黄陂路 · 厢式货车驶入禁行区",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "黎黄陂路步行街口",
+      "epochSec" : 1797560440,
+      "expectedIntrusionCount" : 1,
+      "groundTruth" : [
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.13,
+          "id" : "CAP-03-gt-1",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧合规轿车",
+          "w" : 0.16,
+          "x" : 0.14,
+          "y" : 0.27
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.13,
+          "id" : "CAP-03-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "橙色配送电动车",
+          "w" : 0.1,
+          "x" : 0.44,
+          "y" : 0.58
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-03-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.24,
+          "y" : 0.62
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-03-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.68,
+          "y" : 0.65
+        }
+      ],
+      "hourSlot" : "10:00",
+      "id" : "CAP-03",
+      "imageFile" : "samples\/cap-03_cam-01.png",
+      "isSynthetic" : true,
+      "scenario" : "non_motor_intrusion",
+      "simulatedHours" : 0.1,
+      "timestamp" : "2026-12-18 10:20:40",
+      "title" : "黎黄陂路 · 配送电动车进入禁行区",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "黎黄陂路步行街口",
+      "epochSec" : 1797564612,
+      "expectedIntrusionCount" : 0,
+      "groundTruth" : [
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.13,
+          "id" : "CAP-04-gt-1",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧轿车",
+          "w" : 0.16,
+          "x" : 0.58,
+          "y" : 0.27
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-04-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.6,
+          "y" : 0.57
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-04-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.16,
+          "y" : 0.6
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-04-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.82,
+          "y" : 0.64
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-04-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.38,
+          "y" : 0.68
+        }
+      ],
+      "hourSlot" : "11:00",
+      "id" : "CAP-04",
+      "imageFile" : "samples\/cap-04_cam-01.png",
+      "isSynthetic" : true,
+      "scenario" : "negative_control",
+      "simulatedHours" : 0.3,
+      "timestamp" : "2026-12-18 11:30:12",
+      "title" : "黎黄陂路 · 午间纯行人合规对照",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-02",
+      "cameraName" : "延庆里人行通道",
+      "epochSec" : 1797567305,
+      "expectedIntrusionCount" : 0,
+      "groundTruth" : [
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.13,
+          "id" : "CAP-05-gt-1",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧SUV",
+          "w" : 0.16,
+          "x" : 0.1,
+          "y" : 0.27
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.125,
+          "id" : "CAP-05-gt-2",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧电动车",
+          "w" : 0.095,
+          "x" : 0.44,
+          "y" : 0.29
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.125,
+          "id" : "CAP-05-gt-3",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧电动车",
+          "w" : 0.095,
+          "x" : 0.72,
+          "y" : 0.29
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-05-gt-6",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.66,
+          "y" : 0.58
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-05-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.18,
+          "y" : 0.62
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-05-gt-7",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.84,
+          "y" : 0.65
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-05-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.42,
+          "y" : 0.68
+        }
+      ],
+      "hourSlot" : "12:00",
+      "id" : "CAP-05",
+      "imageFile" : "samples\/cap-05_cam-02.png",
+      "isSynthetic" : true,
+      "scenario" : "compliant",
+      "simulatedHours" : 0.25,
+      "timestamp" : "2026-12-18 12:15:05",
+      "title" : "延庆里 · 午高峰外侧合规车流",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-02",
+      "cameraName" : "延庆里人行通道",
+      "epochSec" : 1797570633,
+      "expectedIntrusionCount" : 1,
+      "groundTruth" : [
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.145,
+          "id" : "CAP-06-gt-1",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "深色SUV",
+          "w" : 0.175,
+          "x" : 0.46,
+          "y" : 0.56
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-06-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.78,
+          "y" : 0.6
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-06-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.2,
+          "y" : 0.64
+        }
+      ],
+      "hourSlot" : "13:00",
+      "id" : "CAP-06",
+      "imageFile" : "samples\/cap-06_cam-02.png",
+      "isSynthetic" : true,
+      "scenario" : "motor_intrusion",
+      "simulatedHours" : 0.1,
+      "timestamp" : "2026-12-18 13:10:33",
+      "title" : "延庆里 · 黑色SUV误入人行通道禁行区",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-02",
+      "cameraName" : "延庆里人行通道",
+      "epochSec" : 1797573948,
+      "expectedIntrusionCount" : 2,
+      "groundTruth" : [
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.14,
+          "id" : "CAP-07-gt-1",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "酒红轿车",
+          "w" : 0.17,
+          "x" : 0.22,
+          "y" : 0.56
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.13,
+          "id" : "CAP-07-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "黄色电动车",
+          "w" : 0.1,
+          "x" : 0.62,
+          "y" : 0.6
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-07-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.83,
+          "y" : 0.62
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-07-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.48,
+          "y" : 0.66
+        }
+      ],
+      "hourSlot" : "14:00",
+      "id" : "CAP-07",
+      "imageFile" : "samples\/cap-07_cam-02.png",
+      "isSynthetic" : true,
+      "scenario" : "motor_intrusion",
+      "simulatedHours" : 0.1,
+      "timestamp" : "2026-12-18 14:05:48",
+      "title" : "延庆里 · 机动车+电动车双车闯入禁行区",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-02",
+      "cameraName" : "延庆里人行通道",
+      "epochSec" : 1797577218,
+      "expectedIntrusionCount" : 0,
+      "groundTruth" : [
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-08-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.66,
+          "y" : 0.6
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-08-gt-1",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.28,
+          "y" : 0.64
+        }
+      ],
+      "hourSlot" : "15:00",
+      "id" : "CAP-08",
+      "imageFile" : "samples\/cap-08_cam-02.png",
+      "isSynthetic" : true,
+      "scenario" : "negative_control",
+      "simulatedHours" : 0.35,
+      "timestamp" : "2026-12-18 15:00:18",
+      "title" : "延庆里 · 午后平峰无闯入对照",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-03",
+      "cameraName" : "江汉路商业广场段",
+      "epochSec" : 1797581402,
+      "expectedIntrusionCount" : 0,
+      "groundTruth" : [
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.13,
+          "id" : "CAP-09-gt-1",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧轿车",
+          "w" : 0.16,
+          "x" : 0.08,
+          "y" : 0.27
+        },
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.13,
+          "id" : "CAP-09-gt-2",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧厢式车",
+          "w" : 0.16,
+          "x" : 0.36,
+          "y" : 0.27
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.125,
+          "id" : "CAP-09-gt-3",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧电动车",
+          "w" : 0.095,
+          "x" : 0.64,
+          "y" : 0.29
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.125,
+          "id" : "CAP-09-gt-4",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧电动车",
+          "w" : 0.095,
+          "x" : 0.83,
+          "y" : 0.29
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-09-gt-7",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.54,
+          "y" : 0.58
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-09-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.14,
+          "y" : 0.6
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-09-gt-9",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.88,
+          "y" : 0.6
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-09-gt-6",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.34,
+          "y" : 0.68
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-09-gt-8",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.72,
+          "y" : 0.69
+        }
+      ],
+      "hourSlot" : "16:00",
+      "id" : "CAP-09",
+      "imageFile" : "samples\/cap-09_cam-03.png",
+      "isSynthetic" : true,
+      "scenario" : "compliant",
+      "simulatedHours" : 0.25,
+      "timestamp" : "2026-12-18 16:10:02",
+      "title" : "江汉路广场 · 商圈客流高峰合规通行",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-03",
+      "cameraName" : "江汉路商业广场段",
+      "epochSec" : 1797584719,
+      "expectedIntrusionCount" : 1,
+      "groundTruth" : [
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.125,
+          "id" : "CAP-10-gt-1",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧合规电动车",
+          "w" : 0.095,
+          "x" : 0.74,
+          "y" : 0.29
+        },
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.14,
+          "id" : "CAP-10-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "闯入轿车",
+          "w" : 0.17,
+          "x" : 0.42,
+          "y" : 0.56
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-10-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.85,
+          "y" : 0.58
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-10-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.18,
+          "y" : 0.62
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-10-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.7,
+          "y" : 0.66
+        }
+      ],
+      "hourSlot" : "17:00",
+      "id" : "CAP-10",
+      "imageFile" : "samples\/cap-10_cam-03.png",
+      "isSynthetic" : true,
+      "scenario" : "motor_intrusion",
+      "simulatedHours" : 0.1,
+      "timestamp" : "2026-12-18 17:05:19",
+      "title" : "江汉路广场 · 轿车违规驶入广场禁行区",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-03",
+      "cameraName" : "江汉路商业广场段",
+      "epochSec" : 1797587110,
+      "expectedIntrusionCount" : 1,
+      "groundTruth" : [
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.13,
+          "id" : "CAP-11-gt-1",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧合规轿车",
+          "w" : 0.16,
+          "x" : 0.16,
+          "y" : 0.27
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-11-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.38,
+          "y" : 0.56
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-11-gt-6",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.86,
+          "y" : 0.58
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.13,
+          "id" : "CAP-11-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "蓝色电动车",
+          "w" : 0.1,
+          "x" : 0.52,
+          "y" : 0.6
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-11-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.22,
+          "y" : 0.64
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-11-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.74,
+          "y" : 0.68
+        }
+      ],
+      "hourSlot" : "17:00",
+      "id" : "CAP-11",
+      "imageFile" : "samples\/cap-11_cam-03.png",
+      "isSynthetic" : true,
+      "scenario" : "non_motor_intrusion",
+      "simulatedHours" : 0.1,
+      "timestamp" : "2026-12-18 17:45:10",
+      "title" : "江汉路广场 · 电动轻摩闯入步行广场",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-03",
+      "cameraName" : "江汉路商业广场段",
+      "epochSec" : 1797589844,
+      "expectedIntrusionCount" : 0,
+      "groundTruth" : [
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.13,
+          "id" : "CAP-12-gt-1",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧轿车",
+          "w" : 0.16,
+          "x" : 0.36,
+          "y" : 0.27
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-12-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.8,
+          "y" : 0.58
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-12-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.2,
+          "y" : 0.62
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-12-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.52,
+          "y" : 0.66
+        }
+      ],
+      "hourSlot" : "18:00",
+      "id" : "CAP-12",
+      "imageFile" : "samples\/cap-12_cam-03.png",
+      "isSynthetic" : true,
+      "scenario" : "negative_control",
+      "simulatedHours" : 0.3,
+      "timestamp" : "2026-12-18 18:30:44",
+      "title" : "江汉路广场 · 傍晚弱光无闯入对照",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "黎黄陂路步行街口",
+      "epochSec" : 1797585600,
+      "expectedIntrusionCount" : 1,
+      "frameIndex" : 0,
+      "groundTruth" : [
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-13-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.45,
+          "y" : 0.51
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-13-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.8,
+          "y" : 0.53
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.13,
+          "id" : "CAP-13-gt-1",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "高速穿行电动车",
+          "w" : 0.1,
+          "x" : 0.12,
+          "y" : 0.58
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-13-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.28,
+          "y" : 0.72
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-13-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.62,
+          "y" : 0.73
+        }
+      ],
+      "hourSlot" : "17:00",
+      "id" : "CAP-13",
+      "imageFile" : "samples\/cap-13_cam-01.png",
+      "isSynthetic" : true,
+      "scenario" : "high_speed_weaving",
+      "sequenceId" : "SEQ-01",
+      "simulatedHours" : 0.02,
+      "timestamp" : "2026-12-18 17:20:00.0",
+      "title" : "SEQ-01 帧1 · 电动车高速冲入黎黄陂路人群",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "黎黄陂路步行街口",
+      "epochSec" : 1797585600.8,
+      "expectedIntrusionCount" : 1,
+      "frameIndex" : 1,
+      "groundTruth" : [
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-14-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.47,
+          "y" : 0.5
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-14-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.81,
+          "y" : 0.53
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.13,
+          "id" : "CAP-14-gt-1",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "高速穿行电动车",
+          "w" : 0.1,
+          "x" : 0.34,
+          "y" : 0.59
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-14-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.26,
+          "y" : 0.73
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-14-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.63,
+          "y" : 0.73
+        }
+      ],
+      "hourSlot" : "17:00",
+      "id" : "CAP-14",
+      "imageFile" : "samples\/cap-14_cam-01.png",
+      "isSynthetic" : true,
+      "scenario" : "high_speed_weaving",
+      "sequenceId" : "SEQ-01",
+      "simulatedHours" : 0.02,
+      "timestamp" : "2026-12-18 17:20:00.8",
+      "title" : "SEQ-01 帧2 · 电动车贴近行人高速穿行",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "黎黄陂路步行街口",
+      "epochSec" : 1797585601.6,
+      "expectedIntrusionCount" : 1,
+      "frameIndex" : 2,
+      "groundTruth" : [
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-15-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.46,
+          "y" : 0.5
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-15-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.82,
+          "y" : 0.52
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.13,
+          "id" : "CAP-15-gt-1",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "高速穿行电动车",
+          "w" : 0.1,
+          "x" : 0.56,
+          "y" : 0.57
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-15-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.25,
+          "y" : 0.73
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-15-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.65,
+          "y" : 0.74
+        }
+      ],
+      "hourSlot" : "17:00",
+      "id" : "CAP-15",
+      "imageFile" : "samples\/cap-15_cam-01.png",
+      "isSynthetic" : true,
+      "scenario" : "high_speed_weaving",
+      "sequenceId" : "SEQ-01",
+      "simulatedHours" : 0.02,
+      "timestamp" : "2026-12-18 17:20:01.6",
+      "title" : "SEQ-01 帧3 · 电动车S形高速穿行人群中部",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "黎黄陂路步行街口",
+      "epochSec" : 1797585602.4,
+      "expectedIntrusionCount" : 1,
+      "frameIndex" : 3,
+      "groundTruth" : [
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-16-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.46,
+          "y" : 0.5
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-16-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.83,
+          "y" : 0.51
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.13,
+          "id" : "CAP-16-gt-1",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "高速穿行电动车",
+          "w" : 0.1,
+          "x" : 0.78,
+          "y" : 0.62
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-16-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.24,
+          "y" : 0.73
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-16-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.64,
+          "y" : 0.74
+        }
+      ],
+      "hourSlot" : "17:00",
+      "id" : "CAP-16",
+      "imageFile" : "samples\/cap-16_cam-01.png",
+      "isSynthetic" : true,
+      "scenario" : "high_speed_weaving",
+      "sequenceId" : "SEQ-01",
+      "simulatedHours" : 0.02,
+      "timestamp" : "2026-12-18 17:20:02.4",
+      "title" : "SEQ-01 帧4 · 电动车持续高速驶离人群",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-02",
+      "cameraName" : "延庆里人行通道",
+      "epochSec" : 1797588300,
+      "expectedIntrusionCount" : 1,
+      "frameIndex" : 0,
+      "groundTruth" : [
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.14,
+          "id" : "CAP-17-gt-1",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "闯入轿车",
+          "w" : 0.17,
+          "x" : 0.14,
+          "y" : 0.54
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-17-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.85,
+          "y" : 0.58
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-17-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.68,
+          "y" : 0.7
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-17-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.44,
+          "y" : 0.72
+        }
+      ],
+      "hourSlot" : "18:00",
+      "id" : "CAP-17",
+      "imageFile" : "samples\/cap-17_cam-02.png",
+      "isSynthetic" : true,
+      "scenario" : "motor_intrusion",
+      "sequenceId" : "SEQ-02",
+      "simulatedHours" : 0.02,
+      "timestamp" : "2026-12-18 18:05:00.0",
+      "title" : "SEQ-02 帧1 · 轿车开始驶入延庆里禁行口",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-02",
+      "cameraName" : "延庆里人行通道",
+      "epochSec" : 1797588301,
+      "expectedIntrusionCount" : 1,
+      "frameIndex" : 1,
+      "groundTruth" : [
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.14,
+          "id" : "CAP-18-gt-1",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "闯入轿车",
+          "w" : 0.17,
+          "x" : 0.3,
+          "y" : 0.54
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-18-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.86,
+          "y" : 0.58
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-18-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.69,
+          "y" : 0.71
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-18-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.46,
+          "y" : 0.73
+        }
+      ],
+      "hourSlot" : "18:00",
+      "id" : "CAP-18",
+      "imageFile" : "samples\/cap-18_cam-02.png",
+      "isSynthetic" : true,
+      "scenario" : "motor_intrusion",
+      "sequenceId" : "SEQ-02",
+      "simulatedHours" : 0.02,
+      "timestamp" : "2026-12-18 18:05:01.0",
+      "title" : "SEQ-02 帧2 · 轿车深入延庆里人行通道",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-02",
+      "cameraName" : "延庆里人行通道",
+      "epochSec" : 1797588302,
+      "expectedIntrusionCount" : 1,
+      "frameIndex" : 2,
+      "groundTruth" : [
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.14,
+          "id" : "CAP-19-gt-1",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "闯入轿车",
+          "w" : 0.17,
+          "x" : 0.46,
+          "y" : 0.54
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-19-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.86,
+          "y" : 0.58
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-19-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.71,
+          "y" : 0.72
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-19-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.43,
+          "y" : 0.74
+        }
+      ],
+      "hourSlot" : "18:00",
+      "id" : "CAP-19",
+      "imageFile" : "samples\/cap-19_cam-02.png",
+      "isSynthetic" : true,
+      "scenario" : "motor_intrusion",
+      "sequenceId" : "SEQ-02",
+      "simulatedHours" : 0.02,
+      "timestamp" : "2026-12-18 18:05:02.0",
+      "title" : "SEQ-02 帧3 · 轿车在通道中段继续行进",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-02",
+      "cameraName" : "延庆里人行通道",
+      "epochSec" : 1797588303,
+      "expectedIntrusionCount" : 1,
+      "frameIndex" : 3,
+      "groundTruth" : [
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.14,
+          "id" : "CAP-20-gt-1",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "闯入轿车",
+          "w" : 0.17,
+          "x" : 0.61,
+          "y" : 0.54
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-20-gt-4",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.87,
+          "y" : 0.58
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-20-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.73,
+          "y" : 0.72
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-20-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.42,
+          "y" : 0.74
+        }
+      ],
+      "hourSlot" : "18:00",
+      "id" : "CAP-20",
+      "imageFile" : "samples\/cap-20_cam-02.png",
+      "isSynthetic" : true,
+      "scenario" : "motor_intrusion",
+      "sequenceId" : "SEQ-02",
+      "simulatedHours" : 0.02,
+      "timestamp" : "2026-12-18 18:05:03.0",
+      "title" : "SEQ-02 帧4 · 轿车接近通道东侧行人",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-03",
+      "cameraName" : "江汉路商业广场段",
+      "epochSec" : 1797590400,
+      "expectedIntrusionCount" : 1,
+      "frameIndex" : 0,
+      "groundTruth" : [
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-21-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.48,
+          "y" : 0.51
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.13,
+          "id" : "CAP-21-gt-1",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "高速穿行电摩",
+          "w" : 0.1,
+          "x" : 0.78,
+          "y" : 0.54
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-21-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.16,
+          "y" : 0.54
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-21-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.65,
+          "y" : 0.69
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-21-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.34,
+          "y" : 0.74
+        }
+      ],
+      "hourSlot" : "18:00",
+      "id" : "CAP-21",
+      "imageFile" : "samples\/cap-21_cam-03.png",
+      "isSynthetic" : true,
+      "scenario" : "high_speed_weaving",
+      "sequenceId" : "SEQ-03",
+      "simulatedHours" : 0.02,
+      "timestamp" : "2026-12-18 18:40:00.0",
+      "title" : "SEQ-03 帧1 · 电动轻摩右侧切入江汉路广场",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-03",
+      "cameraName" : "江汉路商业广场段",
+      "epochSec" : 1797590400.8,
+      "expectedIntrusionCount" : 1,
+      "frameIndex" : 1,
+      "groundTruth" : [
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-22-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.46,
+          "y" : 0.5
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-22-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.15,
+          "y" : 0.54
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.13,
+          "id" : "CAP-22-gt-1",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "高速穿行电摩",
+          "w" : 0.1,
+          "x" : 0.57,
+          "y" : 0.58
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-22-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.67,
+          "y" : 0.71
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-22-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.33,
+          "y" : 0.74
+        }
+      ],
+      "hourSlot" : "18:00",
+      "id" : "CAP-22",
+      "imageFile" : "samples\/cap-22_cam-03.png",
+      "isSynthetic" : true,
+      "scenario" : "high_speed_weaving",
+      "sequenceId" : "SEQ-03",
+      "simulatedHours" : 0.02,
+      "timestamp" : "2026-12-18 18:40:00.8",
+      "title" : "SEQ-03 帧2 · 电摩高速斜穿广场人群",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-03",
+      "cameraName" : "江汉路商业广场段",
+      "epochSec" : 1797590401.6,
+      "expectedIntrusionCount" : 1,
+      "frameIndex" : 2,
+      "groundTruth" : [
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-23-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.47,
+          "y" : 0.49
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-23-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.15,
+          "y" : 0.53
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.13,
+          "id" : "CAP-23-gt-1",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "高速穿行电摩",
+          "w" : 0.1,
+          "x" : 0.36,
+          "y" : 0.61
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-23-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.68,
+          "y" : 0.71
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-23-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.31,
+          "y" : 0.75
+        }
+      ],
+      "hourSlot" : "18:00",
+      "id" : "CAP-23",
+      "imageFile" : "samples\/cap-23_cam-03.png",
+      "isSynthetic" : true,
+      "scenario" : "high_speed_weaving",
+      "sequenceId" : "SEQ-03",
+      "simulatedHours" : 0.02,
+      "timestamp" : "2026-12-18 18:40:01.6",
+      "title" : "SEQ-03 帧3 · 电摩近距离绕行密集行人",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-03",
+      "cameraName" : "江汉路商业广场段",
+      "epochSec" : 1797590402.4,
+      "expectedIntrusionCount" : 1,
+      "frameIndex" : 3,
+      "groundTruth" : [
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-24-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.48,
+          "y" : 0.49
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-24-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.14,
+          "y" : 0.51
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : true,
+          "h" : 0.13,
+          "id" : "CAP-24-gt-1",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "高速穿行电摩",
+          "w" : 0.1,
+          "x" : 0.15,
+          "y" : 0.68
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-24-gt-2",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.68,
+          "y" : 0.71
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-24-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.32,
+          "y" : 0.75
+        }
+      ],
+      "hourSlot" : "18:00",
+      "id" : "CAP-24",
+      "imageFile" : "samples\/cap-24_cam-03.png",
+      "isSynthetic" : true,
+      "scenario" : "high_speed_weaving",
+      "sequenceId" : "SEQ-03",
+      "simulatedHours" : 0.02,
+      "timestamp" : "2026-12-18 18:40:02.4",
+      "title" : "SEQ-03 帧4 · 电摩高速穿出人群左侧",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "黎黄陂路步行街口",
+      "epochSec" : 1797592200,
+      "expectedIntrusionCount" : 0,
+      "frameIndex" : 0,
+      "groundTruth" : [
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.13,
+          "id" : "CAP-25-gt-1",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧合规轿车",
+          "w" : 0.16,
+          "x" : 0.12,
+          "y" : 0.27
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.125,
+          "id" : "CAP-25-gt-2",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧合规电动车",
+          "w" : 0.095,
+          "x" : 0.76,
+          "y" : 0.29
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-25-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.78,
+          "y" : 0.6
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-25-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.24,
+          "y" : 0.62
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-25-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.52,
+          "y" : 0.66
+        }
+      ],
+      "hourSlot" : "19:00",
+      "id" : "CAP-25",
+      "imageFile" : "samples\/cap-25_cam-01.png",
+      "isSynthetic" : true,
+      "scenario" : "negative_control",
+      "sequenceId" : "SEQ-04",
+      "simulatedHours" : 0.06,
+      "timestamp" : "2026-12-18 19:10:00.0",
+      "title" : "SEQ-04 帧1 · 外侧车道合规通行对照",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "黎黄陂路步行街口",
+      "epochSec" : 1797592200.8,
+      "expectedIntrusionCount" : 0,
+      "frameIndex" : 1,
+      "groundTruth" : [
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.13,
+          "id" : "CAP-26-gt-1",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧合规轿车",
+          "w" : 0.16,
+          "x" : 0.28,
+          "y" : 0.27
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.125,
+          "id" : "CAP-26-gt-2",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧合规电动车",
+          "w" : 0.095,
+          "x" : 0.6,
+          "y" : 0.29
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-26-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.77,
+          "y" : 0.6
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-26-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.25,
+          "y" : 0.62
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-26-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.53,
+          "y" : 0.66
+        }
+      ],
+      "hourSlot" : "19:00",
+      "id" : "CAP-26",
+      "imageFile" : "samples\/cap-26_cam-01.png",
+      "isSynthetic" : true,
+      "scenario" : "negative_control",
+      "sequenceId" : "SEQ-04",
+      "simulatedHours" : 0.06,
+      "timestamp" : "2026-12-18 19:10:00.8",
+      "title" : "SEQ-04 帧2 · 外侧车道车辆平稳通行",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "黎黄陂路步行街口",
+      "epochSec" : 1797592201.6,
+      "expectedIntrusionCount" : 0,
+      "frameIndex" : 2,
+      "groundTruth" : [
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.13,
+          "id" : "CAP-27-gt-1",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧合规轿车",
+          "w" : 0.16,
+          "x" : 0.56,
+          "y" : 0.27
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.125,
+          "id" : "CAP-27-gt-2",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧合规电动车",
+          "w" : 0.095,
+          "x" : 0.32,
+          "y" : 0.29
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-27-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.76,
+          "y" : 0.6
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-27-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.26,
+          "y" : 0.62
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-27-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.54,
+          "y" : 0.66
+        }
+      ],
+      "hourSlot" : "19:00",
+      "id" : "CAP-27",
+      "imageFile" : "samples\/cap-27_cam-01.png",
+      "isSynthetic" : true,
+      "scenario" : "negative_control",
+      "sequenceId" : "SEQ-04",
+      "simulatedHours" : 0.06,
+      "timestamp" : "2026-12-18 19:10:01.6",
+      "title" : "SEQ-04 帧3 · 外侧车辆远离步行区",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    },
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "黎黄陂路步行街口",
+      "epochSec" : 1797592202.4,
+      "expectedIntrusionCount" : 0,
+      "frameIndex" : 3,
+      "groundTruth" : [
+        {
+          "cls" : "motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.13,
+          "id" : "CAP-28-gt-1",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧合规轿车",
+          "w" : 0.16,
+          "x" : 0.74,
+          "y" : 0.27
+        },
+        {
+          "cls" : "non_motor_vehicle",
+          "expectedIntrusion" : false,
+          "h" : 0.125,
+          "id" : "CAP-28-gt-2",
+          "inNoEntryZone" : false,
+          "inPedestrianZone" : false,
+          "label" : "外侧合规电动车",
+          "w" : 0.095,
+          "x" : 0.12,
+          "y" : 0.29
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-28-gt-5",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.75,
+          "y" : 0.6
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-28-gt-3",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.27,
+          "y" : 0.62
+        },
+        {
+          "cls" : "pedestrian",
+          "expectedIntrusion" : false,
+          "h" : 0.14,
+          "id" : "CAP-28-gt-4",
+          "inNoEntryZone" : true,
+          "inPedestrianZone" : true,
+          "label" : "行人",
+          "w" : 0.044,
+          "x" : 0.55,
+          "y" : 0.66
+        }
+      ],
+      "hourSlot" : "19:00",
+      "id" : "CAP-28",
+      "imageFile" : "samples\/cap-28_cam-01.png",
+      "isSynthetic" : true,
+      "scenario" : "negative_control",
+      "sequenceId" : "SEQ-04",
+      "simulatedHours" : 0.06,
+      "timestamp" : "2026-12-18 19:10:02.4",
+      "title" : "SEQ-04 帧4 · 步行区零闯入合规闭环",
+      "watermark" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+    }
+  ],
+  "generatedAt" : "2026-12-18T11:45:00+08:00",
+  "notice" : "全部样本为本地确定性脚本生成的 AI 合成模拟街区抓拍图，非真实监控画面，仅限 SAIG 2026 导师席现场演示验收，不上公共大屏。",
+  "sequences" : [
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "黎黄陂路步行街口",
+      "description" : "4 帧连续抓拍（间隔 0.8s）：橙色配送电动车以约 24 km\/h 高速冲入步行街人群并近距离绕行 4 名行人。",
+      "dtSec" : 0.8,
+      "expectedEvent" : "high_speed_weaving",
+      "expectedSpeedKmhRange" : [
+        18,
+        32
+      ],
+      "frameIds" : [
+        "CAP-13",
+        "CAP-14",
+        "CAP-15",
+        "CAP-16"
+      ],
+      "id" : "SEQ-01",
+      "title" : "黎黄陂路 · 配送电动车高速穿行人群"
+    },
+    {
+      "cameraId" : "CAM-02",
+      "cameraName" : "延庆里人行通道",
+      "description" : "4 帧连续抓拍（间隔 1.0s）：轿车从入口违规驶入延庆里人行通道核心禁行区，持续迫近步行人群。",
+      "dtSec" : 1,
+      "expectedEvent" : "motor_intrusion",
+      "expectedSpeedKmhRange" : [
+        10,
+        20
+      ],
+      "frameIds" : [
+        "CAP-17",
+        "CAP-18",
+        "CAP-19",
+        "CAP-20"
+      ],
+      "id" : "SEQ-02",
+      "title" : "延庆里 · 机动车违规驶入人行通道禁行区"
+    },
+    {
+      "cameraId" : "CAM-03",
+      "cameraName" : "江汉路商业广场段",
+      "description" : "4 帧连续抓拍（间隔 0.8s）：黄色电动轻摩以约 24–27 km\/h 斜向高速穿过商业广场人群，最小安全距不足 1.5 米。",
+      "dtSec" : 0.8,
+      "expectedEvent" : "high_speed_weaving",
+      "expectedSpeedKmhRange" : [
+        18,
+        34
+      ],
+      "frameIds" : [
+        "CAP-21",
+        "CAP-22",
+        "CAP-23",
+        "CAP-24"
+      ],
+      "id" : "SEQ-03",
+      "title" : "江汉路广场 · 电动轻摩高速斜穿密集人群"
+    },
+    {
+      "cameraId" : "CAM-01",
+      "cameraName" : "黎黄陂路步行街口",
+      "description" : "4 帧连续抓拍（间隔 0.8s）：机动车与电动车严格沿外侧车行道通行，未进入步行区\/禁行区，验证系统零误报。",
+      "dtSec" : 0.8,
+      "expectedEvent" : "none",
+      "expectedSpeedKmhRange" : [
+        0,
+        40
+      ],
+      "frameIds" : [
+        "CAP-25",
+        "CAP-26",
+        "CAP-27",
+        "CAP-28"
+      ],
+      "id" : "SEQ-04",
+      "title" : "黎黄陂路 · 外侧车道合规通行（负样本对照）"
+    }
+  ],
+  "totalSimulatedHours" : 2.78,
+  "watermarkText" : "AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版"
+}

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>平安街区 · 紧急救助复核台 &amp; 街面救助手机双端协同</title>
+<link rel="stylesheet" href="./public/dual-shell.css">
+<style>
+  :root { --bg:#0B1220; --card:#162238; --line:rgba(148,163,184,0.18); --text:#F1F5F9; --muted:#94A3B8; --accent:#38BDF8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+  header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:10px 16px; border-bottom:1px solid var(--line); background:#0F172A; }
+  header h1 { font-size:15px; margin:0; font-weight:600; }
+  .notice { font-size:11px; padding:3px 9px; border-radius:999px; background:rgba(245,166,35,0.2); color:#ffd58a; border:1px solid rgba(245,166,35,0.4); }
+  .pill { font-size:12px; padding:5px 11px; border-radius:999px; border:1px solid var(--line); color:var(--text); background:var(--card); text-decoration:none; cursor:pointer; }
+  .pill.primary { background:#1d5fd1; border-color:#2563eb; }
+  .stage { flex:1; display:grid; grid-template-columns:1fr 390px; gap:14px; padding:14px; min-height:0; }
+  .pane { border:1px solid var(--line); border-radius:14px; overflow:hidden; background:#0F172A; display:flex; flex-direction:column; }
+  .pane-head { display:flex; align-items:center; justify-content:space-between; padding:8px 12px; font-size:12px; color:var(--muted); border-bottom:1px solid var(--line); background:var(--card); }
+  iframe { width:100%; flex:1; border:0; background:#f3f5f8; min-height:760px; }
+  .qr-box { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  dialog { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:14px; padding:18px; max-width:360px; width:92vw; }
+  dialog::backdrop { background:rgba(0,0,0,0.65); }
+  .qr-canvas-box { background:#fff; padding:12px; border-radius:10px; text-align:center; }
+  .qr-canvas-box svg { width:180px; height:180px; display:block; margin:0 auto; }
+  @media (max-width: 960px) { .stage { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <h1>平安街区 · #03 紧急救助复核台 &amp; 街面救助手机 双端协同（在线模拟）</h1>
+    <span class="notice">平安街区 · 公开模拟版 · 仅使用合成样例</span>
+  </div>
+  <div class="qr-box">
+    <a class="pill" href="./">独立指挥复核台</a>
+    <a class="pill" href="./patrol.html">独立救助手机端</a>
+    <button class="pill primary saig-qr-btn" id="qrOpen" type="button">局域网扫码连救助手机</button>
+  </div>
+</header>
+<main class="stage">
+  <section class="pane">
+    <div class="pane-head"><span>指挥中心值班席（倒地计时复核 / 派员赶赴 / 推送#10）</span><span>PC 端</span></div>
+    <iframe src="./?embed=1" title="紧急救助复核台"></iframe>
+  </section>
+  <section class="pane">
+    <div class="pane-head"><span>街面救助手机端（实时接收截图点位秒数 / 120或无碍回传）</span><span>390px 移动端</span></div>
+    <iframe src="./patrol.html?embed=1" title="街面救助手机端"></iframe>
+  </section>
+</main>
+<dialog id="qrDlg">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+    <strong>街面救助手机端局域网扫码</strong>
+    <button class="pill" id="qrClose" type="button">关闭</button>
+  </div>
+  <div id="qrCanvas" class="qr-canvas-box"></div>
+  <p style="font-size:12px;color:var(--muted);margin:10px 0 4px;">同局域网手机扫码直连，零公网外联：</p>
+  <p id="qrUrl" style="font-size:11px;word-break:break-all;color:#e2e8f0;margin:0;"></p>
+</dialog>
+<script src="./qr.js"></script>
+<script>
+(function(){
+  const btn = document.getElementById('qrOpen');
+  const dlg = document.getElementById('qrDlg');
+  document.getElementById('qrClose').onclick = () => dlg.close();
+  btn.onclick = async () => {
+    let target = new URL('patrol.html', location.href).href;
+    try {
+      const r = await fetch('./api/health');
+      const d = await r.json();
+      if (new URL('./',location.href).pathname === '/' && ['127.0.0.1','localhost'].includes(location.hostname) && d && d.patrolLanUrl) target = d.patrolLanUrl;
+      else if (new URL('./',location.href).pathname === '/' && ['127.0.0.1','localhost'].includes(location.hostname) && d && d.lanUrl) target = new URL('patrol.html', d.lanUrl).href;
+    } catch {}
+    const mobilePage = document.createElement('a');
+    mobilePage.href = target;
+    mobilePage.textContent='在本机打开街面端';
+    mobilePage.target='_blank'; mobilePage.rel='noopener';
+    document.getElementById('qrUrl').replaceChildren(mobilePage);
+    if (window.SAIG_QR_SVG) {
+      document.getElementById('qrCanvas').innerHTML = window.SAIG_QR_SVG(target, { border: 2, label: '街面救助手机端' });
+    }
+    dlg.showModal();
+  };
+})();
+
+// 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
+if (typeof window !== 'undefined' && window.self === window.top &&
+    window.location?.pathname?.startsWith('/saig26/') &&
+    new URLSearchParams(window.location.search).get('embed') !== '1') {
+  const mountExhibitGuide = () => {
+    if (window.__SAIG_AI_CHAT_MOUNTED__ || window.SAIG_CHAT_PROFILES) return;
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
+  else mountExhibitGuide();
+}
+</script>
+</body>
+</html>

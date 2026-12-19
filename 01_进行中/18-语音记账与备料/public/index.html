@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FAF6EE" />
+  <title>陶仙居鱼籽炸酱面 · 店主语音记账与备料决策</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="demo-autoplay.css">
+  <script defer src="demo-autoplay.js"></script>
+  <link rel="icon" type="image/png" href="./img/brand-logo.png">
+</head>
+<body>
+  <!-- 首屏解锁台：店主本机账本 -->
+  <div id="authGate" class="auth-gate">
+    <div class="auth-card">
+      <div class="brand-mark">
+        <img class="brand-seal codex-brand-icon" src="./img/brand-logo.png" alt="">
+        <div>
+          <p class="brand-kicker">TAOXIANJU · 门店私密账本</p>
+          <h1>陶仙居鱼籽炸酱面</h1>
+          <p class="brand-sub">店主语音记账与明日备料决策台</p>
+        </div>
+      </div>
+
+      <div class="notice-strip">
+        <span class="dot dot-warm"></span>
+        <span>模拟演示流水 · 账目按店主账户本机隔离存储</span>
+      </div>
+
+      <form id="loginForm" class="auth-form">
+        <label class="field-label">选择店主账户</label>
+        <div id="accountChoices" class="account-choices" role="radiogroup" aria-label="店主账户"></div>
+
+        <label class="field-label" for="pinInput">店主私密口令</label>
+        <div class="pin-row">
+          <input
+            id="pinInput"
+            type="password"
+            inputmode="numeric"
+            autocomplete="current-password"
+            maxlength="4"
+            placeholder="4 位口令"
+            required
+          />
+          <button type="submit" class="btn btn-primary">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 7.6-1.7"/><path d="M12 14.5v2.5"/></svg>
+            解锁本账户账本
+          </button>
+        </div>
+        <p id="loginError" class="error-text" role="alert" hidden></p>
+      </form>
+    </div>
+  </div>
+
+  <!-- 主工作台 -->
+  <div id="appShell" class="app-shell" hidden>
+    <header class="topbar">
+      <div class="topbar-left">
+        <img class="brand-seal brand-seal-sm codex-brand-icon" src="./img/brand-logo.png" alt="">
+        <div>
+          <div class="topbar-title-row">
+            <strong id="activeShopName">陶仙居鱼籽炸酱面</strong>
+            <span class="badge badge-sim">模拟流水</span>
+          </div>
+          <div class="topbar-meta">
+            <span id="activeOwnerMeta">店主：陈掌柜 · 账户隔离已启用</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="功能导航">
+        <button class="nav-tab active" data-tab="voice">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M18.5 11a6.5 6.5 0 0 1-13 0M12 17.5V21"/></svg>
+          语音记账台
+        </button>
+        <button class="nav-tab" data-tab="reports">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/></svg>
+          日报周报与下钻
+        </button>
+        <button class="nav-tab" data-tab="prep">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0Z"/><path d="M9 8c0-1.3 1.1-1.7 1.1-3M13.5 8c0-1.3 1.1-1.7 1.1-3"/><path d="M8.5 20.5h7"/></svg>
+          明日天气备料
+        </button>
+        <button class="nav-tab" data-tab="security">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 5.8v5.4c0 4.4 3 8 7 9.8 4-1.8 7-5.4 7-9.8V5.8L12 3Z"/><path d="m9.2 12 2 2 3.8-4"/></svg>
+          安全与账本保险箱
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <button id="switchAccountBtn" class="btn btn-ghost btn-sm" type="button">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5.5 12v8h13v-8M10 20v-4.5h4V20"/></svg>
+          切换门店
+        </button>
+        <button id="lockBtn" class="btn btn-outline btn-sm" type="button">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+          锁定账本
+        </button>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- TAB 1: 语音记账台 -->
+      <section id="tab-voice" class="tab-panel active">
+        <div class="section-head">
+          <div>
+            <h2>语音记账台</h2>
+            <p class="section-sub">支持实时语音口述或口语文本解析，自动区分营收与采购</p>
+          </div>
+          <div class="inline-controls">
+            <label class="compact-label" for="voiceDateInput">记账日期</label>
+            <input id="voiceDateInput" type="date" class="input-compact" />
+          </div>
+        </div>
+
+        <div class="voice-grid">
+          <div class="card voice-composer">
+            <div class="voice-capture-bar">
+              <button id="micBtn" type="button" class="btn-mic" aria-pressed="false">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" y1="19" x2="12" y2="22"/>
+                </svg>
+                <span id="micBtnLabel">按住 / 点击说话</span>
+              </button>
+              <span id="micStatus" class="mic-status">语音识别就绪（中文普通话）</span>
+            </div>
+
+            <textarea
+              id="voiceInput"
+              rows="4"
+              class="voice-textarea"
+              placeholder="例如：今天卖了三十八碗鱼籽炸酱面、十五碗热干面、二十杯酸梅汤，另外早上进货五花肉花了二百四、手工碱面一百二"
+            ></textarea>
+
+            <div class="composer-actions">
+              <button id="parseBtn" type="button" class="btn btn-primary">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.6 8 18 9.6l-4.4 1.6L12 15.7l-1.6-4.5L6 9.6 10.4 8 12 3.5Z"/><path d="m18.5 15.5.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z"/></svg>
+                智能解析明细
+              </button>
+              <button id="aiJudgeBtn" type="button" class="btn btn-brass">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 5.8v5.4c0 4.4 3 8 7 9.8 4-1.8 7-5.4 7-9.8V5.8L12 3Z"/><path d="m9.2 12 2 2 3.8-4"/></svg>
+                智能核验进价与明细
+              </button>
+              <button id="clearVoiceBtn" type="button" class="btn btn-ghost">清空</button>
+              <span id="parseFeedback" class="feedback-inline" aria-live="polite"></span>
+            </div>
+
+            <div class="sample-section">
+              <div class="sample-header">
+                <span class="mini-title">12 句口语样例</span>
+              </div>
+              <div id="sampleChips" class="sample-chips"></div>
+            </div>
+          </div>
+
+          <!-- 解析结果核对 -->
+          <div class="card parse-preview">
+            <div class="card-head">
+              <h3>
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5H6.5A1.5 1.5 0 0 0 5 6v13.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H16"/><rect x="8" y="3" width="8" height="3.5" rx="1"/><path d="m9 13.5 2 2 4-4.5"/></svg>
+                解析结果核对
+              </h3>
+              <div id="previewStats" class="preview-stats">
+                <span class="stat-pill stat-rev">营收 ¥0.00</span>
+                <span class="stat-pill stat-exp">支出 ¥0.00</span>
+              </div>
+            </div>
+
+            <div id="previewEmpty" class="empty-state">
+              <svg class="ico empty-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M18.5 11a6.5 6.5 0 0 1-13 0M12 17.5V21"/></svg>
+              <p>说一句或点选样例，明细自动归类到这里</p>
+            </div>
+
+            <div id="previewTableWrap" class="table-wrap" hidden>
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>类型</th>
+                    <th>品名 / 原料</th>
+                    <th>渠道</th>
+                    <th class="num">数量</th>
+                    <th class="num">单价</th>
+                    <th class="num">金额(元)</th>
+                    <th><span class="sr-only">操作</span></th>
+                  </tr>
+                </thead>
+                <tbody id="previewBody"></tbody>
+              </table>
+            </div>
+
+            <div id="priceAlertList" class="alert-stack" aria-live="polite" hidden></div>
+
+            <div id="previewFooter" class="preview-footer" hidden>
+              <span id="previewSummaryText" class="muted-text"></span>
+              <button id="commitBtn" type="button" class="btn btn-primary">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+                确认入账至本账户
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 智能记账核验与单价异常提醒 -->
+        <section id="aiJudgeCard" class="card ai-judge-card mt-lg" aria-live="polite">
+          <div class="card-head">
+            <h3>
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 5.8v5.4c0 4.4 3 8 7 9.8 4-1.8 7-5.4 7-9.8V5.8L12 3Z"/><path d="M12 8.5v4M12 15.5h.01"/></svg>
+              智能记账核验与单价提醒
+            </h3>
+            <div class="ai-judge-head-actions">
+              <span id="aiJudgeSourceBadge" class="badge">智能核验待命</span>
+              <button id="aiJudgeDemoAnomalyBtn" type="button" class="btn btn-outline btn-sm">试一试：高价进货提醒</button>
+            </div>
+          </div>
+          <div id="aiJudgeBody" class="ai-judge-body">
+            <p class="muted-text">口述或点击「智能解析明细 / 智能核验进价与明细」后，自动纠偏口语错别字并对照历史进价波动，发现单价或损耗异常即时黄标提醒，支持店主一键确认或修正。</p>
+          </div>
+        </section>
+
+        <!-- 收支账目表 -->
+        <div class="card mt-lg">
+          <div class="card-head">
+            <h3>
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 8h6M9 11.5h4"/></svg>
+              收支账目表 · 最新入账
+            </h3>
+            <span id="recentCountBadge" class="badge"></span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>日期</th>
+                  <th>类型</th>
+                  <th>品名 / 采购项</th>
+                  <th>渠道</th>
+                  <th class="num">数量</th>
+                  <th class="num">金额(元)</th>
+                  <th>来源</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="recentEntriesBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: 日报周报与流水下钻 -->
+      <section id="tab-reports" class="tab-panel">
+        <div class="section-head">
+          <div>
+            <h2>日报周报与流水下钻</h2>
+            <p class="section-sub">任意汇总金额、柱状图单日或菜品行均可点击下钻核对原始明细</p>
+          </div>
+          <div class="inline-controls">
+            <div class="segmented" role="tablist">
+              <button class="seg-btn active" data-report-mode="daily" type="button">今日日报</button>
+              <button class="seg-btn" data-report-mode="weekly" type="button">近7日周报</button>
+            </div>
+            <input id="reportDateInput" type="date" class="input-compact" />
+          </div>
+        </div>
+
+        <div id="reportKpis" class="kpi-grid"></div>
+
+        <div class="report-main-grid mt-lg">
+          <div class="card">
+            <div class="card-head">
+              <h3 id="chartTitle">近 7 日营收与支出走势</h3>
+              <span class="muted-text">点柱体看当日流水</span>
+            </div>
+            <div id="weeklyChartWrap" class="chart-wrap"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>品类销量排行</h3>
+              <span class="muted-text">点菜品下钻</span>
+            </div>
+            <div id="dishRankingList" class="ranking-list"></div>
+          </div>
+        </div>
+
+        <div class="report-sub-grid mt-lg">
+          <div class="card">
+            <div class="card-head">
+              <h3>堂食与外卖结构</h3>
+            </div>
+            <div id="channelSplitBox" class="channel-split"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>食材采购支出构成</h3>
+              <span class="muted-text">点分类核对采购单</span>
+            </div>
+            <div id="expenseBreakdownList" class="ranking-list"></div>
+          </div>
+        </div>
+
+        <!-- 下钻核对 -->
+        <div id="drilldownPanel" class="card drilldown-card mt-lg" hidden>
+          <div class="card-head">
+            <div>
+              <h3 id="drilldownTitle">流水下钻核对</h3>
+              <p id="drilldownVerifyLine" class="verify-line"></p>
+            </div>
+            <button id="closeDrilldownBtn" type="button" class="btn btn-ghost btn-sm">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+              收起明细
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>流水号</th>
+                  <th>日期</th>
+                  <th>类型</th>
+                  <th>品名 / 原料</th>
+                  <th>渠道</th>
+                  <th class="num">数量</th>
+                  <th class="num">单价</th>
+                  <th class="num">金额(元)</th>
+                  <th>备注</th>
+                </tr>
+              </thead>
+              <tbody id="drilldownBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: 明日天气联动备料决策 -->
+      <section id="tab-prep" class="tab-panel">
+        <div class="section-head">
+          <div>
+            <h2>明日天气联动备料决策</h2>
+            <p class="section-sub">综合近7日趋势、近四周星期/周末效应与明日天气测算，逐项给出依据与区间</p>
+          </div>
+          <div class="inline-controls">
+            <input id="prepDateInput" type="date" class="input-compact" />
+            <div class="segmented" role="group" aria-label="备料日期快捷切换">
+              <button id="prepTomorrowBtn" type="button" class="seg-btn active">明日</button>
+              <button id="demoWeekendBtn" type="button" class="seg-btn">本周六</button>
+            </div>
+            <button id="showPrepQrBtn" type="button" class="btn btn-primary btn-sm" data-do="qr">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><path d="M14 14h2.5v2.5H14zM18.5 14h2v2M14 19h4.5M20 18v2.5"/></svg>
+              生成明日采购/后厨备料单
+            </button>
+          </div>
+        </div>
+
+        <div class="card weather-toolbar">
+          <span class="mini-title">明日天气情景</span>
+          <div id="weatherButtons" class="weather-buttons"></div>
+        </div>
+
+        <div id="prepHeadlineBox" class="headline-banner mt-md"></div>
+
+        <div id="prepFactorsRow" class="factors-row mt-md"></div>
+
+        <div id="prepDecisionSummary" class="decision-summary mt-lg" hidden></div>
+
+        <div id="prepCardsGrid" class="prep-grid mt-md"></div>
+
+        <div class="card mt-lg">
+          <div class="card-head">
+            <h3>明日菜品销量预测（备料反推依据）</h3>
+            <span id="prepDateTag" class="badge"></span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>菜品</th>
+                  <th class="num">平日日均</th>
+                  <th class="num">近7日均销</th>
+                  <th class="num">天气系数</th>
+                  <th class="num">明日预计销量</th>
+                  <th class="num">较平日变化</th>
+                </tr>
+              </thead>
+              <tbody id="dishForecastBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: 安全与账本保险箱 -->
+      <section id="tab-security" class="tab-panel">
+        <div class="section-head">
+          <div>
+            <h2>安全与账本保险箱</h2>
+            <p class="section-sub">账目数据仅存于店主本人本地账户文件，跨店与未鉴权访问实时已阻止</p>
+          </div>
+        </div>
+
+        <div class="security-grid">
+          <div class="card">
+            <div class="card-head">
+              <h3>
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><path d="M12 14.5v2.5"/></svg>
+                当前账户隔离状态
+              </h3>
+              <span class="badge badge-ok">授权码作用域已锁定</span>
+            </div>
+            <dl id="vaultInfoList" class="kv-list"></dl>
+            <div class="action-row mt-md">
+              <button id="exportJsonBtn" type="button" class="btn btn-primary btn-sm">导出本账户 JSON</button>
+              <button id="exportCsvBtn" type="button" class="btn btn-outline btn-sm">导出本账户 CSV</button>
+              <button id="snapshotBtn" type="button" class="btn btn-ghost btn-sm">生成本机保险箱快照</button>
+            </div>
+            <p id="exportStatusText" class="feedback-block" hidden></p>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 5.8v5.4c0 4.4 3 8 7 9.8 4-1.8 7-5.4 7-9.8V5.8L12 3Z"/><path d="M12 8.5v4M12 15.5h.01"/></svg>
+                安全隔离策略说明
+              </h3>
+              <span class="badge badge-ok">已启用本地隔离</span>
+            </div>
+            <p class="muted-text">每家门店的流水与经营统计均独立存放在本地专属账户目录中；后厨/采购扫码备料单仅输出食材斤两，与账本及营业额完全隔离。</p>
+            <details id="securityProbeDetails" class="security-probe-details mt-md">
+              <summary>账户隔离与合规策略核验</summary>
+              <div class="security-probe-body">
+                <p class="muted-text">发起一次隔离与文案合规校验，实时记录并查看账本权限拦截与违规宣传词过滤结果。</p>
+                <div class="action-row mt-md">
+                  <button id="probeCrossAccountBtn" type="button" class="btn btn-ghost btn-sm">跨店账本隔离核验</button>
+                  <button id="probeUnauthExportBtn" type="button" class="btn btn-ghost btn-sm">未解锁导出拦截核验</button>
+                  <button id="probeComplianceBtn" type="button" class="btn btn-ghost btn-sm">违规宣传词过滤核验</button>
+                </div>
+                <pre id="probeOutput" class="probe-output" hidden></pre>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <div class="card mt-lg">
+          <div class="card-head">
+            <h3>实时安全审计日志</h3>
+            <button id="refreshAuditBtn" type="button" class="btn btn-ghost btn-sm">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5A8 8 0 0 0 6.3 6.3L4 8.5"/><path d="M4 4v4.5h4.5"/><path d="M4 12.5a8 8 0 0 0 13.7 5.2l2.3-2.2"/><path d="M20 20v-4.5h-4.5"/></svg>
+              刷新日志
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>级别</th>
+                  <th>动作</th>
+                  <th>当前账户</th>
+                  <th>操作内容</th>
+                  <th>状态</th>
+                </tr>
+              </thead>
+              <tbody id="auditBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 独立只读：明日采购/后厨备料单视图 (?view=prep-sheet) -->
+  <div id="prepSheetApp" class="prep-sheet-shell" hidden></div>
+
+  <!-- 明日采购/后厨备料单二维码弹窗（仅食材斤两，零财务隐私） -->
+  <div id="prepQrModal" class="qr-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="prepQrModalTitle" hidden>
+    <div class="qr-modal-card">
+      <div class="qr-modal-head">
+        <div>
+          <span class="badge badge-ok">仅食材斤两 · 零财务隐私</span>
+          <h3 id="prepQrModalTitle">明日采购 / 后厨备料单</h3>
+        </div>
+        <button id="closePrepQrModalBtn" type="button" class="btn btn-ghost btn-sm" aria-label="关闭弹窗">关闭</button>
+      </div>
+      <p class="muted-text" id="prepQrPrivacyNote">后厨与采购员扫码后仅可查看明日所需食材斤两并勾选备货进度，系统已完全隔离营业额、利润、单价及账本流水。</p>
+      <div class="qr-modal-body">
+        <div id="prepQrSvgWrap" class="qr-svg-wrap" aria-label="采购备料单二维码"></div>
+        <div class="qr-url-box">
+          <span class="mini-title">手机扫码链接（同一局域网）</span>
+          <code id="prepQrUrlText" class="qr-url-code"></code>
+          <div class="action-row mt-md">
+            <button id="copyPrepQrUrlBtn" type="button" class="btn btn-outline btn-sm">复制链接</button>
+            <a id="openPrepSheetLink" class="btn btn-primary btn-sm" target="_blank" rel="noopener">新标签预览备料单</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="qr.js"></script>
+  <script type="module" src="app.js"></script>
+  <link rel="stylesheet" href="agent-simple.css" />
+  <script defer src="agent-simple.js"></script>
+</body>
+</html>

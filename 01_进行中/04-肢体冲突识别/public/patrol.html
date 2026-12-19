@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>平安街区 · 街面快反劝解手机端（SAIG 2026 #04）</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --navy: #0f172a;
+      --muted: #64748b;
+      --line: #dbe4f0;
+      --accent: #1d5ed0;
+      --danger: #c7322b;
+      --danger-bg: #fff2f1;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --ok: #157a4c;
+      --ok-bg: #ecfdf5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
+      background: var(--bg);
+      color: var(--navy);
+      line-height: 1.45;
+      padding-bottom: 28px;
+    }
+    .mobile-head {
+      background: #0c192d;
+      color: #f8fafc;
+      padding: 12px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      border-bottom: 1px solid #1e3354;
+    }
+    .mobile-head-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .mobile-head h1 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 700;
+    }
+    .conn-pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.2);
+      color: #9bf2be;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      white-space: nowrap;
+    }
+    .mobile-sub {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      margin-top: 4px;
+    }
+    .unit-bar {
+      background: var(--card);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+    .unit-bar select {
+      flex: 1;
+      max-width: 190px;
+      padding: 6px 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 12.5px;
+      background: #fff;
+      color: var(--navy);
+    }
+    .refresh-btn {
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      color: var(--navy);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .wrap {
+      max-width: 460px;
+      margin: 0 auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .sum-box {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 9px 10px;
+      text-align: center;
+    }
+    .sum-box span {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .sum-box strong {
+      font-size: 18px;
+      color: var(--navy);
+    }
+    .task-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--danger);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+    .task-card.is-done {
+      border-left-color: var(--ok);
+    }
+    .task-card.is-urgent {
+      border-left-color: #ea580c;
+    }
+    .task-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .task-loc {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge.dispatched { background: var(--danger-bg); color: var(--danger); border: 1px solid #f5beb9; }
+    .badge.arrived_controlled,
+    .badge.false_alarm_performance { background: var(--ok-bg); color: var(--ok); border: 1px solid #a9e1c4; }
+    .badge.reinforcement_requested { background: #fff1e6; color: #c2410c; border: 1px solid #fdba74; }
+    .meta-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    .meta-cell {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+    .meta-cell span {
+      display: block;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+    .meta-cell strong {
+      font-size: 12.5px;
+      color: var(--navy);
+    }
+    .main-shot {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      overflow: hidden;
+      background: #0f172a;
+      margin-bottom: 6px;
+    }
+    .main-shot img {
+      display: block;
+      width: 100%;
+      height: 196px;
+      object-fit: cover;
+    }
+    .shot-caption {
+      font-size: 11px;
+      color: #e2e8f0;
+      background: #1e293b;
+      padding: 4px 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .kf-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    .kf-item {
+      border: 2px solid var(--line);
+      border-radius: 6px;
+      padding: 2px;
+      background: #f8fafc;
+      cursor: pointer;
+      text-align: center;
+    }
+    .kf-item.active {
+      border-color: var(--danger);
+    }
+    .kf-item img {
+      display: block;
+      width: 100%;
+      height: 40px;
+      object-fit: cover;
+      border-radius: 4px;
+    }
+    .kf-item span {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-top: 2px;
+    }
+    .dispatch-note {
+      background: var(--warn-bg);
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12px;
+      color: #78350f;
+      margin-bottom: 9px;
+    }
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 7px;
+    }
+    .chip-btn {
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      color: var(--navy);
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .note-input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 9px;
+    }
+    .action-stack {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    .act-btn {
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 9px 12px;
+    }
+    .act-btn.ok { background: var(--ok); color: #fff; }
+    .act-btn.fp { background: #eff6ff; color: var(--accent); border-color: #bfdbfe; }
+    .act-btn.urg { background: #fff7ed; color: #c2410c; border-color: #fdba74; }
+    .act-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .history-list {
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--line);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .standby-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .standby-card h2 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      color: var(--navy);
+    }
+    .zone-list {
+      margin: 10px 0 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .zone-list li {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+  
+/* 独立街面端与同屏页的语音入口，避免遮住回执和证据。 */
+@supports (anchor-name:--voice-head) {
+  @media screen {
+    :where(header){position:relative}
+    body:has(#saig-ai-hub) :is(header.p-header,header.phone-header,header.mobile-head,header.p-head,header.assist-topbar,header.patrol-header),
+    body:has(#saig-ai-hub)>header {padding-inline-end:70px;min-height:52px;box-sizing:border-box;flex-wrap:wrap}
+    body:has(#saig-ai-hub) :is(header.p-header,header.phone-header,header.mobile-head,header.p-head,header.assist-topbar,header.patrol-header)::after,
+    body:has(#saig-ai-hub)>header::after {content:"";position:absolute;top:calc(50% - 22px);right:10px;width:48px;height:44px;anchor-name:--voice-head}
+    body #saig-ai-hub .saig-ai-dock {position:fixed;position-anchor:--voice-head;position-visibility:anchors-visible;inset:auto;left:anchor(center);top:anchor(center);translate:-50% -50%;padding:0;border:none;box-shadow:none;background:none;backdrop-filter:none}
+    body #saig-ai-hub .saig-ai-dock:not(.is-collapsed) .saig-ai-dock-toggle,body #saig-ai-hub .saig-ai-dock-main :is(.saig-ai-dock-app,.saig-ai-online-dot){display:none}
+    body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main,body #saig-ai-hub .saig-ai-dock.is-collapsed .saig-ai-dock-toggle {width:48px;min-height:44px;flex-direction:column;justify-content:center;gap:2px;font-size:11px;letter-spacing:0;padding:0 2px;background:#eaf2ff;border:1px solid #cbdffa;color:#174f9f;box-shadow:none;border-radius:10px;white-space:nowrap}
+  }
+}
+@media print{body #saig-ai-hub{display:none!important}}
+</style>
+</head>
+<body>
+  <header class="mobile-head">
+    <div class="mobile-head-top">
+      <h1>平安街区 · 街面快反劝解端</h1>
+      <span class="conn-pill" id="conn-pill">离线内网直连</span>
+    </div>
+    <div class="mobile-sub">接收指挥席派单和核查画面 · 零人脸身份核验 · 现场劝开/排误回传</div>
+  </header>
+
+  <div class="unit-bar">
+    <label for="unit-select"><strong>执勤班组</strong></label>
+    <select id="unit-select">
+      <option value="街面快反组-01">街面快反组-01</option>
+      <option value="江汉路巡逻队-02">江汉路巡逻队-02</option>
+      <option value="黎黄陂路岗亭-03">黎黄陂路岗亭-03</option>
+    </select>
+    <button class="refresh-btn" id="btn-refresh" type="button">刷新派单</button>
+  </div>
+
+  <main class="wrap">
+    <section class="summary-strip">
+      <div class="sum-box">
+        <span>待处置派单</span>
+        <strong id="m-active">0</strong>
+      </div>
+      <div class="sum-box">
+        <span>已劝开稳控</span>
+        <strong id="m-controlled">0</strong>
+      </div>
+      <div class="sum-box">
+        <span>街面核实排误</span>
+        <strong id="m-fp">0</strong>
+      </div>
+    </section>
+
+    <section id="task-container"></section>
+  </main>
+
+  <script>
+    (function () {
+      const API_BASE = location.pathname.includes('/public/') ? '..' : '.';
+      const state = {
+        revision: 0,
+        tasks: [],
+        selectedSlot: {}
+      };
+
+      function assetUrl(url) {
+        const s = String(url || '');
+        if (!s) return '';
+        if (s.startsWith(new URL('./',location.href).pathname) && API_BASE === '.') return s;
+        if (s.startsWith('/')) return API_BASE + s;
+        return s;
+      }
+
+      
+// 只有展示文字做本地化。原始编号、按钮数据与证据定位信息原样保留。
+function workLabel(value) {
+  return String(value ?? '')
+    .replace(/(?:EVT|CFT)-(\d{8})-([A-Fa-f0-9]{4,})\b/g,(_,date,num)=>date.slice(2)+'·'+parseInt(num,16))
+    .replace(/-?CAM(?:-[A-Z]+)?-?(\d+)/g,' · $1 号机位')
+    .replace(/PERSON-(\d+)/g,'目标 $1')
+    .replace(/SEQ-(?:[A-Za-z]+-)?(\d+)(?:-[A-Za-z_]+)?/g,'序列 $1')
+    .replace(/T\s*=\s*0s/g,'触发时刻').replace(/T([+-])(\d+)s/g,(_,d,n)=>(d==='+'?'后':'前')+n+' 秒')
+    .replace(/(\d+)\s*s\b/g,'$1 秒')
+    .replace(/(\d\d:\d\d:\d\d)\.\d{3}/g,'$1');
+}
+function esc(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      async function api(path, opts) {
+        const res = await fetch(assetUrl(path), opts);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+        return data;
+      }
+
+      function renderTasks() {
+        const box = document.getElementById('task-container');
+        const tasks = state.tasks || [];
+
+        const activeCount = tasks.filter(t => t.dispatchState === 'dispatched' || t.dispatchState === 'reinforcement_requested').length;
+        const ctrlCount = tasks.filter(t => t.dispatchState === 'arrived_controlled').length;
+        const fpCount = tasks.filter(t => t.dispatchState === 'false_alarm_performance').length;
+        document.getElementById('m-active').textContent = activeCount;
+        document.getElementById('m-controlled').textContent = ctrlCount;
+        document.getElementById('m-fp').textContent = fpCount;
+
+        if (!tasks.length) {
+          box.innerHTML = `
+            <div class="standby-card">
+              <span class="badge arrived_controlled">在岗值守中 · 等待快核派单</span>
+              <h2 style="margin-top:8px;">暂无指挥中心下发的街面快反任务</h2>
+              <p style="font-size:12.5px;color:#475569;margin:4px 0 8px;">
+                指挥席在完成 <strong>前5 + 触发 + 后5（11帧）</strong> 快核并点击「确认冲突 · 派发街面快反」后，触发帧缩略图、关键帧、人数与点位将即时推送到本手机。
+              </p>
+              <div style="font-size:12px;font-weight:700;color:#0f172a;">当前负责巡逻网格点位：</div>
+              <ul class="zone-list">
+                <li>黎黄陂路北口 · 01 号机位</li>
+                <li>胜利街路口 · 02 号机位</li>
+                <li>江汉路夜市入口 · 03 号机位</li>
+                <li>巴公房子广场 · 04 号机位</li>
+              </ul>
+            </div>
+          `;
+          return;
+        }
+
+        box.innerHTML = tasks.map((t) => {
+          const kfs = t.keyframes || [];
+          const defaultIdx = Math.max(0, kfs.findIndex(k => k.role === 'trigger'));
+          const curIdx = state.selectedSlot[t.id] ?? defaultIdx;
+          const curFrame = kfs[curIdx] || kfs[0] || { imageUrl: t.snapshotUrl, roleLabel: '触发关键帧', conflictScore: t.conflictScore };
+          const cardCls = t.dispatchState === 'reinforcement_requested'
+            ? 'is-urgent'
+            : ((t.dispatchState === 'arrived_controlled' || t.dispatchState === 'false_alarm_performance') ? 'is-done' : '');
+
+          const kfHtml = kfs.map((kf, idx) => `
+            <div class="kf-item ${idx === curIdx ? 'active' : ''}" data-task-id="${esc(t.id)}" data-kf-idx="${idx}">
+              <img src="${esc(assetUrl(kf.imageUrl))}" alt="${esc(workLabel(kf.offsetLabel))}" />
+              <span>${kf.role === 'trigger' ? '触发帧' : esc(workLabel(kf.offsetLabel))}</span>
+            </div>
+          `).join('');
+
+          const histHtml = (t.patrolHistory || []).length
+            ? `<div class="history-list">处置留痕：${t.patrolHistory.map(h => `[${esc(workLabel(h.atDisplay))}] ${esc(h.unit)} · ${esc(h.label)}${h.note ? `（${esc(h.note)}）` : ''}`).join(' → ')}</div>`
+            : '';
+
+          return `
+            <article class="task-card ${cardCls}">
+              <div class="task-head">
+                <div>
+                  <div class="task-loc">${esc(workLabel(t.cameraLocation))}</div>
+                  <div style="font-size:11px;color:#64748b;">派单号 ${esc(workLabel(t.id))} · ${esc(workLabel(t.dispatchedAtDisplay || t.timestampDisplay))}</div>
+                </div>
+                <span class="badge ${esc(t.dispatchState)}">${esc(t.dispatchLabel)}</span>
+              </div>
+
+              <div class="meta-row">
+                <div class="meta-cell"><span>涉及匿名人数</span><strong>${t.personCount || 2} 人（无身份信息）</strong></div>
+                <div class="meta-cell"><span>接单班组 / 风险参考</span><strong>${esc(t.dispatchedUnit)} · ${t.conflictScore}分</strong></div>
+              </div>
+
+              <div class="main-shot">
+                <img src="${esc(assetUrl(curFrame.imageUrl || t.snapshotUrl))}" alt="关键帧画面" />
+                <div class="shot-caption">
+                  <span>${esc(workLabel(curFrame.roleLabel || '触发关键帧'))}</span>
+                  <span>风险参考 ${curFrame.conflictScore ?? t.conflictScore} 分</span>
+                </div>
+              </div>
+
+              <div class="kf-strip">${kfHtml}</div>
+
+              <div class="dispatch-note">
+                <strong>指挥席快核指令：</strong>${esc(workLabel(t.dispatchNote || t.reason))}
+              </div>
+
+              <div class="quick-chips">
+                <button class="chip-btn" data-chip-for="${esc(t.id)}" data-text="已到场将双方劝开，现场秩序恢复" type="button">现场已劝开稳控</button>
+                <button class="chip-btn" data-chip-for="${esc(t.id)}" data-text="现场核实为街头表演及互动围观，已排除冲突" type="button">实为街头表演误报</button>
+                <button class="chip-btn" data-chip-for="${esc(t.id)}" data-text="现场围观增多推搡未止，请求邻近快反组增援" type="button">请求增援</button>
+              </div>
+
+              <input class="note-input" id="pnote-${esc(t.id)}" placeholder="填写现场回传说明（可选）" />
+
+              <div class="action-stack">
+                <button class="act-btn ok" ${cardCls==='is-done'?'disabled':''} data-report-id="${esc(t.id)}"  data-status="arrived_controlled" type="button">✓ 已到场劝开稳控</button>
+                <button class="act-btn fp" ${cardCls==='is-done'?'disabled':''} data-report-id="${esc(t.id)}"  data-status="false_alarm_performance" type="button">✕ 实为街头表演误报</button>
+                <button class="act-btn urg" ${cardCls==='is-done'?'disabled':''} data-report-id="${esc(t.id)}"  data-status="reinforcement_requested" type="button">⚠ 请求增援</button>
+              </div>
+
+              ${histHtml}
+            </article>
+          `;
+        }).join('');
+
+        box.querySelectorAll('.kf-item').forEach((el) => {
+          el.addEventListener('click', () => {
+            state.selectedSlot[el.dataset.taskId] = Number(el.dataset.kfIdx);
+            renderTasks();
+          });
+        });
+
+        box.querySelectorAll('.chip-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const input = document.getElementById('pnote-' + btn.dataset.chipFor);
+            if (input) input.value = btn.dataset.text || '';
+          });
+        });
+
+        box.querySelectorAll('[data-report-id]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.reportId;
+            const status = btn.dataset.status;
+            const note = document.getElementById('pnote-' + id)?.value.trim() || '';
+            const unit = document.getElementById('unit-select').value;
+            btn.disabled = true;
+            try {
+              await api('/api/alerts/' + id + '/patrol-report', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status, note, unit, pushToBoard10: true })
+              });
+              await loadTasks();
+            } catch {
+              document.getElementById('conn-pill').textContent = '回传未确认，请刷新';
+              window.alert('回传结果尚未确认，请先刷新派单核对。');
+            } finally {
+              btn.disabled = false;
+            }
+          });
+        });
+      }
+
+      let listRevision = 0;
+      async function loadTasks() {
+        const current = ++listRevision;
+        let data;
+        try {
+          data = await api('/api/patrol/tasks');
+          if (!Array.isArray(data.tasks)) throw Error();
+        } catch {
+          if (current !== listRevision) return;
+          state.revision = null;
+          document.getElementById('conn-pill').textContent = '等待重连';
+          for (const id of ['m-active','m-controlled','m-fp']) document.getElementById(id).textContent = '—';
+          document.getElementById('task-container').textContent = '未能取得快反派单，请刷新重试。';
+          return;
+        }
+        if (current !== listRevision) return;
+        document.getElementById('conn-pill').textContent = '已同步';
+        state.tasks = data.tasks;
+        if (data.revision) state.revision = data.revision;
+        renderTasks();
+      }
+
+      async function poll() {
+        try {
+          const h = await api('/api/health');
+          if (state.revision === null || h.revision !== state.revision) await loadTasks();
+          else document.getElementById('conn-pill').textContent = '已同步';
+        } catch {
+          document.getElementById('conn-pill').textContent = '重连中…';
+        }
+      }
+
+      document.getElementById('btn-refresh').addEventListener('click', loadTasks);
+      loadTasks();
+      setInterval(poll, 2000);
+    })();
+  
+// 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
+if (typeof window !== 'undefined' && window.self === window.top &&
+    window.location?.pathname?.startsWith('/saig26/') &&
+    new URLSearchParams(window.location.search).get('embed') !== '1') {
+  const mountExhibitGuide = () => {
+    if (window.__SAIG_AI_CHAT_MOUNTED__ || window.SAIG_CHAT_PROFILES) return;
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
+  else mountExhibitGuide();
+}
+</script>
+</body>
+</html>

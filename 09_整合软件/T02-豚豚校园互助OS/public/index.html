@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6F9FC">
+<meta name="color-scheme" content="light">
+<title>豚豚校园</title>
+<link rel="icon" type="image/png" href="./img/brand-logo.png">
+<link rel="stylesheet" href="./style.css">
+<script src="./qr-browser.js" defer></script>
+<script type="module" src="./app.mjs"></script>
+<link rel="stylesheet" href="./enterprise-console.css">
+<script defer src="./enterprise-console.js"></script>
+</head>
+<body>
+<header class="top" id="top">
+  <div class="brand">
+    <span class="brand-mark" id="brandLogo"></span>
+    <b class="brand-name">豚豚校园</b>
+    <span class="scene">虚拟同学 · 单笔 ≤50 积分</span>
+  </div>
+  <button id="campusMenu" type="button" aria-label="切换视角和更多操作" aria-expanded="false" aria-controls="viewSeg campusTools"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+  <nav class="seg view-seg" id="viewSeg" role="tablist" aria-label="视角切换"></nav>
+  <div class="top-act" id="campusTools">
+    <span class="sync" id="sync" data-state="wait"><i></i><span>连接中</span></span>
+    <button class="btn ghost sm" type="button" data-act="qr" id="qrBtn"></button>
+  </div>
+</header>
+<nav class="rail" id="rail" aria-label="互助流程"></nav>
+<main class="work" id="work" data-view="all">
+  <section class="pane phone" id="paneReq" aria-label="发单同学手机"></section>
+  <section class="pane hub" id="paneHub" aria-label="豚豚管家风控中枢"></section>
+  <section class="pane phone" id="paneHelp" aria-label="接单豚豚手机"></section>
+</main>
+<dialog class="dlg" id="qrDlg" aria-label="真机扫码"></dialog>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+</body>
+</html>

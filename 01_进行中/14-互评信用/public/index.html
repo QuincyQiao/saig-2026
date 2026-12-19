@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'">
+  <meta name="theme-color" content="#f3f8f6">
+  <title>青渡 · 同学互助信用治理</title>
+  <link rel="icon" type="image/svg+xml" href="./mark.svg">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./dual-shell.css">
+  <link rel="stylesheet" href="./demo-autoplay.css">
+  <script defer src="./engine.js"></script>
+  <script defer src="./qr.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./demo-autoplay.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-in">
+      <a class="brand" href="#orders" aria-label="青渡 同学互助">
+        <img src="./mark.svg" width="44" height="44" alt="">
+        <b>青渡</b><span>同学互助</span>
+      </a>
+      <nav aria-label="主导航" id="nav"></nav>
+      <div class="tools">
+        <span class="local" id="local">服务端持久化</span>
+        <button type="button" class="btn outline saig-qr-btn" id="qrBtn" data-action="qr" aria-haspopup="dialog">扫码联调</button>
+        <button type="button" class="btn solid" id="start-demo" aria-haspopup="dialog">流程导览</button>
+        <button type="button" class="btn reset" id="reset" data-action="reset">恢复初始</button>
+      </div>
+    </div>
+  </header>
+  <div class="redline" role="note"><div class="wrap"><b>场景声明</b>仅限校园同学互助场景内使用，绝不对外提供个人信用分 · 全部为虚拟同学与虚拟互助分 · 不接真实支付 · 不收真实身份信息</div></div>
+  <main class="wrap" id="view"></main>
+  <footer class="wrap" id="footer"></footer>
+  <dialog id="popup" aria-labelledby="dialogTitle"></dialog>
+  <dialog id="drawer" class="drawer" aria-labelledby="drawerTitle"></dialog>
+  <dialog id="demo" aria-labelledby="demo-name">
+    <div class="demo-top">
+      <img src="./mark.svg" width="32" height="32" alt="">
+      <b id="demo-name">青渡 · 自动演示</b><span>独立示例，不影响你的记录</span>
+      <button id="leave-demo" class="btn">退出演示</button>
+    </div>
+    <div id="scene" aria-live="polite" aria-atomic="true"></div>
+    <progress id="playhead" aria-label="演示进度"></progress>
+    <div class="demo-controls">
+      <span id="scene-count"></span>
+      <div class="transport">
+        <button id="prev-step" class="btn outline" aria-label="上一步" title="上一步"></button>
+        <button id="play" class="btn solid" autofocus>暂停</button>
+        <button id="next-step" class="btn outline" aria-label="下一步" title="下一步"></button>
+      </div>
+      <button id="repeat-demo" class="btn" aria-pressed="false" title="循环播放">循环</button>
+    </div>
+  </dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript>请在浏览器中启用 JavaScript 后重新打开。</noscript>
+</body>
+</html>

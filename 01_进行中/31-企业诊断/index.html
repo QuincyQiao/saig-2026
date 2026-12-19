@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>知序 · 企业 AI 快速诊断</title><link rel="stylesheet" href="assets/style.css"></head>
+<body>
+<header><div class="wrap top"><div class="logo"><svg viewBox="0 0 48 48"><path d="M3 40L17 12H28L14 40Z M19 40L33 12H44L30 40Z" fill="#194180"/><circle cx="9" cy="10" r="5" fill="#fa702d"/></svg>知序 <span>企业 AI 快速诊断</span></div><div class="tools"><span>离线运行 · 本地规则</span><button id="archive">存档对比</button><button id="home">重新开始</button></div></div></header>
+<main id="app" class="wrap"></main>
+<dialog id="reset"><h2>重新开始诊断？</h2><p>未下载的报告和本次回答将清空（已存档记录保留）。</p><form method="dialog"><button value="no">返回</button><button class="blue" value="yes">确认开始</button></form></dialog>
+<dialog id="clear"><h2>清空全部诊断存档？</h2><p>仅清除本机浏览器中的存档记录，已下载的报告文件不受影响。</p><form method="dialog"><button value="no">返回</button><button class="blue" value="yes">确认清空</button></form></dialog>
+<script src="assets/data.js"></script><script src="assets/engine.js"></script><script src="assets/report.js"></script><script src="assets/app.js"></script>
+<link rel="stylesheet" href="assets/agent-simple.css">
+<script src="assets/agent-simple.js"></script>
+</body></html>

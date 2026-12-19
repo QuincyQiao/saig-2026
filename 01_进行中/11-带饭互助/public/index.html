@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#f6f9fc">
+<title>豚豚互助 · 校园带饭</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="豚豚互助">
+<link rel="manifest" href="./app-manifest.json"><link rel="apple-touch-icon" href="./tuntun-192.png">
+<link rel="icon" href="./tuntun-192.png"><link rel="stylesheet" href="style.css">
+<script defer src="qr.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="frame bar">
+ <div id="brand"></div><span class="sub">武汉市青年卡</span>
+ <div class="spacer"></div><span class="online"><i></i>虚拟校园 · 72 位虚拟同学</span>
+ <button class="soft" id="past" data-do="history">历史</button>
+ <button id="reset" class="soft" data-do="resetAsk">重置演示</button>
+ <button id="mine" class="soft" data-do="mine" hidden>进入校园互助</button>
+ <button id="switch" class="outline" data-do="switch" hidden></button>
+</div></header>
+<main class="frame">
+ <div class="title"><h1>校园带饭</h1><span class="badge" id="acting"></span><span id="modeHint"></span><span class="spacer"></span><div id="balance"></div></div>
+ <nav id="liveTabs" aria-label="校园互助" hidden>
+   <button data-do="side" data-value="requester">请人带饭</button>
+   <button data-do="side" data-value="helper">顺路接单</button>
+ </nav>
+ <div id="alertOrder" role="status" aria-live="polite" class="srOnly"></div>
+ <div id="syncState" role="status" hidden></div>
+ <div class="columns">
+   <section id="sender" class="panel phone" aria-label="发单人"></section>
+   <section id="runner" class="panel phone" aria-label="接单人"></section>
+   <div id="insights" class="center">
+     <section class="panel" id="task" aria-live="polite"></section>
+     <details id="people" class="panel"><summary id="peopleLabel"></summary><section id="pool"></section></details>
+     <section class="panel" id="feed"></section>
+   </div>
+ </div>
+ <aside id="walkthrough" aria-label="演示工具"></aside>
+ <footer>仅限虚拟同学和地点 · 每单 1–50 虚拟积分 · 不涉及真实支付<span>插画由 AI 生成</span></footer>
+</main>
+<dialog id="drawer"><div class="bar"><h2 id="drawerTitle"></h2><button class="close" data-do="close" aria-label="关闭">×</button></div><div id="details"></div></dialog>
+<div role="alert" id="error" hidden></div>
+<link rel="stylesheet" href="./demo-autoplay.css"><script defer src="./demo-autoplay.js"></script></body></html>

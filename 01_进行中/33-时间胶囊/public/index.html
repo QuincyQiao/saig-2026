@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F7F4EC" />
+  <title>Mark印时间胶囊 · 写给十年后的自己</title>
+  <link rel="icon" type="image/png" href="./img/brand-logo.png">
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./dual-shell.css" />
+  <link rel="stylesheet" href="./demo-autoplay.css" />
+  <script defer src="./qr-browser.js"></script>
+  <script defer src="./demo-autoplay.js"></script>
+<link rel="stylesheet" href="./enterprise-console.css">
+<script defer src="./enterprise-console.js"></script>
+</head>
+<body data-mode="split">
+  <!-- Inline SVG icon sprite (stroke 1.65 · round caps) — zero external assets -->
+  <svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/><path d="M12 14.4v2.2"/></symbol>
+      <symbol id="i-consent" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4"/><path d="M3.2 19.5c.4-3.2 2.8-5.5 5.8-5.5 1.5 0 2.8.5 3.8 1.4"/><path d="M14.6 16.2l2.2 2.2 4.2-4.6"/></symbol>
+      <symbol id="i-seal" viewBox="0 0 24 24"><circle cx="12" cy="10.5" r="6.3"/><path d="M9.4 10.7l1.8 1.8 3.5-3.6"/><path d="M8.6 15.9 7.2 21l4.8-2 4.8 2-1.4-5.1"/></symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h13.5"/><path d="M13 6.5 18.5 12 13 17.5"/></symbol>
+      <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5.5"/><path d="M11 6.5 5.5 12l5.5 5.5"/></symbol>
+      <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4.8h5.2V10"/><path d="M19.2 4.8 11 13"/><path d="M18 14v4.2a1.4 1.4 0 0 1-1.4 1.4H6.2a1.4 1.4 0 0 1-1.4-1.4V7.8a1.4 1.4 0 0 1 1.4-1.4H10"/></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3.2" width="6" height="11" rx="3"/><path d="M5.6 11.2a6.4 6.4 0 0 0 12.8 0"/><path d="M12 17.6V21"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.2 18.8 6v5.1c0 4.3-2.8 7.9-6.8 9.7-4-1.8-6.8-5.4-6.8-9.7V6L12 3.2z"/><path d="m9.2 12 2 2 3.8-4"/></symbol>
+      <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4.5 19.5 5.6 15 15.8 4.8a2 2 0 0 1 2.9 0l.5.5a2 2 0 0 1 0 2.9L9 18.4l-4.5 1.1z"/><path d="m14.2 6.4 3.4 3.4"/></symbol>
+      <symbol id="i-tone" viewBox="0 0 24 24"><path d="M3 12.5c1.6-3.4 3.4-3.4 5 0s3.4 3.4 5 0 3.4-3.4 5 0 2.4 2.2 3 1.4"/></symbol>
+      <symbol id="i-lines" viewBox="0 0 24 24"><path d="M5 6.5h14"/><path d="M5 10.5h14"/><path d="M5 14.5h10"/><path d="M5 18.5h6.5"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3 2"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5.2" width="16" height="14.8" rx="2.2"/><path d="M4 9.8h16"/><path d="M8.6 3.4v3.6"/><path d="M15.4 3.4v3.6"/></symbol>
+      <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15.5" r="3.8"/><path d="m10.8 12.8 8.2-8.2"/><path d="m16 7.6 2.2 2.2"/><path d="m13.8 9.8 1.6 1.6"/></symbol>
+      <symbol id="i-nfc" viewBox="0 0 24 24"><path d="M7.6 8.2a5.4 5.4 0 0 1 0 7.6"/><path d="M11 5.4a9.4 9.4 0 0 1 0 13.2"/><path d="M14.4 2.8a13.2 13.2 0 0 1 0 18.4"/><circle cx="4.6" cy="12" r=".9"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.4 10.6 4.6 4.6 4.6-4.6"/><path d="M5 19.6h14"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.4" y="8.4" width="11.4" height="11.4" rx="2"/><path d="M15.6 8.4V6.2a2 2 0 0 0-2-2H6.2a2 2 0 0 0-2 2v7.4a2 2 0 0 0 2 2h2.2"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.6 11.2a7.6 7.6 0 1 0-2.2 5.6"/><path d="M19.8 4.8v5.6h-5.6"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5.2 12.6 4.4 4.4 9.2-9.6"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4.2 21 19.4H3L12 4.2z"/><path d="M12 10v4.2"/><path d="M12 16.9v.01"/></symbol>
+      <symbol id="i-envelope" viewBox="0 0 24 24"><rect x="3.4" y="5.6" width="17.2" height="12.8" rx="2"/><path d="m3.8 6.6 8.2 6.4 8.2-6.4"/></symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.6v4.2"/><path d="M12 16.2v4.2"/><path d="M3.6 12h4.2"/><path d="M16.2 12h4.2"/><path d="m6.1 6.1 2.4 2.4"/><path d="m15.5 15.5 2.4 2.4"/><path d="m6.1 17.9 2.4-2.4"/><path d="m15.5 8.5 2.4-2.4"/></symbol>
+      <symbol id="i-qr" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></symbol>
+      <symbol id="i-hash" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="site-header">
+    <a class="brand-link" href="./">
+      <img class="brand-seal codex-brand-icon" src="./img/brand-logo.png" width="36" height="36" alt="">
+      <span class="brand-name">Mark 印 · 十年时光信笺</span>
+    </a>
+
+    <div class="topbar-meta">
+      <span class="status-tag tag-private" id="topbarRoleTag"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>默认私密 · 仅本人启封</span>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <!-- Role & Dual-Screen Switcher Bar -->
+    <div class="saig-role-bar saig-dual-only" id="roleBar">
+      <div class="role-pills" role="group" aria-label="双端视角切换">
+        <button type="button" data-role-switch="split" class="is-active">双屏同览</button>
+        <button type="button" data-role-switch="writer">写信人信笺</button>
+        <button type="button" data-role-switch="auditor">十年公证台</button>
+      </div>
+      <span class="sync-pill" id="ledgerSyncBadge"><i aria-hidden="true"></i><span id="ledgerSyncText">存证台账实时同步</span></span>
+      <button type="button" id="qrBtn" class="btn-ghost-sm saig-qr-btn" data-do="qr"><svg class="ico" aria-hidden="true"><use href="#i-qr"/></svg>扫码手机写信</button>
+    </div>
+
+    <div class="dual-stage" id="dualStage">
+      <!-- ================= LEFT PANE: WRITER PURE MOBILE SHELL ================= -->
+      <section class="saig-phone-shell writer-shell" id="writerPanel" aria-label="写信人">
+        <div class="saig-phone-notch">
+          <span>写信人 · 十年私密信笺</span>
+          <span class="notch-pill"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>仅本人可见</span>
+        </div>
+
+        <div class="writer-nav-bar">
+          <nav class="main-nav" aria-label="写信端导航">
+            <button type="button" class="nav-tab active" data-view="studio">3 分钟时光访谈</button>
+            <button type="button" class="nav-tab" data-view="plaza">公开时光广场</button>
+          </nav>
+        </div>
+
+        <div class="writer-inner">
+          <!-- Hero: ten-year letterhead -->
+          <section class="hero-banner">
+            <div class="hero-grid">
+              <div class="hero-copy">
+                <p class="eyebrow">MARK YIN · TIME CAPSULE <span class="tnum">2026 → 2036</span></p>
+                <h1>陪你聊 3 分钟，写一封真正属于自己的十年信</h1>
+                <p class="hero-sub">今天写下，十年后由你亲手启封。</p>
+                <ul class="hero-pills promise-strip" aria-label="三条隐私承诺">
+                  <li class="hero-pill promise-item"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>内容仅本人可见</li>
+                  <li class="hero-pill promise-item"><svg class="ico" aria-hidden="true"><use href="#i-consent"/></svg>公开须本人同意</li>
+                  <li class="hero-pill promise-item"><svg class="ico" aria-hidden="true"><use href="#i-seal"/></svg>本人确认后才保存</li>
+                </ul>
+              </div>
+
+              <div class="timer-widget" aria-live="polite">
+                <img class="hero-letter-photo" src="./img/capsule-letter.webp" alt="十年信笺实拍">
+                <div class="timer-label"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg>整理时间</div>
+                <div class="timer-clock" id="elapsedTimer">00:00</div>
+                <div class="timer-track" aria-hidden="true"><span class="timer-fill" id="timerFill"></span></div>
+                <div class="timer-sub" id="timerStatus">从容开始 · 随时可暂停或修改</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ================= VIEW 1: STUDIO (3-STAGE WORKBENCH) ================= -->
+          <section id="view-studio">
+            <div class="stage-ribbon" role="list">
+              <div class="stage-pill active" id="ribbon-interview" role="listitem">
+                <span class="num">1</span>
+                <span>5 步温柔陪聊整理</span>
+              </div>
+              <div class="stage-pill" id="ribbon-review" role="listitem">
+                <span class="num">2</span>
+                <span>原话对照 · 改写 · 本人确认</span>
+              </div>
+              <div class="stage-pill" id="ribbon-sealed" role="listitem">
+                <span class="num">3</span>
+                <span>封存成功 · NFC 写卡套件</span>
+              </div>
+            </div>
+
+            <!-- STAGE 1: 5-STEP INTERVIEW -->
+            <div id="stage-interview" class="interview-grid stage-enter">
+              <div class="card-panel">
+                <div class="panel-head">
+                  <h2>写给未来的你<span class="step-counter">第 <span id="stepIndexNum">1</span> / 5 步</span></h2>
+                  <button type="button" class="btn-ghost-sm" id="resetTimerBtn"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>重新计时</button>
+                </div>
+
+                <div class="step-dots" id="stepDots"></div>
+
+                <div class="companion-bubble">
+                  <div class="step-pace" id="stepPace"></div>
+                  <h3 id="stepTitle">加载引导中...</h3>
+                  <p id="stepPrompt"></p>
+                  <p id="stepSubPrompt" class="muted-xs"></p>
+                </div>
+
+                <!-- Dynamic Input Mount -->
+                <div id="stepInputMount"></div>
+
+                <div class="step-nav-bar">
+                  <button type="button" class="btn-ghost" id="prevStepBtn"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left"/></svg>上一步</button>
+                  <div class="btn-row">
+                    <button type="button" class="btn-primary" id="nextStepBtn">下一步<svg class="ico" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
+                    <button type="button" class="btn-gold hidden" id="composeDraftBtn"><svg class="ico" aria-hidden="true"><use href="#i-pen"/></svg>整理成《写给 2036 年的信》草稿</button>
+                  </div>
+                </div>
+                <p id="interviewError" role="alert" class="feedback-msg error"></p>
+              </div>
+
+              <aside class="card-panel summary-panel">
+                <div class="panel-head">
+                  <h3>此刻的对话摘要</h3>
+                  <span class="muted-xs memory-tag"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>仅在本页中，尚未保存</span>
+                </div>
+                <ul class="summary-list" id="liveSummaryList"></ul>
+
+                <div class="sample-box">
+                  <p class="inspiration-title">没有灵感？载入虚拟人物示例</p>
+                  <div class="chip-list" id="virtualSampleButtons"></div>
+                  <p class="muted-xs">示例均为虚拟人物，载入后可改写成你自己的话。</p>
+                </div>
+              </aside>
+            </div>
+
+            <!-- STAGE 2: DRAFT REVIEW, VERBATIM ANCHORS, EDITING & OWNER CONFIRMATION -->
+            <div id="stage-review" class="hidden stage-enter">
+              <div class="draft-banner">
+                <div class="draft-banner-text">
+                  <svg class="ico" aria-hidden="true"><use href="#i-pen"/></svg>
+                  <span><strong>草稿预览态 · 尚未保存，未生成 NFC 卡</strong>修改后需重新勾选本人确认。</span>
+                </div>
+                <button type="button" class="btn-ghost-sm" id="backToInterviewBtn"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left"/></svg>返回修改访谈回答</button>
+              </div>
+
+              <div class="review-grid">
+                <!-- Left: Letter + SVG Preview -->
+                <div class="card-panel letter-column">
+                  <div class="panel-head">
+                    <h2>《写给 2036 年自己的信》草稿</h2>
+                    <div class="btn-row segmented" role="group" aria-label="阅读或改写">
+                      <button type="button" class="btn-secondary" id="modeAnchorBtn">原话高亮对照</button>
+                      <button type="button" class="btn-ghost" id="modeEditBtn">逐句手动改写</button>
+                    </div>
+                  </div>
+
+                  <!-- Highlighted Anchor Read View -->
+                  <div id="anchorPreviewPane" class="letter-paper">
+                    <div class="letter-meta-row" id="draftMetaRow"></div>
+                    <h3 class="letter-heading" id="draftTitle">写给 2036 年的自己</h3>
+                    <div class="keyword-row" id="draftKeywords"></div>
+                    <div class="letter-body" id="highlightedLetterBody"></div>
+                    <div class="fidelity-strip" id="fidelityStrip"></div>
+                  </div>
+
+                  <!-- Editable Textarea View -->
+                  <div id="manualEditPane" class="hidden">
+                    <label class="field-label" for="letterEditTextarea">可自由修改任意字句（实时核对原话）</label>
+                    <textarea id="letterEditTextarea" class="letter-editor"></textarea>
+                    <div class="btn-row editor-actions">
+                      <button type="button" class="btn-secondary" id="refreshFidelityBtn"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>重新核对原话锚点</button>
+                      <button type="button" class="btn-ghost-sm" id="restoreOriginalDraftBtn">恢复原始整理稿</button>
+                    </div>
+                  </div>
+
+                  <!-- Dynamic SVG Commemorative Preview -->
+                  <div class="art-section">
+                    <div class="panel-head">
+                      <h3>定制 SVG 纪念配图</h3>
+                      <div class="btn-row">
+                        <select id="draftSeasonSelect" class="select-compact" aria-label="配图季节">
+                          <option value="autumn">秋 · 东湖落金</option>
+                          <option value="winter">冬 · 孤灯映雪</option>
+                          <option value="spring">春 · 新芽微光</option>
+                          <option value="summer">夏 · 晚风星河</option>
+                        </select>
+                        <select id="draftMoodSelect" class="select-compact" aria-label="配图情绪">
+                          <option value="warm">温柔微光</option>
+                          <option value="hopeful">满怀期许</option>
+                          <option value="calm">安静澄澈</option>
+                          <option value="determined">笃定前行</option>
+                        </select>
+                      </div>
+                    </div>
+                    <figure class="season-photo-wrap"><img id="seasonRealPhoto" class="season-photo" src="./img/capsule-autumn.webp" alt="武汉四季实景配图"></figure>
+                    <div class="svg-frame" id="draftSvgPreview"></div>
+                    <p class="compliance-note"><span class="aigc-badge">AIGC</span>AI 辅助生成矢量插画 · 画面和 SVG 元数据均保留标识。</p>
+                  </div>
+                </div>
+
+                <!-- Right: AI Pre-seal check + Owner Confirmation Seal Box + Anchor Mapping -->
+                <div class="review-side">
+                  <div class="card-panel check-card" id="letterCheckCard" aria-live="polite">
+                    <div class="panel-head">
+                      <h3><svg class="ico ico-lg" aria-hidden="true"><use href="#i-shield"/></svg>AI 封存前情感基调与隐私边界核检</h3>
+                      <span class="source-badge" id="aiModelSourceBadge">本机核对</span>
+                    </div>
+                    <div class="check-verdict" id="checkVerdict">
+                      <div class="verdict-head">
+                        <span class="decision-pill" id="aiDecisionBadge">PENDING</span>
+                        <span class="verdict-label" id="checkVerdictLabel">待核检</span>
+                      </div>
+                      <div class="verdict-bar-row">
+                        <span class="verdict-meter" aria-hidden="true"><span class="verdict-fill" id="checkVerdictFill"></span></span>
+                        <span class="verdict-score tnum" id="checkVerdictScore">十年可读性 —</span>
+                      </div>
+                      <div class="verdict-meta tnum" id="aiVerdictMeta">本人确认前绝不自动封存 · 审计仅留脱敏元数据</div>
+                    </div>
+                    <div id="aiOverrideBanner" class="override-banner hidden"></div>
+                    <ul class="check-list" id="checkList"></ul>
+                    <div class="check-foot" id="aiCheckFoot">
+                      <div class="btn-row">
+                        <button type="button" class="btn-secondary btn-sm-compact" id="runAiJudgeBtn"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>重新 AI 核检</button>
+                        <button type="button" class="btn-ghost-sm" id="toggleOverrideBtn"><svg class="ico" aria-hidden="true"><use href="#i-pen"/></svg>人工一键覆写并留痕</button>
+                        <button type="button" class="btn-ghost-sm" id="checkEditBtn"><svg class="ico" aria-hidden="true"><use href="#i-lines"/></svg>逐句改写</button>
+                      </div>
+                    </div>
+                    <div class="override-drawer hidden" id="aiOverrideDrawer">
+                      <p class="muted-xs">仅用于边界例外的人工复核留痕；未勾选本人确认或命中隐私凭据红线时禁止覆写放行，且永不自动封存。</p>
+                      <div class="override-controls">
+                        <select id="aiOverrideDecisionSelect" class="select-compact" aria-label="人工覆写结论">
+                          <option value="POLISH_SUGGESTED">POLISH_SUGGESTED · 建议补充语境</option>
+                          <option value="READY_TO_SEAL">READY_TO_SEAL · 复核认可，可由本人点击封存</option>
+                          <option value="CONFIRM_REQUIRED">CONFIRM_REQUIRED · 维持待本人确认</option>
+                          <option value="REDLINE_BLOCKED">REDLINE_BLOCKED · 人工标记红线拦截</option>
+                        </select>
+                        <input type="text" id="aiOverrideReasonInput" placeholder="简述人工复核理由（勿含真实隐私）" />
+                        <button type="button" class="btn-primary btn-sm-compact" id="submitOverrideBtn">确认覆写并留痕</button>
+                      </div>
+                      <p id="aiOverrideFeedback" class="feedback-msg" role="status"></p>
+                    </div>
+                  </div>
+
+                  <div class="confirm-seal-card" id="confirmSealCard">
+                    <div class="seal-card-head">
+                      <span class="seal-emblem" aria-hidden="true"><svg class="ico"><use href="#i-seal"/></svg></span>
+                      <div>
+                        <h3>本人确认并封存</h3>
+                        <p class="seal-state" id="sealStateLabel">待本人确认 · 尚未保存</p>
+                      </div>
+                    </div>
+
+                    <ul class="seal-promises" aria-label="封存红线">
+                      <li><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg><span><strong>内容仅本人可见</strong>默认 private，凭口令启封</span></li>
+                      <li><svg class="ico" aria-hidden="true"><use href="#i-consent"/></svg><span><strong>公开须本人同意</strong>默认关闭，可随时撤回</span></li>
+                      <li><svg class="ico" aria-hidden="true"><use href="#i-seal"/></svg><span><strong>本人确认后才保存</strong>生成不可逆存证哈希，绝不自动保存</span></li>
+                    </ul>
+
+                    <div class="seal-dates" id="sealDateRow">
+                      <div class="seal-date">
+                        <span class="seal-date-label"><svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg>封存日</span>
+                        <strong class="tnum" id="sealDateValue">—</strong>
+                      </div>
+                      <span class="seal-date-arrow" aria-hidden="true"><svg class="ico"><use href="#i-arrow-right"/></svg></span>
+                      <div class="seal-date">
+                        <span class="seal-date-label"><svg class="ico" aria-hidden="true"><use href="#i-envelope"/></svg>十年启封日</span>
+                        <strong class="tnum" id="unlockDateValue">—</strong>
+                      </div>
+                    </div>
+
+                    <div class="field-block">
+                      <label class="field-label" for="confirmAliasInput">信件落款称呼</label>
+                      <input type="text" id="confirmAliasInput" placeholder="例如：2026 年的自己 / 你的昵称" />
+                    </div>
+
+                    <div class="field-block">
+                      <div class="field-label-row">
+                        <label class="field-label" for="sealPassphraseInput">本人私密口令</label>
+                        <span class="pass-meter tnum" id="passphraseCount" aria-live="polite">0 字 · 至少 4 字</span>
+                      </div>
+                      <input type="password" id="sealPassphraseInput" placeholder="用于启封和管理公开授权" autocomplete="new-password" />
+                    </div>
+
+                    <label class="checkbox-line">
+                      <input type="checkbox" id="ownerConfirmCheckbox" autocomplete="off" />
+                      <span><strong>本人确认：</strong>我已审阅并认可这封写给 2036 年自己的信件，确认现在正式保存、生成专属 NFC 卡片页面，且默认保持私密。</span>
+                    </label>
+
+                    <div class="btn-row">
+                      <button type="button" class="btn-wax" id="confirmSealBtn"><svg class="ico" aria-hidden="true"><use href="#i-seal"/></svg>本人确认并封存 · 生成 NFC 卡</button>
+                    </div>
+                    <p id="sealFeedback" class="feedback-msg" role="status"></p>
+                  </div>
+
+                  <div class="card-panel anchor-panel">
+                    <div class="panel-head">
+                      <h3>逐句核对原话</h3>
+                      <span class="capacity-pill" id="fidelityScoreBadge">待核对</span>
+                    </div>
+                    <p class="muted-sm">点选原话可定位到信中。匹配率只统计逐字保留的内容，改写后是否符合原意由你判断。</p>
+                    <div class="anchor-list" id="anchorListMount"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- STAGE 3: SEALED CAPSULE + NFC KIT -->
+            <div id="stage-sealed" class="hidden stage-enter">
+              <div class="card-panel sealed-hero">
+                <div class="panel-head">
+                  <div class="sealed-title">
+                    <span class="seal-emblem seal-emblem-lg" aria-hidden="true"><svg class="ico"><use href="#i-seal"/></svg></span>
+                    <div>
+                      <p class="eyebrow">SEALED &amp; PROTECTED · 已完成本人确认封存</p>
+                      <h2>您的 Mark 印十年时间胶囊已封存</h2>
+                    </div>
+                  </div>
+                  <div class="btn-row">
+                    <a class="btn-primary" id="openNfcPageLink" href="./" target="_blank" rel="noopener">打开独立 NFC 卡专属页面<svg class="ico" aria-hidden="true"><use href="#i-external"/></svg></a>
+                    <button type="button" class="btn-ghost" id="createAnotherBtn"><svg class="ico" aria-hidden="true"><use href="#i-pen"/></svg>再写一封时间胶囊</button>
+                  </div>
+                </div>
+
+                <div class="token-box" id="sealedCredentialsBox"></div>
+
+                <!-- Interactive NFC Tap Simulation Preview -->
+                <div class="nfc-visual-stage" id="sealedEnvelopeStage">
+                  <div class="nfc-radar">
+                    <span class="radar-ring r1"></span>
+                    <span class="radar-ring r2"></span>
+                    <span class="radar-ring r3"></span>
+                  </div>
+                  <div class="wax-envelope">
+                    <div class="env-flap"></div>
+                    <div class="env-letter-slip">
+                      <p class="slip-eyebrow">2026 → 2036 · NTAG215</p>
+                      <p class="slip-title">手机轻触已感应 · 十年信笺待启封</p>
+                    </div>
+                    <div class="env-body"></div>
+                    <div class="env-seal-medallion">Mark印</div>
+                  </div>
+                  <div class="btn-row envelope-actions">
+                    <button type="button" class="btn-gold" id="sealedSimNfcBtn"><svg class="ico" aria-hidden="true"><use href="#i-nfc"/></svg>模拟手机贴近 NFC 感应弹出信封</button>
+                    <button type="button" class="btn-ghost-sm" id="sealedDownloadSvgBtn"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>下载高清纪念配图 (.svg)</button>
+                  </div>
+                </div>
+
+                <div class="nfc-kit-grid">
+                  <div class="qr-card">
+                    <div class="qr-svg-wrap" id="sealedQrWrap"></div>
+                    <p class="qr-caption">纯本地生成的专属 NFC 备用二维码</p>
+                    <code class="url-code" id="sealedUrlCode"></code>
+                    <button type="button" class="btn-ghost-sm" id="sealedCopyUrlBtn"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span class="btn-label">复制专属链接</span></button>
+                    <button type="button" class="btn-ghost-sm" id="sealedDownloadNdefBtn"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>下载 .ndef 写卡文件</button>
+                  </div>
+                  <div class="ndef-details">
+                    <div class="ndef-block">
+                      <div class="ndef-block-head">
+                        <strong>NTAG215 NDEF JSON（标准 URI 记录）</strong>
+                        <button type="button" class="btn-ghost-sm" id="sealedCopyNdefBtn"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span class="btn-label">一键复制 NDEF JSON</span></button>
+                      </div>
+                      <pre class="code-box" id="sealedNdefJson"></pre>
+                    </div>
+                    <div class="ndef-block">
+                      <div class="ndef-block-head">
+                        <strong>NTAG215 TLV 十六进制字节流</strong>
+                        <span class="capacity-pill" id="sealedCapacityPill"></span>
+                      </div>
+                      <pre class="code-box mono-wrap" id="sealedNdefHex"></pre>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="nfc-content-grid">
+                <div class="card-panel">
+                  <div class="panel-head">
+                    <h3>封存的定制 SVG 纪念卡片</h3>
+                  </div>
+                  <div class="svg-frame" id="sealedArtSvgWrap"></div>
+                </div>
+
+                <div class="card-panel consent-panel">
+                  <div class="panel-head">
+                    <h3><svg class="ico ico-lg" aria-hidden="true"><use href="#i-consent"/></svg>公开授权管理</h3>
+                    <span class="status-tag tag-private"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>默认关闭</span>
+                  </div>
+                  <p class="muted-sm">
+                    公开后，任何人均可看到定稿、署名、关键词和配图。未采用的访谈原话不会公开。取消勾选并更新即可撤回。
+                  </p>
+                  <label class="checkbox-line">
+                    <input type="checkbox" id="sealedConsentCheckbox" />
+                    <span>本人明确同意公开展示此封时间胶囊到「公开时光广场」（可随时取消撤回）</span>
+                  </label>
+                  <div class="btn-row">
+                    <button type="button" class="btn-secondary" id="sealedSaveConsentBtn">更新公开授权状态</button>
+                  </div>
+                  <p id="sealedConsentFeedback" class="feedback-msg" role="status"></p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ================= VIEW 2: PUBLIC PLAZA ================= -->
+          <section id="view-plaza" class="hidden stage-enter">
+            <div class="card-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">PUBLIC PLAZA · 仅展示本人明确签署公开同意的胶囊</p>
+                  <h2>公开时光广场</h2>
+                </div>
+                <button type="button" class="btn-ghost-sm" id="refreshPlazaBtn"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>刷新广场</button>
+              </div>
+              <p class="muted-sm plaza-note">
+                <svg class="ico" aria-hidden="true"><use href="#i-consent"/></svg>
+                <span>默认私密胶囊绝不进入此列表；以下胶囊均已获本人显式公开同意。</span>
+              </p>
+
+              <div class="plaza-grid" id="plazaGrid"></div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ================= RIGHT PANE: COMMUNITY AUDITOR CONSOLE ================= -->
+      <aside class="saig-phone-shell auditor-shell" id="auditorPanel" aria-label="社区管理员公证台与第三方验证视角">
+        <div class="saig-phone-notch auditor-notch">
+          <span>社区管理员公证台 · 第三方验证视角</span>
+          <span class="notch-pill"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>零正文权限 · 只见存证哈希</span>
+        </div>
+
+        <div class="auditor-inner">
+          <div class="isolation-banner">
+            <div class="isolation-head">
+              <strong><svg class="ico" aria-hidden="true"><use href="#i-hash"/></svg>十年存证零正文公证台</strong>
+              <span class="status-tag tag-private">零正文隔离</span>
+            </div>
+            <p class="muted-xs">
+              本台账仅同步封存编号、不可逆存证指纹与 2036 启封锁态，全程无法读取任何信件正文、标题、落款或访谈原话。
+            </p>
+          </div>
+
+          <div class="stats-row" id="auditStatsRow"></div>
+
+          <!-- Desensitized Notarization Ledger -->
+          <div class="card-panel">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">NOTARIZATION LEDGER</p>
+                <h2>封存胶囊脱敏台账</h2>
+              </div>
+              <button type="button" class="btn-ghost-sm" id="refreshAuditBtn"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>刷新台账</button>
+            </div>
+            <div class="table-scroll">
+              <table class="audit-table ledger-table">
+                <thead>
+                  <tr>
+                    <th>胶囊编号</th>
+                    <th>不可逆存证指纹</th>
+                    <th>封存 → 2036 启封</th>
+                    <th>锁态与隐私等级</th>
+                  </tr>
+                </thead>
+                <tbody id="ledgerTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Discreet Privacy Verification Drawer (collapsed by default) -->
+          <details class="card-panel verify-drawer">
+            <summary class="verify-summary">
+              <span class="verify-summary-title"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>十年存证隐私保护核验</span>
+              <span class="verify-summary-hint">按需展开</span>
+            </summary>
+            <div class="verify-drawer-body">
+              <div class="panel-head">
+                <p class="muted-sm">核验未获授权的外部公开访问与无口令直读均会被服务端安全拦截并记入审计留痕。</p>
+                <select id="probeTargetSelect" class="select-compact" aria-label="选择验核胶囊"></select>
+              </div>
+              <div class="btn-row">
+                <button type="button" class="btn-secondary" id="probePublic403Btn">核验未授权公开拦截</button>
+                <button type="button" class="btn-secondary" id="probeDirect403Btn">核验无口令直读拦截</button>
+                <a class="btn-ghost-sm" id="probeNfcLink" href="./capsule/cap-demo-private" target="_blank" rel="noopener">查看 NFC 封存封面<svg class="ico" aria-hidden="true"><use href="#i-external"/></svg></a>
+              </div>
+              <pre class="code-box probe-box hidden" id="probeResultBox"></pre>
+            </div>
+          </details>
+
+          <!-- Privacy Audit Log -->
+          <div class="card-panel">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">PRIVACY AUDIT LOG</p>
+                <h3>实时隐私审计留痕</h3>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="audit-table">
+                <thead>
+                  <tr>
+                    <th>时间</th>
+                    <th>状态</th>
+                    <th>动作类型</th>
+                    <th>胶囊编号</th>
+                    <th>审计说明</th>
+                  </tr>
+                </thead>
+                <tbody id="auditTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- AI Judge Audit -->
+          <div class="card-panel ai-audit-panel">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">AI BOUNDARY AUDIT</p>
+                <h3>AI 边界核检留痕（不保存原文）</h3>
+              </div>
+              <span class="source-badge" id="aiJudgeAuditSummary">只保存核对结果</span>
+            </div>
+            <div class="table-scroll">
+              <table class="audit-table">
+                <thead>
+                  <tr>
+                    <th>时间</th>
+                    <th>裁决</th>
+                    <th>十年可读性</th>
+                    <th>本人确认</th>
+                    <th>模型来源</th>
+                    <th>基调与覆写留痕</th>
+                  </tr>
+                </thead>
+                <tbody id="aiJudgementsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- QR Dual-Device Modal -->
+  <dialog id="qrModal" class="qr-modal" aria-labelledby="qrModalTitle">
+    <div class="qr-modal-box">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">MOBILE SYNC · 本地生成零外链</p>
+          <h2 id="qrModalTitle">手机扫码写信与存证同步</h2>
+        </div>
+        <button type="button" class="btn-ghost-sm" id="closeQrModalBtn">关闭</button>
+      </div>
+      <p class="muted-sm">
+        手机扫码打开纯净写信端完成封存，右侧十年公证台实时同步不可逆存证指纹，全程零正文外泄。
+      </p>
+      <div class="saig-qr-grid" id="qrGridMount"></div>
+    </div>
+  </dialog>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
