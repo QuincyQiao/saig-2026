@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {join} from 'node:path';
@@ -28,7 +29,7 @@ async function setup(t,options={}){
     assert.equal(r.status,expected,path+' '+JSON.stringify(body).slice(0,180));
     return body;
   }
-  const load=()=>JSON.parse(readFileSync(join(dataDir,'state.json')));
+  const load=()=>new SqlState(join(dataDir,'state.json')).read();
   async function until(id,phase,timeout=6800){
     const end=Date.now()+timeout;
     do{

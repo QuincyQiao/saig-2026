@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import { guideQuery } from './narration.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1093,38 +1094,22 @@ function formatStamp(d = new Date()) {
 }
 
 /**
- * Atomic disk-backed audit store for AI judgements and human overrides (data/judge-audit.json).
+ * SQLite audit trail for AI judgements and human overrides.
  */
 export function createAuditStore(filePath = DEFAULT_AUDIT_PATH) {
   const resolvedPath = path.resolve(filePath);
   const MAX_RECORDS = 200;
 
+  const db = new SqlState(resolvedPath);
   function loadState() {
-    if (!fs.existsSync(resolvedPath)) {
-      return { version: 1, seq: 0, records: [] };
-    }
-    try {
-      const parsed = JSON.parse(fs.readFileSync(resolvedPath, 'utf8'));
-      if (parsed && Array.isArray(parsed.records)) {
-        return {
-          version: Number(parsed.version) || 1,
-          seq: Number(parsed.seq) || parsed.records.length,
-          records: parsed.records
-        };
-      }
-    } catch {
-      // Corrupt JSON falls back cleanly without crashing service startup
-    }
-    return { version: 1, seq: 0, records: [] };
+    const data = db.read({version:1,seq:0,records:[]});
+    if (!Array.isArray(data?.records)) throw Error('无法读取裁决台账');
+    return {...data, version:Number(data.version)||1, seq:Number(data.seq)||data.records.length};
   }
-
   let state = loadState();
-
   function persist() {
-    fs.mkdirSync(path.dirname(resolvedPath), { recursive: true });
-    const tmp = `${resolvedPath}.tmp-${process.pid}-${Date.now()}`;
-    fs.writeFileSync(tmp, JSON.stringify(state, null, 2), { encoding: 'utf8', flush: true });
-    fs.renameSync(tmp, resolvedPath);
+    try { db.write(state); }
+    catch (e) {state=loadState();throw e;}
   }
 
   return {

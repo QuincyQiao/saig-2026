@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSync, statSync } from 'node:fs';
@@ -32,8 +33,8 @@ function connection(server) {
 const admin='steward',home='requester:p01',aid='helper:p02';
 function setup(t) {
   const dataDir=mkdtempSync(join(tmpdir(),'t02-test-'));
-  const file=join(dataDir,'state.json');
-  const load=()=>JSON.parse(readFileSync(file,'utf8'));
+  const file=join(dataDir,'saig.sqlite');
+  const load=()=>new SqlState(join(dataDir,'state.json')).read();
   let server=createServer({dataDir});
   t.after(async()=>{server.stopEvents();await server.idle();rmSync(dataDir,{recursive:true,force:true});});
   async function restart() {
@@ -462,7 +463,7 @@ test('原子落盘、失败回滚、重启恢复，损坏的存档不能被种�
   const saved=load();
   await restart();
   assert.equal((await call('state')).orders[0].id,o.id);
-  assert.deepEqual(readdirSync(dataDir),['state.json']);
+  assert.deepEqual(readdirSync(dataDir),['saig.sqlite']);
   assert.equal(statSync(file).mode & 0o777,0o600);
   const store=openStore({dataDir});
   await assert.rejects(store.write(s=>{s.students[0].account.frozen++;}));

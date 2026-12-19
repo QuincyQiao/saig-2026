@@ -1,3 +1,4 @@
+import { SqlLog } from '../sqlite-store.mjs';
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -117,7 +118,7 @@ describe('双端协同角色隔离、门牌二维码与守卫工单回流（#23 
     const j2 = await r2.json();
     assert.equal(j2.unverified, true);
 
-    assert.ok(fs.existsSync(qaLogPath), 'qa-log.jsonl 应已落盘');
+    assert.ok(new SqlLog(qaLogPath).read().length>0, '问答应已写入数据库');
 
     // 3. 游客角色请求策展日志接口应返回 403
     const denied = await fetch(`${baseUrl}/api/curator/logs`, {

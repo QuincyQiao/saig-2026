@@ -1,3 +1,4 @@
+import { SqlLog } from './sqlite-store.mjs';
 import {staffAccess} from './lib/staff-access.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -115,34 +116,20 @@ export function sanitizeQaQuestion(rawText) {
 }
 
 function createQaLogStore(logFilePath) {
-  const readAll = () => {
-    if (!fs.existsSync(logFilePath)) return [];
-    const raw = fs.readFileSync(logFilePath, 'utf8');
-    const rows = [];
-    for (const line of raw.split('\n')) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      try {
-        const parsed = JSON.parse(trimmed);
-        if (parsed && typeof parsed === 'object') rows.push(parsed);
-      } catch {
-        // 忽略损坏行，保证历史日志可用
-      }
-    }
-    return rows;
-  };
-
-  const receipts=logFilePath+'.receipts';
-  const acknowledged=()=>new Set(fs.existsSync(receipts)?fs.readFileSync(receipts,'utf8').split('\n').filter(Boolean):[]);
+  const log=new SqlLog(logFilePath,line=>{
+    try {return JSON.parse(line);} catch {return null;}
+  });
+  const receipts=new SqlLog(logFilePath+'.receipts',String);
+  const readAll=()=>log.read().filter(row=>row && typeof row==='object');
+  const acknowledged=()=>new Set(receipts.read());
   return {
     acknowledge(id){
       if(!readAll().some(row=>row.id===id&&row.unverified))return false;
-      if(!acknowledged().has(id))fs.appendFileSync(receipts,id+'\n',{mode:0o600});
+      if(!acknowledged().has(id))receipts.append(id);
       return true;
     },
     append(entry) {
-      fs.mkdirSync(path.dirname(logFilePath), { recursive: true });
-      fs.appendFileSync(logFilePath, JSON.stringify(entry) + '\n', 'utf8');
+      log.append(entry);
       return entry;
     },
     list({ limit = 60, onlyUnverified = false } = {}) {
@@ -355,7 +342,7 @@ export function createServer({ env = process.env, request = fetch, auditFilePath
         const offline = env.SAIG_AI_OFFLINE === '1';
         const payload = {
           ok: true,
-          service: 'jiangan-old-street-story-agent',
+          storage:'sqlite', service: 'jiangan-old-street-story-agent',
           orderId: '#23',
           aiSocket: hasSocket,
           workAiAvailable: isWorkAiAvailable(env),

@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -274,7 +275,7 @@ describe('AI 建筑定位与史实边界裁决闭环（#23 老街讲解）', () 
     assert.ok(ov.citations.length > 0);
     assert.equal(ov.overrides.length, 1);
     assert.equal(ov.overrides[0].operator, '现场导览员A');
-    assert.ok(fs.existsSync(auditFile), '磁盘审计文件必须已原子落盘');
+    assert.ok(new SqlState(auditFile).read().records.length>0, '磁盘审计文件必须已原子落盘');
 
     // 4. 模拟服务彻底重启：关闭旧实例并新建同路径实例
     await closeServer(server);

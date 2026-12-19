@@ -204,7 +204,7 @@ export function createServer({dataDir=defaultDataDir(),requireDevice=false}={}) 
         return send(res,200,exportLedger(s),'text/csv; charset=utf-8');
       }
       if (admin) return send(res,200,{ok:true,...adminRead(s,auth,name,url)});
-      if (name==='health') return send(res,200,{ok:true,service:'t02-tuntun-campus-os',suite:'T02',orders:numbers,
+      if (name==='health') return send(res,200,{ok:true,storage:'sqlite',service:'t02-tuntun-campus-os',suite:'T02',orders:numbers,
         aiSocket:Boolean(process.env.SAIG_AI_SOCKET),workAiReady:isWorkAiAvailable(),version:'1.0.0',sseClients:streams.size,stats:stats(s)});
       if (name==='lan') return send(res,200,{ok:true,...lan(server,base)});
       if (name==='events') {

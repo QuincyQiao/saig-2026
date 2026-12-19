@@ -1,3 +1,4 @@
+import { SqlLog, batch, dbPath } from './sqlite-store.mjs';
 import {workOrders} from './lib/work-order.mjs';
 import {staffAccess} from './lib/staff-access.mjs';
 import {createServer} from 'node:http'
@@ -205,9 +206,18 @@ export function makeServer(dir=join(root,'data'),options={}){
   mkdirSync(dir,{recursive:true})
   const orders=workOrders(dir);
   const access=staffAccess({appId:'moyi-25',appTitle:'标识与版权自查',dataDir:dir,env:options.env||process.env});
-  const file=key=>join(dir,key+'.jsonl')
-  const read=key=>existsSync(file(key))?readFileSync(file(key),'utf8').split('\n').filter(Boolean).map(line=>JSON.parse(line)):[]
-  const save=(key,row)=>appendFileSync(file(key),JSON.stringify(row)+'\n',{mode:0o600})
+  const streams=new Map()
+  function stream(key){
+    if(!streams.has(key))streams.set(key,new SqlLog(join(dir,key+'.jsonl')))
+    return streams.get(key)
+  }
+  const read=key=>stream(key).read()
+  const save=(key,row)=>stream(key).append(row)
+  function disclose(entry,audit){
+    const many=[[stream('disclosures').name,JSON.stringify(entry)],[stream('audit').name,JSON.stringify(audit)]]
+    batch(dbPath(dir),[{sql:'INSERT INTO events(stream,value) VALUES(?,?)',many}],{write:true})
+    disclosures.set(entry.id,entry)
+  }
   const records=new Map(read('records').map(row=>[row.id,row]))
   const judgeStore=createJudgeAuditStore(options.judgeAuditPath||join(dir,'judge-audit.json'))
 
@@ -295,7 +305,7 @@ export function makeServer(dir=join(root,'data'),options={}){
         if(path==='/api/health'){
           return send({
             ok:true,
-            service:'25-aigc-copyright-selfcheck',
+            storage:'sqlite', service:'25-aigc-copyright-selfcheck',
             samples:samples.length,
             aiSocket:Boolean(process.env.SAIG_AI_SOCKET),
             records:records.size,
@@ -371,8 +381,7 @@ export function makeServer(dir=join(root,'data'),options={}){
           if(row.classification?.code==='HIGH_RISK_BLOCKED')throw new Denied('存在版权风险，暂不公示')
           if(!publicRow(row)){
             const entry={id:row.id,version:version(row),at:now()}
-            save('disclosures',entry);disclosures.set(row.id,entry)
-            save('audit',{time:entry.at,method,path,status:200,sha256:row.sha256,reason:'经本人确认，公示只读凭证'})
+            disclose(entry,{time:entry.at,method,path,status:200,sha256:row.sha256,reason:'经本人确认，公示只读凭证'})
           }
           return send({ok:true,public:true})
         }

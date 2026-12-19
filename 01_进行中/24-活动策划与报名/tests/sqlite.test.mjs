@@ -55,3 +55,27 @@ test('登记审计中断时不占用名额，不生成孤立电子票',async t=>
   await assert.rejects(()=>store.submitRegistration(id,{name:'虚拟来宾',contact:'test-rollback',consentCurrentActivityOnly:true}));
   assert.equal((await new ActivityStore(dir).getScopedBucket(id)).registrations.length,0);
 });
+
+test('独立工单实例共用审批、在途保护与回执，失败重试不会重复执行',async t=>{
+  const {workOrders}=await import('../src/work-order.mjs');
+  const {dir}=await fixture(t);
+  const a=workOrders(dir), b=workOrders(dir);
+  await a.policy({method:'POST'},async()=>({requireApproval:true}));
+  assert.equal(b.requiresApproval(),true);
+  let release,executions=0;
+  const req={headers:{'idempotency-key':'isolated-unit'}};
+  const input={count:1};
+  const action={run:async()=>{executions++;await new Promise(r=>{release=r});return {ref:'receipt',data:'stored'}},restore:id=>id};
+  const approval=await b.once(req,'operation',input,action);
+  assert.equal(approval.pending,true);
+  req.headers['x-approval-id']=approval.approvalId;
+  const saved=a.once(req,'operation',input,action);
+  await assert.rejects(b.once(req,'operation',input,action),{status:409});
+  release();assert.equal(await saved,'stored');
+  assert.equal(await workOrders(dir).once(req,'operation',input,action),'receipt');
+  await assert.rejects(b.once(req,'operation',{count:2},action),{status:409});
+  assert.equal(executions,1);
+  req.headers['idempotency-key']='retry-unit';
+  await assert.rejects(a.once(req,'operation',input,{routine:false,run:async()=>{throw Error('失败')}}),/失败/);
+  assert.equal(await b.once(req,'operation',input,{routine:false,run:async()=>({data:'retry',ref:'next'})}),'retry');
+});
