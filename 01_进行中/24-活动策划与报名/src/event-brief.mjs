@@ -163,3 +163,43 @@ export function interpretEventBrief({prompt,context={}}={},now=Date.now()) {
   checkEventPurpose(draft);
   return {ready:true,missing:[],context:fields,evidence,draft};
 }
+
+// 试算沿用当前草稿；把场地方给出的限额与计划来宾数分别核对。
+export function reviewScenario(input) {
+  if (input.scenarioReview!==true || typeof input.text!=='string' || !input.text.trim() || runLocalEventJudge(input).hard_override) return input;
+  const text=input.text.normalize('NFKC').trim();
+  checkPublicText(text);
+  const ask=message=>{throw Object.assign(Error(message),{status:422,code:'REVIEW_NEEDS_INPUT'})};
+  if(/(?:\d+|[一二两三四五六七八九十百零]+)\s*(?:个?人|位|名|席)?\s*(?:或(?:者)?|还是|到|至|[~—/、-])\s*(?:\d+|[一二两三四五六七八九十百零]+)\s*(?:个?人|位|名(?!额)|席)/.test(text))
+    ask('请先确定一个人数或限额，每次只试算一组条件。');
+  const limits=new Set();
+  const prompt=text.replace(/(?:场地|现场|场馆)?(?:最多(?:可)?容纳|可容纳|限容|核定上限|场地上限|人数限制|限坐)\s*(?:为|:)?\s*(\d+|[一二两三四五六七八九十百零]+)\s*(?:个人|人|位|名|席)?/g,
+    (_,v)=>{limits.add(integer(v));return '，'});
+  if(limits.size>1 || [...limits].some(n=>!Number.isSafeInteger(n)||n<1))ask('请确认一个有效的场地限额。');
+  const next={...input};
+  if(limits.size)next.venueMaxCapacity=[...limits][0];
+  if(!prompt.replace(/[，。！？,.!?\s]/g,''))return next;
+  const clean=prompt.replace(/(?:不改|别改|不要改|不调整)(?:变)?(?:原)?(?:人数|名额|时段|时间|场地|地点|计划|活动|方案)/g,'')
+    .replace(/(?:人数|名额|来宾|规模|计划|预计)?(?:从|原来|原定)\s*(?:\d+|[一二两三四五六七八九十百零]+)\s*(?:人|名|位|席)?\s*(?:提高到|降到|增至|减至|调整为|变成|变为|改[成为到])/g,'人数改为')
+    .replace(/(?:场地|地点)(?:换成|改为|改到|移到)/g,'地点改为').trim();
+  if(!clean)return next;
+  if(/(?:加|增加|减少|再来|少|多)(?:了)?\s*(?:\d+|[一二两三四五六七八九十百零]+)\s*(?:个?人|位|名|席)/.test(clean))
+    ask('请给出调整后的总人数，避免把增减人数当作名额。');
+  const parsed=interpretEventBrief({prompt:clean});
+  const f=parsed.context;
+  if(/(?:\d+|[一二两三四五六七八九十百零]+)\s*(?:个?人|位|名(?!额)|席)/.test(clean) && !f.capacity)
+    ask('请明确本场的人数上限，使用 5 至 200 之间的一个整数。');
+  if(f.capacity)next.capacity=f.capacity;
+  if(f.location)next.location=f.location;
+  if(f.audience)next.audience=f.audience;
+  const timeMentioned=new RegExp(slotPattern.source).test(clean);
+  if(new RegExp(dayPattern.source).test(clean)&&!f.day) ask('请核对活动日期，使用一个有效的日期。');
+  if(timeMentioned&&!f.time)ask('请核对本场的起止时间。');
+  if(f.day||f.time){
+    const day=f.day||String(input.dateText||'').match(/\d{4}(?:年|-)\d{1,2}(?:月|-)\d{1,2}日?/)?.[0];
+    const time=f.time||String(input.dateText||'').match(/\d{1,2}[:：]\d{2}(?:\s*[-~—至]\s*\d{1,2}[:：]\d{2})?/)?.[0];
+    if(!day||!time||!schedule(day+' '+time))ask('请提供一个有效的日期和时间段。');
+    next.dateText=day+' '+time;
+  }
+  return next;
+}

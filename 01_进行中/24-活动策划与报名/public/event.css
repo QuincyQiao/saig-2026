@@ -206,3 +206,26 @@ body.saig-mode-simple>dialog.operation-review[open]{display:block!important}
 .brief-card p{font-size:14px;line-height:1.7;margin:4px 0;overflow-wrap:anywhere}
 .brief-card textarea{resize:vertical;min-height:60px}
 .brief-card [hidden]{display:none!important}
+
+/* 试算和发布前核查共用一个活动上下文。 */
+.scenario-review{margin-top:16px;border-top:1px solid var(--hairline);padding-top:12px;min-width:0}
+.scenario-review summary{cursor:pointer;font-weight:650;line-height:1.8;color:var(--indigo)}
+.scenario-review summary span{font-size:13px;color:var(--ink-muted);font-weight:400;margin-left:12px}
+.scenario-tools{display:flex;gap:10px;align-items:center;margin:14px 0}
+.scenario-tools>:first-child{min-width:0;flex:1 1 auto}
+.scenario-tools .btn{flex:none;min-height:40px}
+#aiJudgeCard .saig-field[data-saig-secondary]:not([data-mode])>.saig-tools{display:flex}
+#aiJudgeTitle{scroll-margin-top:82px}
+.scenario-review .ai-judge-body{padding:12px 0 6px}
+.scenario-review .ai-judge-override{padding:12px 0;background:transparent}
+.scenario-review .ai-judge-history:empty{display:none}
+.scenario-review .muted-line{margin:6px 0 12px}
+.scenario-review .ai-judge-meta-bar{font-size:13px;color:var(--ink-muted)}
+.scenario-review .ai-judge-conf-wrap{min-width:0;flex-wrap:wrap}
+.scenario-review .chip{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:580px){
+ .scenario-review summary span{display:block;margin-left:16px}
+ .scenario-tools,.scenario-review .ai-judge-override-controls{display:grid;grid-template-columns:minmax(0,1fr)}
+ .scenario-review .ai-judge-override-controls>*{min-width:0;width:100%}
+ .scenario-tools .btn{justify-self:stretch}
+}

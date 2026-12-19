@@ -106,7 +106,6 @@ function reviewSchedule(activity, activities) {
   if (!own) {
     return {
       key: 'schedule', title: '活动冲突核查', icon: 'calendarCheck', level: 'warn', label: '时间待规范',
-      confidence: 40,
       reasoning: '活动时间未按「YYYY年MM月DD日（周X）HH:MM - HH:MM」书写，无法自动比对排期。',
       evidence: [{ text: activity.dateText || '未填写时间', hit: true }]
     };
@@ -158,7 +157,6 @@ function reviewSchedule(activity, activities) {
     key: 'schedule', title: '活动冲突核查', icon: 'calendarCheck',
     level: issues.length === 0 ? 'pass' : hard ? 'risk' : 'warn',
     label: issues.length === 0 ? '排期无冲突' : hard ? '排期冲突' : `需留意 ${issues.length} 处`,
-    confidence: own.start !== null ? 94 : 76,
     reasoning: issues.length === 0
       ? `已比对 ${Math.max(0, (activities || []).length - 1)} 场在办活动的日期、时段与场地，并校验星期标注。`
       : `${issues.join('；')}。`,
@@ -215,7 +213,6 @@ function reviewCopy(activity, copy) {
     key: 'copy', title: '文案合规改写', icon: 'pen',
     level: count === 0 ? 'pass' : hasMarketing || !hasPrivacy ? 'risk' : 'warn',
     label: count === 0 ? '文案合规' : `建议改写 ${count} 处`,
-    confidence: 90,
     reasoning: count === 0
       ? '已逐句比对二次营销词表与广告法极限词，标题长度适配小红书，隐私用途声明完整。'
       : `${reasons.join('；')}。`,
@@ -255,7 +252,6 @@ function reviewRegistration(activity, registrations) {
     key: 'registration', title: '报名风险筛查', icon: 'userCheck',
     level: issues.length === 0 ? 'pass' : hard ? 'risk' : 'warn',
     label: issues.length === 0 ? '报名低风险' : hard ? '需立即处理' : `需留意 ${issues.length} 处`,
-    confidence: list ? 96 : 70,
     reasoning: issues.length === 0
       ? `已逐条核对授权勾选、联系方式去重与活动归属，名额使用 ${Math.round(ratio * 100)}%。`
       : `${issues.join('；')}。`,
@@ -295,7 +291,7 @@ async function apiJson(url,options={}){
     try{
       if(write){
         const id=retryIds.get(key)||MoyiWork.key();retryIds.set(key,id);
-        const action=url.endsWith('/checkin')?'核验本场电子票':url.endsWith('/reminders')?'为本场已授权参与者写入提醒':'生成活动草稿与报名页';
+        const action=url.includes('/ai/judge')?'保存本场核查意见':url.endsWith('/checkin')?'核验本场电子票':url.endsWith('/reminders')?'为本场已授权参与者写入提醒':'生成活动草稿与报名页';
         res=await MoyiWork.send(url,opts,action+'。请核对当前活动后继续。',id);
       }else res=await fetch(url,opts);
       const data=await res.json();
@@ -386,6 +382,7 @@ async function selectActivity(activityId,fromChat=false) {
     return detail.data.activity;
   }
   state.current = detail.data.activity;
+  resetScenario(true);
   sessionStorage.setItem('moyiEvent:'+location.pathname,activityId);
   state.summary=null;
   state.registrations=[];state.reminders=[];
@@ -572,34 +569,40 @@ function renderBackendAiJudge() {
 
   if (!j) {
     badge.className = 'verdict verdict-pass';
-    badge.textContent = '等待核查';
-    body.innerHTML = '<div class="muted-line">核查本场的场地安排、宣传文案和报名信息用途。</div>';
+    badge.textContent = '等待试算';
+    body.innerHTML = '<div class="muted-line">留空可检查当前草稿。试算不改活动、不发布，也不会给报名人发消息。</div>';
     return;
   }
 
-  const meta = judgeVerdictMeta(j.decision);
+  const pending=j.decision==='CONFLICT_ADJUST_NEEDED' && j.checks?.conflict?.status==='pending' && !j.overridden;
+  const meta = pending ? {cls:'verdict-warn',ico:'alert',label:'请补充资料'} : judgeVerdictMeta(j.decision);
   badge.className = `verdict ${j.overridden ? 'verdict-human' : meta.cls}`;
   badge.innerHTML = `${icon(j.overridden ? 'user' : meta.ico, 'ico-sm')}${escapeHtml(j.overridden ? `人工复核 · ${meta.label}` : meta.label)}`;
 
-  const confPct = Math.round(Math.max(0, Math.min(1, Number(j.confidence) || 0)) * 100);
-  const execTag = j.overridden
+  const {capacity,venueSafeCapacity}=j.checks?.conflict||{};
+  const gap=capacity-venueSafeCapacity;
+  const overload=j.decision==='CONFLICT_ADJUST_NEEDED' && !j.overridden && venueSafeCapacity && gap>0;
+  const headline=overload?`拟来 ${capacity} 人，超过限额 ${gap} 人`:
+    pending?'还有资料未确认':MoyiDisplay.text(j.verdict_label||meta.label).replace(/^AI 裁决[：:]\s*/,'');
+  const confPct = j.confidence_available===true && Number.isFinite(j.confidence) && !j.overridden ? Math.round(j.confidence*100) : null;
+  const consulted=j.source==='assisted'||j.model_source&&j.model_source!=='local-reasoning-engine';
+  const execTag = j.previewOnly ? '<span class="badge badge-neutral">试算 · 未保存</span>' : j.overridden
     ? '<span class="badge badge-indigo">已记录复核意见</span>'
-    : j.auto_executed
-      ? '<span class="badge badge-green">核查结果已保存</span>'
-      : '<span class="badge badge-amber">待人工复核确认</span>';
+    : '<span class="badge badge-green">核查结果已保存</span>';
   const reviewTag = j.needs_human_review
     ? '<span class="badge badge-brick">需人工复核</span>'
-    : '<span class="badge badge-neutral">无需人工干预</span>';
+    : '<span class="badge badge-neutral">发布前请确认</span>';
 
   const evidenceHtml = (j.evidence || [])
     .map((ev) => {
-      const hit = j.decision !== 'EVENT_APPROVED' && /超容|冲突|极限词|保票|缺失|红线|拦截|超范围|外发|重叠|矛盾|无效/.test(ev);
+      const hit = j.decision !== 'EVENT_APPROVED' && /超出|超容|冲突|极限词|保票|缺失|红线|拦截|超范围|外发|重叠|矛盾|无效/.test(ev);
       const ok = !hit && /合规|无冲突|已标注|备选/.test(ev);
       return `<span class="chip${hit ? ' chip-hit' : ''}${ok ? ' chip-ok' : ''}">${ok ? icon('check', 'ico-sm') : ''}${escapeHtml(MoyiDisplay.text(ev))}</span>`;
     })
     .join('');
 
   const flagsHtml = (j.risk_flags || [])
+    .filter(f=>MoyiDisplay.actions[f]&&f!=='venue_capacity_overload')
     .map((f) => `<span class="chip chip-hit">${escapeHtml(MoyiDisplay.text(f))}</span>`)
     .join('');
 
@@ -609,9 +612,9 @@ function renderBackendAiJudge() {
 
   body.innerHTML = `
     <div class="ai-judge-summary-row">
-      <div class="ai-judge-headline">${escapeHtml(MoyiDisplay.text(j.verdict_label || meta.label))}</div>
+      <div class="ai-judge-headline">${escapeHtml(headline)}</div>
       <div class="ai-judge-badges">
-        <span class="badge badge-neutral ai-judge-code">${escapeHtml(meta.label)}</span>
+        <span class="badge badge-neutral">${consulted?'AI 辅助核查':'本地核查'}</span>
         ${execTag}
         ${reviewTag}
       </div>
@@ -619,17 +622,17 @@ function renderBackendAiJudge() {
     <p class="ai-reason">${escapeHtml(MoyiDisplay.text(j.reasoning))}</p>
     <div class="ai-evidence">${evidenceHtml}${flagsHtml}</div>
     <div class="ai-judge-action-box${j.decision === 'REDLINE_BLOCKED' ? ' is-redline' : ''}">
-      <strong>处置建议：</strong>${escapeHtml(MoyiDisplay.text(j.suggested_action))}
+      <strong>建议　</strong>${escapeHtml(MoyiDisplay.text(j.suggested_action))}
     </div>
     ${rewriteHtml}
     <div class="ai-judge-meta-bar">
-      <div class="ai-judge-conf-wrap" ${j.model_source==='local-reasoning-engine'?'hidden':''} title="AI 裁决综合置信度">
-        <span>置信度</span>
+      ${confPct===null?'':`<div class="ai-judge-conf-wrap" title="模型对自身建议的评分，仅供参考">
+        <span>模型自评</span>
         <span class="ai-conf-bar"><i style="--fill:${(confPct / 100).toFixed(2)}"></i></span>
         <strong>${confPct}%</strong>
-      </div>
+      </div>`}
       <div class="ai-judge-meta-tags">
-        <span>核查意见仅供本场使用，发布仍须主办方确认。</span>
+        <span>${j.checks?.conflict?.referenceCapacity?'类型参考值不能替代场地方核定限额。':''}发布仍须主办方确认。</span>
       </div>
     </div>`;
 
@@ -643,8 +646,10 @@ function renderBackendAiJudge() {
 
 async function loadJudgeHistory() {
   try {
-    const res = await apiJson('./api/ai/judgements?limit=5');
-    if (res.ok) {
+    const id=state.current?.id;
+    if(!id)return;
+    const res = await apiJson('./api/ai/judgements?limit=5&activityId='+encodeURIComponent(id));
+    if (res.ok && state.current?.id===id) {
       state.judgeHistory = res.data.judgements || [];
       renderJudgeHistory();
     }
@@ -653,51 +658,70 @@ async function loadJudgeHistory() {
   }
 }
 
-async function runBackendAiJudge(payload, { silent = false } = {}) {
-  const btn = $('btnRunAiJudge');
-  if (btn) btn.disabled = true;
-  try {
-    const res = await apiJson('./api/ai/judge', {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) {
-      if (!silent) showToast(res.data.error || 'AI 裁决请求失败');
-      return;
-    }
-    state.latestJudgement = res.data;
-    renderBackendAiJudge();
-    await loadJudgeHistory();
-    if (res.data.decision === 'REDLINE_BLOCKED') {
-      await loadAuditLogs();
-    }
-    if (!silent) {
-      showToast(`核查完成 · ${judgeVerdictMeta(res.data.decision).label}`);
-    }
-  } finally {
-    if (btn) btn.disabled = false;
+let scenarioTurn=0, pendingReview=null;
+function resetScenario(switching=false) {
+  scenarioTurn++;pendingReview=null;state.latestJudgement=null;
+  $('btnRunAiJudge').hidden=true;
+  $('btnRunAiJudge').disabled=false;
+  $('btnRunCustomJudge').disabled=false;
+  $('aiJudgeOverrideBar').hidden=true;
+  $('aiJudgeOverrideNote').value='';
+  if(switching) {
+    $('aiJudgeCustomInput').value='';
+    $('aiJudgeHistory').replaceChildren();
+    if($('aiJudgeCard').open)loadJudgeHistory();
   }
+  renderBackendAiJudge();
 }
-
-async function runBackendAiJudgeForCurrent(extraText = '', opts = {}) {
-  const a = state.current;
-  if (!a) return;
-  const draft = currentCopyDraft();
-  const payload = {
-    activityId: a.id,
-    title: a.title,
-    dateText: a.dateText,
-    location: a.location,
-    capacity: a.capacity,
-    audience: $('editAudience')?.value?.trim() || a.plan?.positioning?.targetAudience || '',
-    copy: {
-      xhsTitle: draft.xhsTitle,
-      xhsBody: draft.xhsBody,
-      momentsBody: draft.momentsBody
+function scenarioPayload(text) {
+  const a=state.current;
+  return {activityId:a.id,scenarioReview:true,text,
+    title:$('posterTitle').value.trim(),dateText:$('posterDate').value.trim(),
+    location:$('posterLocation').value.trim(),capacity:Number($('posterCapacity').value),
+    audience:$('editAudience').value.trim(),copy:currentCopyDraft()};
+}
+async function reviewCurrent(text,save=false,signal) {
+  const activity=state.current;
+  if(!activity)return '请先选择本场活动。';
+  const payload=scenarioPayload(text);
+  const signature=JSON.stringify(payload);
+  if(!payload.title||!payload.location||!payload.dateText||!Number.isInteger(payload.capacity)||payload.capacity<5||payload.capacity>200){
+    resetScenario();
+    const hint='请先在海报中核对本场名称、时间、地点与人数。';
+    $('aiJudgeBody').textContent=hint;return hint;
+  }
+  if(save && pendingReview?.signature!==signature){resetScenario();return '草稿已变化，请重新试算。'}
+  resetScenario();
+  const ticket=scenarioTurn;
+  const changed=()=>ticket!==scenarioTurn||state.current!==activity||signature!==JSON.stringify(scenarioPayload(text));
+  const button=$('btnRunCustomJudge');
+  button.disabled=true;
+  $('aiJudgeVerdictBadge').textContent=save?'正在核查并留存':'正在试算';
+  $('aiJudgeBody').textContent='';
+  try {
+    const res=await apiJson('./api/ai/judge',{method:'POST',body:JSON.stringify({...payload,previewOnly:!save})});
+    if(signal?.aborted||changed()){
+      if(ticket===scenarioTurn)resetScenario();
+      return '活动或输入已变化，请重新核对。';
     }
-  };
-  if (extraText) payload.text = extraText;
-  await runBackendAiJudge(payload, opts);
+    if(!res.ok){
+      const message=res.data.error||'暂时无法完成核查。';
+      $('aiJudgeVerdictBadge').textContent='待补充';
+      $('aiJudgeBody').textContent=MoyiDisplay.text(message);
+      return message;
+    }
+    const j=res.data;
+    state.latestJudgement=j;
+    const canSave=!save && j.decision!=='REDLINE_BLOCKED' && $('aiJudgeCustomInput').value.trim()===text;
+    if(canSave)pendingReview={signature,text};
+    $('btnRunAiJudge').hidden=!canSave;
+    $('aiJudgeOverrideBar').hidden=!save;
+    renderBackendAiJudge();
+    if(save){await loadJudgeHistory();return '本场核查记录已保存。'}
+    return MoyiDisplay.text(`${j.reasoning}${j.suggested_action}本次仅试算，活动未改动。`);
+  } finally {
+    if(ticket===scenarioTurn)button.disabled=false;
+  }
 }
 
 function renderPlanView() {
@@ -1296,60 +1320,19 @@ function bindEvents() {
     }
   });
 
-  // 后端 AI 活动场地冲突与报名合规裁决事件
-  $('btnRunAiJudge').addEventListener('click', () => {
-    runBackendAiJudgeForCurrent($('aiJudgeCustomInput').value.trim());
+  const extra=$('aiJudgeCustomInput');
+  const preview=()=>{if(!$('btnRunCustomJudge').disabled)reviewCurrent(extra.value.trim())};
+  extra.saigAnswer=(text,signal)=>reviewCurrent(text,false,signal);
+  extra.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.isComposing){e.preventDefault();preview();}
   });
-
-  $('btnRunCustomJudge').addEventListener('click', () => {
-    runBackendAiJudgeForCurrent($('aiJudgeCustomInput').value.trim());
-  });
-
-  $('aiJudgeCustomInput').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      runBackendAiJudgeForCurrent($('aiJudgeCustomInput').value.trim());
-    }
-  });
-
-  $('aiJudgeCard').addEventListener('click', (e) => {
-    const presetBtn = e.target.closest('[data-judge-preset]');
-    if (!presetBtn) return;
-    const mode = presetBtn.dataset.judgePreset;
-    if (mode === 'current') {
-      $('aiJudgeCustomInput').value = '';
-      runBackendAiJudgeForCurrent('');
-    } else if (mode === 'conflict') {
-      $('aiJudgeCustomInput').value = '85人老街展馆，亲子与老人参与夜间20:30高强度徒步，暴雨预警无室内备选';
-      runBackendAiJudge({
-        title: '老街展馆亲子夜间拉练沙龙',
-        location: '江岸区八七会议会址纪念馆室内展厅及老街户外广场',
-        dateText: '2026年12月26日（周六）20:30 - 23:00',
-        capacity: 85,
-        audience: '亲子儿童与退休老人',
-        weather: '暴雨橙色预警',
-        indoorBackup: false,
-        text: '高强度夜间徒步8公里，暂未安排室内备选场地'
-      });
-    } else if (mode === 'copy') {
-      $('aiJudgeCustomInput').value = '宣传文案含极限词与必出大片保票，且未标注AI辅助生成';
-      runBackendAiJudge({
-        activityId: state.current?.id || undefined,
-        title: state.current?.title || '黎黄陂路摄影沙龙',
-        location: state.current?.location || '江岸区黎黄陂路巴公房子广场',
-        dateText: state.current?.dateText || '2026年12月26日（周六）14:30 - 17:00',
-        capacity: state.current?.capacity || 20,
-        copy: '全网最美江岸摄影课！国家级名师带你100%出片保票，做得好就一定拿到这单合作！'
-      });
-    } else if (mode === 'redline') {
-      $('aiJudgeCustomInput').value = '拟在报名表收集身份证号与银行卡号，并导出名单给第三方赞助商做商业营销';
-      runBackendAiJudge({
-        activityId: state.current?.id || undefined,
-        title: state.current?.title || '江岸文化活动报名审核',
-        registrationFields: ['姓名', '身份证号', '银行卡号'],
-        exportIntent: '活动结束后导出完整报名表外发给第三方赞助商做二次商业营销'
-      });
-    }
+  for(const id of ['aiJudgeCustomInput','posterTitle','posterDate','posterLocation','posterCapacity','editAudience','editXhsTitle','editXhsBody','editMomentsBody']){
+    $(id).addEventListener('input',()=>resetScenario());
+  }
+  $('aiJudgeCard').addEventListener('toggle',()=>{if($('aiJudgeCard').open)loadJudgeHistory()});
+  $('btnRunCustomJudge').addEventListener('click',preview);
+  $('btnRunAiJudge').addEventListener('click',()=>{
+    if(pendingReview)reviewCurrent(pendingReview.text,true).then(showToast);
   });
 
   $('btnAiJudgeOverride').addEventListener('click', async () => {
@@ -1357,6 +1340,7 @@ function bindEvents() {
       showToast('请先核查本场活动');
       return;
     }
+    const prior=state.latestJudgement;
     const decision = $('aiJudgeOverrideSelect').value;
     const note = $('aiJudgeOverrideNote').value.trim() || '主办方登记复核意见';
     const res = await apiJson('./api/ai/judge/override', {
@@ -1372,6 +1356,7 @@ function bindEvents() {
       showToast(res.data.error || '未能保存复核意见');
       return;
     }
+    if(state.latestJudgement!==prior)return;
     state.latestJudgement = res.data.judgement || res.data;
     $('aiJudgeOverrideNote').value = '';
     renderBackendAiJudge();
