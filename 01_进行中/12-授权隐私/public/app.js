@@ -183,7 +183,8 @@ async function api(url, opts = {}) {
   const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
   if (appMode === 'peer') headers['X-Actor-Role'] = 'peer';
   const res = await relay.request(url, { ...opts, headers });
-  const data = await res.json().catch(() => ({}));
+  const data = await res.json().catch(() => null);
+  if(!data)throw Error('未收到完整回执，请核对记录后按原文重试。');
   if (!res.ok) {
     throw new Error(data.error || `请求失败 (${res.status})`);
   }
@@ -714,18 +715,22 @@ async function openQrDialog() {
   if (!dlg.open) dlg.showModal();
 }
 
+// 未确认的原话只在当前页面内存中保存，不把消息写入浏览器存储。
+let pendingSend;
 async function sendPeerMessage(s) {
   if (!s.trim() || busy) return;
   busy = true;
   $('#submit').disabled = true;
   try {
+    const body=JSON.stringify({who,input:s,role:appMode});
+    if(pendingSend?.body!==body)pendingSend={body,key:Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('')};
     const res = await api('./api/messages', {
-      method: 'POST',
-      headers:{'Idempotency-Key':Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('')},
-      body: JSON.stringify({ who, input: s, role: appMode })
+      method: 'POST', headers:{'Idempotency-Key':pendingSend.key}, body
     });
+    if(!res.ok||!res.state||!res.item)throw Error('回执不完整，请按原文重试。');
+    pendingSend=null;
     appState = res.state;
-    $('#question').value = '';
+    if($('#question').value.trim()===s.trim())$('#question').value = '';
     draw();
     if (appMode !== 'peer' && window.innerWidth < 1000 && res.item?.result?.type === 'ask') {
       $('#decision')?.scrollIntoView({ block: 'center' });

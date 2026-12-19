@@ -202,7 +202,11 @@ dialog.agreeing .dlg-body{padding-block:15px}
  .strip-head{row-gap:8px}
  .phone-body{gap:10px}
 }
-@media screen and (max-width:368px){
+@media screen and (max-width:560px){
+ .user .conn-pill{white-space:nowrap;padding-inline:7px;gap:4px}
+ .brand-name{white-space:nowrap}
+}
+@media screen and (max-width:389px){
  .user .conn-main{display:none}
  .user .conn-pill{padding-inline:12px}
 }

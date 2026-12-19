@@ -27,7 +27,8 @@ export function reportToCsv(rep) {
   const c = rep.checks;
   rows.push(['汇总', `报告 ${rep.id}`, `生成于 ${rep.generatedAt}`]);
   rows.push(['有效/拦截', `${rep.valid}/${rep.blocked}`]);
-  rows.push(['平均成交轮次', rep.avgRounds, c.avgRoundsLe3 ? '≤3 通过' : '>3 未通过']);
+  rows.push(['平均成交轮次', rep.valid ? rep.avgRounds : '—', !rep.valid ? '没有有效求助' : c.avgRoundsLe3 ? '≤3 通过' : '>3 未通过']);
+  if(rep.valid>rep.matched) rows.push(['未成交求助',rep.valid-rep.matched,'未接单按实际询问轮数加 1 计入平均']);
   rows.push(['≤3轮命中率', `${rep.hitRate}%`]);
   rows.push(['单轮最多人数', rep.maxPerRound, c.allRoundsLe3 ? '每轮≤3 通过' : '违规']);
   rows.push(['同一求助重复询问', c.noRepeatAsk ? '0 次' : '存在', c.noRepeatAsk ? '通过' : '违规']);

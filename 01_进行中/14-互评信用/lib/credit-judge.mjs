@@ -12,7 +12,7 @@ export function localCreditReasoner(args) {
   const group=args.context?.caseData;
   const items=Array.isArray(group?.items)?group.items:[];
   const checks=group ? {
-    '检测条件明确':[1,2,3].includes(Number(group.rule)),
+    '检测条件明确':Number.isInteger(group.rule) && !!Q.checks[group.rule],
     '履约耗时齐备':!!items.length&&items.every(o=>Number.isFinite(o.duration)&&o.duration>=0),
     '证据有明确指向':!v.needs_human_review,
     '双向评分已公开':!!items.length&&items.every(o=>o.ratings&&Object.keys(o.ratings).length===2)
@@ -61,7 +61,7 @@ function classify({ scenario, input, context = {} }) {
       };
     }
 
-    if ((rule === 1 || rule === 2 || rule === 3) && (allFiveStars || minDuration <= 5)) {
+    if (Number.isInteger(caseData.rule) && Q.checks[rule] && (allFiveStars || (rule===1 && minDuration<=2))) {
       return {
         decision: 'CONFIRM_ISOLATION',
         verdict_label: `AI 裁决：${Q.checks[rule]?.[0] || '异常互刷'}特征成立，维持隔离`,

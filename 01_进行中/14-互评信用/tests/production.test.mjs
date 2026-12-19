@@ -312,3 +312,18 @@ test('违约记录动作仅记违约方一次，并能经历史重放恢复',()=
   assert.equal(Q.compute(orders,f,0).failed,Q.compute(base,f0,0).failed);
   assert.throws(()=>Q.apply(Q.restore([entries[0]]).orders,['breach',261,{at:AT+1,fault:5}]),/违约方/);
 });
+
+test('同伴高频使用第零号规则，非双五星的高频往来仅作提醒，不改变分数',async()=>{
+ const {localCreditReasoner}=await import('../lib/credit-judge.mjs');
+ const c=Q.assess(Q.createOrders()).cases[0];
+ const r=localCreditReasoner({context:{caseData:c}});
+ assert.equal(c.rule,0);
+ assert.equal(r.checks['检测条件明确'],true);
+ assert.equal(r.decision,'CONFIRM_ISOLATION');
+ const rows=Array.from({length:6},(_,i)=>sample(i+1,i%2,1-i%2,AT+i*45,{ratings:{0:5,1:4}}));
+ const f=Q.assess(rows);
+ assert.equal(f.byId.size,0); assert.equal(Q.compute(rows,f,0).done,6);
+ assert.deepEqual(Q.frequentPairs(rows).map(g=>g.map(o=>o.id)),[[1,2,3,4,5,6]]);
+ assert.equal(Q.frequentPairs(rows.slice(0,3)).length,0);
+ assert.equal(Q.frequentPairs(c.items).length,0);
+});

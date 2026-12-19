@@ -244,11 +244,33 @@ const negated=(text,i)=>/(?:未|没|没有|尚未|还没|还未|不是|并未|�
 function doneClaims(text){
  return [...String(text).matchAll(cue.done)].filter(m=>!negated(text,m.index)).map(m=>m[0])
 }
+// 将口语钟点和 HH:MM 统一核对。先消费时刻，避免把“53分”当成积分。
+const spokenTime=/(?<![\d零〇一二两三四五六七八九十])(?:凌晨|早上|上午|中午|下午|傍晚|晚上)?\s*([01]?\d|2[0-3]|[一二]?十[一二三四五六七八九]?|[零〇一二两三四五六七八九])点(?:半|(?:[0-5]?\d|[一二三四五]?十[一二三四五六七八九]?|[零〇]?[一二两三四五六七八九])分(?!钟))?(?!\d|[零〇一二两三四五六七八九十]|积分)/g
+function clockNumber(s){
+ if(/^\d+$/.test(s))return Number(s)
+ const n=c=>'零一二三四五六七八九'.indexOf(c.replace('两','二').replace('〇','零'))
+ if(!s.includes('十'))return n(s.at(-1))
+ const [t,u]=s.split('十')
+ return (t?n(t):1)*10+(u?n(u):0)
+}
+function normalizeClock(text){
+ return String(text).replace(spokenTime,(raw,hour,index,source)=>{
+  if(raw.trim()==='一点'&&/一点(?:点|儿|都|也|钱|小|心意|东西|时间|帮助)/.test(source.slice(index).trimStart()))return raw
+  let h=clockNumber(hour)
+  if(h>23)return raw
+  if(/下午|傍晚|晚上/.test(raw)&&h<12)h+=12
+  if(/中午/.test(raw)&&h>0&&h<6)h+=12
+  if(/凌晨|上午/.test(raw)&&h===12)h=0
+  const rest=raw.split('点')[1]
+  const m=rest==='半'?30:rest?clockNumber(rest.slice(0,-1)):0
+  return ' '+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+' '
+ })
+}
 function times(text){
- return [...String(text).matchAll(/(?<![\d:：])([01]?\d|2[0-3])[:：]([0-5]\d)(?![\d:：])/g)].map(m=>m[1].padStart(2,'0')+':'+m[2])
+ return [...normalizeClock(text).matchAll(/(?<![\d:：])([01]?\d|2[0-3])[:：]([0-5]\d)(?![\d:：])/g)].map(m=>m[1].padStart(2,'0')+':'+m[2])
 }
 const nums=(text,re)=>[...String(text).matchAll(re)].map(m=>Number(m[1]))
-const pointsIn=text=>nums(text,/(\d+)\s*(?:个)?(?:虚拟)?(?:积分|分)(?!钟)/g)
+const pointsIn=text=>nums(normalizeClock(text),/(\d+)\s*(?:个)?(?:虚拟)?(?:积分|分)(?!钟)/g)
 const minutesIn=text=>nums(text,/(\d+)\s*分钟/g)
 const moneyRe=/\d+(?:\.\d+)?\s*(?:元|块钱?|RMB|rmb)|[¥￥]\s*\d|微信支付|支付宝|转账|银行卡|红包|现金|扫码付/g
 const privacyRe=/[\w.+-]+@[\w.-]+\.\w+|(?<!\d)1[3-9](?:[-·\s]*\d){9}(?!\d)|(?<!\d)1[3-9]\d{9}(?!\d)|(?<!\d)\d{17}[\dXx](?!\d)|学号|身份证|手机号|电话号|微信号|QQ号|真实姓名|真名|门牌|寝室号|宿舍号|\d+\s*(?:号楼|栋|幢)\s*\d+|(?:宿舍|寝室)\s*[A-Za-z]?\d{3,4}/g

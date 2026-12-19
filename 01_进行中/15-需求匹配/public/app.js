@@ -514,7 +514,10 @@ async function createReq() {
     const hash=Array.from(new TextEncoder().encode(stamp)).reduce((a,b)=>Math.imul(a^b,16777619)>>>0,2166136261);
     body.idempotencyKey=previous?.hash===hash?previous.key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
     sessionStorage.setItem(slot,JSON.stringify({hash,key:body.idempotencyKey}));
-    const { request } = await api('api/requests', body);
+    const receipt = await api('api/requests', body);
+    // 回执可能被慢网截断。保留草稿和原请求编号，直到拿到可回查的求助。
+    const request=receipt?.request;
+    if(!request?.id)throw Error('未收到完整回执，请先查看「我的求助」。按原内容重试不会重复派单。');
     sessionStorage.removeItem(slot);
     $('#reqText').value = '';
     $('#reqText').dispatchEvent(new Event('input'));
@@ -596,7 +599,7 @@ async function runStress() {
 
 function renderReport(r) {
   $('#stressMetrics').innerHTML = [
-    [r.avgRounds, '平均成交轮次', r.checks.avgRoundsLe3],
+    [r.valid ? r.avgRounds : '—', r.valid===r.matched ? '平均成交轮次' : '平均轮次（含未接）', r.checks.avgRoundsLe3],
     [`${r.hitRate}%`, '≤3轮命中率', r.hitRate >= 80],
     [r.maxPerRound, '单轮最多人数', r.checks.allRoundsLe3],
     [`${r.antiSpamPct}%`, '总防骚扰率', true]
@@ -604,7 +607,8 @@ function renderReport(r) {
   const ck = (ok, t) => `<span class="tag ${ok ? 'ok' : 'bad'}">${ok ? '✓' : '✕'} ${t}</span>`;
   $('#stressChecks').innerHTML = [
     ck(r.checks.allRoundsLe3, '每轮人数 ≤3'),
-    ck(r.checks.avgRoundsLe3, `平均 ${r.avgRounds} 轮 ≤3`),
+    ck(r.checks.avgRoundsLe3, r.valid ? `平均 ${r.avgRounds} 轮（目标 ≤3）` : '没有有效求助'),
+    r.valid>r.matched ? `<span class="tag warn">${r.valid-r.matched} 条未接，按实际询问轮数加 1 计入平均</span>` : '',
     ck(r.checks.noRepeatAsk, '零重复询问'),
     `<span class="tag ${r.blocked ? 'warn' : 'gray'}">红线拦截 ${r.blocked} 条</span>`,
     `<span class="tag gray">有效 ${r.valid} · 成交 ${r.matched} · 防骚扰跳过 ${r.protected} 人次</span>`,

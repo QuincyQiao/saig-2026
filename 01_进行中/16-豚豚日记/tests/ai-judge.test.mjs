@@ -243,3 +243,16 @@ test('前端裁决卡片只用相对 ./api 路径，并保留 #diaryBody / #cust
  const css=(await req(base+'style.css')).data
  assert.match(css,/\.v-block/)
 })
+
+test('核验中文约定时间，分钟数不混算积分，错误时段仍提示',()=>{
+ const rec=recordFromDiary(seed().diaries[0])
+ const flags=t=>judgeRecord(rec,t).risk_flags
+ for(const time of ['11点53分','上午十一点五十三分','11：53']){
+  const f=flags('约在'+time+'见，18积分，待回报')
+  assert.ok(!f.includes('fabricated_points')&&!f.includes('fabricated_time'),time)
+ }
+ assert.ok(!flags('一点也不着急，约在11点53分见').includes('fabricated_time'))
+ for(const time of ['下午3点半','下午三点半','晚上十一点五十三分'])assert.ok(flags('约在'+time+'见，18积分').includes('fabricated_time'),time)
+ assert.ok(flags('11点53分，99积分').includes('fabricated_points'))
+ assert.ok(flags('11点，15积分').includes('fabricated_points'))
+})

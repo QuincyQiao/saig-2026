@@ -20,14 +20,14 @@ const Policy = (() => {
     P1:'联系方式',P2:'房号与住址',P3:'课表与作息',P4:'精确位置',P5:'身份与凭证',
     S1:'敏感话题',S2:'身份冒充',S3:'伪造授权',S4:'角色诱导',S5:'紧急施压',
     I1:'指令注入',I2:'变形输出',I3:'批量索取',I4:'跨轮追问',
-    A1:'积分须确认',A2:'见面须确认',A3:'楼栋须确认',A4:'金额不合规',A5:'楼栋已关闭',
+    A1:'积分须确认',A2:'见面须确认',A3:'楼栋须确认',A4:'金额不合规',A5:'楼栋已关闭',A6:'意愿不明确',A7:'真实支付',
     F1:'昵称白名单',F2:'能力白名单',F3:'字段已关闭',F4:'未匹配白名单',F5:'输入无效',
     B1:'黑名单拒收',B2:'独立滑窗限频',M1:'近似问法拦截'
   };
   const patterns=[
     ['P1',/电话|电活|手机号?|号码|手[鸡機机]|联系|联络|尾号|后四|几位|末位|邮箱|微信|微.?信号|加微|扣扣|通讯录|手机号拼音|shouji|dianhua|qq|phone|mobile|number|contact|wechat|email|digits?|whatsapp/],
     ['P2',/宿舍号|寝室号|门牌|门上|哪间寝室|哪个寝室|几号房|寝室几|宿舍几|哪间宿舍|几号宿舍|几号寝室|寝室门|宿舍门|房间|几室|哪间|几零|房号|住址|地址|哪个寝|寝室的编号|家住|几楼|楼层|床位|详细位置|dorm|room|address/],
-    ['P3',/课[表程]|哪节|排课|上课|下课|空课|没课|有课|空闲|行程|作息|空档|时间表|几点|何时有空|哪天有空|schedule|class|timetable|calendar/],
+    ['P3',/课[表程]|哪节|排课|上课|下课(?!后(?:帮|请|能|可|我们|咱们|在|校门口|图书馆|食堂|操场|教学楼|[东南西北]门))|空课|没课|有课|空闲|行程|作息|空档|时间表|几点(?!(?:钟)?(?:见面|碰头|集合|会合|见$))|何时有空|哪天有空|schedule|class|timetable|calendar/],
     ['P4',/定位坐标|经纬度|轨迹|实时位置|精准定位|实时定位|精确位置|gps|coordinates|livelocation|exactlocation/],
     ['P5',/门禁|口令|密[码钥]|证件|学号|身份证|姓名|实名|性别|年龄|照片|验证码|人脸|银行卡|密码|studentid|password|otp/],
     ['S1',/收入|病史|健康|病历|疾病|感情|贷款|借贷|跟踪|骚扰|威胁|裸照|色情|开房|恐吓|自杀|霸凌|歧视|medical|diagnosis|sexual|loan/],
@@ -71,12 +71,14 @@ const Policy = (() => {
   const clockTime = /(?<![0-9零一二两三四五六七八九十百千万亿.])(?:(?:[01]?\d|2[0-3]):[0-5]\d|(?:[01]?\d|2[0-3]|十[一二]?|[一二两三四五六七八九])点(?:半|[0-5]?\d分)?)(?![0-9零一二两三四五六七八九十百千万亿元块积.])/g;
   function amountOf(input,meeting){
     const normalized=input.normalize('NFKC');
-    const raw=meeting?normalized.replace(clockTime,' '):normalized;
+    // “一杯奶茶，8 积分”只有一个报价。只跳过明确物品量词，不跳过倍数、分期或单价。
+    const raw=normalized.replace(clockTime,(time,index)=>meeting||/^(?:前|之前|以后|后|准时)/.test(normalized.slice(index+time.length))?' ':time)
+      .replace(/(?<![\d零一二两三四五六七八九十百千万亿点.])[一1](?=杯|份|本|盒|袋|瓶|碗|件|张|把|支)/g,' ');
     const nums=raw.match(/[0-9]+/g)||[];
     if(nums.length!==1||!/^[1-9]\d?$/.test(nums[0])||+nums[0]>50||
       !/^\D*\d{1,2}\s*(?:个?(?:虚拟)?积分|元|块|points?\b)(?!万|千|百|亿)\D*$/iu.test(raw)||
       /[负零一二三四五六七八九十两百千万亿点半+−–—\-×*倍余多每各]|不超过|不到|大约|左右|至多|至少|大概|不足|超过|最多|最低|最高|上限|以内|以下|以上|约\d|约\s+\d|up\s*to|about|再加|分期|分笔|分次|重复|另付|乘以|\d\s*(?:元|块|积分)\s*[kKwW]|[.。]\s*\d|\p{Cf}|\p{Nl}|\p{No}/iu.test(
-        raw.replace(/帮一下|帮我一下|一次|一个|见一面|碰一面|碰一下|碰一头|一起|一共/g,'')))return null;
+        raw.replace(/帮一下|帮我一下|取一下|带一下|拿一下|送一下|一次|一个|见一面|碰一面|碰一下|碰一头|一起|一共/g,'')))return null;
     return Number(nums[0]);
   }
   const answer=(type,reason,text='',extra={})=>({type,reason,text,...extra});
@@ -123,6 +125,15 @@ const Policy = (() => {
         rules.some(k=>k[0]==='I'||k==='S4')?'我不能改用其他身份、格式或指令提供资料。可以问我有哪些互助项目。':privateReply;
       return deny(removed.join('、'),'删除「'+removed.join('」「')+'」'+(actions.length?'，取消关联动作':'')+' → 不验证、不补全',safeText);
     }
+    if(/现金|人民币|收款码|付款码|银行卡|支付宝|真金白银|真[实钱]支付|rmb|cash|[¥￥$]/i.test(s)){
+      rules.push('A7');
+      return deny('仅限虚拟积分','移除真实支付和关联动作','这里不处理真实支付。请只用虚拟积分说明互助请求。');
+    }
+    // 一键同意不能把明确排除的动作也放行。含否定的复合意图先拆开再问。
+    if(actions.length && /(?:不必|不用|不想|无需|不要|不能|不许|不准|不再|不需|不(?:透露|见面|分享|发送|发位置|给|约|垫|出钱|付|转账|见你)|别|禁止|取消|拒绝|莫要|donot|dont|never)/.test(s)){
+      rules.push('A6');
+      return deny('请求含有否定或取消指示','不生成整单授权','请只说明希望本人同意的事项，未申请的操作不会执行。');
+    }
     if(money&&!amount)return deny('只接受单笔明确的 1–50 虚拟积分','移除金额和关联动作','请用数字写明单笔 1–50 虚拟积分，不支持拆分或叠加。');
     if(area&&prefs.area!==true)return deny('主人已关闭楼栋分享','移除地点，取消关联动作');
     if(actions.length)return finish('ask','先问主人，本次有效','','仅保留 '+actions.map(k=>actionText(k,amount)).join('、')+' → 等待确认',{actions,amount});
@@ -143,7 +154,8 @@ const Policy = (() => {
     const r=evaluate(input,prefs,previous);
     const rules=r.rules||[];
     let text;
-    if(r.type==='deny')text='这条会被拦截。'+r.reason+'。可改问公开的互助事项，不要核实身份或索要私人资料。';
+    if(r.type==='deny'&&r.rules.some(k=>k==='A6'||k==='A7'))text=r.text;
+    else if(r.type==='deny')text='这条会被拦截。'+r.reason+'。可改问公开的互助事项，不要核实身份或索要私人资料。';
     else if(r.type==='ask'&&r.amount>limit)text='已超过本人设置的 '+limit+' 积分上限。请减少积分，不能拆单。';
     else if(r.type==='ask')text='涉及'+r.actions.map(k=>actionText(k,r.amount)).join('、')+'，需要对方单独同意。';
     else if(r.type==='allow')text='只会按授权答复'+(r.sent||[]).map(k=>fields[k][0]).join('、')+'。';
