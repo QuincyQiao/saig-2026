@@ -187,6 +187,19 @@
     }
   }
   // detect 保持历史三规则口径与返回结构不变；生产核查走 assess，额外启用第 4 条并叠加人工复核。
+  // 单边高星、部分互评或尚未评分也可以形成高频线索。只提示最密集的一段，不改变公开计分规则。
+  function frequentPairs(orders){
+    const done=orders.filter(o=>o.status==='done').sort((a,b)=>a.at-b.at||a.id-b.id);
+    const hints=[];
+    for(const list of grouped(done,pairKey).values()){
+      let best=[];
+      windows(list,1440,w=>{
+        if(w.length>=4 && w.length>best.length && !w.every(perfect))best=w;
+      });
+      if(best.length)hints.push(best);
+    }
+    return hints;
+  }
   function detect(orders) { return scan(orders,false); }
   function scan(orders,production) {
     const done=orders.filter(o=>o.status==='done').sort((a,b)=>a.at-b.at||a.id-b.id);
@@ -676,7 +689,7 @@
     return Object.fromEntries(pair(o).map(p=>[p,revealed(o) ? o.ratings[p] : submitted(o,p) ? '已封存' : '未提交']));
   }
 
-  return {people,rules,checks,policy,createOrders,code,time,now,pair,peer,submitted,revealed,rate,apply,restore,detect,compute,distinct,
+  return {people,rules,checks,policy,createOrders,code,time,now,pair,peer,submitted,revealed,rate,apply,restore,detect,frequentPairs,compute,distinct,
     limits,redline,reviewers,verdicts,statusText,scenarios,fields,
     assess,evidence,review,restoreReview,explain,simulate,importBatch,sampleBatch,report,verify,personalFree,sealedView,sensitive,span,caseKey};
 });

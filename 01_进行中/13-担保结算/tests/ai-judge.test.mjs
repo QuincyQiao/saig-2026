@@ -276,3 +276,14 @@ test('互助内容中的上限、改口和手填冲突在冻结前校验，精�
  assert.equal(post('给八积分，改成五点二五积分','5.25').order.amountCents,525);
  assert.ok(engine.reconcile().ok);
 });
+
+test('签收不代表接受质量，投诉仍保留冻结，不能凭已收到自动放款', async t => {
+ for(const reason of ['已收到，东西是坏的','确认收到，餐品洒了','已签收，少给了一份','我已收到，物品无法使用']){
+  const {dispute,request,engine}=fixture(t);
+  const orderId=dispute(reason);
+  const r=await request(judge,{orderId,auto_execute:true});
+  assert.equal(r.decision,'FREEZE_REVIEW',reason);
+  assert.ok(r.needs_human_review && !r.auto_executed);
+  assert.equal(engine.state.escrow.balance,1001);
+ }
+});

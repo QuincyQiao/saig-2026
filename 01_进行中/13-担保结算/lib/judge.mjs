@@ -69,11 +69,12 @@ function infer(f) {
     flags.push('未进入仲裁');
   } else {
     const delivered = [], failed = [], partial = [], ratios = new Set(), ratioRoles = new Set();
-    let uncertain = false;
+    let uncertain = false, qualityComplaint = false;
     for (const m of materials) {
       const text = [m.reason, ...m.tags].join('，').normalize('NFKC');
       evidence.push(`${m.role} · ${text.slice(0, 120)}`);
       if (/如果|假如|假设|要是|可能|据说|自称|声称|对方说|对方写|对方让|他说|她说|让我|要求我|并没有|没说过|不代表|不算|撤回|写着|请点|误点|误按|点错|搞错|说错|实际上|实际没|实际未|拒绝|没法确认|仍未|未核对|不确认|不属实|没拿到|但(?:是)?(?:没|未|少|只)|[“”「」]|伪造|造假|不实|无法核实|存疑|不确定|疑似|证据不足|否认|未确认|没有签收|未收到全|未送齐|没送齐|未全部|空包|虚假|拒收|不认可|无法确认|未按时|争议未解决|冒签|未核实|并未|并非|不是|没说|未能确认|[?？]/.test(text)) uncertain = true;
+      if (/坏的|坏了|破了|破损|损坏|变质|过期|洒了|漏了|少给|少拿|少装|少发|缺斤|不对劲|不符|无法使用|不能用|质量问题|要求退款/.test(text)) qualityComplaint=true;
       if (/已送达|已签收|确认收到|已收到|送达凭证|签收单|签收记录|签收照片|交接完成|已完成/.test(text)) delivered.push(m);
       if (/未送达|没有送达|没送到|未送到|未收到|没收到|未履约|未完成|未取件|未接单|爽约|放鸽子|拒绝履约|丢失|送错|未签收/.test(text)) failed.push(m);
       if (/部分(?:完成|履约|送达|收到)|只(?:送|完成|收到)|少送|漏送|少了|漏了|缺了|缺件|少一|数量不符|破损|损坏|一半|迟到|延迟送达|超时送达/.test(text)) partial.push(m);
@@ -85,7 +86,10 @@ function infer(f) {
         else uncertain = true;
       }
     }
-    if (uncertain || ratios.size > 1 || (failed.length && (delivered.length || partial.length))) {
+    if (qualityComplaint) {
+      flags.push('交付质量或数量待核');
+      reasoning = '签收只说明收到物品。请双方核对数量、物品状况和交接凭证，裁决前保持冻结。';
+    } else if (uncertain || ratios.size > 1 || (failed.length && (delivered.length || partial.length))) {
       flags.push('陈述冲突或真实性待核');
       reasoning = '材料存在矛盾或无法核实，保留冻结并请双方补证。';
     } else if (partial.length && amountCents > 1) {
@@ -134,7 +138,8 @@ function infer(f) {
 function resultFor(source, local, facts) {
   const remote = Boolean(source.model_source && source.model_source !== 'local-reasoning-engine');
   const noRatio = source.decision==='PARTIAL_SPLIT' && !local.percent;
-  const decision = noRatio?'FREEZE_REVIEW':source.decision;
+  const hold = noRatio || local.risk_flags.includes('交付质量或数量待核');
+  const decision = hold?'FREEZE_REVIEW':source.decision;
   const flags = new Set([...local.risk_flags, ...source.risk_flags]);
   if (decision !== local.decision) flags.add('模型与本地判断不一致');
   if (noRatio) flags.add('履约比例未核实');
@@ -144,7 +149,7 @@ function resultFor(source, local, facts) {
   return {
     ok: true, judgment_id: randomUUID(), decision, verdict_label: labels[decision],
     confidence: source.confidence, checks:local.checks,
-    reasoning: (noRatio ? local.reasoning : source.reasoning).slice(0,500),
+    reasoning: (hold ? local.reasoning : source.reasoning).slice(0,500),
     evidence: [...new Set([...local.evidence, ...(remote ? source.evidence : [])])].slice(0, 12),
     risk_flags: [...flags], suggested_action: review ? '保持冻结，补证或由仲裁员复核' : '可按建议结算，终局后不可更改',
     recommended_split: allocate(decision, facts.amountCents, local.percent),

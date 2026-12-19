@@ -356,10 +356,11 @@ function renderQuota() {
   $('#crQuota').innerHTML = `
     <div class="q-grid">
       <span><i>单笔上限</i><b>${esc(S.config.singleLimit)}</b></span>
-      <span><i>今日已用</i><b>${fmt(a.dailyUsedToday)}<em> / ${esc(S.config.dailyLimit)}</em></b></span>
+      <span><i>今日累计下单</i><b>${fmt(a.dailyUsedToday)}<em> / ${esc(S.config.dailyLimit)}</em></b></span>
       <span><i>今日剩余</i><b>${fmt(a.dailyRemaining)}</b></span>
       <span class="q-max"><i>本次最多可下</i><b>${fmt(a.maxAllowedNow)}</b></span>
     </div>
+    <p class="hint">超时退回会恢复可用积分，已用的当日下单额度不返还。</p>
     <div class="q-bar" aria-hidden="true"><span style="transform:scaleX(${(used / 100).toFixed(4)})"></span></div>`;
   $('#reqWalletSummary').innerHTML = `
     <div class="ws-cell"><span class="ws-k">当前身份</span><span class="ws-v">${esc(a.name)}</span></div>
@@ -1215,9 +1216,11 @@ function bind() {
     const idempotencyKey=previous?.stamp===stamp?previous.id:key('cr');
     sessionStorage.setItem(storage,JSON.stringify({stamp,id:idempotencyKey}));
     const r = await api('POST','./api/orders',{...draft,idempotencyKey},'requester:'+draft.requesterId);
-    if(r.status&&r.status<500)sessionStorage.removeItem(storage);
+    // HTTP 成功也可能只收到半截回执。没有订单号时保留原键和表单，重试仍指向同一笔冻结。
+    const confirmed=r.status>=200 && r.status<300 && r.data?.ok===true && r.data.order?.id;
+    if(confirmed || (r.status>=400 && r.status<500 && r.data?.error))sessionStorage.removeItem(storage);
     delete $('#createForm').dataset.pending;
-    if (r.data.ok) {
+    if (confirmed) {
       if(!handheld())$('#clearFilters').click();
       $('#crTitle').value='';$('#crAmount').value='';draftOffer();
       msg.className = 'msg ok';
@@ -1226,6 +1229,12 @@ function bind() {
       select(r.data.order.id);
     } else {
       delete msg.dataset.order;
+      if(!r.data?.error || !r.status || r.status>=500){
+        msg.className = 'msg err';
+        msg.textContent = '未收到完整回执，请先查看「我的求助」。按原内容重试不会重复冻结积分。';
+        await refresh();
+        return;
+      }
       const d = r.data.error?.details;
       msg.className = 'msg err';
       msg.textContent = `${errText(r)}${d?.dailyRemaining ? `\n当前单笔上限 ${d.singleLimit} ｜ 今日已用 ${d.dailyUsed} ｜ 今日剩余额度 ${d.dailyRemaining} ｜ 本次最多可下 ${d.maxAllowedNow}` : ''}`;

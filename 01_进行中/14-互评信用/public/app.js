@@ -248,6 +248,10 @@ if(typeof document!=='undefined'&&typeof window!=='undefined'&&document.addEvent
       headers:actorHeaders(actorOverride),
       body:JSON.stringify({entry})
     });
+    if(!Array.isArray(res?.state?.history)){
+      await syncFromServer();
+      throw Error('回执不完整，请核对订单的最新状态。');
+    }
     applyServerState(res.state);
     return res.state;
   }
@@ -612,9 +616,10 @@ if(typeof document!=='undefined'&&typeof window!=='undefined'&&document.addEvent
       toast(e.message);
       return;
     }finally{state.ratingBusy=false}
-    state.draft=null;
-    const latest = selected();
-    if (state.filter===1 && latest && isRevealed(latest)) showInList(latest.id);
+    // 慢网期间可能已经切到别的订单，保留新草稿，不能用新订单推断原单是否齐评。
+    if(state.draft===d)state.draft=null;
+    const latest = orders.find(x=>x.id===o.id);
+    if (state.filter===1 && selected()?.id===o.id && latest && isRevealed(latest)) showInList(o.id);
     render();
     toast(!(latest && isRevealed(latest))?'已封存，等待'+people[peer(o,p)]+'独立评价':flags.byId.has(o.id)?'命中异常规则，相关订单已隔离':'双方互评完成，信用分已更新');
   }
@@ -690,11 +695,15 @@ if(typeof document!=='undefined'&&typeof window!=='undefined'&&document.addEvent
   }
   function auditView() {
     const i=state.rule, groups=flags.groups[i];
+    const hints=Q.frequentPairs(orders);
     const pending=flags.cases.filter(c=>c.status==='pending').length;
     const head=`${isGovRole?roleBarHtml():''}<div class="titlebar">
       <div><h1>异常复核 ${isGovRole?'<span class="h1-tag">人工复核台</span>':''}</h1></div>
       <span class="audit-total">已核查 <b>${orders.filter(finished).length}</b> 笔 <i></i> 已隔离 <b>${flags.byId.size}</b> 笔 <i></i> 待复核 <b>${pending}</b> 组</span>
       </div>
+      ${hints.length?`<details class="panel evidence"><summary>高频往来提醒 · ${hints.length} 组</summary>
+        <p>同一对同学在 24 小时内完成至少 4 单，含非双五星或待评订单。请核对交接记录。此提醒不改变信用分。</p>
+        ${hints.map(list=>`<p>${linkPair(list[0])} · ${list.length} 单 · 已互评 ${list.filter(isRevealed).length} 单<br>${list.map(o=>code(o.id)).join('、')}</p>`).join('')}</details>`:''}
       <div class="check-cards">${Q.checks.map(([label],idx)=>{
         const g=flags.groups[idx];
         return `<button data-action="rule" class="panel check-card" data-n="${idx}" aria-pressed="${i===idx}">
