@@ -144,7 +144,8 @@ async function api(url,method='GET',data,signal){
   }
   const send=customer?fetch:(window.SaigEnterprise?.authorizedFetch||fetch)
   const res=await send('./api/'+url,opts)
-  const json=await res.json()
+  const json=await res.json().catch(()=>null)
+  if(!json)throw Error('暂时连不上摊位，请稍后刷新。尚未确认的操作请先核对记录。')
   if(!res.ok)throw Error(json.error||'请求失败')
   return json
 }
