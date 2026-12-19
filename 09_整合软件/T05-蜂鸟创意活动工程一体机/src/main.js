@@ -1691,7 +1691,12 @@ async function loadWorkspace(changed=false) {
   setStep(['quote', 'checkin', 'prepress'].includes(step) ? step : ['quote', 'checkin', 'prepress'].includes(qs) ? qs : 'plan')
   paintProject()
   if (!projectId) return
-  stopCrew = watchCheckins(projectId, () => { loadCrew(); stepMods.checkin?.reload?.() })
+  stopCrew = watchCheckins(projectId, event => {
+    // 新建前的保存已返回旧工程版本。切换期间不用这条通知再读取旧工程。
+    if (event.action === 'revision' && $('nCreate').disabled) return
+    loadCrew()
+    stepMods.checkin?.reload?.()
+  })
   loadCrew()
   if (r?.hasProposal) {
     published = true
