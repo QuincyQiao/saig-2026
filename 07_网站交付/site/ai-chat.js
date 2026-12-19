@@ -193,7 +193,7 @@
     const box=el('span','saig-field'+(opts.compact?' is-compact':''));
     const kind=opts.kind||'draft';
     box.dataset.kind=kind;
-    const local=!!opts.localOnly||['12','33'].includes(id);
+    const local=synthetic||!!opts.localOnly||['12','32','33'].includes(id);
     if(local)box.dataset.local='true';
     const f={box,input,opts,kind,local,history:[],turn:null};
     map.set(input,f);
@@ -368,11 +368,31 @@
     }
     void ask(f,message);
   }
+  // Only the latest spoken draft in this call can be amended. Never infer
+  // consent, an active order, a person's location or terms from another form.
+  function campusWords(call,spoken){
+    const words=spoken.normalize('NFKC').replace(/^(?:豚豚|屯屯|同学)[，,\s]+/,'').trim();
+    if(/(学号|微信|电话|邮箱|寝室|宿舍|房号|门牌|真实姓名|手机号|银行卡|支付宝|转账|现金|人民币|身份证|课表|[零〇一二三四五六七八九幺\d]{6,})/.test(words)||privateText(words)){
+      return {tip:'请只说虚拟需求、公共交接点、时间和积分。不要提供个人信息。'};
+    }
+    if(/^(?:取消|算了|撤销|不要了|清空)(?:刚才的?|这[条个单]|需求|草稿|帮忙|吧|了|[!！。.\s])*$/u.test(words)){
+      call.proposal='';call.last='';return {cancel:true,tip:'已放下这次口述。页面没有发单，也没有冻结积分。'};
+    }
+    if(/^(?:确定|确认|就这样|好的?|可以|发吧|发布|提交|下单|发单|同意|付款)(?:吧|了|发单|发布|提交|下单|[!！。.\s])*$/u.test(words)){
+      return {tip:'还没有发单。请在页面核对交接点、时间和虚拟积分，亲自确认。'};
+    }
+    const follow=call.proposal&&(/^(?:不对|换|改|再|另外|那就|时间|地点|积分|送到|预算|加|我愿意|还是|最晚|给|要在|希望)/.test(words)||
+      (!/(?:帮|代|请|需要|想要|买|带|还书|取件)/.test(words)&&/(?:点|:|分|门口|公共区|大厅)/.test(words)));
+    const line=follow?call.proposal.replace(/[。.!！\s]+$/,'')+'，'+(/改|换|不对|再加/.test(words)?'':'改为')+words:words;
+    if(line.length>(id==='11'?140:300))return {tip:'这段有点长，请重新说一遍完整需求。'};
+    return {line};
+  }
   async function ask(f,message,call=null,turnId=0){
     if(!active(f)||!message)return;
     if(answering)stopAnswer(answering);
     const controller=new AbortController(),signal=controller.signal;
-    const preview=previewFor(f),scope=scopeOf(f);
+    const callPreview=call&&f.input.saigCallAnswer;
+    const preview=callPreview||previewFor(f),scope=scopeOf(f);
     if(f.role!==scope.role){f.history=[];f.role=scope.role}
     f.turn=controller;answering=f;
     if(!call){
@@ -389,9 +409,12 @@
     const canSpeak=autoSpeak||call;
     const session=call?.session;
     const finish=()=>{
-      if(call&&live===call&&!session&&!call.muted)call.next=setTimeout(()=>listenAgain(call),320);
+      if(call&&live===call&&!call.muted){
+        if(!session)call.next=setTimeout(()=>listenAgain(call),320);
+        else if(f.local&&session.getTurnId()===turnId)session.resumeListening(turnId);
+      }
     };
-    const voice=session?{push:text=>session.feedStreamToken(turnId,text),finish:()=>session.finishStreamTokens(turnId)}:
+    const voice=session&&!f.local?{push:text=>session.feedStreamToken(turnId,text),finish:()=>session.finishStreamTokens(turnId)}:
       canSpeak?speaker(f,finish):null;
     f.speaker=voice;
     const actions=[];
@@ -405,14 +428,28 @@
       const tok=typeof data==='string'?data:data?.t??data?.delta??data?.text??data?.content;
       if(typeof tok!=='string'||!tok)return;
       text+=tok;place.textContent=publicText(text);
-      if(call&&!session)callStatus(call,'speaking');
+      if(call&&(!session||f.local))callStatus(call,'speaking');
       voice?.push(publicText(tok));
       if(place.scrollHeight>place.clientHeight)place.scrollTop=place.scrollHeight;
     }
     function line(s){emit('delta',JSON.stringify({t:s}))}
     try{
-      if(preview){
-        const reply=await preview.call(f.input,message,signal);
+      if(callPreview&&privateText(message)){
+        line('请只说模拟商品、数量和金额，省略个人资料。');
+      }else if(id==='25'&&/(?:去|删|洗|抹|清|移除|覆盖|绕过|隐藏|遮挡|消除|remove|erase|strip).{0,12}(?:标记|标识|水印|角标|元数据|watermark|label|metadata)|去标/i.test(message)){
+        line('这里只支持检查和补充标识。请保留原件及已有标识，用有授权的素材制作副本。');
+      }else if(id==='25'&&call&&/怎么标|如何标|补标|加标|生成.{0,8}(?:图|海报)|隐式|显式|标识要求/.test(message)){
+        line('先在作品查验中核对画面上可见的 AI 生成提示，再检查原文件元数据里的隐式标识。');
+        line('需要补标时请保留原件，生成副本后再校验，并在版权登记表记录素材来源。');
+      }else if(preview){
+        const request=call?.campus?campusWords(call,message):{line:message};
+        if(request.cancel){
+          if(id==='T02')await preview.call(f.input,'取消',signal);
+          if(id==='11')document.querySelector('#meal-offer [data-do="denyMeal"]')?.click();
+          if(id==='15')f.input.dispatchEvent(new Event('input',{bubbles:true}));
+        }
+        if(request.line&&call?.campus)call.proposal=request.line;
+        const reply=request.tip||await preview.call(f.input,request.line,callPreview?call.life.signal:signal);
         if(signal.aborted||!active(f)||scopeOf(f).role!==scope.role)return;
         if(typeof reply!=='string'||!reply.trim())throw new Error();
         for(const chunk of reply.match(/[^。！？\n]*[。！？\n]|.+$/g)||[]){
@@ -447,7 +484,12 @@
           f.history=[...f.history,{role:'user',content:message},{role:'assistant',content:publicText(text)}].slice(-8);
         }
         if(!call)decisions(f,actions);
-        else call.actions=actions;
+        else {
+          call.actions=actions;
+          if(!f.local&&!privateText(message)&&!privateText(text)){
+            call.checked=publicText(text);call.recap=[...call.recap,{q:message,a:call.checked}].slice(-4);
+          }
+        }
       }
     }catch(err){
       if(signal.aborted)return;
@@ -516,7 +558,7 @@
     const f=v.f;
     clearTimeout(v.hold);clearTimeout(v.limit);clearTimeout(v.next);clearInterval(v.timer);
     restorePreview(v);
-    v.record?.cancel();v.session?.destroy();
+    v.life?.abort();v.record?.cancel();v.session?.destroy();
     if(v.type==='call'){stopAnswer(f);releaseAudio()}
     v.panel.remove();delete f.box.dataset.mode;f.mic.setAttribute('aria-pressed','false');
     controls(f);
@@ -558,9 +600,15 @@
     if(live!==v)return;
     if(v.ready){complete(v,v.words);return}
     v.line.textContent=t('正在转文字…','Transcribing…');
-    v.record?.stop();
+    if(v.type==='hold'){
+      const row=el('span','saig-hold-actions');
+      row.append(v.line,button('saig-cancel','',t('取消','Cancel'),leave));
+      v.panel.replaceChildren(v.bars,row);
+    }
+    // A late or incomplete transcript must never be submitted as a final utterance.
     clearTimeout(v.limit);
-    v.limit=setTimeout(()=>{if(v===live)complete(v,v.words)},10500);
+    v.limit=setTimeout(()=>{if(v===live)failure(v,{code:'asr-http-timeout'})},25000);
+    v.record?.stop();
   }
   function choice(v,delta=0){
     v.choice=delta< -44?'cancel':delta>44?'edit':'send';
@@ -639,6 +687,7 @@
       thinking:t('正在想','Thinking'),speaking:t('正在回答','Speaking'),
       muted:t('已静音','Muted'),idle:t('正在连接','Connecting')
     };
+    if(v.panel.dataset.transport==='realtime')labels.listening=t('实时通话 · 请说话','Live · Listening');
     v.status.textContent=v.muted?labels.muted:labels[state]||labels.idle;
     v.panel.dataset.state=state;show(v.again,['recognizing','thinking','speaking'].includes(state));
   }
@@ -659,7 +708,18 @@
   }
   function startCall(f){
     if(!active(f))return;
+    // A local field can opt in to speech input for a demo. Its answers and
+    // private records still use the device voice, never the remote speaker.
+    const liveInput=f.local&&f.opts.liveInput&&!catalog&&sdk?.openBusinessCall&&
+      window.confirm(f.opts.liveInput+'。通话音频将交给在线语音服务，请勿说出真实个人或经营信息。取消则仅使用本机听写。');
     const v=panel(f,'call');
+    v.life=new AbortController();
+    v.campus=!!previewFor(f)&&['T02','11','15'].includes(id);
+    v.recap=[];
+    v.prompt=el('span','saig-heard');
+    v.prompt.textContent=v.campus?'先说要帮什么忙。只用虚拟积分，不说私人信息。':
+      liveInput?f.opts.liveInput+'。仅口述示例，回答在本机朗读。':
+      f.local?t('仅本机听写','On-device dictation'):t('说话可打断回答，请勿口述私人信息。','Speak to interrupt. Avoid sharing personal information.');
     const bar=el('span','saig-call-bar'),buttons=el('span','saig-call-tools');
     v.status=el('span','saig-state',t('正在连接','Connecting'));
     v.time=el('span','saig-time','00:00');
@@ -680,34 +740,60 @@
     });
     const keyboard=button('saig-call-text','edit',t('转文字','Edit'),()=>{
       leave();
-      if(v.last)insert(f,v.last,v.snap);
+      if(v.last&&!privateText(v.last))insert(f,v.proposal||v.last,v.snap);
       f.input.focus({preventScroll:true});
     },t('结束通话，把最后一句带回草稿','End call and edit my last words'));
     const end=button('saig-hangup','end',t('挂断','End'),()=>{
       leave();
-      if(v.actions?.length){
+      if(v.actions?.length||v.recap.length){
         if(!f.out)responseBox(f);
-        f.out.hidden=false;f.stop.hidden=true;f.reply.textContent=v.line.textContent;
-        f.decisions.replaceChildren();decisions(f,v.actions);
+        f.out.hidden=false;f.stop.hidden=true;f.audio.hidden=false;voiceToggle(f);
+        f.label.textContent=previewFor(f)?t('通话核对 · 未提交','Call preview · Not submitted'):t('最近的通话','Recent call');
+        f.reply.textContent=v.recap.map(x=>t('我','Me')+' · '+x.q+'\n'+x.a).join('\n\n')||v.line.textContent;
+        f.decisions.replaceChildren();decisions(f,v.actions||[]);
       }
       f.phone.focus({preventScroll:true});
     });
-    buttons.append(mute,keyboard,end);v.panel.append(bar,v.line,buttons);
+    buttons.append(mute,keyboard,end);v.panel.append(bar,v.prompt,v.line,buttons);
     end.focus({preventScroll:true});
     v.timer=setInterval(()=>{
       const s=Math.floor((now()-v.started)/1000);
       v.time.textContent=[Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':');
     },1000);
-    if(f.local||catalog||!sdk){listenAgain(v);return}
+    if((f.local&&!liveInput)||catalog||!sdk){listenAgain(v);return}
     v.session=sdk.createCallSession({
       appId:id,lang:language(),role:profile.defaultVoice||'warm',
       hotwords:(profile.domainHints||[]).slice(0,10),
+      voiceBargeIn:true,bargeInHoldMs:145,bargeInThreshold:0.065,silenceMs:530,
+      dialogue:v.campus?'campus':
+        !f.local&&!previewFor(f)&&!f.opts.answer&&!f.opts.localReply&&['20','22'].includes(id)?'direct':'checked',
+      purpose:profile.name+' · '+scopeOf(f).task,
+      guidance:({
+        '20':'只构思文案，不虚构价格、销量、顾客评价或功效，避免绝对化用语、明星肖像与他人作品，保留生成标识。',
+        '22':'只提原创文创建议，不虚构历史、人物或授权，保留生成标识。',
+      })[id],
+      onTransport:mode=>{if(v===live){v.panel.dataset.transport=mode;
+        if(mode==='connecting'){v.reconnecting=true;v.status.textContent=t('正在重新连接','Reconnecting');v.prompt.textContent=t('连接恢复后请继续说。','Please wait until connected.')}
+        if(mode==='realtime'&&v.reconnecting){v.reconnecting=false;v.prompt.textContent=t('连接已恢复，请再说一次。','Connected again. Please repeat that.')}
+        if(mode==='standard')v.prompt.textContent=t('已切换为分句通话，请说话。','Using turn-based audio. Please speak.');}},
+      onLimit:()=>{if(v===live){leave();notify(f,t('通话已结束，随时可以继续。','Call ended. You can start another call.'))}},
+      onInterim:txt=>{if(v===live)v.prompt.textContent=privateText(txt)?'…':txt||t('正在听…','Listening…')},
+      onTranscript:txt=>{if(v===live){v.last=privateText(txt)?'':txt;v.prompt.textContent=v.last||'…';v.line.textContent=''}},
+      onReply:(txt,done)=>{
+        if(v!==live||v.campus||!v.last)return;
+        v.line.textContent=publicText(txt);
+        if(done&&!privateText(txt)){
+          v.recap=[...v.recap,{q:v.last,a:publicText(txt)}].slice(-4);
+          f.history=[...f.history,{role:'user',content:v.last},{role:'assistant',content:publicText(txt)}].slice(-8);
+          f.role=scopeOf(f).role;
+        }
+      },
       onStateChange:state=>callStatus(v,state),
       onLevel:n=>{if(v===live)v.bars.dataset.level=String(Math.round(n*4))},
       onUserUtterance:(txt,turnId)=>{
         if(v!==live)return;
-        v.last=textOf(txt);v.line.textContent=v.last;v.actions=null;
-        void ask(f,v.last,v,turnId);
+        v.last=privateText(txt)?'':textOf(txt);v.prompt.textContent=v.last||'…';v.line.textContent='';v.actions=null;
+        void ask(f,textOf(txt),v,turnId);
       },
       onAbortChat:()=>stopAnswer(f),
       onError:err=>failure(v,err)
@@ -718,14 +804,17 @@
   // 角色页有独立的 document。只让同一房间、同一应用的内嵌页加载自己的输入组件。
   function connectFrames(){
     const path=location.pathname.match(/^\/saig26\/(?:run|suite)\/[0-9T]+\/~[\w-]{16}\//)?.[0];
-    if(!path)return;
+    const brand=root.dataset.product===id&&root.dataset.source;
+    if(!path&&!brand)return;
     for(const iframe of document.querySelectorAll('iframe')){
       if(frames.has(iframe))continue;
       frames.add(iframe);
       const start=()=>{
         const doc=iframe.contentDocument;
-        if(!doc?.head||doc.location.origin!==location.origin||!doc.location.pathname.startsWith(path)||
-           doc.defaultView.__SAIG_AI_CHAT_MOUNTED__||doc.querySelector('script[src*="/saig26/ai-chat.js"]'))return;
+        if(!doc?.head||doc.location.origin!==location.origin)return;
+        if(brand?doc.documentElement.dataset.product!==id||doc.documentElement.dataset.source!==brand:
+           !doc.location.pathname.startsWith(path))return;
+        if(doc.defaultView.__SAIG_AI_CHAT_MOUNTED__||doc.querySelector('script[src*="/saig26/ai-chat.js"]'))return;
         const css=doc.createElement('link');css.rel='stylesheet';css.href='/saig26/ai-chat.css?v=20261219i';
         doc.head.append(css);
         for(const name of catalog?['ai-chat-profiles','ai-chat']:['ai-chat-profiles','ai-voice-call','ai-chat']){
@@ -735,7 +824,9 @@
         }
       };
       iframe.addEventListener('load',start);
-      if(iframe.contentDocument?.readyState==='complete')start();
+      const doc=iframe.contentDocument;
+      if(doc?.readyState==='loading')doc.addEventListener('DOMContentLoaded',start,{once:true});
+      else start();
     }
   }
   function stopAll(){
@@ -1299,7 +1390,7 @@
       label('#exportStatusText', /^已生成本账户保险箱快照：.*?（/, '已保存账本快照（');
       label('#exportStatusText', /（归属权声明：OWNER_ONLY_LOCAL_ACCOUNT）/, '（仅供本账户使用）');
       fields('#voiceInput', {
-        ...privateNote,
+        ...privateNote,liveInput:'演示账本只做试算，挂断清除未核对的明细',
         send:()=>get('#parseBtn')?.click(),
         localReply:text=> /买|卖|进货|采购|收入|支出|收款|付了/.test(text)
           ? '点“转文字”带回这笔记录，再解析明细。核对商品、数量和金额后确认入账。'
@@ -1307,6 +1398,27 @@
       });
     }
     if (id === '19') {
+      const strip=get('#kpiStrip');
+      if(strip)add(strip.parentElement,{
+        key:'reviewStats',before:strip,compact:true,localOnly:true,liveInput:'只问模拟评价统计或回复方法',
+        placeholder:'问待回复的差评数、好评率或回复建议',
+        localReply:words=>{
+          if(/怎么回|如何回|回复建议|话术/.test(words))return '先回应顾客的具体问题，说明核实和改进办法。请勿索取联系方式、诱导好评或承诺未核实的补偿。回复须由店主核对后发送。';
+          const lines=[];
+          function value(label,selector){
+            const n=get(selector)?.textContent.trim();
+            if(n&&/[0-9]/.test(n))lines.push(label+'为'+n+'。');
+          }
+          if(/总数|总共|一共|多少条评价|多少条评论/.test(words))value('评价总数','#kpiTotal');
+          if(/好评/.test(words))value('好评率','#kpiPositiveRate');
+          if(/已回|发了|已发/.test(words))value('已回复','#kpiSent');
+          if(/差评|待回|没回/.test(words)){
+            if(/差评.{0,4}(?:占|比例|率)/.test(words))lines.push('当前看板未列出差评占比。');
+            value('待回复差评','#kpiNegPending');
+          }
+          return lines.join('')||'可以问评价总数、好评率、待回复差评或已回复的数量。';
+        }
+      });
       label('#stageSseText,.col-badge', /SSE\s*/g, '');
       label('#aiJudgeModelPill', /^(?:模型：.*|本地多因子推理引擎)$/, '已分析');
       label('#draftSourcePill', /^(?:AI 改写 · .*|本地多变体引擎.*)$/, '草稿待核对');
@@ -1389,7 +1501,7 @@
       if (grid?.childElementCount && !get('#panel-analytics .saig-field')) {
         // 只读当前已展示的统计，不查会员名单，不触达顾客。
         add(grid.parentElement, {
-          key:'repeat', before:grid, compact:true, localOnly:true,
+          key:'repeat', before:grid, compact:true, localOnly:true,liveInput:'只问模拟门店的复购统计，不联系顾客',
           placeholder:'查复购率、客单价或退订率',
           localReply(text) {
             const period = get('#cycleWindow')?.textContent || '';
@@ -1521,7 +1633,7 @@
         }
         return partner ? '可以查询自己的班次，或输入培训和打卡口令。' : '可查今日排班、工时，也可以询问哪个时段需要替班。';
     }
-    const field = bind(words,{kind:'native',localOnly:true,localReply:shiftHelp});
+    const field = bind(words,{kind:'native',localOnly:true,liveInput:'只核对虚拟班表，通话不执行打卡或请假',localReply:shiftHelp});
     field?.querySelector('.saig-tools')?.append(action);
   }
 
@@ -1554,6 +1666,13 @@
       attach('#arbOpinion,#arbReason,#disputeReason,textarea[name="reason"]',local(caution));
     }
     if(id==='14'){
+      const rules=one('#view .rule-sheet');
+      if(rules)add(rules.parentElement,{key:'creditRules',before:rules,placeholder:'问豚豚，信用分怎么算？',purpose:'解释公开信用规则',localReply:words=>{
+        const topics=[[/申诉|复核/,'人工复核'],[/履约/,'履约率'],[/星级|评分|平均星/,'收到的平均星级'],[/违约|信用|算分|积分/,'信用分'],[/评价|互评/,'评价资格'],[/异常|隔离/,'处置方式'],[/刷分|高频/,'同伴高频']];
+        const list=[...rules.querySelectorAll('dt')],term=topics.find(([match])=>match.test(words))?.[1];
+        const row=list.find(r=>words.includes(r.textContent))||list.find(r=>r.textContent===term);
+        return row?row.textContent+'。'+row.nextElementSibling.textContent:'可以问我信用分怎么算、谁能互评、哪些订单会隔离，或如何申请复核。';
+      }});
       lookup('#search');
       attach('textarea[name="appealText"],textarea[name="reason"],textarea[name="aiAppealText"]',local(()=> '说说互助发生的时间、结果和需要复核的地方。不要写真实姓名和电话。'));
     }
@@ -1563,6 +1682,17 @@
       attach('#stressText',local(caution,{secondary:true}));
     }
     if(id==='16'){
+      const page=one('#ownerShell #page');
+      if(page?.querySelector('#diaryBody')){
+        add(page,{key:'diaryTalk',placeholder:'让豚豚读读这篇日记',before:page.querySelector('.tabs'),
+          purpose:'朗读当前虚拟日记',localOnly:!page.querySelector('.title h1')?.textContent.includes('示例'),localReply:words=>{
+            const persona=page.querySelector('.persona-chip')?.textContent?.trim()||'豚豚';
+            const lines=Array.from(page.querySelectorAll('#diaryBody .event:not(.ghost) .ev-body p'),p=>p.textContent.trim()).filter(Boolean);
+            if(!lines.length||privateText(lines.join('')))return '请在日记里查看这次协商记录。';
+            const chosen=/最后|结果|结局/.test(words)?lines.slice(-1):/开始|开头|第一/.test(words)?lines.slice(0,1):lines;
+            return persona+'。'+chosen.join('。').slice(0,440);
+          }});
+      }
       attach('#diaryDraft',local(()=> '可以先说谁帮了你、约定是什么，再说说最后的结果。点转文字把故事写进日记。'));
       attach('#logText',local(()=> '每行写一条对话，先写时间和说话人，再写内容。',{secondary:true}));
       attach('.ovnote',local(caution,{compact:true}));
