@@ -210,6 +210,10 @@ dialog.agreeing .dlg-body{padding-block:15px}
  .user .conn-main{display:none}
  .user .conn-pill{padding-inline:12px}
 }
+@media screen and (max-width:349px){
+ .topbar .new-btn svg{display:none}
+ .topbar .new-btn{padding-inline:9px}
+}
 /* 在说明框失焦时保留语音工具行，避免按下提交与松手之间按钮跳位。 */
 @media screen{
  html[data-saig-id="16"] body .saig-field.saig-secondary:not([data-mode]):has(> :is(textarea,input)) > .saig-tools:not([hidden]){display:flex}
