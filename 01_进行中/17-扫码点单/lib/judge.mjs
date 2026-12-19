@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { judgeWithAI } from './ai-judge-client.mjs';
-import { parseQuestion } from './assistant.mjs';
+import { parseQuestion, recommend } from './assistant.mjs';
 import { quote, formatPrice, yuanToCents, BOX_ID } from './pricing.mjs';
 import { sanitizeCopy, scanDeep } from './redline.mjs';
 import { getItemAllergens, findItemDietaryConflicts, hasDietaryConflict, allergenLabel } from './dietary.mjs';
@@ -32,7 +32,6 @@ const SEVERITY = {
   REDLINE_BLOCKED: 4,
 };
 
-const r2 = (n) => Math.round(n * 100) / 100;
 
 export class JudgementStore {
   constructor({ stateFile = null, persist = false, maxItems = 200 } = {}) {
@@ -341,13 +340,13 @@ function solveCompliantCombo(menu, {
 /**
  * 本地多因子约束求解与合规裁决引擎（无外网/离线回退与硬红线兜底）。
  */
-export function evaluateOrderLocally(menu, body = {}, { popular = [] } = {}) {
+export function evaluateOrderLocally(menu, body = {}, { popular = [], verified } = {}) {
   const question = String(body.question ?? body.text ?? body.query ?? body.requirement ?? '').trim().slice(0, 240);
   const copyText = String(body.copyText ?? '').trim().slice(0, 240);
   const remark = String(body.remark ?? '').trim().slice(0, 60);
   const bodyNotes = Array.isArray(body.notes) ? body.notes.map(String) : [];
-  const explicitAvoid = Array.isArray(body.avoid ?? body.allergens ?? body.dietary)
-    ? (body.avoid ?? body.allergens ?? body.dietary).map(String)
+  const explicitAvoid = Array.isArray(body.avoid ?? body.avoidAllergens ?? body.explicitAvoid ?? body.allergens ?? body.dietary)
+    ? (body.avoid ?? body.avoidAllergens ?? body.explicitAvoid ?? body.allergens ?? body.dietary).map(String)
     : [];
   const rawCart = Array.isArray(body.cart ?? body.items) ? (body.cart ?? body.items) : [];
 
@@ -371,7 +370,7 @@ export function evaluateOrderLocally(menu, body = {}, { popular = [] } = {}) {
     return {
       decision: 'REDLINE_BLOCKED',
       verdict_label: 'AI 裁决：命中极限词/功效词红线，已硬拦截',
-      confidence: 0.99,
+      confidence: null,
       hard_override: true,
       reasoning: `输入包含${cats.join('、')}等违规宣称，触发陶仙居一票否决红线，已自动阻断并拒绝以此作为推荐或营销依据。`,
       evidence,
@@ -392,26 +391,21 @@ export function evaluateOrderLocally(menu, body = {}, { popular = [] } = {}) {
   }
 
   // ② 解析复合口语需求与忌口/过敏原约束
-  const combinedQuery = [question, remark, ...bodyNotes].filter(Boolean).join('，');
+  const manualNotes = [remark,...bodyNotes].filter(Boolean);
   const requestedMode = body.mode === 'takeaway' ? 'takeaway' : body.mode === 'dine' ? 'dine' : 'dine';
-  const intent = parseQuestion(combinedQuery, menu, requestedMode, { explicitAvoid });
-
-  const explicitPeople = Number(body.people);
-  const people = Number.isInteger(explicitPeople) && explicitPeople >= 1 && explicitPeople <= 20
-    ? explicitPeople
-    : Math.max(1, Math.min(20, Number.isInteger(intent.people) ? intent.people : 1));
-
-  let budgetCents = intent.budgetCents;
-  if (Number.isSafeInteger(body.budgetCents) && body.budgetCents > 0) {
-    budgetCents = body.budgetCents;
-  } else if (body.budgetYuan !== undefined && body.budgetYuan !== null && String(body.budgetYuan).trim() !== '') {
-    const c = yuanToCents(body.budgetYuan);
-    if (c !== null && c > 0) budgetCents = c;
-  } else if (body.budget !== undefined && body.budget !== null && String(body.budget).trim() !== '') {
-    const c = yuanToCents(body.budget);
-    if (c !== null && c > 0) budgetCents = c;
+  const options={question,mode:requestedMode,explicitAvoid,previous:body.context,manualNotes,popular,
+    people:body.people??body.diners,budgetCents:body.budgetCents??yuanToCents(body.budgetYuan??body.budget)};
+  const intent = verified?.intent ?? parseQuestion(question, menu, requestedMode, options);
+  const {people,budgetCents}=intent;
+  if (intent.clarification || people>20 || intent.mainCount>20) {
+    const clarification=intent.clarification||'请按 1 至 20 人、最多 20 份主食分批点单。';
+    return {decision:'CONSTRAINT_VIOLATION',verdict_label:'请先核对点单条件',confidence:null,
+      reasoning:clarification,suggested_action:clarification,evidence:[clarification],
+      recommended_combo:null,needs_human_review:true,auto_executed:false,hard_override:true,
+      risk_flags:[intent.groups.length?'split_required':'clarification_required'],
+      dietary_check:{avoided:intent.avoidAllergens,avoided_labels:intent.avoidAllergens.map(allergenLabel),
+        violations:[],filtered_out_count:0,zero_violation:true,has_allergy:intent.allergy}};
   }
-
   const mode = intent.mode;
   const pack = mode === 'takeaway';
   const avoidAllergens = intent.avoidAllergens;
@@ -422,7 +416,7 @@ export function evaluateOrderLocally(menu, body = {}, { popular = [] } = {}) {
   const visible = menu.items.filter((i) => !i.system && i.id !== BOX_ID && !i.hidden && sanitizeCopy(i.name).ok && sanitizeCopy(i.desc).ok);
   const excludedByDiet = visible.filter((i) => !i.soldOut && hasDietaryConflict(i, avoidAllergens));
   const compliantPool = visible.filter((i) =>
-    !i.soldOut
+    !i.soldOut && i.stock!==0
     && i.spice <= intent.spiceMax
     && !intent.excluded.includes(i.id)
     && !hasDietaryConflict(i, avoidAllergens)
@@ -458,6 +452,10 @@ export function evaluateOrderLocally(menu, body = {}, { popular = [] } = {}) {
     for (const l of cartQuote.lines) {
       const it = byId.get(l.id);
       if (!it) continue;
+      if (intent.excluded.includes(it.id)) {
+        violations.push({id:it.id,name:it.name,type:'excluded',reason:'已明确排除该菜品'});
+        riskFlags.push('excluded_item');
+      }
       const dietHits = findItemDietaryConflicts(it, avoidAllergens);
       if (dietHits.length) {
         violations.push({
@@ -479,7 +477,7 @@ export function evaluateOrderLocally(menu, body = {}, { popular = [] } = {}) {
       cartOverBudget = true;
       riskFlags.push('over_budget');
     }
-    if (!cartBalance.mainRatioOk) {
+    if (intent.mainCount!==people ? cartBalance.mainsQty!==intent.mainCount : !cartBalance.mainRatioOk) {
       ratioImbalance = true;
       riskFlags.push('ratio_imbalance');
     }
@@ -520,7 +518,12 @@ export function evaluateOrderLocally(menu, body = {}, { popular = [] } = {}) {
 
   const cartIsValidAndClean = rawCart.length > 0 && violations.length === 0 && !cartOverBudget && !ratioImbalance && !boxUnavailable && cartQuote?.lines.length > 0;
   let recommendedCombo = null;
-  if (cartIsValidAndClean) {
+  const proposed=!intent.allergy && (verified||!cartIsValidAndClean||intent.requested.length||intent.mainCount!==people) ? (verified??recommend(menu,options)).cards[0] : null;
+  if (proposed) {
+    recommendedCombo=buildComboObject(menu,proposed.items,{mode,people,budgetCents,notes,avoidAllergens});
+  } else if (intent.mainCount!==people||intent.requested.some(r=>r.exact)) {
+    riskFlags.push('quantity_conflict');
+  } else if (cartIsValidAndClean) {
     recommendedCombo = buildComboObject(menu, cartQuote.lines.map((l) => ({ id: l.id, qty: l.qty })), {
       mode, people, budgetCents, notes, avoidAllergens, title: '当前购物车合规方案',
     });
@@ -580,7 +583,7 @@ export function evaluateOrderLocally(menu, body = {}, { popular = [] } = {}) {
     verdictLabel = intent.allergy
       ? 'AI 裁决：过敏原已零违背过滤（下单前请店员复核防交叉污染）'
       : 'AI 裁决：合规套餐已通过（忌口零违背）';
-    reasoning = `已按 ${people} 人 · ${pack ? '打包' : '堂食'}${budgetCents !== null ? ` · 预算 ${formatPrice(budgetCents)} 以内` : ''}${avoidLabels.length ? ` · 严格避开 ${avoidLabels.join('、')}` : ''} 完成约束求解与菜单回溯核价，所推套餐「${recommendedCombo.title}」合计 ${formatPrice(recommendedCombo.totalCents)}，忌口零违背、配比均衡。`;
+    reasoning = `已按 ${people} 人 · ${pack ? '打包' : '堂食'}${budgetCents !== null ? ` · 预算 ${formatPrice(budgetCents)} 以内` : ''}${avoidLabels.length ? ` · 严格避开 ${avoidLabels.join('、')}` : ''} 完成约束求解与菜单回溯核价，所推套餐「${recommendedCombo.title}」合计 ${formatPrice(recommendedCombo.totalCents)}，已核对忌口和所选主食份数。`;
     suggestedAction = intent.allergy
       ? '先与店员确认锅具配料防交叉污染，再采纳合规套餐'
       : '可直接一键采纳合规套餐加入购物车';
@@ -613,22 +616,10 @@ export function evaluateOrderLocally(menu, body = {}, { popular = [] } = {}) {
     evidence.push('检测到前端快照价与最新菜单不一致，已自动按实时菜单整数分重算');
   }
 
-  // 多因子置信度
-  let conf = 0.64;
-  if (recommendedCombo?.dietaryZeroViolation) conf += 0.14;
-  if (recommendedCombo?.withinBudget) conf += 0.10;
-  if (recommendedCombo?.balance?.balanced) conf += 0.06;
-  if (!priceMismatch) conf += 0.02;
-  if (violations.length > 0 && recommendedCombo) conf += 0.02; // 明确冲突检出反而高置信
-  if (intent.allergy) conf -= 0.12;
-  if (recommendedCombo && !recommendedCombo.withinBudget) conf -= 0.10;
-  if (!recommendedCombo) conf -= 0.18;
-  conf = r2(Math.max(0.45, Math.min(0.98, conf)));
-
   return {
     decision,
     verdict_label: verdictLabel,
-    confidence: conf,
+    confidence: null,
     hard_override: false,
     reasoning,
     evidence: evidence.slice(0, 6),
@@ -652,38 +643,31 @@ export function evaluateOrderLocally(menu, body = {}, { popular = [] } = {}) {
  * 生产级统一裁决入口：优先走 SAIG_AI_SOCKET (deepseek-flash)，只可收紧不可放宽忌口/价格/红线；
  * 离线或单测回退本地多因子约束求解引擎，并持久化落盘。
  */
-export async function judgeOrder({ menu, body = {}, popular = [], store = null, skipRemote = false } = {}) {
-  const local = evaluateOrderLocally(menu, body, { popular });
+export async function judgeOrder({ menu, body = {}, popular = [], store = null, skipRemote = false, verified } = {}) {
+  const local = evaluateOrderLocally(menu, body, { popular, verified });
   const rawTable = body.table;
   const parsedTable = rawTable !== null && rawTable !== undefined && rawTable !== '' && rawTable !== 'takeaway'
     ? (Number.isInteger(Number(rawTable)) && Number(rawTable) > 0 ? Number(rawTable) : null)
     : null;
-  const parsedMode = body.mode === 'takeaway' || rawTable === 'takeaway' ? 'takeaway' : 'dine';
+  const parsedMode = verified?.mode ?? local.recommended_combo?.mode ?? (body.mode === 'takeaway' || rawTable === 'takeaway' ? 'takeaway' : 'dine');
 
   const aiResult = await judgeWithAI({
     orderId: '17',
     scenario: '陶仙居扫码点单复合口语约束求解、忌口零违背强检与广告法红线裁决',
     input: {
-      question: String(body.question ?? body.text ?? '').slice(0, 240),
-      mode: body.mode || 'dine',
-      cart: Array.isArray(body.cart ?? body.items) ? (body.cart ?? body.items).slice(0, 20) : [],
-      avoid: local.dietary_check.avoided,
-      local_decision: local.decision,
-      recommended_combo: local.recommended_combo
-        ? {
-            title: local.recommended_combo.title,
-            items: local.recommended_combo.items.map((l) => ({ name: l.name, qty: l.qty, subtotalCents: l.subtotalCents })),
-            totalCents: local.recommended_combo.totalCents,
-            withinBudget: local.recommended_combo.withinBudget,
-            balance: local.recommended_combo.balance.summary,
-          }
-        : null,
+      mode:local.recommended_combo?.mode??parsedMode,
+      count:local.recommended_combo?.people,
+      cartCount:Array.isArray(body.cart ?? body.items)?(body.cart ?? body.items).length:0,
+      avoidCount:local.dietary_check.avoided.length,
+      riskFlags:local.risk_flags,
+      withinBudget:local.recommended_combo?.withinBudget,
+      balanced:local.recommended_combo?.balance?.balanced,
     },
     context: {
       allowed_decisions: JUDGE_DECISIONS,
       rules: '模型只可收紧不可放宽忌口/过敏原/预算/红线裁决；严禁编造菜单价格或推荐命中忌口的菜品；严禁极限词与功效宣称。',
       dietary_zero_violation: local.dietary_check.zero_violation,
-      violations: local.dietary_check.violations,
+      violations: local.dietary_check.violations.map(v=>v.type),
     },
     fallbackJudge: () => local,
     skipRemote,
@@ -691,36 +675,20 @@ export async function judgeOrder({ menu, body = {}, popular = [], store = null, 
 
   // 合并与严格单调性收紧校验（模型只可收紧，不可放宽本地忌口/预算/红线结论，且不可破坏零红线文案）
   let finalDecision = ALLOWED_DECISIONS.has(aiResult.decision) ? aiResult.decision : local.decision;
-  let remoteRelaxBlocked = false;
-  if ((SEVERITY[finalDecision] ?? 0) < (SEVERITY[local.decision] ?? 0)) {
-    finalDecision = local.decision;
-    remoteRelaxBlocked = true;
-  }
-
-  const remoteTextClean = scanDeep({
-    verdict_label: aiResult.verdict_label,
-    reasoning: aiResult.reasoning,
-    evidence: aiResult.evidence,
-    suggested_action: aiResult.suggested_action,
-  }).length === 0;
-
-  const useRemoteCopy = aiResult.model_source !== 'local-reasoning-engine' && !remoteRelaxBlocked && remoteTextClean;
-  const needsHumanReview = Boolean(local.needs_human_review || aiResult.needs_human_review || (finalDecision !== local.decision));
-  const mergedFlags = [...new Set([...(local.risk_flags ?? []), ...(useRemoteCopy ? (aiResult.risk_flags ?? []) : [])])].slice(0, 8);
-  const mergedEvidence = [...new Set([...(local.evidence ?? []), ...(useRemoteCopy ? (aiResult.evidence ?? []) : [])])].slice(0, 6);
-
+  if ((SEVERITY[finalDecision] ?? 0) < (SEVERITY[local.decision] ?? 0)) finalDecision = local.decision;
+  // 远端可建议加做核对。菜名、价格、忌口与用户提示只采用本店核验结果。
+  const extraCheck=finalDecision!==local.decision;
+  const needsHumanReview = Boolean(local.needs_human_review || aiResult.needs_human_review || extraCheck);
   const verdict = {
     ok: true,
     id: 'jdg-' + randomUUID().slice(0, 10),
     decision: finalDecision,
-    verdict_label: useRemoteCopy && aiResult.verdict_label ? aiResult.verdict_label : (
-      finalDecision === local.decision ? local.verdict_label : `AI 裁决：${JUDGE_DECISIONS[finalDecision]}`
-    ),
-    confidence: useRemoteCopy ? aiResult.confidence : local.confidence,
-    reasoning: useRemoteCopy && aiResult.reasoning ? aiResult.reasoning : local.reasoning,
-    evidence: mergedEvidence,
-    risk_flags: mergedFlags,
-    suggested_action: useRemoteCopy && aiResult.suggested_action ? aiResult.suggested_action : local.suggested_action,
+    verdict_label: extraCheck ? '请店员进一步核对点单条件' : local.verdict_label,
+    confidence: null,
+    reasoning: local.reasoning,
+    evidence: local.evidence,
+    risk_flags: local.risk_flags,
+    suggested_action: extraCheck ? '核对点单条件后再选择套餐' : local.suggested_action,
     recommended_combo: finalDecision === 'REDLINE_BLOCKED' ? null : local.recommended_combo,
     dietary_check: local.dietary_check,
     auto_executed: finalDecision === 'COMBO_APPROVED' && !needsHumanReview,

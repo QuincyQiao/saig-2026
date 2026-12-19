@@ -277,11 +277,11 @@
     const unused = member.unusedCoupons || [];
     const couponSummary =
       unused.length > 0
-        ? unused.slice(0, 2).map((c) => `${c.title} ${c.code}`).join('、')
-        : '到店消费每 1 元积 1 分';
+        ? unused.slice(0, 2).map(c=>c.title).join('、')
+        : '暂无可用券';
     return String(templateContent || '')
       .replaceAll('{name}', member.nickname)
-      .replaceAll('{favoriteDish}', member.favoriteDish)
+      .replaceAll('{favoriteDish}', member.favoriteDish||'店内菜品')
       .replaceAll('{points}', String(member.pointsBalance))
       .replaceAll('{couponSummary}', couponSummary);
   }
@@ -492,7 +492,7 @@
         const [checkRes, judgeRes] = await Promise.all([
           apiJson('./api/compliance/check', {
             method: 'POST',
-            body: { text: rawPreview }
+            body: { text: rawPreview,memberId:item.member.id }
           }),
           reviewRequest
         ]);
@@ -535,7 +535,7 @@
           <div class="saig-result-badges">
             <span class="saig-tag saig-tag-jade">红线1：已过滤未授权/退订</span>
             <span class="saig-tag ${anyCopyFail ? 'saig-tag-brick' : 'saig-tag-jade'}">${anyCopyFail ? '红线2：话术需调整' : '红线2：话术检测通过'}</span>
-            <span class="saig-tag">等待店主人工确认</span>
+            <span class="saig-tag">等待店主确认，仅店内模拟</span>
           </div>
           <h2 class="saig-result-title">今日合规到店提醒 · 候选名单与话术预览</h2>
           <p class="saig-result-lead">
@@ -637,7 +637,7 @@
 
       <div class="saig-btn-row">
         <button type="button" class="saig-btn saig-btn-primary" data-action="confirm-send" ${anyCopyFail || prepared.length === 0 ? 'disabled' : ''}>
-          ${icon('send')}确认合规发送（仅向已勾选且已授权熟客发送）
+          ${icon('send')}确认写入已选会员的站内收件箱
         </button>
       </div>
 
@@ -683,10 +683,12 @@
       e.target.dataset.edited = 'yes';
       const itemEl = e.target.closest('.saig-candidate-item');
       const statusEl = itemEl?.querySelector('[data-role="copyStatus"]');
+      const current=e.target.value;
       const res = await apiJson('./api/compliance/check', {
         method: 'POST',
-        body: { text: e.target.value }
+        body: { text: current,memberId:itemEl.dataset.memberId }
       });
+      if(current!==e.target.value)return;
       if (statusEl) {
         statusEl.className = `saig-copy-status ${res.data.ok ? 'is-pass' : 'is-fail'}`;
         statusEl.innerHTML = res.data.ok

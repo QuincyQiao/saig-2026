@@ -518,7 +518,7 @@ function customerView() {
     notes: new Set(),
     remark: '',
     elder: params.has('elder') ? params.get('elder') === '1' : localStorage.getItem(scope+'elder') === '1',
-    thread: [],
+    thread: [], mealContext:null, dietary:[],
     judge: null,
     judgeLoading: false,
     judgeError: null,
@@ -551,8 +551,8 @@ function customerView() {
       <div id="c-link" role="status" hidden></div>
       <div id="c-pill"></div>
       <div class="elder-only elder-pad" id="c-elder"></div>
-      <form class="ask" id="c-ask" autocomplete="off">
-        <div class="ask-box"><input id="c-q" maxlength="120" placeholder="两人打包，40 元，不辣免葱蒜" enterkeyhint="send" aria-label="问点单助手"><button class="btn primary" type="submit">问一问</button></div>
+      <form class="ask" id="c-ask" data-saig-native="17" autocomplete="off">
+        <div class="ask-box"><input id="c-q" maxlength="120" placeholder="两人打包，40 元，不辣免葱蒜" enterkeyhint="send" aria-label="人数、口味和预算"><button class="btn primary" type="submit">帮我搭配</button></div>
       </form>
       <div class="quick" id="c-quick"></div>
       <div class="thread" id="c-thread"></div>
@@ -573,8 +573,9 @@ function customerView() {
   const item = (id) => S.menu?.items.find((i) => i.id === id);
   const cartLines = () => [...C.cart].map(([id, l]) => ({ id, qty: l.qty, unitCents: l.unitCents }));
   const cartQuote = () => quote(S.menu, cartLines(), C.mode);
+  const mealNotes = () => JSON.stringify([[...C.notes].sort(),C.remark,[...C.dietary].sort()]);
   const cartCount = () => [...C.cart.values()].reduce((a, l) => a + l.qty, 0);
-  const snapshot = () => ({ cart: new Map([...C.cart].map(([k, v]) => [k, { ...v }])), notes: new Set(C.notes), mode: C.mode, remark: C.remark });
+  const snapshot = () => ({ cart: new Map([...C.cart].map(([k, v]) => [k, { ...v }])), notes: new Set(C.notes), mode: C.mode, remark: C.remark, dietary:[...C.dietary] });
   const restore = (s) => { Object.assign(C, s); reconcile(S.menu); renderAllMenu(); };
 
   function addToCart(id, qty = 1) {
@@ -744,9 +745,11 @@ function customerView() {
     const avoidLabels = diet.avoided_labels || [];
     const combo = v.recommended_combo;
     const comboLive = combo ? quote(S.menu, combo.items, combo.mode) : null;
-    const comboBlocked = !combo || !comboLive || comboLive.issues.length > 0;
+    const comboBlocked = !combo || !comboLive || comboLive.issues.length > 0 || !combo.withinBudget ||
+      (v.needs_human_review && !v.overridden) || comboLive.totalCents!==combo.totalCents;
 
-    const headline = v.overridden
+    const pendingChoice=v.risk_flags?.some(f=>['split_required','clarification_required','quantity_conflict'].includes(f));
+    const headline = pendingChoice?'请先确认点单条件':v.overridden
       ? '值班店长已核对原料'
       : v.needs_human_review
         ? '已提醒值班店长核对原料，请稍候'
@@ -766,8 +769,8 @@ function customerView() {
           ? `已按菜单信息避开含${avoidLabels.join('、')}的菜品`
           : '菜品口味与菜单价格均已核对';
 
-    const reasonText = plainCustomerReason(v, combo, comboLive, avoidLabels);
-    const reviewBanner = v.overridden
+    const reasonText = pendingChoice?v.reasoning:plainCustomerReason(v, combo, comboLive, avoidLabels);
+    const reviewBanner = pendingChoice?'':v.overridden
       ? `<div class="judge-ov-stamp ok">值班店长已核对原料 · ${esc(v.override.reason)}（${esc(v.override.operator)} ${hm(v.override.at)}）</div>`
       : v.needs_human_review
         ? `<div class="judge-ov-stamp wait">已提醒值班店长核对原料，请稍候</div>`
@@ -797,22 +800,28 @@ function customerView() {
   }
 
   async function runJudge(payload) {
+    const turn=C.judgeTurn=(C.judgeTurn||0)+1;
     C.judgeLoading = true;
+    C.judgeManual=mealNotes();
     C.judgeError = null;
     renderJudge();
     const reqBody = {
-      ...payload,
-      table: C.mode === 'dine' ? C.table : null,
+      ...payload, includeJudge:true,
+      table:C.table,
       clientId: cid,
     };
-    const { ok, data } = await api('./api/ai/judge', { method: 'POST', body: reqBody });
+    const response=await api('./api/assistant/recommend', { method: 'POST', body: reqBody });
+    const { ok, data }=response;
+    if (turn!==C.judgeTurn)return response;
     C.judgeLoading = false;
     if (ok) {
-      C.judge = data;
+      C.judge = data.judge;
     } else {
+      C.judge=null;
       C.judgeError = data.message ?? '核对失败，请重试';
     }
     renderJudge();
+    return response;
   }
 
   function renderBar() {
@@ -974,21 +983,17 @@ function customerView() {
       renderThread();
     }
     const turn = entry.turn = (entry.turn ?? 0) + 1;
-    const [recResp] = await Promise.all([
-      api('./api/assistant/recommend', { method: 'POST', body: { question, mode: C.mode } }),
-      silent ? Promise.resolve(null) : runJudge({
-        question,
-        mode: C.mode,
-        cart: cartLines(),
-        notes: [...C.notes],
-        remark: C.remark,
-      }),
-    ]);
+    const context=replaceIndex>=0?entry.context:C.mealContext;
+    entry.context=context;
+    entry.manual=mealNotes();
+    const body={question,mode:C.mode,context,notes:[...C.notes],remark:C.remark,avoidAllergens:C.dietary,cart:cartLines()};
+    const recResp=silent?await api('./api/assistant/recommend',{method:'POST',body}):await runJudge(body);
     const { ok, data } = recResp;
     if (turn !== entry.turn || !C.thread.includes(entry)) return;
     entry.loading = false;
     if (ok) {
       entry.res = data;
+      if (entry===C.thread.at(-1) && data.context) C.mealContext=data.context;
       entry.error = null;
       entry.refreshed = replaceIndex >= 0;
     } else entry.error = data.message ?? '没听明白，换个说法试试';
@@ -1014,7 +1019,7 @@ function customerView() {
     const body = {
       mode: C.mode,
       table: C.mode === 'dine' ? C.table : null,
-      items: cartLines(),
+      items: cartLines(), avoidAllergens:C.dietary,
       boxUnitCents: q.boxUnitCents,
       clientTotalCents: q.totalCents,
       notes: [...C.notes],
@@ -1035,6 +1040,7 @@ function customerView() {
       sessionStorage.setItem(lastKey, data.order.id);
       subscription.refresh();
       C.cart.clear();
+      C.dietary=[]; C.mealContext=null; C.thread=[]; C.judge=null;
       C.notes.clear();
       C.remark = '';
       C.priceNotices = [];
@@ -1146,8 +1152,10 @@ function customerView() {
     },
     mode(el) {
       const next = el.dataset.mode;
+      C.manualMode=true;
       if (C.mode !== next) {
         C.mode = next;
+        if(C.mealContext) C.mealContext={...C.mealContext,mode:next,splitPack:null};
         subscription.refresh();
       }
       renderAllMenu();
@@ -1177,18 +1185,29 @@ function customerView() {
       const t = C.thread[Number(el.dataset.t)];
       const card = t?.res?.cards[Number(el.dataset.c)];
       if (!card) return;
-      if (t.res.menuVersion !== S.menu.version || quote(S.menu, card.items, card.mode).issues.length) return toast('菜单有更新，请重新提问');
+      if(t!==C.thread.at(-1))return toast('已更新要求，请采用最近一轮的搭配');
+      if(t.manual!==mealNotes())return toast('手填口味或忌口已变，请重新配餐');
+      if (C.cart.size && card.mode!==C.mode) return toast('购物车用餐方式不同，请先分单结算或切换用餐方式');
+      if(C.manualMode&&card.mode!==C.mode&&!window.confirm('将变更手选的用餐方式，并按新方式核算盒费。确认采用吗？'))return;
+      const live=quote(S.menu,card.items,card.mode);
+      if (t.res.menuVersion!==S.menu.version || live.issues.length || live.totalCents!==card.totalCents) return toast('菜单有更新，请重新提问');
+      if((t.res.dietaryGuard?.excludedIds||[]).some(id=>C.cart.has(id)))return toast('购物车已有菜品与本次忌口冲突，请先核对');
+      const combined=quote(S.menu,[...cartLines(),...card.items],card.mode);
+      if(combined.issues.length)return toast('加入后菜品或打包盒余量不足，或原价已变，请先核对购物车');
+      if(C.cart.size&&t.res.context?.budgetCents!=null&&combined.totalCents>t.res.context.budgetCents&&
+          !window.confirm('加入后购物车共 '+formatPrice(combined.totalCents)+'，超过本轮预算。确认加入吗？'))return;
       if (card.items.some(l => (C.cart.get(l.id)?.qty ?? 0) + l.qty > 20)) return toast('每道菜可点 20 份，请先调整购物车');
       const prev = snapshot();
       const options = S.menu.noteOptions ?? [];
       const extra = card.notes.filter(n => !options.includes(n) && !C.remark.includes(n));
       const remark = [C.remark, ...extra].filter(Boolean).join('，');
       if (remark.length > 30) return toast('口味备注超过 30 字，请先精简已有备注');
+      if(C.notes.has('免辣')&&!card.notes.includes('免辣'))return toast('已手选免辣，请重新核对搭配');
+      if(card.notes.some(n=>/辣/.test(n))&&[...C.notes].some(n=>/辣/.test(n)&&!card.notes.includes(n)))
+        return toast('请先核对手选辣度，再采用搭配');
       C.remark = remark;
+      C.dietary=[...new Set([...C.dietary,...(t.res.dietaryGuard?.avoided||[])])];
       C.mode = card.mode;
-      if (card.notes.some(n => /辣/.test(n))) {
-        for (const n of C.notes) if (/辣/.test(n)) C.notes.delete(n);
-      }
       for (const note of card.notes) if (options.includes(note)) C.notes.add(note);
       for (const l of card.items) addToCart(l.id, l.qty);
       const n = card.items.length;
@@ -1214,11 +1233,16 @@ function customerView() {
     },
     'adopt-judge'() {
       const combo = C.judge?.recommended_combo;
-      if (!combo) return;
+      if (!combo || !combo.withinBudget || C.judgeLoading || C.judge.needs_human_review&&!C.judge.overridden) return;
+      if(C.judgeManual!=null&&C.judgeManual!==mealNotes())return toast('手填口味或忌口已变，请重新核验');
+      if((C.cart.size||C.manualMode&&combo.mode!==C.mode)&&!window.confirm('将按方案的用餐方式和盒费替换购物车菜品，保留口味备注。确认替换吗？'))return;
+      if((combo.notes||[]).some(n=>/辣/.test(n))&&[...C.notes].some(n=>/辣/.test(n)&&!combo.notes.includes(n)))
+        return toast('请先核对手选辣度，再采用搭配');
       const live = quote(S.menu, combo.items, combo.mode);
-      if (live.issues.length) return toast('菜单已更新，请重新核验');
+      if (live.issues.length || live.totalCents!==combo.totalCents) return toast('菜单已更新，请重新核验');
       const prev = snapshot();
       C.cart.clear();
+      C.dietary=[...new Set([...C.dietary,...(C.judge.dietary_check?.avoided||[])])];
       C.mode = combo.mode;
       const options = S.menu.noteOptions ?? [];
       for (const note of combo.notes ?? []) if (options.includes(note)) C.notes.add(note);
@@ -1300,13 +1324,14 @@ function customerView() {
     orders_sync(d) {
       if (d.menu) S.menu = d.menu;
       C.cart.clear();
+      C.dietary=[]; C.mealContext=null; C.thread=[]; C.judge=null;
       C.notes.clear();
       C.remark = '';
       C.priceNotices = [];
       C.removedNotices = [];
       C.priceChanged.clear();
       C.serverIssue = null;
-      C.thread = [];
+      C.thread = []; C.dietary=[]; C.mealContext=null;
       C.judge = null;
       C.judgeLoading = false;
       C.judgeError = null;
@@ -1701,7 +1726,7 @@ function adminView() {
     const reasons={allergy_cross_contact_check:'交叉接触风险',price_recalculated:'已按现价重算',price_changed:'价格有变化',
       sold_out:'已售罄',sold_out_conflict:'有菜品售罄',dietary_violation:'含忌口食材',no_compliant_combo:'没有合适组合',
       missing_item:'缺少菜品',over_budget:'超出预算',budget_insufficient:'预算不足',spice_conflict:'辣度不符',ratio_imbalance:'搭配需调整'};
-    const confPct = Math.round(Number(j.confidence ?? 0.85) * 100);
+    const confPct = Number.isFinite(j.confidence)?Math.round(j.confidence*100):null;
     const combo = j.recommended_combo;
     const openForm = pending || A.reviewOpenId === j.id;
     const busy = A.reviewBusyId === j.id;
@@ -1721,7 +1746,7 @@ function adminView() {
       <div class="judge-verdict">${esc(j.verdict_label)}</div>
       <div class="judge-meta">
         <span class="tag">${label[j.decision]||"待核对"}</span>
-        <span class="tag ok num">置信度 ${confPct}%</span>
+        <span class="tag ok num">${confPct==null?"依据菜单核验":"匹配度 "+confPct+"%"}</span>
 
         ${(j.risk_flags ?? []).map((f) => `<span class="tag hot">${reasons[f]||"请进一步核对"}</span>`).join('')}
       </div>
@@ -2171,3 +2196,15 @@ if (VIEW === 'customer') customerView();
 else if (VIEW === 'kitchen') kitchenView();
 else if (VIEW === 'admin') adminView();
 else stageView();
+
+// 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
+if (typeof window !== 'undefined' && window.self === window.top &&
+    window.location?.pathname?.startsWith('/saig26/') &&
+    new URLSearchParams(window.location.search).get('embed') !== '1') {
+  const mountExhibitGuide = () => {
+    if (window.__SAIG_AI_CHAT_MOUNTED__ || window.SAIG_CHAT_PROFILES) return;
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
+  else mountExhibitGuide();
+}

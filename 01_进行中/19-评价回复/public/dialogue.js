@@ -134,7 +134,6 @@ function mount(name,opts){
   Object.assign(t,opts,{mic,tools,tip:tools.lastElementChild,call:tools.querySelector('[data-talk=call]'),read:tools.querySelector('[data-talk=read]')});
   t.tip.textContent=old||'';
   opts.host.append(tools);
-  addConversation(buttons);
   paint(t);
   t.read.onclick=()=>{
     t.audio=!t.audio;
@@ -238,51 +237,3 @@ window.addEventListener?.('pagehide',end);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)end();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')end();});
 window.ShopTalk={mount,answer,end,ready:name=>turns.has(name),close:name=>{if(turns.has(name))close(turns.get(name));},active:name=>turns.get(name)?.live};
-
-
-// The site optionally mounts its streaming assistant after the app has rendered.
-// Keep that drawer reachable from the same composer, clear of payments and consent.
-function siteConversation(){
-  if (window.saigAiChat) return window.saigAiChat;
-  try {
-    if (window.parent!==window && window.parent.location.pathname===location.pathname)
-      return window.parent.saigAiChat;
-  } catch { return null; }
-}
-function addConversation(host) {
-  const chat=siteConversation();
-  if (!host || !chat?.open || host.querySelector('[data-talk=more]')) return;
-  const b=document.createElement('button');
-  b.type='button';b.dataset.talk='more';b.textContent='更多问答';
-  b.setAttribute('aria-haspopup','dialog');
-  b.addEventListener('click',()=>{
-    end();
-    b.closest('dialog[open]')?.close();
-    chat.open();
-    const root=(window.saigAiChat===chat?document:window.parent.document).getElementById('saig-ai-hub');
-    if(!root || !chat.getState)return;
-    const watcher=new MutationObserver(()=>{
-      const state=chat.getState();
-      if (state.open || state.callOpen) return;
-      watcher.disconnect();
-      const back=b.closest('dialog:not([open])')||!b.isConnected?document.getElementById('voice'):b;
-      back?.focus({preventScroll:true});
-    });
-    watcher.observe(root,{attributes:true,attributeFilter:['class']});
-  });
-  host.append(b);
-}
-function connectConversation(){
-  const hub=document.getElementById('saig-ai-hub');
-  if(!siteConversation()?.open)return;
-  hub?.querySelector('.saig-ai-dock')?.setAttribute('hidden','');
-  document.querySelectorAll('.talk-buttons').forEach(addConversation);
-  if(window.parent===window){
-    for(const frame of document.querySelectorAll('iframe[src*="embed"]')){
-      if(frame.contentDocument?.location.pathname===location.pathname)
-        frame.contentDocument.querySelectorAll('.talk-buttons').forEach(host=>frame.contentWindow.ShopTalk?.addConversation(host));
-    }
-  }
-}
-window.addEventListener?.('load',connectConversation,{once:true});
-window.ShopTalk.addConversation=addConversation;

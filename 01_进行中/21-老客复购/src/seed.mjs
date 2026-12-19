@@ -45,7 +45,7 @@ export const DEFAULT_TEMPLATES = [
     name: '熟客回访 · 招牌口味提醒',
     scene: '老客回访',
     content:
-      '{name}您好，好一阵没在陶仙居见您啦。这周您常点的{favoriteDish}照旧现熬酱料、现煮出锅，路过门口欢迎进屋吃碗热乎面。回复TD可随时退订提醒。',
+      '{name}您好，陶仙居来问个好。下次来店想吃{favoriteDish}的话，可以先看看当日菜单。回复TD可随时退订提醒。',
     createdAt: null
   },
   {
@@ -53,7 +53,7 @@ export const DEFAULT_TEMPLATES = [
     name: '生日月专属 · 生日面券到账',
     scene: '生日关怀',
     content:
-      '{name}生日快乐！陶仙居给您备好一张满25减8生日面券（{couponSummary}），本月进店吃碗{favoriteDish}正合适。如不想收提醒，点退订或回TD即可停发。',
+      '{name}生日月快乐！陶仙居送上问候。卡内权益为「{couponSummary}」，使用条件以卡内记录为准。如不想收提醒，点退订或回TD即可停发。',
     createdAt: null
   },
   {
@@ -61,23 +61,23 @@ export const DEFAULT_TEMPLATES = [
     name: '积分达标 · 回馈券提醒',
     scene: '积分回馈',
     content:
-      '{name}您好，您在陶仙居当前已有{points}积分，账户里还有可用熟客券（{couponSummary}），午市晚市到店核销立减。随时可一键退订此类提醒。',
+      '{name}您好，您在陶仙居当前已有{points}积分，您可在会员卡查看积分明细和使用规则。随时可一键退订此类提醒。',
     createdAt: null
   },
   {
     id: 'TPL-04',
-    name: '天凉加面 · 午市避峰提醒',
+    name: '到店前的口味提醒',
     scene: '日常到店',
     content:
-      '{name}您好，最近早晚微凉，店里11:20前与13:10后人少不排队，{favoriteDish}配一碗热汤正好暖身。若不希望收到到店提醒，回复TD即刻退订。',
+      '{name}您好，想来店里吃{favoriteDish}，欢迎提前告诉我们口味和到店时间。若不希望收到到店提醒，回复TD即刻退订。',
     createdAt: null
   },
   {
     id: 'TPL-05',
-    name: '酸梅汤回归 · 街坊上新通知',
+    name: '酸梅汤 · 门店搭配',
     scene: '应季搭配',
     content:
-      '{name}您好，店里现熬手工酸梅汤今天备足了，配您的心头好{favoriteDish}爽口解腻，路过欢迎进店坐坐。回复TD随时退订，绝不打扰。',
+      '{name}您好，想给{favoriteDish}搭配一杯手工酸梅汤吗？欢迎进店看看今天的菜单。回复TD随时退订，绝不打扰。',
     createdAt: null
   }
 ];
@@ -888,7 +888,7 @@ export function createSeedStore(now = new Date()) {
       lastVisitAt = createdAt;
 
       orders.push({
-        id: orderId,
+        id: orderId,simulated:true,
         memberId: bp.id,
         memberName: bp.nickname,
         items: lineItems,

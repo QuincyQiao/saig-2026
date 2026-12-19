@@ -1,3 +1,4 @@
+import {storeClaims,inStock,validHours} from './store-facts.mjs';
 import {createHash} from 'node:crypto';
 import {audit, requireThat, lookup, oneOf, str, strings} from './compliance.mjs';
 
@@ -19,23 +20,44 @@ const layouts=[
 ].map(([id,format,headline,subline,highlightDishId,themeKey])=>({id,format,headline,subline,highlightDishId,themeKey}));
 const badge='AI 辅助生成';
 const money = d=>'¥'+(d.priceCents/100).toFixed(2);
-const pricePattern=/(?:[¥￥]\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:元|块))/gu;
-export function checkCopy(menu,b) {
-  const dishIds=strings(b.dishIds??(b.highlightDishId?[b.highlightDishId]:[menu[0].id]));
-  const dishes=(dishIds.length?dishIds:[menu[0].id]).map(id=>lookup(menu,id));
+export function checkCopy(menu,b,shop={}) {
+  const ids=strings(b.dishIds??(b.highlightDishId?[b.highlightDishId]:[menu[0].id]));
+  const dishes=[...new Set(ids.length?ids:[menu[0].id])].map(id=>lookup(menu,id));
   requireThat(!dishes.some(d=>d.system),'请选择菜单菜品');
   const original={headline:str(b.headline,80,true),subline:str(b.subline,160,true),body:str(b.body??b.tagline,1500,true)};
+  const check=text=>[...audit(text),...storeClaims(text,menu,shop,dishes).hits];
   const joined=Object.values(original).join('\n');
-  const hits=audit(joined);
-  for (const m of joined.normalize('NFKC').matchAll(pricePattern)) {
-    const prefix=joined.slice(0,m.index);
-    const named=dishes.filter(d=>prefix.includes(d.name)).sort((a,b)=>prefix.lastIndexOf(b.name)-prefix.lastIndexOf(a.name))[0];
-    if (!(named?[named]:dishes).some(d=>d.priceCents===Math.round(Number(m[1]||m[2])*100)))
-      hits.push({category:'price',label:'标价不符',word:m[0]});
-  }
+  const hits=check(joined);
+  for(const d of dishes)if(!inStock(d)&&!hits.some(h=>h.category==='stock'&&h.word===d.name))
+    hits.push({category:'stock',word:d.name,label:'主推菜已售罄，请先换菜'});
   const dish=dishes[0];
-  const cleanSuggestion={headline:dish.name,subline:'陶仙居 · 今日菜单',body:dishes.map(d=>d.name+' '+money(d)+'，'+d.desc).join('\n')};
-  return {ok:true,passed:!hits.length,compliant:!hits.length,hits,violations:hits,original,cleanSuggestion};
+  const facts={headline:dish.name,subline:(shop.short||shop.name||'陶仙居')+' · 今日菜单',
+    body:dishes.map(d=>d.name+' '+money(d)+'，'+d.desc).join('\n')};
+  const cleanSuggestion={...original};
+  for(const [k,text] of Object.entries(original)){
+    if(!text&&k!=='headline')continue;
+    if(!text||check(text).length)cleanSuggestion[k]=facts[k];
+  }
+  // 跨字段拼接也要重验。改写仅返回候选，不改已保存物料。
+  if(check(Object.values(cleanSuggestion).join('\n')).length)Object.assign(cleanSuggestion,facts);
+  return {ok:true,passed:!hits.length,compliant:!hits.length,hits,violations:hits,original,cleanSuggestion,
+    dishIds:dishes.map(d=>d.id),priceLabel:dish.name+' '+money(dish),facts,available:dishes.every(inStock),
+    hours:validHours(shop.hours)?shop.hours:null};
+}
+export function setHours(state,value){
+  const hours=str(value,11,true);
+  requireThat(!hours||validHours(hours),'营业时间请按 08:00-20:00 的格式填写。');
+  state.shop={...state.shop,hours};
+  return {shop:state.shop};
+}
+export function copyWork(result){
+  const {facts,hits,hours,cleanSuggestion,original}=result;
+  const options=[facts.body,result.priceLabel,
+    ...(hours?['营业时间 '+hours+'，'+result.priceLabel]:[])].filter(s=>s&&s.length<=42);
+  return {action:'rewrite_copy',input:{issues:hits.map(h=>h.category)},context:{options},
+    schema:{choice:'从候选中选一个适合宣传语的序号，从 0 开始'},
+    resolve:proposal=>Number.isInteger(proposal.choice)&&options[proposal.choice]&&cleanSuggestion.body!==original.body?
+      {...result,rewritten:{...cleanSuggestion,body:options[proposal.choice]},usedHints:true}:null};
 }
 export function applyCopy(state,b) {
   const preset=lookup(layouts,b.posterId??'poster-a2-1');
@@ -44,7 +66,7 @@ export function applyCopy(state,b) {
   const themeKey=oneOf(b.themeKey??old.themeKey,Object.keys(themes));
   const copy={headline:str(b.headline??old.headline,24),subline:str(b.subline??old.subline,36,true),
     tagline:str(b.tagline??old.tagline,42,true),highlightDishId,themeKey};
-  const check=checkCopy(state.menu,copy);
+  const check=checkCopy(state.menu,copy,state.shop);
   requireThat(check.passed,'请修改违规文案或核对菜单价格',422,checkError(check));
   state.posterCopy[preset.id]=copy;
   return preset.id;
@@ -57,14 +79,30 @@ export function posters(state) {
     const p={...base,...state.posterCopy[base.id]};
     const d=lookup(state.menu,p.highlightDishId);
     // 旧文案中即便含写死的价格，也必须随菜单更正。
-    for (const key of ['headline','subline','tagline']) p[key]=(p[key]??'').replace(pricePattern, money(d));
-    const soldOut=d.soldOut||d.stock===0;
+    for(const key of ['headline','subline','tagline']){
+      const text=p[key]||'';
+      const {prices}=storeClaims(text,state.menu,state.shop,[d]);
+      if(!prices.length)continue;
+      let current=text.normalize('NFKC').replace(/\p{Cf}/gu,'').trim();
+      for(const {at,end,dish} of prices.reverse()){
+        if(dish)current=current.slice(0,at)+money(dish)+current.slice(end);
+      }
+      p[key]=current;
+    }
+    const soldOut=!inStock(d);
     const priceText=money(d)+(soldOut?' · 已售罄':'');
-    const body=p.subline+'。'+d.name+' '+priceText+'。'+d.desc+'。'+(p.tagline||'欢迎到店尝尝。');
+    const hours=validHours(state.shop.hours)?' 营业时间 '+state.shop.hours+'。':'';
+    for(const key of ['headline','subline','tagline']){
+      const mismatch=storeClaims(p[key],state.menu,state.shop,[d]).hits.some(h=>h.category==='hours');
+      if(mismatch)p[key]=key==='headline'?d.name:'';
+    }
+    const body=[p.subline,d.name+' '+priceText,d.desc,soldOut?'已售罄，请留意门店菜单。':p.tagline||'欢迎到店尝尝。'].filter(Boolean).join('。')+
+      (hours&&!Object.values(p).some(s=>String(s).includes(state.shop.hours))?hours:'');
     const kind=i<2?'poster':i===2?'menu':'xhs';
     const [width,height]=i<2?['420mm','594mm']:i===2?['297mm','420mm']:[1080,1440];
     return {...p,kind,type:kind,width,height,title:p.headline,dishName:d.name,priceCents:d.priceCents,priceText,
-      soldOut,priceSynced:true,aiLabel:badge,compliant:!audit(p.headline+body).length,
+      soldOut,priceSynced:true,aiLabel:badge,compliant:!audit(p.headline+body).length&&
+        !storeClaims(p.headline+'\n'+body,state.menu,state.shop,[d]).hits.some(h=>!(soldOut&&h.category==='stock'&&h.word===d.name)),
       svgUrl:'./api/posters/'+p.id+'/svg',body,xhsCopy:p.headline+'\n'+body+'\n#武汉过早 #陶仙居 #武汉美食 · '+badge};
   });
 }

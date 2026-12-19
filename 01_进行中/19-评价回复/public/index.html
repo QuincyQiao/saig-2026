@@ -366,7 +366,7 @@
                 <strong id="aiJudgeVerdictLabel" class="ai-verdict-label">选择评价或点击右侧按钮，自动完成差评情绪归因与合规不逾矩回复定稿</strong>
               </div>
               <div class="ai-verdict-meta">
-                <span id="aiJudgeConfidence">置信度 --</span>
+                <span id="aiJudgeConfidence">待核对</span>
                 <span aria-hidden="true">·</span>
                 <span id="aiJudgeReviewState">未裁决</span>
                 <span aria-hidden="true">·</span>
@@ -426,7 +426,7 @@
                 <label class="field">
                   <span>覆写结论</span>
                   <select id="overrideDecisionSelect">
-                    <option value="REPLY_APPROVED">确认合规通过（待店主确认发出）</option>
+                    <option value="REPLY_APPROVED">确认合规通过（待店主确认发出（仅本店评价页））</option>
                     <option value="REWRITE_REQUIRED">退回改写草稿</option>
                     <option value="ESCALATE_OWNER">升级店主人工核实</option>
                     <option value="REDLINE_BLOCKED">维持红线拦截</option>
@@ -491,7 +491,7 @@
               <div class="sent-box-head">
                 <span class="sent-stamp">
                   <svg class="ico ico-xs" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-                  已由店主确认发出
+                  已由店主确认发出（仅本店评价页）
                 </span>
                 <span id="sentMeta" class="sent-meta"></span>
               </div>
@@ -539,7 +539,7 @@
                 </button>
                 <button id="requestConfirmBtn" class="btn btn-primary" type="button">
                   <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-                  店主确认发出
+                  店主确认发出（仅本店评价页）
                 </button>
               </div>
 
@@ -547,13 +547,13 @@
               <div id="ownerConfirmStrip" class="confirm-strip hidden">
                 <div class="confirm-strip-text">
                   <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.5 3.4-5.5 6.5-5.5 1.4 0 2.7.4 3.8 1.2"/><path d="M15 18l2 2 4-4"/></svg>
-                  <strong>确认以店主身份发出这条回复？</strong>
+                  <strong>确认在本店评价页回复？不会同步外部平台。</strong>
                 </div>
                 <div class="confirm-strip-actions">
                   <button id="cancelConfirmBtn" class="btn btn-secondary btn-sm" type="button">再改改</button>
                   <button id="finalSendBtn" class="btn btn-confirm-send btn-sm" type="button">
                     <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12l16-8-6 16-2.5-6.5L4 12z"/></svg>
-                    确认正式发出
+                    确认在店内回复
                   </button>
                 </div>
               </div>

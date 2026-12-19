@@ -107,7 +107,7 @@
         <div class="section-head">
           <div>
             <h2>语音记账台</h2>
-            <p class="section-sub">口述收支，核对明细后入账。简洁对话可自动记账。</p>
+            <p class="section-sub">说出收支或拍进货单，核对明细后确认入账。</p>
             <label class="approval"><input type="checkbox" id="ledgerApproval"> 简洁对话需人工审批</label>
           </div>
           <div class="inline-controls">
@@ -138,6 +138,7 @@
             ></textarea>
 
             <div class="composer-actions">
+              <input hidden id="receiptPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif"><button type="button" id="readReceipt" class="btn btn-ghost" disabled>拍进货单</button>
               <button id="parseBtn" data-web-ai-button="native" type="button" class="btn btn-primary">
                 <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.6 8 18 9.6l-4.4 1.6L12 15.7l-1.6-4.5L6 9.6 10.4 8 12 3.5Z"/><path d="m18.5 15.5.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z"/></svg>
                 解析明细
@@ -352,7 +353,7 @@
             </div>
             <button id="showPrepQrBtn" type="button" class="btn btn-primary btn-sm" data-do="qr">
               <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><path d="M14 14h2.5v2.5H14zM18.5 14h2v2M14 19h4.5M20 18v2.5"/></svg>
-              查看采购与后厨备料单
+              同步并查看后厨备料单
             </button>
           </div>
         </div>

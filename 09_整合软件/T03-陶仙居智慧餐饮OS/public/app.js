@@ -1,3 +1,4 @@
+import { scanLocal } from './scan/local.mjs';
 import './dialogue.js';
 // 陶仙居 · AI 智慧餐饮门店经营系统 —— 顾客手机端 + 店长工作台，同一账本经 SSE 实时联动。
 // 所有请求使用相对路径 ./api/...，兼容网关子路径；无内联脚本、无外链资源。
@@ -225,7 +226,21 @@ function patch(el, html) {
   const a = document.activeElement;
   const key = a && el.contains(a) && a.dataset ? a.dataset.bind : null;
   const sel = key && 'selectionStart' in a ? [a.selectionStart, a.selectionEnd] : null;
+  // 桌号和角色不变时，保留正在输入的语句及麦克风状态。
+  const scope = el.id === 'cx' ? [S.mode,S.ctab,S.table,S.memberId].join('|') : [S.mode,S.own?.role,S.otab,S.rvSel,S.editDish,S.posterSel].join('|');
+  const previous = el.dataset.formScope === scope
+    ? [...el.querySelectorAll('.saig-field > [data-bind]')].filter(n => n.closest('.saig-field[data-mode]') || n === a)
+    : [];
   el.innerHTML = html;
+  el.dataset.formScope = scope;
+  for (const input of previous) {
+    const fresh = el.querySelector('[data-bind="' + CSS.escape(input.dataset.bind) + '"]');
+    if (!fresh || fresh.disabled || fresh.readOnly || input.tagName !== fresh.tagName) continue;
+    const oldField = input.closest('.saig-field');
+    if (input.value !== fresh.value && !oldField.hasAttribute('data-mode')) continue;
+    oldField.querySelector('[data-act="recommend"]')?.remove();
+    fresh.replaceWith(oldField);
+  }
   el.querySelectorAll('[data-scroll]').forEach(n => { if (scrolls[n.dataset.scroll]) n.scrollTop = scrolls[n.dataset.scroll]; });
   if (key) {
     const n = el.querySelector('[data-bind="' + CSS.escape(key) + '"]');
@@ -290,7 +305,7 @@ function renderLive() {
 /* ================= AI 裁决卡 ================= */
 function verdict(j, { key, targetType, targetId, role = 'owner', onDismiss } = {}) {
   if (!j) return '';
-  const conf = Math.max(0, Math.min(1, Number(j.confidence) || 0));
+  const conf = Number.isFinite(j.confidence) ? Math.max(0, Math.min(1, j.confidence)) : null;
   const remote = j.model_source && j.model_source !== 'local-reasoning-engine';
   const ov = S.overridden[key];
   const flags = (j.risk_flags || []).map(f => `<span class="risk">${esc(RISK[f] || '需要关注')}</span>`).join('');
@@ -316,7 +331,7 @@ function verdict(j, { key, targetType, targetId, role = 'owner', onDismiss } = {
   }
   return `<div class="vd${ov && !ov.accept ? ' overridden' : ''}"><div class="vd-h">${icon('spark')}<b>${esc(j.verdict_label || 'AI 裁决')}</b>
     <span class="src${remote ? ' remote' : ''}">${remote?'在线建议':'店内分析'}</span></div>
-    <div class="vd-b"><div class="conf"><span>置信度</span><div class="bar"><i style="transform:scaleX(${conf.toFixed(3)})"></i></div><b class="num">${Math.round(conf * 100)}%</b></div>
+    <div class="vd-b">${conf==null?"":`<div class="conf"><span>置信度</span><div class="bar"><i style="transform:scaleX(${conf.toFixed(3)})"></i></div><b class="num">${Math.round(conf * 100)}%</b></div>`}
     ${j.reasoning ? `<p>${esc(j.reasoning)}</p>` : ''}<div class="ev">${flags}${ev}</div>
     ${j.suggested_action ? `<p class="reason">建议：${esc(j.suggested_action)}</p>` : ''}</div>
     <div class="vd-f">${foot}</div>${form}</div>`;
@@ -368,7 +383,7 @@ function renderCx() {
 function cxMenu(d) {
   const cats = (d.categories || []).filter(c => menuOf(d).some(x => x.category === c.id));
   const cur = S.cat || cats[0]?.id;
-  let h = `<div class="shop-hero"><img src="./img/taoxianju-morning.webp" alt="陶仙居晨光门店" decoding="async"></div><div class="ask"><div class="ask-row"><textarea rows="2" data-bind="ask" maxlength="200" placeholder="两人，免葱蒜，60 元内">${esc(val('ask'))}</textarea>
+  let h = `<div class="shop-hero"><img src="./img/taoxianju-morning.webp" alt="陶仙居晨光门店" decoding="async"></div><div class="ask" data-saig-native="T03"><div class="ask-row"><textarea rows="2" data-bind="ask" maxlength="200" placeholder="两人，免葱蒜，60 元内">${esc(val('ask'))}</textarea>
     <button class="btn pri" data-act="recommend"${busy('rec')}>${icon('spark')}AI 配餐</button></div></div>`;
   const avoidChip=k=>`<button class="chip" data-act="avoid" data-v="${k}"${pressed(S.avoid.has(k))}>${AVOID[k][0]}</button>`;
   const compact=AVOID_CHIPS.filter((k,i)=>i<4||S.avoid.has(k));
@@ -403,14 +418,15 @@ function cxRec(d) {
     const x = dishById(d, i.itemId);
     return `<div class="rec-line">${dishArt(x?.art, i.name)}<div><b>${esc(i.name)} × ${i.qty}</b><p>${esc(i.reason || '')}</p></div><span class="num">${money(i.subtotalCents)}</span></div>`;
   }).join('');
-  const meta = [p.diners + ' 人', p.diningType === 'takeout' ? '打包' : '堂食', p.budgetYuan != null ? '预算 ¥' + p.budgetYuan : null, ...(p.avoidedLabels || []).map(l => '避开' + l)].filter(Boolean);
+  const meta = [p.diners + ' 人', ...(p.mainCount&&p.diners!==p.mainCount?[p.mainCount+' 份主食']:[]), p.groups?.length ? '需分单' : p.diningType === 'takeout' ? '打包' : '堂食', p.budgetYuan != null ? '预算 ¥' + p.budgetYuan : null, ...(p.avoidedLabels || []).map(l => '避开' + l)].filter(Boolean);
   return `<div class="rec"><div class="blk-h" style="padding-top:12px;flex-wrap:wrap;gap:4px 8px"><strong style="white-space:nowrap">AI 配餐方案</strong><span class="muted">${meta.map(esc).join(' · ')}</span></div>
     ${r.items.length ? lines : '<p class="empty">没有同时满足条件的组合</p>'}
-    <div class="lines">${r.boxQty ? `<div><span>打包盒 × ${r.boxQty}</span><span class="num">${money(r.boxTotalCents)}</span></div>` : ''}
-    <div class="tot"><span>合计 ${r.budgetFit ? '<span class="tag ok">在预算内</span>' : '<span class="tag warn">超出预算</span>'}</span><span class="num">${money(r.totalCents)}</span></div></div>
+    ${r.items.length?`<div class="lines">${r.boxQty ? `<div><span>打包盒 × ${r.boxQty}</span><span class="num">${money(r.boxTotalCents)}</span></div>` : ''}
+    <div class="tot"><span>合计 ${p.budgetYuan==null?"":r.budgetFit ? '<span class="tag ok">在预算内</span>' : '<span class="tag warn">超出预算</span>'}</span><span class="num">${money(r.totalCents)}</span></div></div>`:''}
+    ${r.notes?.map(n=>`<p class="reason">${esc(n)}</p>`).join('')||''}
     ${r.excludedItems?.length ? `<p class="reason">已避开 ${r.excludedItems.length} 道：${r.excludedItems.slice(0, 6).map(e => esc(e.name) + '（' + esc((e.reasons || []).join('、')) + '）').join('、')}${r.excludedItems.length > 6 ? ' 等' : ''}</p>` : ''}
     ${verdict(aiJudge, { key: 'rec', role: 'customer', onDismiss: 'rec-dismiss' })}
-    ${r.items.length ? `<div class="row" style="margin-bottom:8px"><span class="sp"></span><button class="btn pri" data-act="rec-apply">${icon('bag')}整套加入</button></div>` : ''}</div>`;
+    ${r.items.length && !r.requiresConfirmation ? `<div class="row" style="margin-bottom:8px"><span class="sp"></span><button class="btn pri" data-act="rec-apply">${icon('bag')}${S.cart.size?"替换购物车":"整套加入"}</button></div>` : ''}</div>`;
 }
 function cxOrders(d) {
   const list = d.myOrders || [];
@@ -580,7 +596,7 @@ function attachTalk(){
     const host=field.closest('.ask'),isOrder=name==='ask';
     window.ShopTalk.mount(name,{
       field,host,mic:host.querySelector('[data-act=mic]'),busy:()=>!!S.busy[isOrder?'rec':'voice'],
-      send:()=>isOrder?ACT.recommend():ACT.voice({dataset:{v:'commit'}})
+      send:()=>isOrder?ACT.recommend():ACT.voice({dataset:{v:'preview'}})
     });
     const line=spokenLines.get(name);
     if(line && !line.isConnected)host.append(line);
@@ -599,6 +615,10 @@ function replyTalk(name,text) {
     window.ShopTalk.answer(name,text,output);
   });
 }
+function verifiedReceipt() {
+  const v=S.voice;
+  return !!(v&&!v.committed&&!S.busy.voice&&v.input===val('voice').trim()&&v.entries?.length&&!v.unresolved?.length);
+}
 function ws18(d) {
   const v = S.voice;
   const rep = d.reports?.[S.report] || {};
@@ -606,8 +626,10 @@ function ws18(d) {
   let res = '';
   if (v) {
     res += v.corrections?.length ? `<div class="diff">${v.corrections.map(c => `<span><s>${esc(c.from)}</s> → <em>${esc(c.to)}</em></span>`).join('')}</div>` : '';
-    res += v.entries?.length ? `<table class="tbl"><thead><tr><th>类型</th><th>品名</th><th class="r">数量</th><th class="r">金额</th><th>渠道</th></tr></thead><tbody>${v.entries.map(e =>
-      `<tr><td><span class="st ${e.type === 'revenue' ? 'ready' : 'pending'}">${e.type === 'revenue' ? '收入' : '支出'}</span></td><td>${esc(e.itemName)}</td><td class="r num">${e.qty} ${esc(e.unit)}</td><td class="r num">${money(e.amountCents)}</td><td class="muted">${esc(e.channel || '')}</td></tr>`).join('')}</tbody></table>` : '';
+    res += v.entries?.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>类型</th><th>品名</th><th class="r">数量</th><th class="r">金额</th><th>渠道</th></tr></thead><tbody>${v.entries.map(e =>
+      `<tr><td><span class="st ${e.type === 'revenue' ? 'ready' : 'pending'}">${e.type === 'revenue' ? '收入' : '支出'}</span></td><td>${esc(e.itemName)}</td><td class="r num">${e.qty} ${esc(e.unit)}</td><td class="r num">${money(e.amountCents)}${e.discountAmount>0?`<div class="muted">${e.grossAmount!=null?'原价 '+money(e.grossAmount*100)+' · ':''}折让 ${money(e.discountAmount*100)}${e.reportedPaidAmount==null?'':' · 合计实收 '+money(e.reportedPaidAmount*100)}</div>`:''}</td><td class="muted">${esc(e.channel || '')}</td></tr>`).join('')}</tbody></table></div>` : '';
+    if(v.scan?.verified)res+=`<p class="muted">已核对扫码 ${v.scan.deductedQty} 份，扣除 ${money(v.scan.deductedCents)}。请核对本次差额。</p>`;
+    if(v.correctedTranscript)res+=`<p class="muted">请核对修正后的品名和金额 · ${esc(v.correctedTranscript)}</p>`;
     res += (v.alerts || []).map(a => `<div class="note-warn" style="margin:8px 0">${icon('alert')}<span>${esc(a.message)}</span></div>`).join('');
     res += (v.unresolved || []).length ? `<div class="note-warn" style="margin:8px 0">${icon('alert')}<span>待补全：${v.unresolved.map(esc).join('、')}</span></div>` : '';
     res += verdict(v.aiJudge, { key: 'voice', targetType: 'ledger', targetId: v.committed ? 'committed' : 'preview' });
@@ -616,24 +638,27 @@ function ws18(d) {
   if (S.voiceErr) res += `<div class="note-warn" style="margin:8px 0">${icon('alert')}<span>${esc(S.voiceErr)}</span></div>`;
   const fc = d.forecast || {};
   const items = (fc.items || []);
-  const fcRows = items.map(i => `<tr><td><b style="font-weight:600">${esc(i.name)}</b><div class="reason" title="${esc(i.reason)}">${esc(i.reason.length > 64 ? i.reason.slice(0, 64) + '…' : i.reason)}</div></td>
+  const fcRows = items.map(i => `<tr><td><b style="font-weight:600">${esc(i.name)}</b><details><summary class="muted">${i.manual?'店主指定 · ':''}需求 ${i.requiredQty} ${esc(i.unit)} · 查看依据</summary><div class="reason">${esc(i.reason)}</div></details></td>
+    <td class="r"><input class="inp num" inputmode="decimal" data-bind="stockq.${esc(i.id)}" value="${esc(val('stockq.' + i.id, i.availableQty??''))}" placeholder="未填" aria-label="${esc(i.name)} 可用库存（${esc(i.unit)}）"></td>
     <td class="r"><input class="inp num" inputmode="decimal" data-bind="ovq.${esc(i.id)}" value="${esc(val('ovq.' + i.id, i.qty))}" aria-label="${esc(i.name)} 备料量"></td><td class="muted">${esc(i.unit)}</td>
     <td class="r num">${i.todayQty || 0}</td><td class="r num">${money(i.estimatedCost * 100)}</td></tr>`).join('');
   const wx = d.weather || fc.weather;
   return `<div class="mod"><div class="col"><div class="sec"><div class="sec-h"><h3>${icon('mic')}语音记账</h3><span class="meta">口语、错字、多笔混说都能识别</span></div>
-    <div class="ask" style="margin:0 0 10px"><div class="ask-row"><textarea rows="3" data-bind="voice" maxlength="600" placeholder="例如：进了五花肉二十斤花了四百二">${esc(val('voice'))}</textarea>
+    <div class="ask" data-saig-native="T03" style="margin:0 0 10px"><div class="ask-row"><textarea rows="3" data-bind="voice" maxlength="600" placeholder="例如：进了五花肉二十斤花了四百二">${esc(val('voice'))}</textarea>
     ${SR ? `<button type="button" class="btn icon mic" data-act="mic" aria-label="语音输入">${icon('mic')}</button>` : ''}</div></div>
     <div class="chips" style="margin-bottom:10px">${VOICE_SAMPLES.map((t, i) => `<button class="chip" data-act="voice-sample" data-v="${i}">${esc(t.slice(0, 14))}…</button>`).join('')}</div>
-    <div class="row"><span class="sp"></span><button class="btn" data-act="voice" data-v="preview"${busy('voice')}>${icon('eye')}解析预览</button><button class="btn pri" data-act="voice" data-v="commit"${busy('voice')}>${icon('check')}确认入账</button></div>${res}</div>
+    <div class="row" style="flex-wrap:wrap"><input hidden id="receiptPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif"><button type="button" id="readReceipt" class="btn">拍进货单</button><span class="sp"></span><button class="btn" data-act="voice" data-v="preview"${busy('voice')}>${icon('eye')}解析预览</button><button class="btn pri" data-act="voice" data-v="commit"${verifiedReceipt()?'':' disabled'}>${icon('check')}确认入账</button></div>${res}</div>
     <div class="sec"><div class="sec-h"><h3>${icon('receipt')}账目报表</h3><span class="meta num">${esc(rep.date || (rep.start ? rep.start + ' 至 ' + rep.end : ''))}</span>
     <div class="acts"><div class="seg">${[['daily', '日报'], ['weekly', '周报']].map(([k, l]) => `<button data-act="report" data-v="${k}"${pressed(S.report === k)}>${l}</button>`).join('')}</div></div></div>
+    <p class="muted">仅计本店已入账收支，不含模拟底账。清台收款按实际收款日统计。</p>
     <div class="stat-line"><div><span>收入</span><b class="num pos">${money(rep.revenueCents)}</b></div><div><span>支出</span><b class="num neg">${money(rep.expenseCents)}</b></div><div><span>结余</span><b class="num">${money(rep.netCents)}</b></div><div><span>笔数</span><b class="num">${rep.itemCount || 0}</b></div></div>
     <table class="tbl" style="margin-top:10px"><tbody>${entries.map(e => `<tr><td><span class="st ${e.source === 'order' ? 'preparing' : 'muted'}">${e.source === 'order' ? '扫码' : '语音'}</span></td><td>${esc(e.itemName)}${e.qty ? ` <span class="muted num">${e.qty}${esc(e.unit || '')}</span>` : ''}</td><td class="r num" style="color:${e.type === 'revenue' ? 'var(--green)' : 'var(--red)'}">${e.type==='expense'||e.amountCents<0?'-':'+'}${yuan(Math.abs(e.amountCents))}</td></tr>`).join('') || '<tr><td class="muted">今日暂无扫码或语音流水</td></tr>'}</tbody></table></div></div>
     <div class="col"><div class="sec"><div class="sec-h"><h3>${icon('calendar')}明日备料</h3><span class="meta num">${esc(fc.date || '')} · ${fc.historyDays || 0} 天流水 · 今日扫码 ${fc.liveOrderQty || 0} 份 · 语音 ${fc.voiceQty || 0} 份</span></div>
-    <p class="prep-note">${esc(d.prepAdvice)}</p>
+    <p class="prep-note">${esc(d.prepAdvice)}${fc.unmapped?.length?' 未设配方，未计用料 · '+esc(fc.unmapped.join('、')):''}</p>
+    <p class="muted">${fc.historySource==='actual'?'按已结销售日均值估算。今日净销量超过日均时，加入今日重新平均。':fc.historySource==='demo'?'模拟底账加上按销售日摊入的今日净销量。':'按今日已确认净销量估算。'}再按天气及周末情景调整。库存与补购同单位，未填库存请先盘点。估价按目录参考单价计算。</p>
     <div class="row" style="flex-wrap:wrap;margin-bottom:10px"><div class="seg">${WEATHER.map(([k, l, i]) => `<button data-act="weather" data-v="${k}"${pressed(wx === k)}${busy('fc')}>${icon(i)}${l}</button>`).join('')}</div>
     <span class="sp"></span><span class="muted" style="font-size:13px">周末客流</span><button class="switch mini-sw" role="switch" aria-checked="${!!fc.isWeekend}" data-act="weekend" aria-label="按周末计算"${busy('fc')}></button></div>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>原料</th><th class="r">建议量</th><th></th><th class="r">关联销量</th><th class="r">预估采购</th></tr></thead><tbody>${fcRows}</tbody></table></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>原料</th><th class="r">可用库存</th><th class="r">补购量</th><th></th><th class="r">关联销量</th><th class="r">预估采购</th></tr></thead><tbody>${fcRows}</tbody></table></div>
     <div class="row" style="margin-top:10px"><span class="muted">预估采购合计 <b class="num" style="color:var(--ink)">${money((fc.estimatedCost || 0) * 100)}</b></span><span class="sp"></span>
     <button class="btn sm ghost" data-act="fc-reset">${icon('undo')}恢复 AI 建议</button><button class="btn sm ink" data-act="fc-apply"${busy('fc')}>${icon('refresh')}按调整重算</button></div>
     ${verdict(S.fc, { key: 'forecast', targetType: 'forecast', targetId: fc.date })}</div></div></div>`;
@@ -664,23 +689,28 @@ function starsSvg(n) {
 function rvDetail(r) {
   const done = r.status === 'published';
   const reply = val('rv.reply.' + r.id, r.draftReply || '');
+  const key='rv.version.'+r.id;
+  if(S.f[key]!==r.draftRevision){
+    S.f['rv.ok.'+r.id]=false;
+    S.f[key]=r.draftRevision;
+  }
   const ok = !!val('rv.ok.' + r.id, false);
   const tone = val('rv.tone.' + r.id, 'sincere');
   return `<div class="sec"><div class="sec-h"><h3>${r.urgentAlert ? '<i class="urg"></i>' : ''}${esc(r.author)} 的评价</h3>${starsSvg(r.rating)}
     <span class="st ${r.sentiment === 'negative' ? 'red' : r.sentiment === 'positive' ? 'ready' : 'muted'}">${esc(r.sentimentLabel)}</span>${r.sarcasm ? '<span class="st pending">识别到反讽</span>' : ''}
     <span class="acts muted num" style="font-size:12px">${md(r.createdAt)} ${hm(r.createdAt)}</span></div>
     <div class="quote">${esc(r.content)}</div>
-    <dl class="kv"><dt>关联菜品</dt><dd><b style="color:var(--red)">${esc(r.attributedDish || '未识别')}</b></dd><dt>点单</dt><dd>${(r.dishesOrdered || []).map(esc).join('、') || '—'}</dd>
+    <dl class="kv"><dt>关联菜品</dt><dd><b style="color:var(--red)">${esc(r.attributedDish || '未识别')}</b></dd><dt>菜品来源</dt><dd>${esc(r.dishBasis||'请核实')}</dd><dt>点单</dt><dd>${(r.dishesOrdered || []).map(esc).join('、') || '—'}</dd>
     <dt>问题归因</dt><dd><div class="tags">${(r.painPoints || []).map(p => `<span class="tag warn">${esc(p)}</span>`).join('') || '<span class="muted">无</span>'}</div></dd>
-    <dt>判断置信</dt><dd class="num">${Math.round((r.confidence || 0) * 100)}%</dd></dl>
-    ${done ? `<div class="field"><span>已发布回复 · ${md(r.publishedAt)} ${hm(r.publishedAt)} 店长确认</span><div class="quote" style="font-size:14px">${esc(r.replyText)}</div></div>` : `
+    <dt>判定依据</dt><dd>${r.sarcasm?"反讽与具体反馈":"评分与评价内容"} ${(r.evidence||[]).map(e=>'「'+esc(e.quote)+'」').join(' ')}</dd></dl>
+    ${done ? `<div class="field"><span>本店已回复 · ${md(r.publishedAt)} ${hm(r.publishedAt)} 店长确认</span><div class="quote" style="font-size:14px">${esc(r.replyText)}</div></div>` : `
     <div class="sec-h" style="margin:4px 0 8px"><h3 style="font-size:14.5px">${icon('edit')}回复草稿</h3><div class="acts"><div class="seg">${TONES.map(([k, l]) => `<button data-act="rv-tone" data-id="${esc(r.id)}" data-v="${k}"${pressed(tone === k)}>${l}</button>`).join('')}</div>
     <button class="btn sm" data-act="rv-draft" data-id="${esc(r.id)}"${busy('draft' + r.id)}>${icon('spark')}AI 重拟</button></div></div>
     <textarea class="inp" rows="4" data-bind="rv.reply.${esc(r.id)}" maxlength="600">${esc(reply)}</textarea>
     ${hitsHtml(S.rvErr[r.id])}
     ${verdict(S.rvJudge[r.id]||r.aiJudge, { key: 'rv:' + r.id, targetType: 'review', targetId: r.id })}
-    <label class="check"><input type="checkbox" data-bind="rv.ok.${esc(r.id)}"${ok ? ' checked' : ''}><span>我已核对回复内容，以店长身份确认发布（不含赔付承诺、返现或顾客隐私）</span></label>
-    <div class="row"><span class="sp"></span><button class="btn pri" data-act="rv-publish" data-id="${esc(r.id)}"${busy('pub' + r.id)}${ok && reply.trim() ? '' : ' disabled'}>${icon('send')}确认发布</button></div>`}</div>`;
+    <label class="check"><input type="checkbox" data-bind="rv.ok.${esc(r.id)}"${ok ? ' checked' : ''}><span>我已核对回复内容，仅在本店评价页回复，不外发</span></label>
+    <div class="row"><span class="sp"></span><button class="btn pri" data-act="rv-publish" data-id="${esc(r.id)}"${busy('pub' + r.id)}${ok && reply.trim() ? '' : ' disabled'}>${icon('send')}确认店内回复</button></div>`}</div>`;
 }
 
 /* ----- #20 海报图文 ----- */
@@ -805,6 +835,7 @@ async function ensurePosters() {
 function loadPosterForm(p) {
   if (S.pcLoaded === p.id + p.headline + p.subline + p.tagline + p.themeKey + p.highlightDishId) return;
   S.pcLoaded = p.id + p.headline + p.subline + p.tagline + p.themeKey + p.highlightDishId;
+  if(S.pcDirty===p.id)return;
   Object.assign(S.f, { 'pc.h': p.headline, 'pc.s': p.subline || '', 'pc.t': p.tagline || '', 'pc.dish': p.highlightDishId, 'pc.theme': p.themeKey });
   S.audit = null; S.auditErr = null;
 }
@@ -837,6 +868,7 @@ function ws20(d) {
     <button class="btn" data-act="svg" data-v="${esc(p.id)}"${c?.svg ? '' : ' disabled'}>${icon('download')}矢量 SVG</button></div>
     ${p.kind === 'xhs' ? `<div class="field" style="margin-top:12px"><span class="row between">小红书配文<button class="btn sm ghost" data-act="copy-xhs" data-v="${esc(p.id)}">${icon('copy')}复制</button></span><div class="xhs">${esc(p.xhsCopy)}</div></div>` : ''}</div></div></div></div>
     <div class="col"><div class="sec"><div class="sec-h"><h3>${icon('edit')}文案与审核</h3><span class="meta">${label(p)}</span></div>
+    <div class="row" style="align-items:flex-end;flex-wrap:wrap"><label class="field" style="flex:1;min-width:180px"><span>门店营业时间 · 未登记时不宣传</span><input data-bind="shop.hours" maxlength="11" placeholder="08:00-20:00" value="${esc(val('shop.hours',d.shop.hours||''))}"></label><button class="btn sm" data-act="hours-save"${busy('hours')}>保存营业时间</button></div>
     <label class="field"><span>主标题 <span class="num muted" data-count="pc.h">${[...val('pc.h')].length}/24</span></span><input data-bind="pc.h" maxlength="24" value="${esc(val('pc.h'))}"></label>
     <label class="field"><span>副标题</span><input data-bind="pc.s" maxlength="36" value="${esc(val('pc.s'))}"></label>
     <label class="field"><span>宣传语</span><input data-bind="pc.t" maxlength="42" value="${esc(val('pc.t'))}" placeholder="例如：鱼籽现炒，面条现煮"></label>
@@ -890,10 +922,11 @@ function ws21(d) {
     plan += pl.plan.groups.map(g => {
       const sent = S.sendRes[g.segment];
       return `<div class="grp"><div class="grp-h"><i class="dot" style="background:${SEG[g.segment]?.[1]}"></i><b>${esc(g.label)}</b><span class="tag num">${g.count} 人可触达</span><span class="tag">${icon('clock')} ${esc(g.timing)}</span>
-        <span class="sp"></span><span class="tag sig">${icon('gift')} ${esc(g.grantCoupon.title)}</span></div>
+        <span class="sp"></span><label class="tag sig"><input type="checkbox" data-bind="lp.grant.${esc(g.segment)}" ${val('lp.grant.'+g.segment,false)?'checked':''}> 同时发放 ${esc(g.grantCoupon.title)}（满${g.grantCoupon.minSpend}减${g.grantCoupon.discountAmount}）</label></div>
+        <p class="reason">${esc(g.basis?.summary)}。时间为建议，确认后仅写入站内会员卡。</p>
         <textarea class="inp" rows="2" style="margin-top:8px" data-bind="lp.msg.${esc(g.segment)}" maxlength="200">${esc(val('lp.msg.' + g.segment, g.message))}</textarea>
         <div class="row" style="margin-top:8px">${sent ? `<span class="muted" style="font-size:12px">${esc(sent)}</span>` : ''}<span class="sp"></span>
-        <button class="btn sm pri" data-act="send-group" data-v="${esc(g.segment)}"${g.count&&!sent ? '' : ' disabled'}${busy('send' + g.segment)}>${icon('send')}发送给 ${g.count} 人</button></div></div>`;
+        <button class="btn sm pri" data-act="send-group" data-v="${esc(g.segment)}"${g.count&&!sent ? '' : ' disabled'}${busy('send' + g.segment)}>${icon('send')}确认站内投递给 ${g.count} 人</button></div></div>`;
     }).join('');
     const bl = pl.plan.blockedMembers || [];
     if (bl.length) plan += `<div class="note-warn" style="margin:0 0 8px">${icon('lock')}<span>授权闸门已排除 ${bl.length} 人：${bl.slice(0, 8).map(b => esc(nick(d, b.memberId)) + '（' + esc(b.reason) + '）').join('、')}${bl.length > 8 ? ' 等' : ''}</span></div>`;
@@ -921,7 +954,7 @@ function ws21(d) {
     <div class="col"><div class="sec"><div class="sec-h"><h3>${icon('users')}会员名册</h3><span class="meta">${members.length} 人</span>
     <div class="acts"><div class="seg">${[['all', '全部'], ['ok', '已授权'], ['no', '未授权'], ['off', '已退订']].map(([k, l]) => `<button data-act="mem-filter" data-v="${k}"${pressed(S.memFilter === k)}>${l}</button>`).join('')}</div></div></div>
     ${S.picked.size ? `<div class="grp"><div class="grp-h"><b>已选 ${S.picked.size} 人</b><span class="sp"></span><button class="btn sm ghost" data-act="pick-clear">清空</button></div>
-      <textarea class="inp" rows="2" style="margin-top:8px" data-bind="pick.msg" maxlength="200">${esc(val('pick.msg', '陶仙居午市备好了面，欢迎来尝尝。可在会员页随时退订。'))}</textarea>
+      <textarea class="inp" rows="2" style="margin-top:8px" data-bind="pick.msg" maxlength="200">${esc(val('pick.msg', '陶仙居来问个好，欢迎进店坐坐。可在会员页随时退订。'))}</textarea>
       ${S.sendRes.picked ? `<p class="reason">${esc(S.sendRes.picked)}</p>` : ''}<div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn sm pri" data-act="send-picked"${busy('sendpicked')}>${icon('send')}发送（逐人校验授权）</button></div></div>` : ''}
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>会员</th><th>分层</th><th class="r">到店</th><th class="r">积分</th><th>最近</th><th>授权</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div></div></div>`;
 }
@@ -949,7 +982,7 @@ const ACT = {
   ...desk.actions,
   'staff-login':()=>window.SaigEnterprise?.open('auth'),
   'avoid-more':()=>{S.moreAvoid=!S.moreAvoid;render();},
-  mode: t => { document.querySelector('.view-picker')?.removeAttribute('open');S.mode = t.dataset.mode; ls.set('mode', S.mode); refresh(true); render(); },
+  mode: t => { window.ShopTalk.end(); window.saigAiChat?.close?.(); document.querySelector('.view-picker')?.removeAttribute('open');S.mode = t.dataset.mode; ls.set('mode', S.mode); refresh(true); render(); },
   qr: () => openQr(),
   'qr-close': (t, e) => { if (e.target === t || t.tagName === 'BUTTON') $('#layer').innerHTML = ''; },
   'qr-table': t => { S.qrTable = t.dataset.v; openQr(); },
@@ -976,23 +1009,41 @@ const ACT = {
   },
   sheet: t => { S.sheet = t.dataset.v; render(); },
   'sheet-close': () => { S.sheet = null; render(); },
-  dining: t => { S.dining = t.dataset.v; render(); },
+  dining: t => {
+    S.manualDining=true;
+    S.dining=t.dataset.v;
+    if(S.mealContext)S.mealContext={...S.mealContext,mode:S.dining==='takeout'?'takeaway':'dine',splitPack:null};
+    S.recDismissed=true;
+    render();
+  },
   note: t => { const n = t.dataset.v; S.notes.has(n) ? S.notes.delete(n) : S.notes.add(n); render(); },
   coupon: t => { S.couponId = S.couponId === t.dataset.v ? null : t.dataset.v; render(); },
   recommend: () => run('rec', async () => {
     const query = val('ask').trim();
     if (!query && !S.avoid.size) { toast('先说说人数、预算或忌口', 'err'); return; }
-    const diningType = /打包|带走|外带|外卖/.test(query) ? 'takeout' : /堂食|店里吃|在店/.test(query) ? 'dine_in' : S.dining;
+    const diningType=S.dining;
     spokenLines.delete('ask');S.rec=null;
-    S.rec = await guest('recommend', { query, avoid: [...S.avoid], diningType, elderlyMode: !!S.elder });
+    const manual=JSON.stringify([S.dining,!!S.elder,[...S.avoid],[...S.notes]]);
+    S.rec = await guest('recommend', { query, context:S.mealContext,avoid: [...S.avoid], notes:[...S.notes],diningType, elderlyMode: !!S.elder });
+    if(manual!==JSON.stringify([S.dining,!!S.elder,[...S.avoid],[...S.notes]])){S.rec=null;return toast('口味或用餐方式已变，请重新配餐','err');}
+    if(val('ask').trim()&&query!==val('ask').trim()){S.rec=null;return toast('点餐要求已修改，请重新配餐','err');}
+    S.rec.manual=manual;
+    S.rec.query=query;
+    S.mealContext=S.rec.context;
     S.recDismissed = false;
     if(window.ShopTalk.active('ask'))S.f.ask='';
     const r=S.rec.recommendation;
-    replyTalk('ask',r.items.length?`这份配餐有${r.items.map(x=>x.name+' '+x.qty+'份').join('、')}。合计${yuan(r.totalCents)}元，${r.budgetFit?'在预算内':'已超过预算，请核对'}。${r.boxQty?'其中包含打包盒费用。':''}`:'暂时没有同时符合条件的搭配。可以调整预算，保留忌口要求。');
+    replyTalk('ask',r.clarification || (r.requiresConfirmation?'请先请店员核对过敏原和制作环境。':r.items.length?`这份配餐有${r.items.map(x=>x.name+' '+x.qty+'份').join('、')}。合计${yuan(r.totalCents)}元，${r.budgetFit?'在预算内':'已超过预算，请核对'}。${r.boxQty?'其中包含打包盒费用。':''}`:'暂时没有同时符合条件的搭配。可以调整预算，保留忌口要求。'));
   }),
-  'rec-dismiss': () => { S.recDismissed = true; render(); },
+  'rec-dismiss': () => { S.recDismissed = true; S.mealContext=null; render(); },
   'rec-apply': () => {
+    if (!S.rec || S.recDismissed) return;
     const { recommendation: r, parsed: p } = S.rec;
+    if(val('ask').trim()&&val('ask').trim()!==S.rec.query)return toast('点餐要求已修改，请重新配餐','err');
+    if(r.requiresConfirmation||!r.items.length)return;
+    if(S.rec.manual!==JSON.stringify([S.dining,!!S.elder,[...S.avoid],[...S.notes]]))return toast('手填条件已变，请重新配餐','err');
+    if((S.cart.size||S.manualDining&&S.dining!==p.diningType)&&!window.confirm('将按方案的用餐方式和盒费替换已选菜品，保留手填忌口。确认采用吗？'))return;
+    if(r.items.some(i=>{const d=dishById(S.cust,i.itemId);return !d||conflicts(d).length;}))return toast('菜单或忌口已变，请重新配餐','err');
     S.cart.clear(); S.amountChanged = false;
     r.items.forEach(i => S.cart.set(i.itemId, i.qty));
     (p.avoided || []).forEach(k => S.avoid.add(k));
@@ -1008,7 +1059,7 @@ const ACT = {
     if (d.activeMember) body.memberId = d.activeMember.id;
     if (S.couponId && cartTotals(d).disc) body.couponId = S.couponId;
     const r = await guest('orders', body);
-    S.ticket = r; S.sheet = 'ticket'; S.cart.clear(); S.amountChanged = false; S.couponId = null; S.notes.clear();
+    S.ticket = r; S.sheet = 'ticket'; S.cart.clear(); S.amountChanged = false; S.couponId = null; S.notes.clear(); S.mealContext=null; S.rec=null;
     S.orderStatus[r.order.id] = r.order.status;
     await loadCustomer();
   }),
@@ -1091,14 +1142,23 @@ const ACT = {
   voice: t => run('voice', async () => {
     const transcript = val('voice').trim();
     if (!transcript) { toast('先说一句或输入一笔账', 'err'); return; }
-    const preview = t.dataset.v === 'preview';
+    const prior=S.voice?.committed?null:S.voice;
+    const same=prior?.input===transcript;
+    const preview=t.dataset.v==='preview'||!same||prior?.unresolved?.length||!prior?.entries?.length;
     S.voiceErr = null;spokenLines.delete('voice');
     try {
-      const r = await owner('ledger/voice', { transcript, previewOnly: preview });
-      S.voice = { ...r, committed: !preview };
+      const payload=preview?
+        {transcript,previewOnly:true,previousTranscript:same?prior?.previousTranscript:prior?.correctedTranscript||prior?.sourceTranscript}:
+        {transcript:prior.correctedTranscript||prior.sourceTranscript||transcript,previewOnly:false,
+          ownerConfirmed:true,expectedRevision:prior.revision};
+      const r=await owner('ledger/voice',payload);
+      if(preview && val('voice').trim()!==transcript)return;
+      S.voice={...r,input:transcript,previousTranscript:payload.previousTranscript,committed:!preview};
       if (!preview) { toast('已入账 ' + r.entries.length + ' 笔'); S.f.voice = ''; await loadOwner(); }
+      if(r.unresolved?.length){replyTalk('voice','暂未入账。'+r.unresolved.join('。'));return;}
       replyTalk('voice',`${preview?'已解析':'已记录'}${r.entries.length}笔。${preview?'请核对后确认入账。':'备料建议已根据流水更新。'}`);
     } catch (e) {
+      if(e.status===409){S.voice=null;S.voiceErr='经营数据有变，请重新预览后确认。';return;}
       if (e.status === 422 && e.data.entries) { S.voice = { ...e.data, committed: false }; S.voiceErr = e.message; replyTalk('voice','这笔没有入账。请核对品名、数量和金额后再提交。'); return; }
       throw e;
     }
@@ -1106,23 +1166,20 @@ const ACT = {
   report: t => { S.report = t.dataset.v; render(); },
   weather: t => recalc({ weather: t.dataset.v }),
   weekend: () => recalc({ isWeekend: !S.own.forecast?.isWeekend }),
-  'fc-apply': () => {
-    const overrides = {};
-    for (const i of S.own.forecast?.items || []) {
-      const v = S.f['ovq.' + i.id];
-      if (v !== undefined && v !== '' && Number(v) !== i.qty && Number.isFinite(Number(v)) && Number(v) >= 0) overrides[i.id] = Number(v);
-    }
-    S.fcOverrides = { ...(S.fcOverrides || {}), ...overrides };
-    recalc({});
-  },
-  'fc-reset': () => { S.fcOverrides = {}; Object.keys(S.f).filter(k => k.startsWith('ovq.')).forEach(k => delete S.f[k]); recalc({}); },
+  'fc-apply': () => recalc({}),
+  'fc-reset': () => recalc({resetOverrides:true}),
   // 店长：#19
   'rv-filter': t => { S.rvFilter = t.dataset.v; S.rvSel = null; render(); },
   'rv-sel': t => { S.rvSel = t.dataset.v; render(); },
   'rv-tone': t => { S.f['rv.tone.' + t.dataset.id] = t.dataset.v; render(); },
   'rv-draft': t => run('draft' + t.dataset.id, async () => {
     const id = t.dataset.id;
+    const field='rv.reply.'+id;
+    const initial=S.f[field];
+    if(initial!=null&&initial!==S.own.reviews.find(x=>x.id===id)?.draftReply&&
+        !window.confirm('重新拟稿会替换手改内容，确定继续吗？'))return;
     const r = await owner('reviews/' + encodeURIComponent(id) + '/draft', { tone: val('rv.tone.' + id, 'sincere') });
+    if(S.f[field]!==initial){toast('已保留刚才手改的回复');await loadOwner();return;}
     S.f['rv.reply.' + id] = r.review.draftReply; S.rvJudge[id] = r.aiJudge; delete S.rvErr[id]; S.f['rv.ok.' + id] = false;
     delete S.overridden['rv:' + id];
     await loadOwner();
@@ -1131,26 +1188,41 @@ const ACT = {
     const id = t.dataset.id, r = S.own.reviews.find(x => x.id === id);
     if (!val('rv.ok.' + id, false)) return;
     try {
-      await owner('reviews/' + encodeURIComponent(id) + '/publish', { replyText: val('rv.reply.' + id, r.draftReply).trim(), ownerConfirmed: true });
+      await owner('reviews/' + encodeURIComponent(id) + '/publish', { replyText: val('rv.reply.' + id, r.draftReply).trim(), ownerConfirmed: true,expectedDraftRevision:S.f['rv.version.'+id]??0 });
       delete S.rvErr[id];
-      toast('回复已发布');
+      toast('已在本店评价页回复');
       await loadOwner();
     } catch (e) { if (e.status === 422) S.rvErr[id] = e.data.violations || e.data.hits; throw e; }
   }),
   // 店长：#20
-  'poster-sel': t => { S.posterSel = t.dataset.v; S.pcLoaded = null; render(); },
-  'pc-theme': t => { S.f['pc.theme'] = t.dataset.v; render(); },
+  'hours-save':()=>run('hours',async()=>{
+    const hours=val('shop.hours',S.own.shop.hours||'').trim();
+    await owner('settings/hours',{hours});
+    if(val('shop.hours','').trim()===hours)delete S.f['shop.hours'];
+    S.audit=null;
+    await loadOwner();
+    toast(hours?'已更新营业时间':'已清除营业时间');
+  }),
+  'poster-sel': t => {
+    if(S.pcDirty&&S.posterSel!==t.dataset.v&&!window.confirm('切换物料会放弃未应用的手改内容，确定继续吗？'))return;
+    if(S.posterSel!==t.dataset.v)S.pcDirty=null;
+    S.audit=null;S.auditErr=null;S.posterSel=t.dataset.v;S.pcLoaded=null;render();
+  },
+  'pc-theme': t => { S.pcDirty=S.posterSel;S.f['pc.theme'] = t.dataset.v; render(); },
   audit: t => run('audit', async () => {
     S.auditErr = null;
-    S.audit = await owner('posters/audit-copy', { headline: val('pc.h'), subline: val('pc.s'), body: val('pc.t'), dishIds: [val('pc.dish')], autoRewrite: t.dataset.v === '1' })
+    const current=JSON.stringify([S.posterSel,val('pc.h'),val('pc.s'),val('pc.t'),val('pc.dish')]);
+    const result = await owner('posters/audit-copy', { headline: val('pc.h'), subline: val('pc.s'), body: val('pc.t'), dishIds: [val('pc.dish')], autoRewrite: t.dataset.v === '1' })
       .catch(e => { S.auditErr = { error: e.message, hits: e.data?.hits }; return null; });
+    if(current===JSON.stringify([S.posterSel,val('pc.h'),val('pc.s'),val('pc.t'),val('pc.dish')]))S.audit=result;
   }),
   'use-rewrite': () => {
     const w = S.audit?.rewritten;
     if (!w) return;
+    S.pcDirty=S.posterSel;
     S.f['pc.h'] = [...w.headline].slice(0, 24).join('');
     S.f['pc.s'] = [...(w.subline || '')].slice(0, 36).join('');
-    S.f['pc.t'] = [...(w.body || '').split(/[\n。]/)[0]].slice(0, 42).join('');
+    if(w.body!==S.audit.original.body)S.f['pc.t']=[...(w.body || '').split(/[\n。]/)[0]].slice(0,42).join('');
     render();
   },
   'poster-apply': () => run('apply', async () => {
@@ -1158,7 +1230,7 @@ const ACT = {
     if(S.posterSel!=='menu-a3')photoFor({highlightDishId:val('pc.dish')});
     try {
       await owner('posters/apply', { posterId: S.posterSel, headline: val('pc.h').trim(), subline: val('pc.s').trim(), tagline: val('pc.t').trim(), highlightDishId: val('pc.dish'), themeKey: val('pc.theme') });
-      toast('物料已更新');
+      S.pcDirty=null;S.audit=null;toast('物料已更新');
       S.pcLoaded = null;
       await loadOwner();
     } catch (e) { if (e.status === 422) S.auditErr = { error: e.message, hits: e.data.hits || e.data.violations }; throw e; }
@@ -1183,11 +1255,14 @@ const ACT = {
     if (segment!==S.lpSeg || S.own?.role!=='owner')return;
     S.plan=plan;
     S.sendRes = {};
-    S.plan.plan.groups.forEach(g => { delete S.f['lp.msg.' + g.segment]; });
+    for(const g of plan.plan.groups){
+      delete S.f['lp.grant.'+g.segment];
+      if(S.f['lp.msg.'+g.segment]!=null)toast('保留已修改的问候，发送前请核对新名单。');
+    }
   }),
   'send-group': t => run('send' + t.dataset.v, async () => {
     const g = S.plan.plan.groups.find(x => x.segment === t.dataset.v);
-    const r = await owner('loyalty/send', { memberIds: g.memberIds, templateId: g.segment, message: val('lp.msg.' + g.segment, g.message), grantCoupon: g.grantCoupon });
+    const r = await owner('loyalty/send', { memberIds: g.memberIds, templateId: g.segment, message: val('lp.msg.' + g.segment, g.message), grantCoupon:val('lp.grant.'+g.segment,false)?g.grantCoupon:null,planVersion:g.version });
     S.sendRes[g.segment] = '已站内投递 ' + r.sentCount + ' 人' + (r.blockedMembers?.length ? '，拦截 ' + r.blockedMembers.length + ' 人' : '');
     toast(S.sendRes[g.segment], 'ok', 'send');
     await loadOwner();
@@ -1197,7 +1272,7 @@ const ACT = {
   'pick-clear': () => { S.picked.clear(); S.sendRes.picked = ''; render(); },
   'send-picked': () => run('sendpicked', async () => {
     try {
-      const r = await owner('loyalty/send', { memberIds: [...S.picked], templateId: 'manual', message: val('pick.msg', '陶仙居午市备好了面，欢迎来尝尝。可在会员页随时退订。') });
+      const r = await owner('loyalty/send', { memberIds: [...S.picked], expectedRevision:S.own.revision,templateId: 'manual', message: val('pick.msg', '陶仙居来问个好，欢迎进店坐坐。可在会员页随时退订。') });
       S.sendRes.picked = '已站内投递 ' + r.sentCount + ' 人' + (r.blockedMembers?.length ? '；未授权 ' + r.blockedMembers.length + ' 人已被拦截，未发送' : '');
       toast(S.sendRes.picked, 'ok', 'send');
       await loadOwner();
@@ -1242,11 +1317,20 @@ function submitOverride(key, decision, reason) {
 function recalc(patchBody) {
   return run('fc', async () => {
     const fc = S.own.forecast || {};
-    const body = { weather: patchBody.weather || S.own.weather || fc.weather || 'sunny', isWeekend: patchBody.isWeekend ?? fc.isWeekend, overrides: S.fcOverrides || {} };
+    const body={weather:S.own.weather||fc.weather||'sunny',...patchBody,overrides:{},inventory:{}};
+    for(const i of fc.items||[]){
+      for(const [prefix,key] of [['ovq.','overrides'],['stockq.','inventory']]){
+        const v=S.f[prefix+i.id];
+        if(v===undefined || (key==='overrides' && patchBody.resetOverrides))continue;
+        const n=v.trim()===''?null:Number(v);
+        if(n!==null&&(!Number.isFinite(n)||n<0))return toast('请核对 '+i.name+' 的数量','err');
+        body[key][i.id]=n;
+      }
+    }
     const r = await owner('forecast/recalc', body);
     S.fc = r.aiJudge;
     delete S.overridden.forecast;
-    Object.keys(S.f).filter(k => k.startsWith('ovq.')).forEach(k => delete S.f[k]);
+    Object.keys(S.f).filter(k => k.startsWith('ovq.')||k.startsWith('stockq.')).forEach(k => delete S.f[k]);
     await loadOwner();
   });
 }
@@ -1265,7 +1349,12 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const b = e.target.closest('[data-bind]');
   if (!b) return;
+  if(b.dataset.bind.startsWith('pc.')){S.pcDirty=S.posterSel;S.audit=null;}
   S.f[b.dataset.bind] = b.type === 'checkbox' ? b.checked : b.value;
+  if (b.dataset.bind==='voice') {
+    const commit=document.querySelector('[data-act="voice"][data-v="commit"]');
+    if(commit)commit.disabled=!verifiedReceipt();
+  }
   if (b.matches('[data-change="price"]')) {
     const id = b.dataset.id, valid = /^\d{1,4}(?:\.\d{1,2})?$/.test(b.value.trim()) && +b.value>0 && +b.value<=1000;
     b.setAttribute('aria-invalid',String(!valid));
@@ -1283,9 +1372,31 @@ document.addEventListener('input', e => {
     if (btn) btn.disabled=true;
   }
 });
+document.addEventListener('click',e=>{
+  if(e.target.closest('#readReceipt'))document.getElementById('receiptPhoto')?.click();
+});
 document.addEventListener('change', e => {
   const b = e.target;
-  if (b.matches('select[data-bind]')) { S.f[b.dataset.bind] = b.value; render(); }
+  if(b.id==='receiptPhoto'){
+    const file=b.files?.[0];
+    b.value='';
+    if(!file)return;
+    const before=val('voice'), mode=S.mode, session=S.own;
+    try{
+      scanLocal(file,{mode:'ledger',prior:before.trim(),limit:600,apply(text,append){
+        if(session!==S.own||S.locked||S.mode!==mode||S.otab!=='18'||S.busy.voice||before!==val('voice'))
+          return '工作台或原填写已变化，请关闭后重新核对。';
+        const value=append&&before.trim()?before.trim()+'，'+text:text;
+        if(value.length>600)return '内容太多，请分次填写。';
+        window.ShopTalk.close('voice');
+        S.f.voice=value;S.voice=null;S.voiceErr=null;spokenLines.delete('voice');
+        render();
+        toast('已填入草稿，请先解析预览并核对。');
+      }});
+    }catch(err){toast(err.message,'err');}
+    return;
+  }
+  if (b.matches('select[data-bind]')) { if(b.dataset.bind.startsWith('pc.')){S.pcDirty=S.posterSel;S.audit=null;} S.f[b.dataset.bind] = b.value; render(); }
 
 });
 document.addEventListener('keydown', e => {
@@ -1335,3 +1446,15 @@ addEventListener('enterprise-session',()=>{window.ShopTalk.end();spokenLines.cle
   if (window.SaigEnterprise) bootEnt();
   else window.addEventListener('DOMContentLoaded', bootEnt, { once: true });
 })();
+
+// 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
+if (typeof window !== 'undefined' && window.self === window.top &&
+    window.location?.pathname?.startsWith('/saig26/') &&
+    new URLSearchParams(window.location.search).get('embed') !== '1') {
+  const mountExhibitGuide = () => {
+    if (window.__SAIG_AI_CHAT_MOUNTED__ || window.SAIG_CHAT_PROFILES) return;
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
+  else mountExhibitGuide();
+}

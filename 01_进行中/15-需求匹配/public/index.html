@@ -58,14 +58,14 @@
         <div class="row between">
           <h2>今天需要什么帮助？</h2>
           <div class="quick-fills">
-            <button type="button" class="mini-btn" id="fillDemoBtn" title="填入常规互助样例">试试示例</button>
+            <button type="button" class="mini-btn" id="fillDemoBtn" disabled title="填入常规互助样例">试试示例</button>
             <button type="button" class="mini-btn" id="fillRedlineBtn" hidden disabled title="填入边界拦截样例">边界样例</button>
           </div>
         </div>
         <textarea id="reqText" rows="3" maxlength="200" placeholder="中午12:00-13:00帮我从薄荷食堂带份饭到薄荷苑4栋，10积分"></textarea>
         <div class="guard" id="guardHint"></div>
         <div class="request-preview">
-          <button type="button" id="previewTerms">先核对需求</button>
+          <button type="button" id="previewTerms" disabled>先核对需求</button>
           <button type="button" id="fillTerms" hidden>按建议填写</button>
           <p id="suggestTerms" role="status" hidden></p>
         </div>
@@ -93,7 +93,7 @@
           <label id="limitRule">自动接单最低匹配分<input type="number" min="0" max="100" step="1" id="minFit" value="60"></label>
         </details>
         <p class="points-note">默认 10 虚拟积分，最多 50 积分。接单不扣分。</p>
-        <button class="primary wide" id="createBtn" data-web-ai-button="private">发出求助</button>
+        <button class="primary wide" id="createBtn" disabled data-web-ai-button="private">发出求助</button>
         <div id="linkedHint" hidden>发单权已交给手机</div>
         <div class="err" id="createErr" role="alert"></div>
         

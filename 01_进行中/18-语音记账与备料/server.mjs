@@ -35,6 +35,8 @@ const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.txt': 'text/plain; charset=utf-8',
+  '.wasm': 'application/wasm',
   '.ico': 'image/x-icon'
 };
 
@@ -604,12 +606,15 @@ export function createAppServer({
         // POST /api/voice/parse (优先走共享 AI 网关 POST /work/18，离线回退本地口语解析引擎)
         if (method === 'POST' && pathname === '/api/voice/parse') {
           const rawTranscript = String(body?.transcript || '').trim();
-          const guard=detectRedlines(rawTranscript,body);
+          const previousTranscript=String(body?.previousTranscript||'').trim();
+          const guard=detectRedlines([previousTranscript,rawTranscript].join('，'),body);
           if (guard.hasPii || guard.flags.includes('fabricated_ledger_blocked'))
             throw Object.assign(new Error('请去掉个人敏感信息，只使用实际发生的收支'),{statusCode:422});
-          const parsed = await parseVoiceWithWorkAI(rawTranscript, {
-            date: body?.date
-          });
+          const source = {date:body?.date||formatLocalDate(new Date()),previousTranscript,
+            ledger:store.readOwnerLedger(session.accountId)};
+          // 通话只在当前账户的解析器中试算，不触发复核网关和入账。
+          const parsed = body.previewLocal===true ? parseVoiceUtterance(rawTranscript,source) :
+            await parseVoiceWithWorkAI(rawTranscript,source);
           return sendJson(res, 200, parsed);
         }
 
@@ -621,7 +626,9 @@ export function createAppServer({
           }
           const committed = store.addLedgerEntries(session, items, {
             requestId: req.headers['idempotency-key'] || '',
-            source: body?.source || 'voice_commit',
+            source: body?.transcript ? 'voice_commit' : 'owner_manual',
+            ownerConfirmed:body?.ownerConfirmed===true,
+            manualCorrection:body?.manualCorrection===true,
             rawTranscript: body?.transcript || ''
           });
           return sendJson(res, 201, {
@@ -635,6 +642,7 @@ export function createAppServer({
         if (method === 'GET' && pathname === '/api/ledger') {
           const ledger = store.readOwnerLedger(session.accountId);
           const result = queryDrilldown(ledger, {
+            raw:true,
             date: urlObj.searchParams.get('date') || undefined,
             startDate: urlObj.searchParams.get('startDate') || undefined,
             endDate: urlObj.searchParams.get('endDate') || undefined,
@@ -712,6 +720,7 @@ export function createAppServer({
         if (method === 'GET' && pathname === '/api/reports/drilldown') {
           const ledger = store.readOwnerLedger(session.accountId);
           const result = queryDrilldown(ledger, {
+            reportSource:urlObj.searchParams.get('reportSource'),
             date: urlObj.searchParams.get('date') || undefined,
             startDate: urlObj.searchParams.get('startDate') || undefined,
             endDate: urlObj.searchParams.get('endDate') || undefined,
@@ -743,7 +752,7 @@ export function createAppServer({
             }
           }
           const weather = selectedWeather || (targetDate && createPrepSheetStore(dataDir,ownerSheetKey(session.accountId,targetDate),true).readPersisted()?.weather.id) || 'rainy';
-          const localAdvice = buildPrepAdvice(ledger, { weather, targetDate });
+          const localAdvice = buildPrepAdvice(ledger, { weather, targetDate, inventory });
           const advice = await enhancePrepAdviceWithWorkAI(localAdvice, ledger, { inventory });
           const key=ownerSheetKey(session.accountId,advice.targetDate);
           const saved=createPrepSheetStore(dataDir,key,true).readPersisted();
@@ -848,7 +857,8 @@ export function createAppServer({
           res.writeHead(200, {
             'Content-Type': mime,
             'Cache-Control': 'no-cache',
-            ...SECURITY_HEADERS
+            ...SECURITY_HEADERS,
+            ...(safePath==='scan/read.js'?{'Content-Security-Policy':"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"}:{})
           });
           if (method === 'HEAD') return res.end();
           return fs.createReadStream(fullPath).pipe(res);

@@ -9,8 +9,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { MenuStore, HttpError } from './lib/menu.mjs';
 import { OrderStore } from './lib/orders.mjs';
-import { enhance, recommend, recommendWithWorkAI } from './lib/assistant.mjs';
 import { isWorkAiAvailable } from './lib/saig-work-ai.mjs';
+import { recommend, recommendWithWorkAI } from './lib/assistant.mjs';
 import { JudgementStore, judgeOrder } from './lib/judge.mjs';
 import { sanitizeCopy, scanDeep } from './lib/redline.mjs';
 import { salesSummary, salesCsv } from './lib/sales.mjs';
@@ -136,6 +136,21 @@ export async function startServer({
       reason,
     };
   }
+  async function recordJudge(body,verified) {
+    const verdict = await judgeOrder({
+      menu: menu.get(),
+      body,
+      popular: salesSummary(orders.list().filter((o) => !o.demo)).popular,
+      store: judgements, verified, skipRemote:!!verified,
+    });
+    if (typeof body.clientId === 'string' && body.clientId.trim()) {
+      judgeClients.set(verdict.id, body.clientId.trim().slice(0, 64));
+      if (judgeClients.size > 400) judgeClients.delete(judgeClients.keys().next().value);
+    }
+    broadcast('judgement', { kind: 'new', judgement: verdict });
+    return verdict;
+  }
+
   function matchCustomerJudgement(client, judgement) {
     if (!judgement) return false;
     const cid = judgeClients.get(judgement.id);
@@ -310,27 +325,17 @@ export async function startServer({
     }
     if (p === '/api/assistant/recommend' && m === 'POST') {
       const body = await readJson(req);
-      const question = String(body.question ?? '').slice(0, 120);
+      const question = String(body.question ?? '');
+      if (question.length>240) throw new HttpError(400,'BAD_INPUT','请分几次说，保留完整的忌口信息');
       if (!question.trim()) throw new HttpError(400, 'EMPTY', '想吃点什么？可以直接说人数、辣度和预算');
       const t0 = process.hrtime.bigint();
       const popular = salesSummary(orders.list().filter(o => !o.demo)).popular;
       const explicitAvoid = Array.isArray(body.avoidAllergens) ? body.avoidAllergens : (Array.isArray(body.explicitAvoid) ? body.explicitAvoid : []);
-      const local = () => recommend(menu.get(), {
-        question, mode: body.mode, popular, explicitAvoid,
-      });
-      let r;
-      if (isWorkAiAvailable(ai)) {
-        r = await recommendWithWorkAI(menu.get(), {
-          question, mode: body.mode, popular, explicitAvoid, env: ai,
-        });
-      } else {
-        const enh = await enhance(local(), question, ai);
-        r = {
-          ...enh,
-          aiMode: enh.enhanced ? (ai.SAIG_AI_MODEL || 'external-ai') : 'local-fallback',
-          aiModel: enh.enhanced ? (ai.SAIG_AI_MODEL || 'external-ai') : 'local-fallback',
-        };
-      }
+      const options={question,mode:body.mode,popular,explicitAvoid,previous:body.context,
+        manualNotes:[...(Array.isArray(body.notes)?body.notes:[]),body.remark].filter(x=>typeof x==='string').slice(0,16),
+        people:body.people??body.diners,budgetCents:body.budgetCents??(Number.isFinite(body.budgetYuan)?Math.round(body.budgetYuan*100):null)};
+      const local=()=>recommend(menu.get(),options);
+      let r=await recommendWithWorkAI(menu.get(),{...options,env:ai});
       if (r.menuVersion !== menu.version) {
         r = { ...local(), aiMode: 'local-fallback', aiModel: 'local-fallback' };
       }
@@ -339,22 +344,14 @@ export async function startServer({
         r = { ...local(), aiMode: 'local-fallback', aiModel: 'local-fallback', fallbackReason: 'redline-guard' };
         if (scanDeep(r).length) throw new HttpError(500, 'REDLINE_LEAK', '推荐语未通过红线检查，已拦截');
       }
+      // 同一次配餐只求解一次。已核实的意图只在服务端传递，不能从请求注入。
+      if(body.includeJudge===true)r.judge=await recordJudge(body,r.intent?.avoidAllergens?r:undefined);
       const { intent, ...rest } = r;
       return send(res, 200, { ...rest, guard: { checked: true, questionFlagged: intent.redline }, elapsedMs: Number(process.hrtime.bigint() - t0) / 1e6 });
     }
     if (p === '/api/ai/judge' && m === 'POST') {
       const body = await readJson(req);
-      const verdict = await judgeOrder({
-        menu: menu.get(),
-        body,
-        popular: salesSummary(orders.list().filter((o) => !o.demo)).popular,
-        store: judgements,
-      });
-      if (typeof body.clientId === 'string' && body.clientId.trim()) {
-        judgeClients.set(verdict.id, body.clientId.trim().slice(0, 64));
-        if (judgeClients.size > 400) judgeClients.delete(judgeClients.keys().next().value);
-      }
-      broadcast('judgement', { kind: 'new', judgement: verdict });
+      const verdict = await recordJudge(body);
       return send(res, 200, verdict);
     }
     if (p === '/api/ai/judge/override' && m === 'POST') {

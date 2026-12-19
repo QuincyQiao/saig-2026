@@ -51,7 +51,7 @@ const AUDIT_LABELS = {
   REVIEW_INGESTED: '评价入库',
   DRAFT_GENERATED: '生成草稿',
   DRAFT_EDITED: '修改草稿',
-  REPLY_SENT_CONFIRMED: '店主确认发出',
+  REPLY_SENT_CONFIRMED: '店主确认店内回复',
   COMPLIANCE_BLOCKED: '红线拦截 422',
   COMPLIANCE_BLOCKED_ON_SEND: '发送前拦截 422',
   COMPLIANCE_BLOCKED_CHECK: '校验拦截 422',
@@ -746,10 +746,9 @@ function renderSelectedDetail() {
   const ratingEl = $('detailRating');
   ratingEl.innerHTML = renderStars(review.rating);
   ratingEl.setAttribute('aria-label', review.rating ? `${review.rating} 星` : '未标星');
-  const confPct = Math.round(review.classification.confidence * 100);
-  $('detailConfidence').textContent = `置信度 ${confPct}%`;
+  $('detailConfidence').textContent = '可核对细节 '+(review.classification.aspects?.length||0)+' 项';
   const confBar = $('detailConfidenceBar');
-  if (confBar) confBar.style.transform = `scaleX(${Math.max(0, Math.min(1, review.classification.confidence || 0))})`;
+  if(confBar)confBar.parentElement.hidden=true;
   $('detailBody').textContent = review.displayContent;
 
   const sarcasmBox = $('detailSarcasmBox');
@@ -807,9 +806,9 @@ function renderAiJudgeLoading(review) {
   $('aiJudgeModelPill').classList.remove('is-remote');
   $('aiJudgeDecisionBadge').textContent = '分析中';
   $('aiJudgeVerdictLabel').textContent = `正在核对评价内容与回复…`;
-  $('aiJudgeConfidence').textContent = '置信度 --';
+  $('aiJudgeConfidence').textContent = '待核对';
   $('aiJudgeReviewState').textContent = '分析中';
-  $('aiJudgeLatency').textContent = '-- ms';
+  $('aiJudgeLatency').textContent = '待复核';
   $('aiJudgeRecommendedReply').textContent = '正在生成安全合规推荐回复…';
   $('adoptAiReplyBtn').disabled = true;
   $('toggleOverrideBtn').disabled = true;
@@ -832,8 +831,7 @@ function renderAiJudgeResult(result) {
   modelPill.textContent = isRemote ? '在线分析' : '店内规则复核';
   modelPill.classList.toggle('is-remote', Boolean(isRemote));
 
-  const confPct = Math.round((Number(result.confidence) || 0.9) * 100);
-  $('aiJudgeConfidence').textContent = `置信度 ${confPct}%`;
+  $('aiJudgeConfidence').textContent='依据 '+(result.evidence?.length||0)+' 项';
   $('aiJudgeReviewState').textContent = result.overridden
     ? '人工已覆写留痕'
     : (result.needs_human_review ? '需店主人工复核' : (result.auto_executed ? '已自动定稿待确认' : '待店主审阅'));
@@ -968,7 +966,7 @@ async function handleAdoptAiReply() {
   const judged = review ? state.judgeByReviewId[review.id] : null;
   if (!review || !judged || !judged.recommended_reply) return;
   if (review.status === 'sent') {
-    showToast('该评价已由店主确认发出，无需再采纳');
+    showToast('该评价已由店主确认店内回复，无需再采纳');
     return;
   }
   $('draftTextarea').value = judged.recommended_reply;
@@ -977,7 +975,7 @@ async function handleAdoptAiReply() {
   updateDraftCounterAndCheck();
   const saved = await handleSaveDraft();
   if (saved) {
-    showToast('已采纳 AI 合规推荐回复，请核对后点击「店主确认发出」');
+    showToast('已采纳 AI 合规推荐回复，请核对后点击「店主确认店内回复」');
   }
 }
 
@@ -1116,13 +1114,16 @@ async function handleGenerateDraft(tone, regenerate = false) {
   const reqSeq = ++state.draftRequestSeq;
   const currentDraft = $('draftTextarea') ? $('draftTextarea').value.trim() : '';
 
+  const original=state.reviews.find(r=>r.id===targetId);
+  if(currentDraft&&(state.draftDirty||original?.draftModelSource==='owner-manual')&&
+      !window.confirm('生成新草稿会替换手改文字，确定继续？'))return;
   state.activeTone = tone;
   syncToneButtons();
   setDraftGeneratingState(true, regenerate);
   try {
     const res = await api(`api/reviews/${encodeURIComponent(targetId)}/draft`, {
       method: 'POST',
-      body: JSON.stringify({ tone, regenerate, currentDraft })
+      body: JSON.stringify({ tone, regenerate, currentDraft, expectedHash:original?.draftHash })
     });
     if (reqSeq !== state.draftRequestSeq) return;
     if (!res.ok) {
@@ -1132,6 +1133,12 @@ async function handleGenerateDraft(tone, regenerate = false) {
     const meta = res.data?.meta || {};
     const updatedReview = res.data?.review;
     if (updatedReview && state.selectedId === targetId) {
+      if($('draftTextarea').value.trim()!==currentDraft){
+        state.draftDirty=true;
+        if(original)original.draftHash=updatedReview.draftHash;
+        showToast('保留了生成期间的手动修改，请核对后保存。');
+        return;
+      }
       $('draftTextarea').value = updatedReview.draft || '';
       state.draftDirty = false;
       $('ownerConfirmStrip').classList.add('hidden');
@@ -1175,7 +1182,7 @@ async function handleSaveDraft() {
   }
   state.draftDirty = false;
   $('complianceAlertBox').classList.add('hidden');
-  showToast('草稿已合规保存，等待店主确认发出');
+  showToast('草稿已合规保存，等待店主确认店内回复');
   await refreshAll(state.selectedId);
   return true;
 }
@@ -1693,4 +1700,16 @@ if (ACTIVE_VIEW === 'stage') {
 }
 
 enableWorkspace();
+}
+
+// 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
+if (typeof window !== 'undefined' && window.self === window.top &&
+    window.location?.pathname?.startsWith('/saig26/') &&
+    new URLSearchParams(window.location.search).get('embed') !== '1') {
+  const mountExhibitGuide = () => {
+    if (window.__SAIG_AI_CHAT_MOUNTED__ || window.SAIG_CHAT_PROFILES) return;
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
+  else mountExhibitGuide();
 }

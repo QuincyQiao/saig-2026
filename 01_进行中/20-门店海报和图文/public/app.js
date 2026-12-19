@@ -86,7 +86,7 @@ const api = async (url, opt = {}) => {
   const r = await apiRequest(rel(url), { headers: { 'Content-Type': 'application/json' }, ...opt, body: opt.body && typeof opt.body !== 'string' ? JSON.stringify(opt.body) : opt.body });
   const ct = r.headers.get('content-type') || '';
   const data = ct.includes('json') ? await r.json() : await r.text();
-  if (r.ok && data?.copy && data?.rev!=null) savedRev=data.rev;
+  if (r.ok && !data?.previewOnly && data?.copy && data?.rev!=null) savedRev=data.rev;
   return { status: r.status, ok: r.ok, data };
 };
 const AI_LABEL = 'AI 辅助生成图片 · 合规标识';
@@ -106,13 +106,11 @@ const IMG_PRESETS = {
   shop: '老汉口木格窗清晨斜照的原木面馆吧台，粗陶茶壶与竹筷筒，安静温馨',
 };
 
-function currentHeroUrl() {
-  const activeRef = ART_PACK.activeHeroArt || COPY?.visualTheme?.heroArt || 'art:hot-dry-noodles';
-  const all = [...(ART_PACK.generated || []), ...(ART_PACK.curated || [])];
-  const found = all.find((x) => x.ref === activeRef) || ART_PACK.curated?.[0];
-  return found ? rel(found.url) : rel('./art/20-hot-dry-noodles.jpg');
+const photoDishes={'dish:yuzi':'yz-classic','art:hot-dry-noodles':'hot-dry','art:doupi-breakfast':'doupi'};
+function preferredPhoto(){
+  const itemId=COPY?.poster1?.priceItem;
+  return Object.keys(photoDishes).find(ref=>photoDishes[ref]===itemId)||'art:noodle-shop-morning';
 }
-
 function renderArtPackThumbs() {
   const box = $('#img-thumbs');
   if (!box) return;
@@ -142,7 +140,14 @@ async function drawPhotoStage() {
   const draw=++photoDraw;
   const W=750, H=STAGE_TARGET==='xhs-01'?1000:Math.round(W*594/420);
   const photo = [...ART_PACK.curated,...ART_PACK.generated].find(x=>x.ref===ART_PACK.activeHeroArt);
-  const url = currentHeroUrl();
+  const productId=photoDishes[photo?.ref];
+  const product=productId&&COPY.menu.sections.flatMap(s=>s.items).find(i=>i.id===productId);
+  if(!photo||productId&&(!product||product.soldOut||product.hidden||product.stock===0)){
+    ctx.clearRect(0,0,cv.width,cv.height);
+    $('#img-meta').textContent='主图商品不可用，请重新选择在售菜品。';
+    return false;
+  }
+  const url=rel(photo.url);
   const img = new Image();
   img.crossOrigin = 'anonymous';
   await new Promise((resolve) => {
@@ -188,11 +193,13 @@ async function drawPhotoStage() {
   const P1 = COPY.poster1 || {};
   const P2 = COPY.poster2 || {};
   const X1 = COPY.xhs?.cards?.[0] || {};
-  const alt = ({
-    'art:hot-dry-noodles':['清晨一碗','麻酱热干面','麻酱拌面 · 葱花点缀',['热干面','麻酱','现拌']],
-    'art:doupi-breakfast':['趁热尝一块','三鲜豆皮','鲜肉丁 · 香干 · 糯米',['过早','三鲜豆皮']],
-    'art:noodle-shop-morning':['清晨相聚','来陶仙居过早','堂食 · 打包',['门店日常','汉口风味']]
-  })[photo?.ref];
+  // 摄影工坊的临时选图不覆盖印刷稿。切换主图时，菜名和价格一同切到对应菜单记录。
+  const shop=COPY.store||{};
+  const primary=productId===P1.priceItem&&STAGE_TARGET!=='poster-2';
+  const alt=primary?null:product?
+    ['热干面'===product.name||productId==='hot-dry'?'清晨一碗':productId==='doupi'?'趁热尝一块':'来店尝一碗',
+      product.name,product.desc||shop.service,[product.name,'¥'+product.price+' / '+product.unit]]:
+    [shop.short||shop.name,shop.style||shop.name,shop.service,[shop.hours?'营业时间 '+shop.hours:'欢迎到店']];
   const kicker = STAGE_TARGET === 'poster-2' ? P2.kicker : STAGE_TARGET === 'xhs-01' ? X1.kicker : P1.kicker;
   const titleA = STAGE_TARGET === 'poster-2' ? P2.titleA : STAGE_TARGET === 'xhs-01' ? (X1.title || '').split('\n')[0] : P1.titleA;
   const titleB = STAGE_TARGET === 'poster-2' ? P2.titleB : STAGE_TARGET === 'xhs-01' ? ((X1.title || '').split('\n')[1] || X1.subtitle) : P1.titleB;
@@ -248,7 +255,7 @@ async function drawPhotoStage() {
   ctx.fillText(COPY.store?.name || '陶仙居鱼籽炸酱面', W - 44, H - 122);
   ctx.fillStyle = 'rgba(255, 251, 242, 0.88)';
   ctx.font = '500 18px "PingFang SC","Noto Sans SC",sans-serif';
-  ctx.fillText(COPY.store?.service || '现点现煮 · 堂食 / 打包', W - 44, H - 86);
+  ctx.fillText(COPY.store?.hours || COPY.store?.service || '', W - 44, H - 86, W-430);
   ctx.textAlign = 'left';
 
   // 左下角显式 AIGC 角标（字高 ≥ 短边 5% ≈ 38px）
@@ -267,7 +274,7 @@ async function loadArtPack() {
   const r = await api('./api/art-pack');
   if (r.ok && r.data) {
     ART_PACK = {...r.data, curated:[signature,...r.data.curated]};
-    ART_PACK.activeHeroArt = COPY?.visualTheme?.heroArt || signature.ref;
+    ART_PACK.activeHeroArt = COPY?.visualTheme?.heroArt || preferredPhoto();
     renderArtPackThumbs();
     await drawPhotoStage();
   }
@@ -284,7 +291,7 @@ document.addEventListener('click', async (e) => {
   if (stageBtn) {
     STAGE_TARGET = stageBtn.dataset.stage;
     if (STAGE_TARGET==='poster-2' && ART_PACK.activeHeroArt===signature.ref) ART_PACK.activeHeroArt='art:hot-dry-noodles';
-    else if (STAGE_TARGET==='poster-1' && ART_PACK.activeHeroArt==='art:hot-dry-noodles') ART_PACK.activeHeroArt=signature.ref;
+    else if (STAGE_TARGET==='poster-1' && ART_PACK.activeHeroArt==='art:hot-dry-noodles') ART_PACK.activeHeroArt=preferredPhoto();
     renderArtPackThumbs();
     $$('[data-stage]').forEach((b) => b.classList.toggle('on', b.dataset.stage === STAGE_TARGET));
     await drawPhotoStage();
@@ -460,7 +467,7 @@ $('#x-png-all').addEventListener('click', async (e) => {
 // ---------- 现场改字 ----------
 const FIELDS = {
   'poster-1': [['poster1.kicker', '眉题'], ['poster1.titleA', '主标题首行'], ['poster1.titleB', '主标题第二行（大字）'], ['poster1.dish', '招牌菜名'], ['poster1.dishEn', '英文小字'], ['poster1.slogan', '竖排标语'],
-    ...[0, 1, 2, 3].flatMap((i) => [[`poster1.chips.${i}`, `卖点 ${i + 1}`], [`poster1.chipsSub.${i}`, `卖点 ${i + 1} 说明`]]), ['store.name', '店名'], ['store.service', '服务说明'], ['store.spice', '辣度说明'], ['store.note', '底部提示']],
+    ...[0, 1, 2, 3].flatMap((i) => [[`poster1.chips.${i}`, `卖点 ${i + 1}`], [`poster1.chipsSub.${i}`, `卖点 ${i + 1} 说明`]]), ['store.name', '店名'], ['store.hours', '营业时间（如 07:00-20:00，未核实留空）'], ['store.service', '服务说明'], ['store.spice', '辣度说明'], ['store.note', '底部提示']],
   'poster-2': [['poster2.kicker', '眉题'], ['poster2.titleA', '主标题'], ['poster2.titleB', '副标题'], ['poster2.intro', '介绍段落', 'textarea'], ['poster2.slogan', '右上标语'], ['store.service', '服务说明']],
   menu: [['menu.title', '菜单标题'], ['menu.subtitle', '副标题'], ['menu.notes.0', '提示 1'], ['menu.notes.1', '提示 2'], ['menu.notes.2', '提示 3'], ['__prices', '价格表']],
 };
@@ -475,7 +482,7 @@ let draft = null;
 let previewTimer = null;
 function renderEditor() {
   if (!COPY) return;
-  draft = structuredClone(COPY);
+  draft ??= structuredClone(COPY);
   const sel = $('#ed-asset');
   if (!sel.options.length) {
     sel.innerHTML = ASSETS.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join('') + '<option value="post">小红书正文与话题</option>';
@@ -491,9 +498,13 @@ function renderEditor() {
   });
   $('#ed-fields').innerHTML = fs.map(([p, label, kind]) => {
     if (p === '__prices') {
-      const rows = draft.menu.sections.flatMap((s) => s.items.map((it) => `<tr><td>${esc(s.name)}</td><td>${esc(it.name)}</td><td>¥<input type="number" min="1" step="0.5" data-price="${it.id}" value="${it.price}"></td></tr>`));
-      const crow = draft.menu.combos.map((c) => `<tr><td>套餐</td><td>${esc(c.name)}</td><td>¥<input type="number" min="1" step="0.5" data-combo="${c.id}" value="${c.price}"></td></tr>`);
+      const rows = draft.menu.sections.flatMap((s) => s.items.map((it) => `<tr><td>${esc(s.name)}</td><td>${esc(it.name)}</td><td>¥<input type="number" min="1" step="0.01" data-price="${esc(it.id)}" value="${it.price}"></td></tr>`));
+      const crow = draft.menu.combos.map((c) => `<tr><td>套餐</td><td>${esc(c.name)}</td><td>¥<input type="number" min="1" step="0.01" data-combo="${esc(c.id)}" value="${c.price}"></td></tr>`);
       return `<label>价格表（改价实时联动海报与小红书）</label><table class="price-table">${rows.join('')}${crow.join('')}</table>`;
+    }
+    if(p==='poster1.dish'){
+      const products=draft.menu.sections.flatMap(s=>s.items).filter(d=>!d.soldOut&&d.stock!==0&&['yz-classic','hot-dry','plum','lu-lotus'].includes(d.id));
+      return `<label>主图菜品（选菜单名称，同步价签，另请核对卖点）<input list="ed-products" data-path="poster1.dish" value="${esc(draft.poster1.dish)}"><datalist id="ed-products">${products.map(d=>`<option value="${esc(d.name)}">¥${d.price}/${esc(d.unit)}</option>`).join('')}</datalist></label>`;
     }
     const v = getP(draft, p);
     const val = kind === 'tags' ? (v || []).join(' ') : v ?? '';
@@ -504,6 +515,10 @@ function renderEditor() {
   $$('#ed-fields [data-path]').forEach((el) => el.addEventListener('input', () => {
     const v = el.dataset.kind === 'tags' ? el.value.split(/\s+/).filter(Boolean) : el.value;
     setP(draft, el.dataset.path, v);
+    if(el.dataset.path==='poster1.dish'){
+      const product=draft.menu.sections.flatMap(s=>s.items).find(d=>d.name===v);
+      if(product)draft.poster1.priceItem=product.id;
+    }
     schedulePreview();
   }));
   $$('#ed-fields [data-price]').forEach((el) => el.addEventListener('input', () => {
@@ -582,25 +597,28 @@ $('#ed-save').addEventListener('click', async () => {
   if (btn.disabled) return;
   btn.disabled=true;
   let r;
+  const sent=JSON.stringify(draft);
   try {r = await api('/api/copy', { method: 'PUT', body: { copy: draft, expectedRev:savedRev } });}
   catch { $('#ed-msg').textContent='连接中断，原稿仍保留。恢复后可再次保存。'; return; }
   finally {btn.disabled=false;}
   if (r.ok) {
-    COPY = r.data.copy; bust = Date.now(); renderGallery(); drawPhotoStage();
+    COPY=r.data.copy; bust=Date.now(); renderGallery(); drawPhotoStage();
+    if(sent!==JSON.stringify(draft)){$('#ed-msg').textContent='已保存上次提交。之后的修改仍保留在编辑器里，请核对后再保存。';return;}
+    draft=structuredClone(COPY);renderEditor();
     $('#ed-msg').innerHTML = `<div class="okbox">${ic('check')}<span>已保存（第 <b class="num">${esc(r.data.rev)}</b> 版），全部图片已按新文案重新生成。</span></div>`;
   } else showHits(r);
 });
 $('#ed-reset').addEventListener('click', async () => {
   if (!confirm('恢复为默认文案、视觉配色与价格？')) return;
   const r = await api('/api/copy/reset', { method: 'POST' });
-  COPY = r.data.copy; bust = Date.now(); renderGallery(); drawPhotoStage(); renderEditor(); renderCampaignMeta(null);
+  COPY = r.data.copy; draft=null; bust = Date.now(); renderGallery(); drawPhotoStage(); renderEditor(); renderCampaignMeta(null);
 });
 
 // ---------- AI 自由创意定制海报与图文 ----------
 const CAMPAIGN_PRESETS = {
-  winter: { prompt: '冬至限定热汤鱼籽炸酱面买二送一 · 暖金国潮风', style: 'guochao', mood: 'festive' },
-  summer: { prompt: '毕业季学生套餐 · 清爽夏日手账风', style: 'journal', mood: 'fresh' },
-  sakura: { prompt: '江城樱花夜宵季 · 现拌鱼籽面与酸梅汤 · 杂志分栏风', style: 'editorial', mood: 'refined' },
+  winter: { prompt: '冬至招牌鱼籽炸酱面 · 暖金国潮风', style: 'guochao', mood: 'festive' },
+  summer: { prompt: '毕业季鱼籽双人餐 · 清爽夏日手账风', style: 'journal', mood: 'fresh' },
+  sakura: { prompt: '江城樱花季 · 冰镇酸梅汤 · 杂志分栏风', style: 'editorial', mood: 'refined' },
 };
 const LAYOUT_NAME_MAP = {
   classic_frame: '经典国潮框景',
@@ -647,19 +665,33 @@ async function runCampaignGenerate() {
     return;
   }
   const btn = $('#cg-run');
+  if(btn?.disabled)return;
+  const expectedRev=savedRev;
+  const unchanged=()=>!draft||JSON.stringify(draft)===JSON.stringify(COPY);
+  if(!unchanged()){$('#cg-meta').textContent='编辑文案中还有未保存的改动，请先核对并保存。';return;}
   if (btn) btn.disabled = true;
   $('#cg-meta').innerHTML = '<div class="cg-idle">AI 正在构思合规文案、专属配色、构图版式与原创矢量纹样，请稍候…</div>';
   try {
-    const r = await api('./api/ai/generate-campaign', {
+    let r = await api('./api/ai/generate-campaign', {
       method: 'POST',
       body: {
-        prompt,
+        prompt,dryRun:true,expectedRev,
         style: $('#cg-style')?.value || 'auto',
         mood: $('#cg-mood')?.value || 'warm',
       },
     });
     if (r.ok && r.data?.copy) {
+      if(prompt!==$('#cg-prompt').value.trim()||!unchanged()||expectedRev!==savedRev){
+        $('#cg-meta').textContent='输入或菜单已变化，保留原稿，请重新生成。';return;
+      }
+      const candidate=r.data.copy;
+      const summary=[...(r.data.facts?.warnings||[]),candidate.xhs.post.body,'采用这套海报、封面与笔记文案并保存？仅更新店内版本。'].join('\n');
+      if(!confirm(summary)){$('#cg-meta').textContent='未采用，原稿已保留。';return;}
+      const old=JSON.stringify(COPY);
+      r=await api('/api/copy',{method:'PUT',body:{copy:candidate,expectedRev}});
+      if(!r.ok){$('#cg-meta').innerHTML=hitsHtml(r.data);return;}
       COPY = r.data.copy;
+      if(!draft||JSON.stringify(draft)===old)draft=null;
       bust = Date.now();
       renderGallery();
       renderPost();
@@ -686,12 +718,13 @@ $('#cg-prompt')?.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); runCampaignGenerate(); }
 });
 $('#cg-reset')?.addEventListener('click', async () => {
+  if(!confirm('恢复默认设置会替换当前文案、营业信息和价格，确认继续？'))return;
   const btn = $('#cg-reset');
   if (btn) btn.disabled = true;
   try {
     const r = await api('./api/copy/reset', { method: 'POST' });
     if (r.ok && r.data?.copy) {
-      COPY = r.data.copy;
+      COPY = r.data.copy; draft=null;
       bust = Date.now();
       renderGallery();
       renderPost();
@@ -817,9 +850,9 @@ function verdictTone(decision) {
 function renderJudgement(v) {
   LAST_JUDGEMENT = v;
   const tone = verdictTone(v.decision);
-  const pct = Math.round((Number(v.confidence) || 0) * 100);
+  const reviewed=$('#j-text').value;
   
-  const evHtml = v.decision==='COPY_APPROVED' ? '' : '<li>请核对内容和标识后再采用。</li>';
+  const evHtml=(v.evidence||[]).map(line=>`<li>${esc(line)}</li>`).join('');
   const flagHtml = v.risk_flags?.length ? `<span class="jv-flag">共 ${v.risk_flags.length} 项风险提示</span>` : '';
   const ovInfo = v.overridden && v.override
     ? `<div class="okbox">${ic('check')}<span>已由 <b>${esc(v.override.operator)}</b> 人工覆写为 <code>${humanDecision(v.override.decision)}</code>：${esc(v.override.reason)}</span></div>`
@@ -831,7 +864,7 @@ function renderJudgement(v) {
       <span class="jv-label">${esc(v.verdict_label)}</span>
     </div>
     <div class="jv-metrics">
-      <span class="jv-tag">置信度 <b class="num">${pct}%</b></span>
+
       <span class="jv-tag">${v.needs_human_review ? '需人工复核/采纳改写' : (v.auto_executed ? '已自动检查' : '待确认')}</span>
     </div>
     <p class="jv-reason">${esc(v.reasoning)}</p>
@@ -864,8 +897,8 @@ function renderJudgement(v) {
   const adoptBtn = $('#j-adopt');
   if (adoptBtn) {
     adoptBtn.addEventListener('click', () => {
+      if($('#j-text').value!==reviewed){adoptBtn.textContent='文案已修改，请重新核查';return;}
       $('#j-text').value = v.rewritten_copy;
-      if ($('#c-text')) $('#c-text').value = v.rewritten_copy;
       adoptBtn.classList.add('is-done');
       adoptBtn.innerHTML = `${ic('check')}已采纳至审核框（可再次校验通过）`;
     });
@@ -926,6 +959,7 @@ async function runAiJudge() {
       body: { text, channel: $('#j-channel')?.value || 'poster', requireAiLabel: true },
     });
     if (r.ok) {
+      if(text!==$('#j-text').value.trim()){$('#j-result').textContent='原稿已改，请再次核查。';return;}
       renderJudgement(r.data);
       loadJudgeHistory();
     } else {
@@ -1347,16 +1381,14 @@ async function initPreviewMode() {
   });
 })();
 
-// Keep the optional site assistant beside the copy editor and away from the artwork.
-window.addEventListener('load',()=>{
-  const hub=document.getElementById('saig-ai-hub');
-  if (!hub || !window.saigAiChat?.open) return;
-  const host=document.querySelector('.top-right');
-  if (!host) return;
-  const button=document.createElement('button');
-  button.type='button';button.className='btn';button.textContent='图文问答';
-  button.setAttribute('aria-haspopup','dialog');
-  button.onclick=()=>window.saigAiChat.open();
-  host.append(button);
-  hub.querySelector('.saig-ai-dock')?.setAttribute('hidden','');
-},{once:true});
+// 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
+if (typeof window !== 'undefined' && window.self === window.top &&
+    window.location?.pathname?.startsWith('/saig26/') &&
+    new URLSearchParams(window.location.search).get('embed') !== '1') {
+  const mountExhibitGuide = () => {
+    if (window.__SAIG_AI_CHAT_MOUNTED__ || window.SAIG_CHAT_PROFILES) return;
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
+  else mountExhibitGuide();
+}

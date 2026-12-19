@@ -1,3 +1,4 @@
+import {reviewText,validMention} from './review-evidence.mjs';
 /**
  * 多维情绪与议题分类器（陶仙居鱼籽炸酱面外卖场景）
  * 支持：好/中/差评三分类、反讽识别、多议题标注、菜品与细节提取、高风险预警分级
@@ -56,8 +57,12 @@ export const TOPIC_CATALOG = [
   }
 ];
 
-const DISH_CATALOG = [
+export const DISH_CATALOG = [
   '双倍鱼籽炸酱面',
+  '双份鱼籽炸酱面',
+  '三鲜豆皮',
+  '鲜肉小馄饨',
+  '馄饨',
   '招牌鱼籽炸酱面',
   '清汤鱼籽拌面',
   '鱼籽炸酱面',
@@ -273,22 +278,19 @@ export function extractTopics(text) {
       matched.push({ id: topic.id, label: topic.label });
     }
   }
-  if (matched.length === 0) {
-    matched.push({ id: 'portion_taste', label: '份量口味' });
-  }
   return matched;
 }
 
 export function extractDishes(text) {
   const dishes = [];
   for (const dish of DISH_CATALOG) {
-    if (text.includes(dish)) {
+    if (validMention(text,dish)) {
       // 避免子串重复（如已匹配“双倍鱼籽炸酱面”不再加“鱼籽炸酱面”和“炸酱面”）
       const covered = dishes.some((existing) => existing.includes(dish));
       if (!covered) dishes.push(dish);
     }
   }
-  return dishes.length > 0 ? dishes : ['招牌鱼籽炸酱面'];
+  return dishes;
 }
 
 export function extractReviewDetails(text) {
@@ -437,7 +439,7 @@ export function extractAspects(text) {
  * 主分类函数
  */
 export function classifyReview(content, rating = null) {
-  const text = String(content || '').trim();
+  const text = reviewText(content);
   const topics = extractTopics(text);
   const dishes = extractDishes(text);
   const details = extractReviewDetails(text);
@@ -488,20 +490,16 @@ export function classifyReview(content, rating = null) {
 
   let sentiment = 'neutral';
   let score = totalPos + totalMildNeg + totalStrongNeg;
-  let confidence = 0.82;
 
   if (isSarcasm || severeHits > 0 || severeScarcity || details.hygieneIssue) {
     sentiment = 'negative';
     score = Math.min(score, -4.0 - severeHits);
-    confidence = Math.min(0.99, 0.9 + severeHits * 0.03 + (isSarcasm ? 0.04 : 0));
   } else if (totalStrongNeg <= -2.6) {
     // 若仅有单一轻微可原谅抱怨且整体肯定明显，归中评；否则归差评
     if (totalPos >= 2.2 && totalStrongNeg > -3.2 && !details.packagingIssue && details.missingItems.length === 0 && details.deliveryIssue !== 'severe_delay') {
       sentiment = 'neutral';
-      confidence = 0.84;
     } else {
       sentiment = 'negative';
-      confidence = Math.min(0.97, 0.86 + Math.abs(totalStrongNeg) * 0.02);
     }
   } else if (
     hasBalancedNeutralCue ||
@@ -510,32 +508,24 @@ export function classifyReview(content, rating = null) {
     /(中规中矩|一般般|不算惊艳|还行吧|过得去|无功无过|凑合|说不上多|没有想象中)/.test(text)
   ) {
     sentiment = 'neutral';
-    confidence = 0.87;
   } else if (totalPos >= 1.5 && totalMildNeg === 0 && totalStrongNeg === 0) {
     sentiment = 'positive';
-    confidence = Math.min(0.98, 0.86 + totalPos * 0.025);
   } else if (score >= 1.2) {
     sentiment = 'positive';
-    confidence = Math.min(0.95, 0.8 + score * 0.03);
   } else if (score <= -2.0) {
     sentiment = 'negative';
-    confidence = Math.min(0.94, 0.82 + Math.abs(score) * 0.03);
   } else {
     // 若文本极短模糊，参考星级（但反讽/强差评已优先按文本判定）
     if (typeof rating === 'number') {
       if (rating >= 5) {
         sentiment = 'positive';
-        confidence = 0.85;
       } else if (rating <= 2) {
         sentiment = 'negative';
-        confidence = 0.88;
       } else {
         sentiment = 'neutral';
-        confidence = 0.84;
       }
     } else {
       sentiment = score > 0.3 ? 'positive' : score < -0.6 ? 'negative' : 'neutral';
-      confidence = 0.78;
     }
   }
 
@@ -560,7 +550,7 @@ export function classifyReview(content, rating = null) {
     sentiment,
     sentimentLabel: labelMap[sentiment],
     score: Number(score.toFixed(2)),
-    confidence: Number(confidence.toFixed(2)),
+    confidence: null,
     riskLevel,
     isSarcasm,
     sarcasmReason,

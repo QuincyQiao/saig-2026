@@ -1,3 +1,4 @@
+import {diningFacts,messageProblem,isSettled,exampleOrder} from '../lib/member-facts.mjs';
 import { DAY, shopDate, shopMonth, shopYear, expiresOn } from './time.mjs';
 import {
   CHANNEL_LABELS,
@@ -91,7 +92,7 @@ export function enrollMember(state, payload = {}, now = new Date()) {
   const favoriteDish =
     typeof payload.favoriteDish === 'string' && payload.favoriteDish.trim()
       ? payload.favoriteDish.trim()
-      : MENU_ITEMS[0].name;
+      : '';
   const tasteNote =
     typeof payload.tasteNote === 'string' ? payload.tasteNote.trim().slice(0, 40) : '标准口味';
 
@@ -410,7 +411,7 @@ export function createOrderAndRedeem(
   } else {
     computedSubtotal = validMoney(subtotal) ? Number(subtotal) : NaN;
     if (Number.isFinite(computedSubtotal) && computedSubtotal > 0) {
-      normalizedItems = [{ name: member.favoriteDish || '门店堂食消费', price: computedSubtotal, qty: 1 }];
+      normalizedItems = [{ name: '门店堂食消费', price: computedSubtotal, qty: 1 }];
     }
   }
 
@@ -585,13 +586,13 @@ export function renderReminderCopy(templateContent, member, memberUnusedCoupons 
     memberUnusedCoupons.length > 0
       ? memberUnusedCoupons
           .slice(0, 2)
-          .map((c) => `${c.title} ${c.code}`)
+          .map(c=>c.title)
           .join('、')
-      : '到店消费每 1 元积 1 分';
+      : '暂无可用券';
 
   return String(templateContent || '')
     .replaceAll('{name}', member.nickname)
-    .replaceAll('{favoriteDish}', member.favoriteDish)
+    .replaceAll('{favoriteDish}', member.favoriteDish||'店内菜品')
     .replaceAll('{points}', String(member.pointsBalance))
     .replaceAll('{couponSummary}', couponSummary);
 }
@@ -643,6 +644,17 @@ export function createMessageTemplate(state, { name, scene = '日常到店', con
   state.templates.push(template);
 
   return { ok: true, status: 201, template };
+}
+
+export function memberFacts(state,member,now=new Date()){
+  const menu=state.menu||MENU_ITEMS;
+  const h=diningFacts(state.orders,member,menu,now);
+  const coupons=state.coupons.filter(c=>c.memberId===member.id&&c.status==='unused'&&!c.usedAt&&
+    Date.parse(c.expiresAt)>=+now&&(!c.issuedAt||Date.parse(c.issuedAt)<=+now));
+  const days=h.lastVisitAt?Math.floor((+now-Date.parse(h.lastVisitAt))/DAY):null;
+  return {menu,coupons,days,balance:member.pointsBalance,birthday:member.birthdayMonth===shopMonth(now),
+    dish:h.dish,source:h.source,purchases:h.count,netCents:h.amountCents,simulated:h.simulated,
+    lastDishes:h.lastDishes,purchasedDishes:h.purchasedDishes,hours:state.shop?.hours||''};
 }
 
 export function sendEligibility(state, member, now, channel = null) {
@@ -697,13 +709,7 @@ export function sendReminder(
   }
 
   // 组装最终发送内容
-  const memberUnusedCoupons = state.coupons.filter(
-    (c) =>
-      c.memberId === member.id &&
-      c.status === 'unused' &&
-      new Date(c.expiresAt).getTime() >= now.getTime()
-  );
-
+  const facts=memberFacts(state,member,now);
   let rawText = typeof customMessage === 'string' ? customMessage.trim() : '';
   if (!rawText && templateId) {
     const tpl = state.templates.find((t) => t.id === templateId);
@@ -717,7 +723,7 @@ export function sendReminder(
     rawText = tpl.content;
   }
 
-  const renderedText = renderReminderCopy(rawText, member, memberUnusedCoupons);
+  const renderedText = renderReminderCopy(rawText,{...member,favoriteDish:facts.dish},facts.coupons);
 
   // --- 红线 2：文案合规硬拦截 ---
   const copyCheck = validateCopyCompliance(renderedText);
@@ -744,6 +750,13 @@ export function sendReminder(
     };
   }
 
+  const issue=messageProblem(renderedText,facts);
+  if(issue){
+    const code='REMINDER_FACTS_CHANGED';
+    const complianceLog=appendComplianceLog(state,{type:'BLOCKED_COPY',memberId,memberName:member.nickname,
+      channel:consentGuard.channel,code,detail:issue},now);
+    return {ok:false,status:422,code,reason:issue+'，请更新原稿再确认。',complianceLog};
+  }
   if (checkOnly === true) {
     return { ok: true, status: 200, checkedOnly: true, reason: '预检通过，未发送' };
   }
@@ -756,6 +769,7 @@ export function sendReminder(
     content: renderedText,
     status: 'sent',
     compliancePassed: true,
+    simulated:true,
     createdAt: now.toISOString()
   };
   state.reminders.push(reminder);
@@ -811,7 +825,8 @@ export function computeAnalytics(
   const memberById = new Map(state.members.map((m) => [m.id, m]));
 
   // 1) 窗口内全部订单
-  const windowOrders = state.orders
+  const sales=state.orders.filter(o=>isSettled(o,now));
+  const windowOrders = sales
     .filter((o) => {
       const t = new Date(o.createdAt).getTime();
       return t >= windowStartMs && t <= windowEndMs;
@@ -874,7 +889,7 @@ export function computeAnalytics(
 
   // 3) 核销带动复购提升（全周期核销过券的消费会员 vs 未核销过券的消费会员）
   const ordersByMemberAll = new Map();
-  for (const ord of state.orders) {
+  for (const ord of sales) {
     if (Date.parse(ord.createdAt) > windowEndMs) continue;
     if (!ordersByMemberAll.has(ord.memberId)) {
       ordersByMemberAll.set(ord.memberId, []);
@@ -1011,6 +1026,7 @@ export function computeAnalytics(
 
   return {
     rfm, cycle,
+    exampleOrders:windowOrders.filter(exampleOrder).length,recordedOrders:windowOrders.filter(o=>!exampleOrder(o)).length,
     windowDays: days,
     windowStart: new Date(windowStartMs).toISOString(),
     windowEnd: new Date(windowEndMs).toISOString(),

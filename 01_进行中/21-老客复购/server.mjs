@@ -22,10 +22,11 @@ import {
   handleCustomerReply,
   issueBirthdayCouponsForMonth,
   resubscribeMember,
-  sendReminder, sendBatch, sendEligibility,
+  memberFacts,sendReminder,sendBatch,sendEligibility,
   unsubscribeMember,
   verifyCoupon
 } from './src/domain.mjs';
+import {messageProblem} from './lib/member-facts.mjs';
 import { JudgeAuditStore, judgeRepurchase } from './lib/ai-judge.mjs';
 import { isWorkAiAvailable } from './lib/saig-work-ai.mjs';
 import { generatePersonalizedOutreach } from './lib/ai-copy.mjs';
@@ -429,18 +430,31 @@ export function createAppServer({
         });
       }
 
-      // --- AI 老客分层与合规触达自动决策闭环 ---
+      // 异步拟稿期间发生退订、消费或核销，旧快照不能再标为可用。
+      const unchangedMember=(before,id)=>{
+        if(!id||id==='SIM-EVAL')return true;
+        const card=state=>{
+          const member=state.members.find(m=>m.id===id);
+          return member&&[member,sendEligibility(state,member,nowFn()),memberFacts(state,member,nowFn())];
+        };
+        return JSON.stringify(card(before))===JSON.stringify(card(store.getState()));
+      };
+      const changed=()=>sendJson(res,409,{ok:false,canSend:false,code:'MEMBER_CHANGED',reason:'会员资料、权益或授权已变更，请重新核对。'});
       if (method === 'POST' && pathname === '/api/ai/judge') {
-        const verdict = await judgeRepurchase({
-          state: store.getState(),
-          body,
-          now,
-          auditStore: judgeStore
-        });
-        return sendJson(res, 200, verdict);
+        const state=store.getState();
+        const verdict=await judgeRepurchase({state,body,now});
+        if(!access.active(req))return denied();
+        if(!unchangedMember(state,verdict.member_id))return changed();
+        return sendJson(res,200,judgeStore.record(verdict));
       }
 
       if (method === 'POST' && pathname === '/api/ai/judge/override') {
+        const previous=judgeStore.get(body.id);
+        if(previous&&previous.member_id!=='SIM-EVAL'&&body.decision==='REACH_RECOMMENDED'){
+          const state=store.getState();
+          const member=state.members.find(m=>m.id===previous.member_id);
+          if(!member||!sendEligibility(state,member,now).allowed)return sendJson(res,403,{ok:false,code:'CONSENT_OVERRIDE_FORBIDDEN',reason:'当前授权或提醒频次不允许触达'});
+        }
         const result = judgeStore.applyOverride(body, now);
         if (!result.ok) {
           return sendJson(res, result.status, result);
@@ -726,6 +740,13 @@ export function createAppServer({
       // --- Compliance Copy Check ---
       if (method === 'POST' && pathname === '/api/compliance/check') {
         const result = validateCopyCompliance(body.text);
+        if(result.ok&&body.memberId){
+          const state=store.getState();
+          const member=state.members.find(m=>m.id===body.memberId);
+          const guard=sendEligibility(state,member,now,body.channel);
+          const problem=guard.allowed?messageProblem(body.text,memberFacts(state,member,now)):guard.reason;
+          if(problem)Object.assign(result,{ok:false,message:problem,violations:[{category:'MEMBER_FACTS',label:problem}]});
+        }
         return sendJson(res, 200, result);
       }
 
@@ -753,11 +774,10 @@ export function createAppServer({
 
       // --- AI Personalized Outreach Copy & Wakeup Strategy Draft ---
       if (method === 'POST' && pathname === '/api/reminders/draft') {
-        const result = await generatePersonalizedOutreach({
-          state: store.getState(),
-          body,
-          now
-        });
+        const state=store.getState();
+        const result=await generatePersonalizedOutreach({state,body,now});
+        if(!access.active(req))return denied();
+        if(result.ok&&!unchangedMember(state,body.memberId))return changed();
         return sendJson(res, result.status || 200, result);
       }
 
@@ -770,7 +790,9 @@ export function createAppServer({
           const targetMember = snapshot.members.find((m) => m.id === body.memberId);
           const preGuard = targetMember ? sendEligibility(snapshot, targetMember, now, body.channel || null) : { allowed: false };
           if (preGuard.allowed) {
+            if(access.locked)return sendJson(res,409,{ok:false,code:'REVIEW_DRAFT_FIRST',reason:'请先拟稿，店主确认正文后再写入站内收件箱。'});
             const generated = await generatePersonalizedOutreach({ state: snapshot, body, now });
+            if(!unchangedMember(snapshot,body.memberId))return changed();
             if (generated.ok && generated.message) {
               effectiveBody = { ...body, customMessage: generated.message };
               aiMeta = {

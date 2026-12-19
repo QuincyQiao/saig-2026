@@ -1,6 +1,8 @@
 // 订单：后端以「当前菜单」重新核算，快照价不一致或含售罄菜品一律拒收并返回精确差异。
 import fs from 'node:fs';
 import { writeState } from './storage.mjs';
+import { parseDietaryConstraints,hasDietaryConflict } from './dietary.mjs';
+import { unknownAvoidance } from './meal-intent.mjs';
 import { sanitizeCopy } from './redline.mjs';
 import crypto from 'node:crypto';
 import { quote, describeIssues, formatPrice, BOX_ID } from './pricing.mjs';
@@ -104,9 +106,20 @@ export class OrderStore {
 
     if (!q.lines.length) throw new HttpError(400, 'EMPTY', '请先选择菜品');
     const noteSet = new Set(menu.noteOptions ?? []);
-    const notes = [...new Set((Array.isArray(body.notes) ? body.notes : []).map(String))].filter((n) => noteSet.has(n));
-    const remark = String(body.remark ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 30);
+    const rawNotes=(Array.isArray(body.notes)?body.notes:[]).map(String);
+    const notes = [...new Set(rawNotes)].filter((n) => noteSet.has(n));
+    const remark = String(body.remark ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim();
+    if (remark.length>30)throw new HttpError(400,'BAD_INPUT','备注超过 30 字，请保留完整忌口要求再提交');
     if (!sanitizeCopy(remark).ok) throw new HttpError(422, 'REDLINE', '备注请只填写口味或取餐要求');
+    const preference=[...rawNotes,remark].join('，');
+    const avoid=[body.avoidAllergens,body.dietaryAvoid,body.avoid].filter(Array.isArray).flat();
+    const diet=parseDietaryConstraints(preference,avoid);
+    if (body.splitRequired || body.groups?.length || body.requiresConfirmation || diet.hasAllergy ||
+        avoid.some(k=>!parseDietaryConstraints('',[k]).avoided.length) ||
+        unknownAvoidance(preference,s=>parseDietaryConstraints(s).avoided) ||
+        q.lines.some(l=>hasDietaryConflict(menu.items.find(i=>i.id===l.id),diet.avoided))) {
+      throw new HttpError(422,'CHECK_REQUIREMENTS','请核对忌口和分单要求，向店员确认后再提交');
+    }
     const now = Date.now();
     const day = dayKey(now);
     const seq = { day, n: day === this.seq.day ? this.seq.n + 1 : 1 };

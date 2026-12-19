@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { detectRedlines } from './judge.mjs';
 import { generateSimulatedLedger, formatLocalDate } from './seed.mjs';
 import { assertCompliant } from './compliance.mjs';
-import { roundMoney } from './voice-parser.mjs';
+import { roundMoney,verifyVoiceCommit } from './voice-parser.mjs';
 
 const DEFAULT_ACCOUNTS = [
   {
@@ -335,7 +335,7 @@ export function createAuthStore({ dataDir }) {
     atomicWriteJson(ledgerPath(accountId), ledger);
   }
 
-  function addLedgerEntries(session, newItems, { source = 'voice_commit', rawTranscript = '', requestId = '' } = {}) {
+  function addLedgerEntries(session, newItems, { source = 'voice_commit', rawTranscript = '', requestId = '', ownerConfirmed=false, manualCorrection=false } = {}) {
     if (newItems.length < 1 || newItems.length > 200 || newItems.some(i=> !i || typeof i !== 'object')) {
       throw Object.assign(new Error('请提交一到两百条有效流水'), {statusCode:400});
     }
@@ -357,6 +357,7 @@ export function createAuthStore({ dataDir }) {
         return entries;
       }
     }
+    if(rawTranscript) newItems=verifyVoiceCommit(rawTranscript,newItems,ledger,{ownerConfirmed,manualCorrection});
     const committed = [];
 
     for (const raw of newItems) {
@@ -406,6 +407,11 @@ export function createAuthStore({ dataDir }) {
         unit: String(raw.unit || (type === 'revenue' ? '份' : '项')),
         unitPrice,
         amount,
+        ...(rawTranscript ? {
+          pricingSource:raw.pricingSource,quotedUnitPrice:raw.quotedUnitPrice,
+          grossAmount:raw.grossAmount,discountAmount:raw.discountAmount,paidAmount:raw.paidAmount,reportedPaidAmount:raw.reportedPaidAmount
+        } : {}),
+        quantityVerified:raw.quantity!=null,
         source,
         isSimulated: false,
         rawTranscript: rawTranscript ? String(rawTranscript).slice(0, 300) : undefined,

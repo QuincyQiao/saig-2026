@@ -1,3 +1,5 @@
+import {DISH_CATALOG} from './classifier.mjs';
+import {validMention} from './review-evidence.mjs';
 /**
  * 本地持久化存储与两阶段发送状态机（data/reviews.json）
  *
@@ -83,6 +85,7 @@ function hydrateRawReview(raw, recentReplies = [], presetState = 'unreplied', cl
   const displayAuthor = maskAuthorName(raw.author, raw.customerName);
   const tone = recommendTone(classification.sentiment, classification.riskLevel);
 
+  const selected=Array.isArray(raw.dishesOrdered)?raw.dishesOrdered.filter(d=>DISH_CATALOG.includes(d)||validMention(pii.maskedText,d)):[];
   const record = {
     id: raw.id,
     orderNo: raw.orderNo || `TXJ${Date.now()}`,
@@ -92,9 +95,8 @@ function hydrateRawReview(raw, recentReplies = [], presetState = 'unreplied', cl
     customerName: raw.customerName || '',
     rating: typeof raw.rating === 'number' ? raw.rating : null,
     createdAt: raw.createdAt || new Date().toISOString(),
-    dishesOrdered: Array.isArray(raw.dishesOrdered) && raw.dishesOrdered.length > 0
-      ? raw.dishesOrdered
-      : classification.dishes,
+    dishesOrdered: selected.length?[...new Set(selected)]:classification.dishes,
+    dishBasis:selected.length?'customer_selection':classification.dishes.length?'review_text':'unknown',
     groundTruthSentiment: raw.groundTruthSentiment || null,
     // 脱敏后的展示正文与敏感标记
     displayContent: pii.maskedText,
@@ -432,7 +434,7 @@ export class ReviewStore {
       this.state.receipts??={};
       this.state.receipts[payload.receipt.key]={digest:payload.receipt.digest,id:record.id};
     }
-    const engineTag = classification.usedAi ? `AI（${classification.modelSource}）` : '本地分类器';
+    const engineTag=classification.usedAi?'智能分析':'本地分析';
     this.logAudit(
       'REVIEW_INGESTED',
       `${engineTag}将新评价 ${record.id} 分类为「${record.classification.sentimentLabel}」${record.classification.isSarcasm ? '（识别到反讽）' : ''}${record.hasMaskedPii ? '（已自动脱敏敏感信息）' : ''}`,
@@ -715,6 +717,7 @@ export class ReviewStore {
 
     record.status = 'sent';
     record.sentReply = record.draft;
+    record.delivery='store_only';
     if(payload.receipt){this.state.receipts??={};this.state.receipts[payload.receipt.key]={digest:payload.receipt.digest,id};}
     record.sentAt = new Date().toISOString();
     record.confirmedBy = maskPII(String(payload.confirmedBy || '陶仙居店主').trim(),{customerName:record.customerName}).maskedText.slice(0,24) || '陶仙居店主';

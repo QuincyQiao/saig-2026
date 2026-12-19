@@ -11,6 +11,7 @@ import { ASSETS, assetById, SPECS } from './lib/designs.mjs';
 import { svgFor, pdfFor, xhsBundlePdf, xhsPostText } from './lib/render.mjs';
 import { loadCopy, loadMeta, saveCopy, resetCopy, mergePatch, logBlocked, readBlocked, comboDetail, assertCopy, DEFAULT_COPY } from './lib/copy.mjs';
 import { checkText, checkDeep, RULES } from './lib/compliance.mjs';
+import { copyMenu,storeClaims } from './lib/store-facts.mjs';
 import { auditAll } from './lib/audit.mjs';
 import { exportAll, readManifest, deliverablesDir, listFiles } from './lib/export.mjs';
 import { fontInfo } from './lib/fonts.mjs';
@@ -473,7 +474,14 @@ export async function handle(req, res) {
     if (m === 'POST' && path === '/api/ai/generate-campaign') {
       const body = await readBody(req);
       try {
-        const result = await generateCampaign(body, { currentCopy: loadCopy() });
+        const rev=loadMeta().rev;
+        const stale=()=>json(res,409,{ok:false,error:'菜单或文案已更新，请保留原稿并重新预览。'});
+        if(body.expectedRev!=null&&body.expectedRev!==rev)return stale();
+        const result=await generateCampaign({...body,dryRun:true},{currentCopy:loadCopy()});
+        if(loadMeta().rev!==rev)return stale();
+        result.rev=rev;
+        // 兼容旧版一键生成。编辑器先预览，再由店主按版本确认保存。
+        if(!body.dryRun)Object.assign(result,saveCopy(result.copy),{previewOnly:false});
         return json(res, 200, { ...result, layoutLabels: LAYOUT_LABELS });
       } catch (e) {
         return handleError(res, e, 'AI 创意海报生成');
@@ -559,13 +567,22 @@ export async function handle(req, res) {
       const a = assetById(body.id);
       if (!a) return json(res, 404, { ok: false, error: '未知图片' });
       const c = mergePatch(loadCopy(), body.patch || {});
-      try { assertCopy(c); return send(res, 200, svgFor(a.id, c), MIME['.svg']); }
+      try { assertCopy(c,loadCopy()); return send(res, 200, svgFor(a.id, c), MIME['.svg']); }
       catch (e) { return handleError(res, e, `实时预览 ${a.id}`); }
     }
     if (m === 'POST' && path === '/api/compliance/check') {
       const body = await readBody(req);
       const hits = body.data !== undefined ? checkDeep(body.data) : checkText(body.text ?? '', 'text');
-      if (hits.length) { logBlocked({ ctx: '文案自检', hits: hits.map((h) => ({ word: h.word, category: h.category })) }); return json(res, 422, { ok: false, error: 'COMPLIANCE_BLOCKED', message: `命中 ${hits.length} 处违禁表述`, hits }); }
+      const live=loadCopy(),menu=copyMenu(live);
+      const inspect=(value,where)=>{
+        if(typeof value==='string'){
+          hits.push(...storeClaims(value,menu,live.store).hits.map(h=>({...h,where})));
+        }else if(value&&typeof value==='object'){
+          for(const [key,child] of Object.entries(value))inspect(child,where+'.'+key);
+        }
+      };
+      inspect(body.data??body.text,'text');
+      if (hits.length) { logBlocked({ ctx: '文案自检', hits: hits.map((h) => ({ word: h.word, category: h.category })) }); return json(res, 422, { ok: false, error: 'COMPLIANCE_BLOCKED', message: `有 ${hits.length} 处表述或门店资料需要核实`, hits }); }
       return json(res, 200, { ok: true, hits: [] });
     }
     if (m === 'GET' && path === '/api/compliance/rules') return json(res, 200, { ok: true, rules: RULES.map((r) => ({ category: r.category, law: r.law, words: r.words, patterns: (r.patterns || []).map((p) => p.label) })) });

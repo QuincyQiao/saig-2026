@@ -4,7 +4,7 @@ export function salesSummary(orders) {
   let count = 0, revenueCents = 0, takeaway = 0;
   const dishes = new Map();
   for (const o of orders) {
-    if (o.status === 'cancelled') continue;
+    if (o.status === 'cancelled' || o.awaitingApproval || o.rejectedAt || o.voidedAt) continue;
     count++;
     revenueCents += o.totalCents;
     if (o.mode === 'takeaway') takeaway++;
@@ -32,7 +32,7 @@ export function salesCsv(orders) {
   for (const o of orders) {
     rows.push([formatTicketTime(o.createdAt), '#' + o.no, o.mode === 'dine' ? '堂食' : '打包', o.table ?? '',
       (o.demo ? '演示 · ' : '') + statusText(o.status), o.lines.map(l => l.name + ' ' + amount(l.unitCents) + '×' + l.qty).join(' / '),
-      amount(o.itemsCents), o.boxCount, amount(o.boxCents), amount(o.totalCents), amount(o.status === 'cancelled' ? 0 : o.totalCents)]);
+      amount(o.itemsCents), o.boxCount, amount(o.boxCents), amount(o.totalCents), amount(o.status === 'cancelled'||o.awaitingApproval||o.rejectedAt||o.voidedAt ? 0 : o.totalCents)]);
   }
   return '\uFEFF' + rows.map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
 }

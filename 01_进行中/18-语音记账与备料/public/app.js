@@ -1,3 +1,4 @@
+import { scanLocal } from './scan/local.mjs';
 import './dialogue.js';
 // 陶仙居鱼籽炸酱面 · 店主语音记账与备料决策前端（零外部依赖原生 ESM）
 
@@ -13,6 +14,10 @@ const state = {
   activeTab: 'voice',
   draftItems: [],
   lastTranscript: '',
+  draftInput: '',
+  draftDirty:false,
+  draftBlocked:false,
+  inventoryByDate:{},
   reportMode: 'daily',
   reportDate: '',
   prepWeather: 'rainy',
@@ -121,6 +126,7 @@ function fmtYuan(val) {
 }
 
 function fmtPct(val) {
+  if(val==null)return '无可比基数';
   const n = Number(val || 0);
   const sign = n > 0 ? '+' : '';
   return `${sign}${n.toFixed(1)}%`;
@@ -432,34 +438,43 @@ async function parseCurrentVoice() {
     return;
   }
 
-  const turn=++voiceTurn;
   if (submitting) return;
+  if(state.draftDirty&&!window.confirm('重新解析会替换你改过的明细，确定使用新口述吗？'))return;
+  const turn=++voiceTurn;
   const date=$('#voiceDateInput').value || localTodayStr();
   feedback.textContent = '解析中…';
-  state.draftItems=[];
-  renderDraftPreview();
+  const previousTranscript=state.draftDate===date?state.lastTranscript:'';
   const judgement=runAiJudgementForText(transcript,turn);
   try {
     const res = await apiFetch('/api/voice/parse', {
       method: 'POST',
       body: JSON.stringify({
-        transcript,
+        transcript,previousTranscript,
         date
       })
     });
     const check=await judgement;
-    if (turn!==voiceTurn) return;
+    if (turn!==voiceTurn||$('#voiceInput').value.trim()!==transcript||($('#voiceDateInput').value||localTodayStr())!==date)return;
     if (!check || check.decision==='REDLINE_BLOCKED') throw new Error('未通过记账核验，请检查输入后重试');
     receiptId=freshId();
     state.draftItems = res.items || [];
-    state.lastTranscript = transcript;
-    feedback.textContent = res.requiresConfirmation ? '含估算数量、参考价或待核实项目，请按实际收支修正' : `已识别 ${state.draftItems.length} 条明细`;
+    state.draftDirty=false;
+    state.draftBlocked=!res.ok && (!res.warnings?.length||res.warnings.some(w=>!/^采购项缺少金额/.test(w)));
+    state.lastTranscript=res.correctedTranscript||res.sourceTranscript||transcript;
+    state.draftDate=date;
+    state.draftInput=transcript;
+    feedback.textContent=res.warnings?.join(' ') || (res.scan?.verified?`已扣本日扫码 ${res.scan.deductedQty} 份、${fmtYuan(res.scan.deductedCents/100)}，请核对差额。`:
+      res.requiresConfirmation?'已按改口更新，请核对各项金额。':'已识别 '+state.draftItems.length+' 条明细');
     renderDraftPreview();
   } catch (err) {
     if (turn!==voiceTurn) return;
     feedback.textContent = err.message;
     showToast(err.message);
   }
+}
+
+function draftStillCurrent() {
+  return state.draftInput===$('#voiceInput').value.trim()&&state.draftDate===($('#voiceDateInput').value||localTodayStr());
 }
 
 function renderDraftPreview() {
@@ -481,6 +496,7 @@ function renderDraftPreview() {
   wrapEl.hidden = false;
   footerEl.hidden = false;
 
+  $('#commitBtn').disabled=state.draftBlocked || submitting || !draftStillCurrent();
   const anomalies = detectPriceAnomalies(state.draftItems);
   const flaggedIdx = new Set(anomalies.filter((a) => !a.acknowledged).map((a) => a.idx));
 
@@ -497,11 +513,7 @@ function renderDraftPreview() {
         <td>
           <div class="cell-name">
             <input class="inline-input inline-input-text draft-name" data-idx="${idx}" value="${escapeHtml(item.itemName)}" />
-            ${
-              Number.isFinite(Number(item.confidence))
-                ? `<span class="conf-meter" title="解析置信度"><i style="--v:${Math.max(0, Math.min(1, Number(item.confidence)))}"></i>${Math.round(Number(item.confidence) * 100)}%</span>`
-                : ''
-            }
+            <small class="muted-text">${escapeHtml(PRICING_SOURCE_LABEL[item.pricingSource] || '待核对')}</small>
           </div>
         </td>
         <td>
@@ -519,10 +531,11 @@ function renderDraftPreview() {
           <span class="muted-text">${escapeHtml(item.unit)}</span>
         </td>
         <td class="num">
-          <input type="number" step="0.1" min="0" class="inline-input draft-price ${flaggedIdx.has(idx) ? 'is-flagged' : ''}" data-idx="${idx}" value="${item.unitPrice}" aria-label="单价" />
+          <input type="number" step="0.1" min="0" class="inline-input draft-price ${flaggedIdx.has(idx) ? 'is-flagged' : ''}" data-idx="${idx}" value="${item.unitPrice??''}" aria-label="单价" />
         </td>
         <td class="num">
-          <input type="number" step="0.1" min="0" class="inline-input draft-amount" data-idx="${idx}" value="${item.amount}" />
+          <input type="number" step="0.1" min="0" class="inline-input draft-amount" data-idx="${idx}" value="${item.amount??''}" />
+          ${item.discountAmount>0 && item.paidAmount===item.amount && !/^owner_/.test(item.pricingSource)?`<small>${item.grossAmount!=null?'原价 '+fmtYuan(item.grossAmount)+' · ':''}折让 ${fmtYuan(item.discountAmount)} · ${item.type==='expense'?'实付':'合计实收'} ${fmtYuan(item.reportedPaidAmount??item.amount)}</small>`:''}
         </td>
         <td>
           <button type="button" class="icon-del draft-del" data-idx="${idx}" title="删除此条" aria-label="删除此条">${icon('close', 'ico-sm')}</button>
@@ -587,6 +600,7 @@ function renderDraftPreview() {
 
   bodyEl.querySelectorAll('.draft-del').forEach((el) => {
     el.addEventListener('click', () => {
+      state.draftDirty=true;
       state.draftItems.splice(Number(el.dataset.idx), 1);
       renderDraftPreview();
     });
@@ -630,7 +644,14 @@ function detectPriceAnomalies(items) {
 const PRICING_SOURCE_LABEL = {
   spoken_amount: '口述总额折算',
   spoken_unit_price: '口述单价',
-  ref_unit_price: '目录参考价'
+  ref_unit_price: '待补实际采购价',
+  catalog_price: '菜单单价',
+  spoken_discount: '口述折后金额',
+  spoken_actual_total: '口述实付或实收',
+  spoken_group_settlement: '口述合计结算',
+  scan_difference: '已扣扫码',
+  owner_corrected: '店主手改',
+  owner_reference: '店主采纳参考价'
 };
 
 function renderPriceAlerts(anomalies) {
@@ -660,7 +681,6 @@ function renderPriceAlerts(anomalies) {
         const scaleMin = Math.min(lo, item.unitPrice) * 0.9;
         const scaleMax = Math.max(hi, item.unitPrice) * 1.06;
         const pos = (v) => (((v - scaleMin) / (scaleMax - scaleMin)) * 100).toFixed(2);
-        const conf = Number.isFinite(Number(item.confidence)) ? `${Math.round(Number(item.confidence) * 100)}%` : '—';
         return `
         <article class="decision-card" data-verdict="${high ? 'price-high' : 'price-low'}" data-state="${acknowledged ? 'overridden' : 'pending'}" data-alert-idx="${idx}">
           <div class="decision-head">
@@ -687,7 +707,7 @@ function renderPriceAlerts(anomalies) {
           </div>
           <p class="decision-basis"><b>${icon('sparkle', 'ico-sm')}依据</b>口述「${escapeHtml(item.rawClause || item.itemName)}」折算单价 ${fmtYuan(item.unitPrice)}/${unit}，较目录参考价${high ? '高' : '低'} ${Math.abs(dev * 100).toFixed(1)}%，超出 ±${Math.round(PRICE_ALERT_THRESHOLD * 100)}% 常规波动。${high ? '若属行情上涨可保留本次价。' : '请核对数量或金额是否漏报。'}</p>
           <div class="evidence-row">
-            <span class="evidence-chip"><em>识别置信</em>${conf}</span>
+        
             <span class="evidence-chip"><em>定价来源</em>${escapeHtml(PRICING_SOURCE_LABEL[item.pricingSource] || '口述')}</span>
             <span class="evidence-chip model-chip">本地规则 · 目录参考价对照</span>
           </div>
@@ -717,6 +737,9 @@ function handlePriceAlertAction(ev) {
   if (action === 'adopt') {
     const ing = (state.catalog?.ingredients || []).find((g) => g.id === item.itemId);
     if (!ing) return;
+    state.draftDirty=true;
+    voiceTurn++;
+    item.pricingSource='owner_reference';
     item.unitPrice = ing.refUnitPrice;
     item.amount = Math.round(item.quantity * ing.refUnitPrice * 100) / 100;
     showToast(`已按参考价 ${fmtYuan(ing.refUnitPrice)}/${item.unit} 修正「${item.itemName}」`);
@@ -729,7 +752,9 @@ function handlePriceAlertAction(ev) {
 }
 
 async function commitDraftItems() {
-  if (submitting || !state.draftItems.length || !receiptId) return;
+  if (submitting || !state.draftItems.length || !receiptId || state.draftBlocked) return;
+  if(!draftStillCurrent())return showToast('口述或日期已改动，请重新解析再入账。');
+  if(state.draftItems.some(item=>!(item.amount>0&&item.quantity>0)))return showToast('请填完整实际数量和金额。');
   submitting=true;
   $('#commitBtn').disabled=true;
   const date = $('#voiceDateInput').value || localTodayStr();
@@ -740,19 +765,22 @@ async function commitDraftItems() {
       headers: {'Idempotency-Key':receiptId},
       method: 'POST',
       body: JSON.stringify({
-        transcript: state.lastTranscript,
+        transcript: state.lastTranscript,ownerConfirmed:true,manualCorrection:state.draftDirty,
         items: payloadItems
       })
     });
     showToast(`已入账 ${res.committedCount} 条流水至「${state.account.shortShopName}」`);
     state.draftItems = [];
+    state.lastTranscript='';
+    state.draftDirty=false;
+    receiptId=null;
     renderDraftPreview();
     await refreshAllData();
   } catch (err) {
     showToast(err.message);
   } finally {
     submitting=false;
-    $('#commitBtn').disabled=false;
+    $('#commitBtn').disabled=state.draftBlocked||!draftStillCurrent();
   }
 }
 
@@ -821,7 +849,9 @@ async function loadReports() {
 
   // Render 4 clickable KPI cards
   const s = active.summary;
+  rangeParams.reportSource=active.source;
   $('#reportKpis').innerHTML = `
+    <div class="muted-text" style="grid-column:1/-1">${escapeHtml(active.dataNotice)}${weekly.source!==active.source?' 近七日图表按'+(weekly.source==='demo'?'模拟底账':'实际流水')+'统计。':''}</div>
     <button type="button" class="kpi-card" data-drill-type="revenue">
       <div class="kpi-label"><span>营业收入</span><span class="muted-text">下钻 ${icon('arrowRight', 'ico-sm')}</span></div>
       <div class="kpi-value">${fmtYuan(s.revenue)}</div>
@@ -847,11 +877,10 @@ async function loadReports() {
       </div>
     </button>
     <button type="button" class="kpi-card" data-drill-type="revenue">
-      <div class="kpi-label"><span>客单估算与面食销量</span><span class="muted-text">下钻 ${icon('arrowRight', 'ico-sm')}</span></div>
-      <div class="kpi-value">${fmtYuan(s.avgOrderValue)}</div>
+      <div class="kpi-label"><span>面食销量与客单价</span><span class="muted-text">下钻 ${icon('arrowRight', 'ico-sm')}</span></div>
+      <div class="kpi-value">${fmtQty(s.noodleBowls)} 碗</div>
       <div class="kpi-foot">
-        <span>面食 ${s.noodleBowls} 碗</span>
-        <span>估算 ${s.estimatedOrders} 单</span>
+        <span>${s.avgOrderValue==null?'逐单记录不足，暂不算客单价':'客单价 '+fmtYuan(s.avgOrderValue)+' · '+s.estimatedOrders+' 单'}</span>
       </div>
     </button>
   `;
@@ -867,7 +896,7 @@ async function loadReports() {
   });
 
   // Render SVG 7-day bar chart
-  renderWeeklyChart(weekly.dailySeries);
+  renderWeeklyChart(weekly.dailySeries,weekly.source);
 
   // Dish ranking
   const maxDishRev = Math.max(1, ...(s.dishRanking.map((d) => d.revenue)));
@@ -963,7 +992,7 @@ async function loadReports() {
   });
 }
 
-function renderWeeklyChart(series) {
+function renderWeeklyChart(series,reportSource) {
   const wrap = $('#weeklyChartWrap');
   if (!series || !series.length) {
     wrap.innerHTML = '<p class="muted-text">暂无趋势数据</p>';
@@ -1033,7 +1062,7 @@ function renderWeeklyChart(series) {
   wrap.querySelectorAll('.chart-day-group').forEach((g) => {
     g.addEventListener('click', () => {
       openDrilldown(
-        { date: g.dataset.date, type: 'all' },
+        { date: g.dataset.date, type: 'all',reportSource },
         `单日全量流水：${g.dataset.date}`,
         Number(g.dataset.net),
         'all'
@@ -1114,9 +1143,10 @@ function renderWeatherButtons() {
 async function loadPrepAdvice(existing=null,weatherSelected=false) {
   const turn=++prepTurn;
   const targetDate = $('#prepDateInput').value || state.prepTargetDate;
-  const res = existing || await apiFetch(
-    `/api/prep-advice?weather=${weatherSelected?encodeURIComponent(state.prepWeather):''}&targetDate=${encodeURIComponent(targetDate)}`
-  );
+  const inventory=state.inventoryByDate[targetDate];
+  const res = existing&&!inventory?existing:await apiFetch('/api/prep-advice',{
+    method:'POST',body:JSON.stringify({weather:weatherSelected?state.prepWeather:existing?.weather?.id,targetDate,inventory})
+  });
 
   if (turn!==prepTurn || !state.account) return;
   state.prepWeather=res.weather.id;
@@ -1145,8 +1175,8 @@ async function loadPrepAdvice(existing=null,weatherSelected=false) {
     else if(state.prepDecisions[key]?.state==='overridden') delete state.prepDecisions[key];
   }
   savePrepDecisions();
+  // 登录、查看与天气试算只刷新店主预览。采纳、调整或明确分享时再同步后厨。
   renderPrepDecisions(true);
-  syncPrepSheetToServer();
 
   $('#dishForecastBody').innerHTML = res.dishForecasts
     .map(
@@ -1169,7 +1199,7 @@ async function loadPrepAdvice(existing=null,weatherSelected=false) {
 // ------------------------------------------------------------
 function prepDecisionKey(r) {
   const p = state.lastPrep;
-  return [state.account?.accountId || '', p?.targetDate || '', p?.weather?.id || state.prepWeather, r.ingredientId].join('|');
+  return [state.account?.accountId || '', p?.targetDate || '', r.ingredientId].join('|');
 }
 
 function prepVerdict(pct) {
@@ -1220,6 +1250,10 @@ function renderPrepDecisions(animate = false) {
           <span class="decision-value">${st === 'overridden' ? `<s>${fmtQty(r.recommendedQty)}</s>` : ''}${fmtQty(finalQty)}<small>${unit}</small></span>
           <span class="decision-baseline">参考用量 ${fmtQty(r.baselineQty)} ${unit}</span>
         </div>
+        <label class="muted-text">可用库存
+          <input type="number" data-stock="${escapeHtml(r.ingredientId)}" min="0" max="1000000" inputmode="decimal"
+            class="inline-input" value="${r.availableQty??''}" placeholder="未盘点" step="${r.unit==='斤'?'0.1':'1'}"> ${unit}
+        </label>
         <div class="ci-band">
           <div class="ci-label"><span>建议范围 <strong>${escapeHtml(ci.label)}</strong></span><span class="ci-legend"><i class="lg-base"></i>平日<i class="lg-mark"></i>建议</span></div>
           <div class="ci-track">
@@ -1257,6 +1291,12 @@ function renderPrepDecisions(animate = false) {
     })
     .join('');
 
+  grid.querySelectorAll('[data-stock]').forEach(el=>el.addEventListener('change',async()=>{
+    if(!el.reportValidity())return;
+    const inv=state.inventoryByDate[res.targetDate]??={};
+    if(el.value==='')delete inv[el.dataset.stock];else inv[el.dataset.stock]=el.valueAsNumber;
+    try{await loadPrepAdvice(null,true);}catch(err){showToast(err.message);}
+  }));
   const fixed=recs.filter(r=>state.prepDecisions[prepDecisionKey(r)]?.state==='overridden')
     .map(r=>r.name+' '+fmtQty(state.prepDecisions[prepDecisionKey(r)].qty)+' '+r.unit);
   const headline=$('#prepHeadlineBox');
@@ -1478,6 +1518,42 @@ async function loadAuditLogs() {
 // Event Wiring
 // ============================================================
 function bindEvents() {
+  let last=null;
+  $('#voiceInput').saigAnswer=async (words,signal)=>{
+    if(!state.token||state.activeTab!=='voice')return '请先解锁要核对的账本。';
+    const account=state.account, input=$('#voiceInput'), draft=input.value;
+    const date=$('#voiceDateInput').value||localTodayStr();
+    if(!words.trim()||words.length>600)return '请分次说出品名、数量和实付。';
+    const previousTranscript=last?.account===account&&last.date===date&&last.draft===draft?
+      last.text:state.draftDate===date?state.lastTranscript:'';
+    const r=await apiFetch('/api/voice/parse',{method:'POST',signal,
+      body:JSON.stringify({transcript:words,previousTranscript,date,previewLocal:true})});
+    if(signal?.aborted||state.account!==account||draft!==input.value||date!==($('#voiceDateInput').value||localTodayStr()))return '';
+    if(!r.ok||!r.items?.length)return (r.warnings?.[0]||'还缺少品名、数量或实付金额。')+'尚未入账。';
+    last={account,date,draft,text:r.correctedTranscript||r.sourceTranscript||words};
+    const lines=r.items.slice(0,4).map(x=>x.itemName+' '+x.quantity+x.unit+'，'+(x.type==='expense'?'支出':'收入')+x.amount+'元');
+    return '试算 '+r.items.length+' 笔。'+lines.join('。')+'。尚未入账，请核对明细后确认。';
+  };
+  $('#voiceInput').addEventListener('input',()=>{last=null;});
+  $('#readReceipt').onclick=()=>$('#receiptPhoto').click();
+  $('#readReceipt').disabled=false;
+  $('#receiptPhoto').onchange=event=>{
+    const file=event.target.files?.[0];
+    event.target.value='';
+    if(!file)return;
+    const input=$('#voiceInput'), before=input.value, session=state.token, date=$('#voiceDateInput').value;
+    try {
+      scanLocal(file,{mode:'ledger',prior:before.trim(),limit:600,apply(text,append){
+        if(!session || session!==state.token || date!==$('#voiceDateInput').value || state.activeTab!=='voice' ||
+          submitting || input.value!==before || !input.isConnected)return '门店、日期或原填写已变化，请关闭后重新核对。';
+        const next=append&&before.trim()?before.trim()+'，'+text:text;
+        if(next.length>600)return '内容太多，请分次填写。';
+        input.value=next;
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+        showToast('已填入草稿，请解析明细后再核对入账。');
+      }});
+    } catch(err){showToast(err.message);}
+  };
   $('#loginForm').addEventListener('submit', handleLogin);
   $('#lockBtn').addEventListener('click', lockVault);
   $('#switchAccountBtn').addEventListener('click', lockVault);
@@ -1486,8 +1562,20 @@ function bindEvents() {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
+  $('#previewBody').addEventListener('input',e=>{
+    state.draftDirty=true;
+    voiceTurn++;
+    const row=state.draftItems[Number(e.target.dataset.idx)];
+    if(row&&!e.target.classList.contains('draft-channel'))row.pricingSource='owner_corrected';
+  },true);
   const discardPreview=()=>{
     voiceTurn++;
+    if(state.draftDirty) {
+      const current=draftStillCurrent();
+      $('#commitBtn').disabled=submitting||state.draftBlocked||!current;
+      $('#parseFeedback').textContent=current?'已恢复原口述和日期，请核对手改明细。':'手改明细已保留，请恢复原口述和日期，或重新解析再入账。';
+      return;
+    }
     if(state.draftItems.length) {
       state.draftItems=[];
       $('#parseFeedback').textContent='口述已修改，请重新解析';
@@ -1498,6 +1586,9 @@ function bindEvents() {
   $('#voiceDateInput').addEventListener('change',discardPreview);
   $('#parseBtn').addEventListener('click', parseCurrentVoice);
   $('#clearVoiceBtn').addEventListener('click', () => {
+    if(state.draftDirty&&!window.confirm('清空手改明细和口述？'))return;
+    state.draftDirty=false;
+    state.lastTranscript='';
     discardPreview();
     $('#voiceInput').value = '';
     $('#parseFeedback').textContent = '';
@@ -1743,7 +1834,7 @@ function renderAiJudgeCard(rec) {
     <div class="ai-judge-summary-row">
       <span class="ai-judge-verdict-badge ${badgeCls}">${icon(activeDecision === 'LEDGER_APPROVED' ? 'check' : 'alert', 'ico-sm')}${escapeHtml(activeLabel)}</span>
       <div class="ai-judge-meta-pills">
-        <span class="evidence-chip"><em>核验把握</em>${confPct}</span>
+        <span class="evidence-chip"><em>核对覆盖</em>${confPct}</span>
         <span class="evidence-chip model-chip">${escapeHtml(sourceText)}</span>
         <span class="evidence-chip">${rec.overridden ? '店主已确认' : rec.needs_human_review ? '待店主确认' : '已自动通过'}</span>
       </div>
@@ -2172,7 +2263,12 @@ window.addEventListener('ledger-refreshed', async ({detail})=>{
 });
 window.addEventListener('ledger-check',({detail})=>{
   if (!state.account || state.account.accountId!==detail.accountId) return;
+  if(state.draftDirty&&!window.confirm('用新口述替换当前手改明细？'))return;
   switchTab('voice');
+  state.draftDirty=false;
+  state.draftBlocked=false;
+  state.draftDate=detail.date;
+  state.draftInput=detail.text.trim();
   voiceTurn++;
   $('#voiceInput').value=state.lastTranscript=detail.text;
   $('#voiceDateInput').value=detail.date;
@@ -2181,6 +2277,18 @@ window.addEventListener('ledger-check',({detail})=>{
   state.latestJudgement=detail.check;
   renderDraftPreview();
   renderAiJudgeCard(detail.check);
-  $('#parseFeedback').textContent='请核实这笔明细，确认后才能入账。';
+  $('#parseFeedback').textContent=detail.message||'请核实这笔明细，确认后才能入账。';
   $('#previewFooter').scrollIntoView({block:'center'});
 });
+
+// 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
+if (typeof window !== 'undefined' && window.self === window.top &&
+    window.location?.pathname?.startsWith('/saig26/') &&
+    new URLSearchParams(window.location.search).get('embed') !== '1') {
+  const mountExhibitGuide = () => {
+    if (window.__SAIG_AI_CHAT_MOUNTED__ || window.SAIG_CHAT_PROFILES) return;
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
+  else mountExhibitGuide();
+}

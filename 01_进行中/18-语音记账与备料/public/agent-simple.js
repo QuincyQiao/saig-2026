@@ -111,6 +111,7 @@
   }
 
   function fmtPct(val) {
+    if(val==null)return '无可比基数';
     const n = Number(val || 0);
     const sign = n > 0 ? '+' : '';
     return `${sign}${n.toFixed(1)}%`;
@@ -405,9 +406,9 @@
   function detectIntent(text) {
     const s = String(text || '');
     const isReportAsk = /营业额|营收|收入|利润|净利|赚了多少|日报|周报|汇总|流水|账本/.test(s) &&
-      !/卖了|卖出|出了|走了|进货|采购|补货|买了|进了|花了|付了|交了/.test(s);
+      !/卖了|卖出|出了|走了|进货|采购|补货|买|进了|花了|付了|交了|抹零|实付|实收|收了|[元块]|[零一二三四五六七八九十百千0-9]+[斤碗份]/.test(s);
     const isPrepAsk = /备料|备货|进多少|天气|下雨|晴天|降温|闷热/.test(s) &&
-      !/卖了|卖出|出了|走了|进货|采购|补货|买了|进了|花了|付了|交了/.test(s);
+      !/卖了|卖出|出了|走了|进货|采购|补货|买|进了|花了|付了|交了|抹零|实付|实收|收了|[元块]|[零一二三四五六七八九十百千0-9]+[斤碗份]/.test(s);
     return {
       isReportAsk,
       isPrepAsk,
@@ -635,7 +636,7 @@
       <div class="saig-section-block">
         <div class="saig-section-head">
           <span class="saig-section-title">② ${preferWeekly ? '近 7 日营收与结余摘要' : '今日营收与结余摘要'}</span>
-          <span class="saig-section-note">${escapeHtml(reportLabel)} · 堂食 ${dineShare}% / 外卖 ${activeSum.takeawaySharePct || 0}%</span>
+          <span class="saig-section-note">${escapeHtml(reportLabel)} · ${escapeHtml(activeReport?.dataNotice||'')} 堂食 ${dineShare}% / 外卖 ${activeSum.takeawaySharePct || 0}%</span>
         </div>
         <div class="saig-kpi-grid">
           <div class="saig-kpi-cell">
@@ -712,7 +713,7 @@
             <div class="saig-section-block">
               <div class="saig-section-head">
                 <span class="saig-section-title">智能记账核验与单价提醒</span>
-                <span class="saig-section-note">${escapeHtml(src)} · 置信 ${conf}</span>
+                <span class="saig-section-note">${escapeHtml(src)} · 核对覆盖 ${conf}</span>
               </div>
               <div class="saig-result-badges">
                 <span class="saig-tag ${tagCls}">${escapeHtml(friendlyTag)}</span>
@@ -838,6 +839,13 @@
           return;
         }
 
+        if(!parseRes.data.ok&&(!parseRes.data.items?.length||parseRes.data.warnings?.some(w=>!/^采购项缺少金额/.test(w)))){
+          setStep(1,'error','口述需要核对');
+          setStep(2,'done','没有写入账本');
+          setOverallStatus('待补充');
+          renderErrorCard(wrap,'请补充后重述',parseRes.data.warnings?.join(' ')||'请说明品名、实际数量和金额。');
+          return;
+        }
         if (parseRes.ok && Array.isArray(parseRes.data.items)) {
           parsedItems = parseRes.data.items;
           parseSummary = parseRes.data.summary || parseSummary;
@@ -865,7 +873,8 @@
           setStep(2,'done','请在记账台核实明细，确认后入账');
           setOverallStatus('待确认');
           setMode('pro');
-          window.dispatchEvent(new CustomEvent('ledger-check',{detail:{id,text:combinedTranscript,items:parsedItems,date:today,check:aiJudgement,accountId:account.accountId}}));
+          window.dispatchEvent(new CustomEvent('ledger-check',{detail:{id,text:parseRes.data.correctedTranscript||parseRes.data.sourceTranscript||combinedTranscript,
+            message:parseRes.data.warnings?.join(' ')||(parseRes.data.scan?.verified?`已扣本日扫码 ${parseRes.data.scan.deductedQty} 份、${fmtYuan(parseRes.data.scan.deductedCents/100)}，请核对差额。`:''),items:parsedItems,date:today,check:aiJudgement,accountId:account.accountId}}));
           retryReceipt=null;
           return;
         }

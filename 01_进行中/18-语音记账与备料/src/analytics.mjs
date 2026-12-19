@@ -7,6 +7,7 @@ import {
 } from './catalog.mjs';
 import { formatLocalDate, shiftDateStr, getWeekday } from './seed.mjs';
 import { roundMoney } from './voice-parser.mjs';
+import { postedEntry,simulated as isDemo,signedValue } from './spoken-ledger.mjs';
 
 const WEEKDAY_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
@@ -19,7 +20,7 @@ function fromCents(c) {
 }
 
 function calcGrowthPct(current, previous) {
-  if (!previous) return current > 0 ? 100 : 0;
+  if (!previous) return null;
   return roundMoney(((current - previous) / Math.abs(previous)) * 100);
 }
 
@@ -37,18 +38,19 @@ function aggregateEntries(entries) {
   const expenseCatMap = new Map();
 
   for (const e of entries) {
-    const cents = toCents(e.amount);
+    const cents = signedValue(e,e.amountCents??toCents(e.amount));
     if (e.type === 'revenue') {
       revenueCents += cents;
       revenueEntryCount += 1;
-      totalSoldUnits += Number(e.quantity) || 0;
+      const sold=e.action==='payment'||e.quantityVerified===false||e.unit==='笔'?0:signedValue(e,Number(e.quantity)||0);
+      totalSoldUnits += sold;
       if (e.channel === '外卖') {
         takeawayCents += cents;
       } else {
         dineInCents += cents;
       }
       if (['yuzi_zhajiangmian', 'reganmian', 'niuroumian'].includes(e.itemId)) {
-        noodleBowls += Number(e.quantity) || 0;
+        noodleBowls += sold;
       }
 
       const key = e.itemId || e.itemName;
@@ -66,10 +68,10 @@ function aggregateEntries(entries) {
         });
       }
       const d = dishMap.get(key);
-      d.quantity = roundMoney(d.quantity + (Number(e.quantity) || 0));
+      d.quantity = roundMoney(d.quantity + sold);
       d.revenueCents += cents;
-      if (e.channel === '外卖') d.takeawayQty = roundMoney(d.takeawayQty + (Number(e.quantity) || 0));
-      else d.dineInQty = roundMoney(d.dineInQty + (Number(e.quantity) || 0));
+      if (e.channel === '外卖') d.takeawayQty = roundMoney(d.takeawayQty + sold);
+      else d.dineInQty = roundMoney(d.dineInQty + sold);
       d.entryIds.push(e.id);
     } else if (e.type === 'expense') {
       expenseCents += cents;
@@ -92,12 +94,10 @@ function aggregateEntries(entries) {
 
   const netCents = revenueCents - expenseCents;
   const grossMarginPct = revenueCents > 0 ? roundMoney((netCents / revenueCents) * 100) : 0;
-  // Estimated order count: approx 1.35 items per ticket (or noodle bowls + snacks)
-  const estimatedOrders = Math.max(
-    revenueEntryCount > 0 ? 1 : 0,
-    Math.round(noodleBowls * 0.85 + Math.max(0, totalSoldUnits - noodleBowls) * 0.25)
-  );
-  const avgOrderValue = estimatedOrders > 0 ? roundMoney(fromCents(revenueCents) / estimatedOrders) : 0;
+  // 口述汇总通常没有订单号。缺少逐单关联时只展示已核实销量。
+  const receipts=entries.filter(e=>e.type==='revenue');
+  const estimatedOrders=receipts.length&&receipts.every(e=>e.orderId)?new Set(receipts.map(e=>e.orderId)).size:null;
+  const avgOrderValue=estimatedOrders?roundMoney(fromCents(revenueCents)/estimatedOrders):null;
 
   const dishRanking = [...dishMap.values()]
     .map((d) => ({
@@ -145,6 +145,15 @@ function aggregateEntries(entries) {
   };
 }
 
+function reportRange(entries,start,end) {
+  const rows=entries.filter(e=>postedEntry(e)&&e.date>=start&&e.date<=end);
+  const actual=rows.filter(e=>!isDemo(e));
+  const source=actual.length?'actual':rows.length?'demo':'empty';
+  const dataNotice=source==='actual'?'本期只计店主实际入账，排除模拟底账。':
+    source==='demo'?'本期仅有模拟底账，供演示使用。':'本期没有已入账流水。';
+  return {source,dataNotice,rows:actual.length?actual:rows};
+}
+
 /**
  * Build Daily Report for targetDate with comparison vs yesterday.
  */
@@ -154,8 +163,8 @@ export function buildDailyReport(ledger, targetDate = null) {
   const date = targetDate || allDates[allDates.length - 1] || formatLocalDate(new Date());
   const prevDate = shiftDateStr(date, -1);
 
-  const dayEntries = entries.filter((e) => e.date === date);
-  const prevEntries = entries.filter((e) => e.date === prevDate);
+  const {source,dataNotice,rows:dayEntries}=reportRange(entries,date,date);
+  const prevEntries=entries.filter(e=>postedEntry(e)&&isDemo(e)===(source==='demo')&&e.date===prevDate);
 
   const current = aggregateEntries(dayEntries);
   const previous = aggregateEntries(prevEntries);
@@ -166,7 +175,7 @@ export function buildDailyReport(ledger, targetDate = null) {
     weekdayLabel: WEEKDAY_NAMES[getWeekday(date)],
     compareDate: prevDate,
     weather: ledger.dailyWeather?.[date] || null,
-    dataNotice: ledger.meta?.dataNotice || '模拟经营流水数据',
+    source,dataNotice,
     summary: {
       ...current,
       revenueChangePct: calcGrowthPct(current.revenue, previous.revenue),
@@ -192,8 +201,8 @@ export function buildWeeklyReport(ledger, endDate = null) {
   const prevEnd = shiftDateStr(start, -1);
   const prevStart = shiftDateStr(prevEnd, -6);
 
-  const weekEntries = entries.filter((e) => e.date >= start && e.date <= end);
-  const prevWeekEntries = entries.filter((e) => e.date >= prevStart && e.date <= prevEnd);
+  const {source,dataNotice,rows:weekEntries}=reportRange(entries,start,end);
+  const prevWeekEntries=entries.filter(e=>postedEntry(e)&&isDemo(e)===(source==='demo')&&e.date>=prevStart&&e.date<=prevEnd);
 
   const current = aggregateEntries(weekEntries);
   const previous = aggregateEntries(prevWeekEntries);
@@ -224,7 +233,7 @@ export function buildWeeklyReport(ledger, endDate = null) {
     endDate: end,
     compareStartDate: prevStart,
     compareEndDate: prevEnd,
-    dataNotice: ledger.meta?.dataNotice || '模拟经营流水数据',
+    source,dataNotice,
     summary: {
       ...current,
       dailyAvgRevenue: roundMoney(current.revenue / 7),
@@ -254,6 +263,11 @@ export function queryDrilldown(ledger, filters = {}) {
     if (startDate) rows = rows.filter((e) => e.date >= startDate);
     if (endDate) rows = rows.filter((e) => e.date <= endDate);
   }
+  if(!filters.raw){
+    rows=rows.filter(postedEntry);
+    const demo=filters.reportSource?filters.reportSource==='demo':rows.every(isDemo);
+    rows=rows.filter(e=>isDemo(e)===demo);
+  }
   if (type && type !== 'all') {
     rows = rows.filter((e) => e.type === type);
   }
@@ -275,10 +289,10 @@ export function queryDrilldown(ledger, filters = {}) {
 
   const revenueCents = sorted
     .filter((e) => e.type === 'revenue')
-    .reduce((acc, e) => acc + toCents(e.amount), 0);
+    .reduce((acc,e)=>acc+signedValue(e,e.amountCents??toCents(e.amount)),0);
   const expenseCents = sorted
     .filter((e) => e.type === 'expense')
-    .reduce((acc, e) => acc + toCents(e.amount), 0);
+    .reduce((acc,e)=>acc+signedValue(e,e.amountCents??toCents(e.amount)),0);
   const totalQuantity = roundMoney(sorted.reduce((acc, e) => acc + (Number(e.quantity) || 0), 0));
 
   return {
@@ -305,7 +319,7 @@ export function buildPrepAdvice(ledger, options = {}) {
   const allDates = [...new Set(entries.map((e) => e.date))].sort();
   const latestDate = allDates[allDates.length - 1] || formatLocalDate(new Date());
   const targetDate = options.targetDate || shiftDateStr(latestDate, 1);
-  const weatherId = WEATHER_SCENARIOS[options.weather] ? options.weather : 'rainy';
+  const weatherId = Object.hasOwn(WEATHER_SCENARIOS,options.weather) ? options.weather : 'rainy';
   const weather = WEATHER_SCENARIOS[weatherId];
 
   const targetWeekday = getWeekday(targetDate);
@@ -317,18 +331,30 @@ export function buildPrepAdvice(ledger, options = {}) {
   const dailyTakeawayBowls = new Map(); // date -> takeaway noodle bowls
   const dailyTotalBowls = new Map(); // date -> total noodle bowls
 
+  // 账本可能同时带有演示底账和店主真实记录。已有真实销量时只按真实销售日推算。
+  const realDays=new Map(),demoDays=new Map();
   for (const e of entries) {
-    if (e.type !== 'revenue' || e.date>=targetDate) continue;
-    if (!dailyDishQty.has(e.date)) dailyDishQty.set(e.date, {});
-    const dayObj = dailyDishQty.get(e.date);
-    dayObj[e.itemId] = (dayObj[e.itemId] || 0) + (Number(e.quantity) || 0);
-
-    if (['yuzi_zhajiangmian', 'reganmian', 'niuroumian'].includes(e.itemId)) {
-      dailyTotalBowls.set(e.date, (dailyTotalBowls.get(e.date) || 0) + (Number(e.quantity) || 0));
-      if (e.channel === '外卖') {
-        dailyTakeawayBowls.set(e.date, (dailyTakeawayBowls.get(e.date) || 0) + (Number(e.quantity) || 0));
-      }
+    const date=e.orderDate||e.date;
+    if (e.type!=='revenue'||!date||date>=targetDate||!postedEntry(e)||e.action==='payment'||e.quantityVerified===false)continue;
+    const days=isDemo(e)?demoDays:realDays;
+    for(const line of e.items??[e]){
+      const id=line.itemId,qty=signedValue(e,Number(line.quantity??line.qty));
+      if(!Object.hasOwn(MENU_BY_ID,id)||!Number.isFinite(qty)||!qty)continue;
+      if(!days.has(date))days.set(date,{sales:{},takeaway:0});
+      const day=days.get(date);
+      day.sales[id]=(day.sales[id]||0)+qty;
+      if(['yuzi_zhajiangmian','reganmian','niuroumian'].includes(id)&&
+        (e.channel==='外卖'||e.diningType==='takeout'))day.takeaway+=qty;
     }
+  }
+  const simulated=!realDays.size&&demoDays.size>0;
+  for(const [date,day] of (simulated?demoDays:realDays)){
+    const sales=Object.fromEntries(Object.entries(day.sales).filter(([,qty])=>qty>0));
+    if(!Object.keys(sales).length)continue;
+    dailyDishQty.set(date,sales);
+    const bowls=['yuzi_zhajiangmian','reganmian','niuroumian'].reduce((n,id)=>n+(sales[id]||0),0);
+    dailyTotalBowls.set(date,bowls);
+    dailyTakeawayBowls.set(date,Math.max(0,Math.min(day.takeaway,bowls)));
   }
 
   const sortedDates = [...dailyDishQty.keys()].sort().slice(-30);
@@ -538,11 +564,41 @@ export function buildPrepAdvice(ledger, options = {}) {
     reason: boxReason
   });
 
+  // 库存与配方需使用同一备料单位。未知库存不等于零，不把进货历史当库存。
+  const stock=options.inventory??{};
+  if(typeof stock!=='object'||Array.isArray(stock)||Object.keys(stock).some(id=>!recommendations.some(r=>r.ingredientId===id)))
+    throw Object.assign(new Error('请按备料清单填写库存。'),{statusCode:400});
+  for(const rec of recommendations){
+    const value=stock[rec.ingredientId];
+    const quantity=typeof value==='object'&&value!==null?value.quantity:value;
+    const digits=rec.unit==='斤'?1:0;
+    if(value!=null&&(typeof quantity!=='number'||!Number.isFinite(quantity)||quantity<0||quantity>1e6||
+      roundDec(quantity,digits)!==quantity||value.unit&&value.unit!==rec.unit))
+      throw Object.assign(new Error('请核对'+rec.name+'库存，用'+rec.unit+'填写非负数量。'),{statusCode:400});
+    rec.grossQty=rec.recommendedQty;
+    rec.availableQty=quantity??null;
+    rec.purchaseQty=null;
+    if(quantity==null){
+      rec.reason+=' 库存未填，采购前请盘点。';
+      continue;
+    }
+    const deduct=n=>roundDec(Math.max(0,n-quantity),digits);
+    const n=deduct(rec.grossQty);
+    rec.recommendedQty=rec.purchaseQty=n;
+    const low=deduct(rec.confidenceInterval.low),high=deduct(rec.confidenceInterval.high);
+    rec.confidenceInterval={low,high,label:low+' ~ '+high+' '+rec.unit};
+    rec.purchaseHint=n>0 ? (prepOrder.find(s=>s.id===rec.ingredientId)?.purchaseHint(n) || '补 '+n+' 套打包盒') : '无需补购';
+    rec.reason+=' 扣除可用库存 '+quantity+' '+rec.unit+'，还需补 '+n+' '+rec.unit+'。';
+  }
+  const dataNotice=sortedDates.length ?
+    (simulated?'模拟底账':'店主实际销量')+'共 '+sortedDates.length+' 个销售日'+
+    (sortedDates.length<14?'，样本不足，暂不推断周趋势。':'，未纳入无明细日期。') :
+    '没有可核实的菜品销量。';
   const noodleRec = recommendations.find((r) => r.ingredientId === 'fresh_noodles');
   const boxRec = recommendations.find((r) => r.ingredientId === 'takeaway_boxes');
 
   const headline = sortedDates.length
-    ? `${targetDate} ${targetWeekdayLabel}，按${weather.label}情景估算。${isTargetWeekend||targetWeekday===5?dayComparison:trendComparison}。鲜面条建议备 ${noodleRec.recommendedQty} 份，外卖打包盒 ${boxRec.recommendedQty} 套。采购前先扣除现有可用量。`
+    ? `${targetDate} ${targetWeekdayLabel}，按${weather.label}情景估算。${isTargetWeekend||targetWeekday===5?dayComparison:trendComparison}。鲜面条建议备 ${noodleRec.recommendedQty} 份，外卖打包盒 ${boxRec.recommendedQty} 套。已扣已填库存，未填项请先盘点。`
     : '目标日期前没有可用的销售流水。请先录入销量，或在盘点后填写本次备料数量。';
 
   return {
@@ -550,14 +606,14 @@ export function buildPrepAdvice(ledger, options = {}) {
     targetWeekdayLabel,
     isWeekend: isTargetWeekend,
     weather,
-    dataNotice: ledger.meta?.dataNotice || '模拟经营流水数据',
-    headline,
+    dataNotice,
+    headline:dataNotice+headline,
     factors: {
       recent7DayTrendPct: trendPct,
       weekdayEffectPct,
       weatherDineInFactor: weather.dineInFactor,
       weatherTakeawayFactor: weather.takeawayFactor,
-      historyDaysAnalyzed: sortedDates.length, canCompare, canTrend
+      historyDaysAnalyzed: sortedDates.length, realDays:simulated?0:sortedDates.length, simulatedDays:simulated?sortedDates.length:0, canCompare, canTrend
     },
     dishForecasts,
     recommendations

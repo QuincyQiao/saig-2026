@@ -82,7 +82,7 @@ export function quote(menu, rawLines, mode = 'dine') {
       issues.push({ type: 'missing', id, name: id });
       continue;
     }
-    if (item.soldOut) issues.push({ type: 'sold_out', id, name: item.name });
+    if (item.soldOut || item.stock!=null && qty>item.stock) issues.push({ type: 'sold_out', id, name: item.name });
     if (clientCents !== null && clientCents !== undefined && clientCents !== item.priceCents) {
       issues.push({ type: 'price_changed', id, name: item.name, clientCents, currentCents: item.priceCents });
     }
@@ -92,7 +92,7 @@ export function quote(menu, rawLines, mode = 'dine') {
     lines.push({ id, name: item.name, qty, unitCents: item.priceCents, subtotalCents });
   }
   const box = byId.get(BOX_ID);
-  if (boxCount && (!box || box.soldOut || box.hidden)) issues.push({ type: 'sold_out', id: BOX_ID, name: '打包盒' });
+  if (boxCount && (!box || box.soldOut || box.hidden || box.stock!=null && boxCount>box.stock)) issues.push({ type: 'sold_out', id: BOX_ID, name: '打包盒' });
   const boxUnitCents = box ? box.priceCents : 0;
   const boxCents = mulCents(boxUnitCents, boxCount);
   return {

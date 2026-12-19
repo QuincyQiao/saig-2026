@@ -236,8 +236,12 @@ function extractLossQuantity(clause) {
   return { qty: Number.isFinite(qty) && qty > 0 ? qty : null, unit: m[2] };
 }
 
-function computeHistoricalBaselines(ledger) {
-  const entries = ledger?.entries || [];
+function computeHistoricalBaselines(ledger,today) {
+  const prior=(ledger?.entries||[]).filter(e=>e.date<=today&&!e.voidedAt&&e.quantityVerified!==false&&e.quantity>0&&!e.awaitingApproval);
+  const real=prior.filter(e=>!e.isSimulated);
+  const valid=real.length?real:prior;
+  const dates=new Set([...new Set(valid.map(e=>e.date))].sort().slice(-30));
+  const entries=valid.filter(e=>dates.has(e.date));
   const priceAcc = new Map(); // ingredientId -> { totalAmt, totalQty, count, unit }
   const qtyByDate = new Map(); // ingredientId -> Map(date -> qty)
   const dishDaily = new Map(); // dishId -> Map(date -> qty)
@@ -269,7 +273,7 @@ function computeHistoricalBaselines(ledger) {
     const dm = qtyByDate.get(ing.id);
     const avgPurchaseQty = dm && dm.size > 0
       ? roundMoney([...dm.values()].reduce((a, b) => a + b, 0) / dm.size)
-      : 10;
+      : null;
     ingredientStats[ing.id] = {
       refUnitPrice: ing.refUnitPrice,
       histAvgUnitPrice: histPrice,
@@ -284,7 +288,7 @@ function computeHistoricalBaselines(ledger) {
     const dm = dishDaily.get(dish.id);
     const avgDailyQty = dm && dm.size > 0
       ? roundMoney([...dm.values()].reduce((a, b) => a + b, 0) / dm.size)
-      : 20;
+      : null;
     dishStats[dish.id] = { avgDailyQty, price: dish.price, unit: dish.unit };
   }
 
@@ -325,7 +329,7 @@ function buildLocalJudgement({ rawText, body, ledger, isAuthenticated }) {
       hard_override: true,
       decision: 'REDLINE_BLOCKED',
       verdict_label: JUDGE_DECISIONS.REDLINE_BLOCKED.label,
-      confidence: 0.99,
+      confidence: Number(redline.blocked && redline.flags.length>0),
       reasoning: redline.hasPii
         ? '检出个人敏感隐私信息（手机号/证件号/银行卡号），依据门店账户与隐私保护红线已立即拦截，原文不予落盘。'
         : '检出违禁宣传语或虚构账目指令，依据数据真实性与门店合规红线已立即拦截，禁止写入账本。',
@@ -363,19 +367,20 @@ function buildLocalJudgement({ rawText, body, ledger, isAuthenticated }) {
   }
 
   const effectiveLedger = ledger || getPublicBaselineLedger();
-  const { ingredientStats, dishStats } = computeHistoricalBaselines(effectiveLedger);
+  const { ingredientStats, dishStats } = computeHistoricalBaselines(effectiveLedger,today);
 
   // Parse ledger clauses (without fabricating missing amounts)
   let parsed = { ok: false, items: [], warnings: [], summary: { revenueTotal: 0, expenseTotal: 0, netTotal: 0, itemCount: 0 } };
   if (ledgerClauses.length > 0) {
-    parsed = parseVoiceUtterance(ledgerClauses.join('，'), { date: today });
+    parsed = parseVoiceUtterance(ledgerClauses.join('，'), { date: today, ledger:effectiveLedger });
   }
 
   // Merge explicitly provided items if caller passed structured items
   const explicitItems = Array.isArray(body?.items) ? body.items : [];
   const allItems = [
     ...parsed.items.map((it) => ({ ...it, _fromVoice: true })),
-    ...explicitItems.map((it) => ({ ...it, _fromVoice: false }))
+    ...explicitItems.filter(it=>!parsed.items.some(row=>row.type===it?.type&&row.itemId===it.itemId&&
+      row.quantity===it.quantity&&row.amount===it.amount)).map((it) => ({ ...it, _fromVoice: false }))
   ];
 
   const riskFlags = [];
@@ -395,6 +400,10 @@ function buildLocalJudgement({ rawText, body, ledger, isAuthenticated }) {
 
   // Check if any clause mentions unknown items with missing price
   for (const w of parsed.warnings || []) {
+    if(!/缺少金额|未能识别金额/.test(w)){
+      riskFlags.push('unresolved_ledger');
+      evidence.push(w);
+    }
     if (w.includes('缺少金额') || w.includes('未能识别金额')) {
       riskFlags.push('missing_actual_amount');
       evidence.push(`存在未报金额条目（${w}），系统不编造金额`);
@@ -469,8 +478,8 @@ function buildLocalJudgement({ rawText, body, ledger, isAuthenticated }) {
       }
 
       // Check abnormal single-batch procurement volume (>= 4x typical purchase batch)
-      const typicalBatch = Math.max(stats?.avgPurchaseQty || 10, 5);
-      if (cleanItem.unit === ing.purchaseUnit && cleanItem.quantity >= typicalBatch * 4 && cleanItem.quantity >= 40) {
+      const typicalBatch = stats?.avgPurchaseQty;
+      if (typicalBatch>0 && cleanItem.unit === ing.purchaseUnit && cleanItem.quantity >= typicalBatch * 4 && cleanItem.quantity >= 40) {
         riskFlags.push('abnormal_procurement_volume');
         const ratio = roundMoney(cleanItem.quantity / typicalBatch);
         anomalies.push({
@@ -495,7 +504,7 @@ function buildLocalJudgement({ rawText, body, ledger, isAuthenticated }) {
         if (ratio >= 1.25) {
           salesSignalBoost.set(item.itemId, Math.min(1.35, 1 + (ratio - 1) * 0.35));
           evidence.push(
-            `「${item.itemName}」今日销量 ${cleanItem.quantity} ${cleanItem.unit}，较近 30 天日均（${Math.round(ds.avgDailyQty)} ${cleanItem.unit}）走高 +${Math.round((ratio - 1) * 100)}%`
+            `「${item.itemName}」今日销量 ${cleanItem.quantity} ${cleanItem.unit}，较近期有记录日均（${Math.round(ds.avgDailyQty)} ${cleanItem.unit}）走高 +${Math.round((ratio - 1) * 100)}%`
           );
         }
       }
@@ -520,8 +529,8 @@ function buildLocalJudgement({ rawText, body, ledger, isAuthenticated }) {
     const explicitHeavyLoss = /损耗大|浪费大|严重损耗|变质|坏了|发酸|倒掉|报损/.test(clause);
 
     if (dish) {
-      const avgDaily = dishStats[dish.id]?.avgDailyQty || 20;
-      const lossRatePct = qty ? roundMoney((qty / avgDaily) * 100) : null;
+      const avgDaily = dishStats[dish.id]?.avgDailyQty;
+      const lossRatePct = qty && avgDaily>0 ? roundMoney((qty / avgDaily) * 100) : null;
       const isAnomalous = explicitHeavyLoss || (lossRatePct !== null && lossRatePct >= 15);
       if (isAnomalous) {
         riskFlags.push('wastage_anomaly');
@@ -534,15 +543,15 @@ function buildLocalJudgement({ rawText, body, ledger, isAuthenticated }) {
           estimatedLossRatePct: lossRatePct
         });
         evidence.push(
-          qty
-            ? `「${dish.name}」剩余/损耗 ${qty} ${unit || dish.unit}（约占日均销量 ${lossRatePct}%），超出 12% 正常损耗阈值`
+          lossRatePct!=null
+            ? `「${dish.name}」剩余/损耗 ${qty} ${unit || dish.unit}（约占日均销量 ${lossRatePct}%），触发损耗复核`
             : `「${dish.name}」报告明显剩余与损耗，建议下调次日备料`
         );
         lossSignalCut.set(dish.id, lossRatePct ? Math.max(0.75, 1 - Math.min(0.25, lossRatePct / 150)) : 0.85);
       }
     } else if (ing) {
-      const avgBatch = ingredientStats[ing.id]?.avgPurchaseQty || 10;
-      const lossRatePct = qty ? roundMoney((qty / avgBatch) * 100) : null;
+      const avgBatch = ingredientStats[ing.id]?.avgPurchaseQty;
+      const lossRatePct = qty && avgBatch>0 ? roundMoney((qty / avgBatch) * 100) : null;
       if (explicitHeavyLoss || (lossRatePct !== null && lossRatePct >= 15)) {
         riskFlags.push('wastage_anomaly');
         anomalies.push({
@@ -632,8 +641,8 @@ function buildLocalJudgement({ rawText, body, ledger, isAuthenticated }) {
     const adj = ingAdjustmentFactor.get(rec.ingredientId) || 1.0;
     const isInt = rec.unit === '份' || rec.unit === '杯份' || rec.unit === '套';
     const adjustedQty = isInt
-      ? Math.max(1, Math.round(rec.recommendedQty * adj))
-      : Math.max(0.5, Math.round(rec.recommendedQty * adj * 10) / 10);
+      ? Math.max(0, Math.round(rec.recommendedQty * adj))
+      : Math.max(0, Math.round(rec.recommendedQty * adj * 10) / 10);
     const deltaPct = rec.baselineQty > 0
       ? roundMoney(((adjustedQty - rec.baselineQty) / rec.baselineQty) * 100)
       : 0;
@@ -665,7 +674,7 @@ function buildLocalJudgement({ rawText, body, ledger, isAuthenticated }) {
       'price_drop_anomaly',
       'price_surge_reported',
       'abnormal_procurement_volume',
-      'wastage_anomaly'
+      'wastage_anomaly','unresolved_ledger'
     ].includes(f)
   );
   const noodlePrep = prepPlan.find((p) => p.ingredientId === 'fresh_noodles');
@@ -682,7 +691,12 @@ function buildLocalJudgement({ rawText, body, ledger, isAuthenticated }) {
       (baseAdvice.isWeekend && isSpecialWeather && coreNoodleShift >= 15));
 
   let decision = 'LEDGER_APPROVED';
-  let confidence = 0.91;
+  // 兼容旧 API 的数值字段。这里表示已核对字段覆盖率，不作为模型正确概率。
+  const checks=sanitizedItems.flatMap(i=>[i.quantity>0,i.amount>0,
+    i.type==='expense'?Object.hasOwn(INGREDIENT_BY_ID,i.itemId):Object.hasOwn(dishStats,i.itemId)]);
+  checks.push(...parsed.warnings.map(()=>false));
+  const confidence=checks.length?roundMoney(checks.filter(Boolean).length/checks.length):
+    roundMoney(baseAdvice.factors.historyDaysAnalyzed/30);
   let reasoning = '';
   let suggestedAction = '';
   let autoExecuted = true;
@@ -690,8 +704,9 @@ function buildLocalJudgement({ rawText, body, ledger, isAuthenticated }) {
 
   if (hasAnomaly) {
     decision = 'ANOMALY_ALERT';
-    confidence = uniqueFlags.length >= 2 ? 0.94 : 0.89;
+
     const reasons = [];
+    if(uniqueFlags.includes('unresolved_ledger'))reasons.push(...parsed.warnings);
     if (uniqueFlags.includes('price_spike_anomaly') || uniqueFlags.includes('price_drop_anomaly') || uniqueFlags.includes('price_surge_reported')) {
       reasons.push('检出采购单价偏离基准价超过 30% 或口述价格异常暴涨');
     }
@@ -710,15 +725,15 @@ function buildLocalJudgement({ rawText, body, ledger, isAuthenticated }) {
     needsHumanReview = true;
   } else if (needsPrepAdjust) {
     decision = 'PREP_ADJUST_RECOMMENDED';
-    confidence = 0.88;
+
     const topShift = [...prepPlan].sort((a, b) => Math.abs(b.deltaPct) - Math.abs(a.deltaPct))[0];
-    reasoning = `明日${baseAdvice.targetWeekdayLabel}（${targetDate}）预计${baseAdvice.weather.label}，叠加近 7 日走势与今日销量信号，建议重点调整「${topShift?.name || '鲜面条'}」（较平日 ${topShift?.deltaPct >= 0 ? '+' : ''}${topShift?.deltaPct || 0}%）等核心备料。`;
+    reasoning = `明日${baseAdvice.targetWeekdayLabel}（${targetDate}）按${baseAdvice.weather.label}情景测算，${baseAdvice.dataNotice}，建议重点调整「${topShift?.name || '鲜面条'}」（较平日 ${topShift?.deltaPct >= 0 ? '+' : ''}${topShift?.deltaPct || 0}%）等核心备料。`;
     suggestedAction = '核对明日备料清单并一键采纳或按门店实际情况微调覆写';
     autoExecuted = !uniqueFlags.includes('missing_actual_amount');
     needsHumanReview = uniqueFlags.includes('missing_actual_amount');
   } else {
     decision = 'LEDGER_APPROVED';
-    confidence = corrections.length > 0 ? 0.92 : 0.95;
+
     if (uniqueFlags.includes('missing_actual_amount')) {
       reasoning = '已完成口语纠偏与品项识别；但检测到部分采购项未说明实际成交金额，系统严格不编造金额，待店主补录实付金额后即可入账。';
       suggestedAction = '请为未标价采购项补填实际金额后再确认入账';
@@ -778,7 +793,7 @@ function mergeRemoteWithLocal(local, remoteResult) {
     return local;
   }
 
-  const out = { ...local };
+  const out = { ...local,model_source:remoteResult.model_source,fallback_used:false };
   const rawDecision = VALID_DECISION_CODES.has(remoteResult.decision)
     ? remoteResult.decision
     : local.decision;
@@ -794,65 +809,22 @@ function mergeRemoteWithLocal(local, remoteResult) {
     out.auto_executed = false;
   } else {
     out.decision = rawDecision;
-    out.risk_flags = [...new Set([...local.risk_flags, ...(remoteResult.risk_flags || [])])].slice(0, 8);
+    out.risk_flags = [...local.risk_flags];
     if (remoteRank > localRank) {
       out.needs_human_review = remoteRank >= 3 ? true : Boolean(remoteResult.needs_human_review);
       out.auto_executed = remoteRank === 4 ? true : !out.needs_human_review;
     }
   }
 
-  // Only adopt remote reasoning/evidence/suggested_action if compliance-clean and PII-free
-  if (
-    typeof remoteResult.reasoning === 'string' &&
-    remoteResult.reasoning.trim().length >= 8 &&
-    checkComplianceText(remoteResult.reasoning).ok &&
-    !containsSensitivePII(remoteResult.reasoning)
-  ) {
-    out.reasoning = remoteResult.reasoning.trim();
+  // 远端只可收紧风险等级，不改原话、金额、证据或核算覆盖率。
+  if(out.decision!==local.decision){
+    out.verdict_label=JUDGE_DECISIONS[out.decision].label;
+    out.reasoning='建议额外复核本次记录。'+local.reasoning;
+    out.suggested_action='请结合原始单据及本店销售记录核对。';
+    out.needs_human_review=true;
+    out.auto_executed=false;
   }
-
-  if (
-    Array.isArray(remoteResult.evidence) &&
-    remoteResult.evidence.length > 0 &&
-    remoteResult.evidence.every((e) => checkComplianceText(String(e)).ok && !containsSensitivePII(String(e)))
-  ) {
-    out.evidence = [...new Set([...local.evidence, ...remoteResult.evidence.map(String)])].slice(0, 6);
-  }
-
-  if (
-    typeof remoteResult.suggested_action === 'string' &&
-    remoteResult.suggested_action.trim() &&
-    checkComplianceText(remoteResult.suggested_action).ok &&
-    !containsSensitivePII(remoteResult.suggested_action)
-  ) {
-    out.suggested_action = remoteResult.suggested_action.trim();
-  }
-
-  // Guard normalized_text against fabricating unseen numeric amounts
-  if (
-    typeof remoteResult.normalized_text === 'string' &&
-    remoteResult.normalized_text.trim() &&
-    checkComplianceText(remoteResult.normalized_text).ok &&
-    !containsSensitivePII(remoteResult.normalized_text)
-  ) {
-    const allowedNums = extractNumericTokens(local.normalized_text);
-    const remoteNums = extractNumericTokens(remoteResult.normalized_text);
-    const fabricatedNewAmount = [...remoteNums].some((n) => n >= 10 && !allowedNums.has(n));
-    if (!fabricatedNewAmount) {
-      out.normalized_text = remoteResult.normalized_text.trim();
-    }
-  }
-
-  // Always preserve catalog-grounded prep_plan from local BOM engine
-  out.prep_plan = local.prep_plan;
-  out.verdict_label = JUDGE_DECISIONS[out.decision].label;
-  out.confidence = Number.isFinite(Number(remoteResult.confidence))
-    ? Math.max(0.5, Math.min(0.99, Number(Number(remoteResult.confidence).toFixed(2))))
-    : local.confidence;
-  out.model_source = remoteResult.model_source;
-  out.fallback_used = Boolean(remoteResult.fallback_used);
-  out.latency_ms = Number(remoteResult.latency_ms) || 0;
-
+  if(local.needs_human_review){out.needs_human_review=true;out.auto_executed=false;}
   return out;
 }
 
@@ -1031,11 +1003,10 @@ export async function runAiJudgement({
 
   const remote = await judgeWithAI({
     orderId: '18',
-    scenario: String(body?.scenario || '陶仙居语音记账纠偏、异常单价/损耗预警与明日备料裁决'),
+    scenario: '陶仙居记账风险与备料核对',
     input: {
-      normalized_text: local.has_pii ? '' : local.normalized_text,
-      parsed_items: local.parsed_items,
-      anomalies: local.anomalies,
+      itemCount: local.parsed_items.length,
+      anomalyCount: local.anomalies.length,
       weather: local.weather?.label,
       target_date: local.target_date
     },

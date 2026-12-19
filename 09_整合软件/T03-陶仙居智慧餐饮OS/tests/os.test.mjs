@@ -387,7 +387,7 @@ test('AI 网关双通道路由、脱敏、红线冲突与故障回退（进程�
   });
   const app=fixture(t,{assess});
   const r=await app.post('recommend',{query:'两位50元，电话13800138000',model:'forbidden'});
-  assert.equal(r.aiJudge.model_source,'gpt-6.3-astra');
+  assert.equal(r.aiJudge.model_source,'gateway'); // 网关未提供具体来源时不能自行指定模型。
   assert.ok(r.recommendation.notes.includes('请核对口味和份数。'));
   const draft=await app.post('reviews/REV-001/draft',{},true);
   assert.doesNotMatch(draft.review.draftReply,/返现/);

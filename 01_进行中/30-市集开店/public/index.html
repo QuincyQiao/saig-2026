@@ -108,7 +108,7 @@
           <h2><span data-icon="clock"></span>预约摊位自提</h2>
           <span class="intent-safe-tag">不收集手机号/隐私</span>
         </div>
-        <button type="button" id="toggleIntentForm" class="primary intent-cta">想买 / 预约摊位自提<span data-icon="arrow"></span></button>
+        <button type="button" id="toggleIntentForm" disabled class="primary intent-cta">想买 / 预约摊位自提<span data-icon="arrow"></span></button>
         <form id="intentForm" class="intent-form" hidden>
           <label for="intentNickname">称呼 / 昵称</label>
           <input id="intentNickname" maxlength="20" required placeholder="例如：阿橘、小林（勿填手机号）" autocomplete="off">
@@ -132,11 +132,11 @@
         <div id="customerIntentStatus" class="intent-status-list"></div>
       </section>
 
-      <section id="service">
+      <section id="service" inert aria-busy="true">
         <div class="row"><h2><span data-icon="chat"></span>问问摊主</h2><small id="topic">仅依据本店登记资料</small></div>
         <div id="history" aria-live="polite"></div>
         <div id="quick"></div>
-        <form id="chat"><input id="question" aria-label="向店铺客服提问" placeholder="问价格、材质或库存，也可以接着问" required maxlength="300" autocomplete="off"><button aria-label="发送"><span data-icon="send"></span></button></form>
+        <form id="chat"><input id="question" disabled aria-label="向店铺客服提问" placeholder="问价格、材质或库存，也可以接着问" required maxlength="300" autocomplete="off"><button aria-label="发送"><span data-icon="send"></span></button></form>
       </section>
       <footer>黎黄陂路市集 · 虚构摊位演示 <span>图片含 AI 生成内容</span></footer>
     </section>

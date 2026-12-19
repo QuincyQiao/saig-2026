@@ -1,3 +1,4 @@
+import {groundedReply,reviewEvidence,validMention} from './review-evidence.mjs';
 /**
  * #19 陶仙居 · AI 评价深度语义分析 + 回复草稿拟写与「换一种说法」智能改写模块
  *
@@ -12,7 +13,7 @@
  *    平滑回退至本地分类器与多变体去重引擎，诚实标注 model_source。
  */
 
-import { classifyReview, TOPIC_CATALOG } from './classifier.mjs';
+import { classifyReview, TOPIC_CATALOG, DISH_CATALOG } from './classifier.mjs';
 import { checkReplyCompliance, maskPII } from './compliance.mjs';
 import { checkJudgeDraftRedlines } from './aiJudge.mjs';
 import {
@@ -153,17 +154,20 @@ export function validateAiDraftCandidate(aiText, {
     }
   }
 
-  return { ok: true, draft: clean, compliance };
+  const content=String(review?.content||review?.displayContent||'');
+  const grounded=groundedReply(clean,content,review?.dishesOrdered||[],DISH_CATALOG);
+  if(!grounded||!checkReplyCompliance(grounded,review).ok||checkJudgeDraftRedlines(grounded,review).hasRedline)
+    return {ok:false,reason:'unverified',hint:'请只回应原文提到的菜品和问题，不声称已采取措施。'};
+  if(regenerate&&[currentDraft,...excludeDrafts].some(prev=>normalizeText(prev)===normalizeText(grounded)))
+    return {ok:false,reason:'repeated',hint:'请换种说法。'};
+  return {ok:true,draft:grounded,compliance:checkReplyCompliance(grounded,review)};
 }
 
 const SENTIMENT_LABELS = { positive: '好评', neutral: '中评', negative: '差评' };
-const VALID_TOPIC_IDS = new Set(TOPIC_CATALOG.map((t) => t.id));
-const TOPIC_LABEL_BY_ID = Object.fromEntries(TOPIC_CATALOG.map((t) => [t.id, t.label]));
 
 const CLASSIFY_SCHEMA = {
   sentiment: 'positive|neutral|negative',
   score: '数字，-5到5，负向为负、正向为正',
-  confidence: '数字，0.6到0.99',
   riskLevel: 'high|medium|low（差评必须为high）',
   isSarcasm: '布尔值，是否包含反讽/明褒暗贬/夸骑手贬餐品',
   sarcasmReason: '若为反讽请用不超过30字说明理由，否则null',
@@ -184,28 +188,6 @@ function getUnavailableReason(env = process.env) {
   if (env.SAIG_AI_OFFLINE === '1' || env.SAIG_AI_OFFLINE === 'true') return 'offline_mode';
   if (env.SAIG_AI_SOCKET) return 'socket_unavailable';
   return 'not_configured';
-}
-
-function normalizeTopicsFromAi(rawTopics, fallbackTopics) {
-  if (!Array.isArray(rawTopics) || rawTopics.length === 0) return fallbackTopics;
-  const out = [];
-  const seen = new Set();
-  for (const item of rawTopics) {
-    if (!item) continue;
-    const rawId = typeof item === 'string' ? item.trim() : String(item.id || '').trim();
-    const rawLabel = typeof item === 'string'
-      ? (TOPIC_LABEL_BY_ID[rawId] || rawId)
-      : String(item.label || TOPIC_LABEL_BY_ID[rawId] || rawId).trim();
-    const id = VALID_TOPIC_IDS.has(rawId)
-      ? rawId
-      : (rawId ? rawId.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 32) : `custom_${out.length + 1}`);
-    const label = sanitizeForWebAi(rawLabel).slice(0, 16);
-    if (!id || !label || seen.has(id)) continue;
-    seen.add(id);
-    out.push({ id, label });
-    if (out.length >= 5) break;
-  }
-  return out.length > 0 ? out : fallbackTopics;
 }
 
 function normalizeAspectsFromAi(rawAspects, fallbackAspects, customerName = '') {
@@ -235,7 +217,7 @@ export async function classifyReviewSmart(content, rating = null, options = {}) 
   const started = Date.now();
   const text = String(content || '').trim();
   const customerName = options.customerName || '';
-  const local = classifyReview(text, rating);
+  const local = classifyReview(sanitizeForWebAi(text,customerName), rating);
 
   if (options.preferLocal || !text || !isWorkAiAvailable()) {
     return {
@@ -252,7 +234,8 @@ export async function classifyReviewSmart(content, rating = null, options = {}) 
 
   const safeContent = sanitizeForWebAi(text, customerName).slice(0, 500);
   const safeDishes = Array.isArray(options.dishesOrdered)
-    ? options.dishesOrdered.map((d) => sanitizeForWebAi(d, customerName).slice(0, 24)).filter(Boolean).slice(0, 6)
+    ? options.dishesOrdered.map((d) => sanitizeForWebAi(d, customerName).slice(0, 24))
+        .filter(d=>DISH_CATALOG.includes(d)||validMention(safeContent,d)).slice(0,6)
     : [];
 
   const aiRes = await callWorkAI('19', {
@@ -293,15 +276,13 @@ export async function classifyReviewSmart(content, rating = null, options = {}) 
   const d = aiRes.data;
   let sentiment = ['positive', 'neutral', 'negative'].includes(d.sentiment) ? d.sentiment : local.sentiment;
   // 食安高敏红线底线守卫：不可降级
-  if (local.details?.hygieneIssue) {
+  if (local.details?.hygieneIssue||local.sentiment==='negative'||rating!=null&&rating<=2) {
     sentiment = 'negative';
   }
-  const isSarcasm = typeof d.isSarcasm === 'boolean' ? (d.isSarcasm || local.isSarcasm) : local.isSarcasm;
-  const sarcasmReason = isSarcasm
-    ? (typeof d.sarcasmReason === 'string' && d.sarcasmReason.trim()
-      ? sanitizeForWebAi(d.sarcasmReason, customerName).slice(0, 60)
-      : (local.sarcasmReason || '识别到反讽或明褒暗贬表达'))
-    : null;
+  const isSarcasm = local.isSarcasm||d.isSarcasm===true&&/[“”「」]|真(?:是|会)|夸|可真|好评给/.test(safeContent)&&reviewEvidence(safeContent).length>0;
+  const sarcasmReason=isSarcasm?(local.sarcasmReason||'褒义表达与实际反馈相反，请结合原文核对。'):null;
+  if(isSarcasm)sentiment='negative';
+  if(sentiment!==local.sentiment&&!isSarcasm&&!reviewEvidence(safeContent).length)sentiment=local.sentiment;
 
   let riskLevel = ['high', 'medium', 'low'].includes(d.riskLevel) ? d.riskLevel : local.riskLevel;
   if (sentiment === 'negative' || local.details?.hygieneIssue) {
@@ -310,33 +291,25 @@ export async function classifyReviewSmart(content, rating = null, options = {}) 
     riskLevel = 'medium';
   }
 
-  const parsedScore = Number(d.score);
-  const score = Number.isFinite(parsedScore)
-    ? Number(Math.max(-5, Math.min(5, parsedScore)).toFixed(2))
-    : local.score;
-  const parsedConf = Number(d.confidence);
-  const confidence = Number.isFinite(parsedConf)
-    ? Number(Math.max(0.5, Math.min(0.99, parsedConf > 1 ? parsedConf / 100 : parsedConf)).toFixed(2))
-    : local.confidence;
-
-  const topics = normalizeTopicsFromAi(d.topics, local.topics);
-  const aiDishes = Array.isArray(d.dishes)
-    ? [...new Set(d.dishes.map((x) => sanitizeForWebAi(String(x || ''), customerName).slice(0, 24)).filter(Boolean))].slice(0, 6)
-    : [];
-  const dishes = aiDishes.length > 0 ? aiDishes : local.dishes;
-  const aspects = normalizeAspectsFromAi(d.aspects, local.aspects, customerName);
-  const painPoints = Array.isArray(d.painPoints) && d.painPoints.length > 0
-    ? d.painPoints.map((p) => sanitizeForWebAi(String(p || ''), customerName).slice(0, 28)).filter(Boolean).slice(0, 5)
-    : aspects.filter((a) => a.polarity !== 'positive').map((a) => a.evidence || a.label).slice(0, 4);
-  const summary = typeof d.summary === 'string' && d.summary.trim()
-    ? sanitizeForWebAi(d.summary, customerName).slice(0, 80)
-    : '';
+  const score=local.score;
+  const confidence=null;
+  const topics=local.topics;
+  const aiDishes=Array.isArray(d.dishes)?d.dishes.filter(name=>validMention(safeContent,name)&&
+    checkReplyCompliance(name,{customerName}).ok).slice(0,6):[];
+  const dishes=[...new Set([...local.dishes,...aiDishes])].filter(n=>![...local.dishes,...aiDishes].some(other=>other!==n&&other.includes(n)));
+  const extra=normalizeAspectsFromAi(d.aspects,[],customerName).filter(a=>a.evidence.length>=2&&
+    safeContent.includes(a.evidence)&&!local.aspects.some(x=>x.id===a.id)&&
+    (a.polarity==='positive'?local.sentiment==='positive':reviewEvidence(a.evidence).length>0));
+  const aspects=[...local.aspects,...extra].slice(0,6);
+  const painPoints=[...new Set([...reviewEvidence(safeContent).map(x=>x.focus),
+    ...aspects.filter(a=>a.polarity!=='positive').map(a=>a.evidence)])].slice(0,5);
+  const summary=[...dishes,...painPoints].join('、').slice(0,80);
 
   // 若模型同步返回了建议回复，也必须通过红线强校验才可留用
   let aiSuggestedDraft = '';
   if (typeof d.suggestedDraft === 'string' && d.suggestedDraft.trim()) {
     const checked = validateAiDraftCandidate(d.suggestedDraft, {
-      review: { customerName },
+      review: { customerName,content:safeContent,dishesOrdered:dishes },
       regenerate: false
     });
     if (checked.ok) {
@@ -397,16 +370,13 @@ export async function generateSmartReplyDraft({
       const safeContent = sanitizeForWebAi(review?.content || review?.displayContent || '', review?.customerName || '').slice(0, 400);
       const dishes = (Array.isArray(review?.dishesOrdered) && review.dishesOrdered.length > 0
         ? review.dishesOrdered
-        : (classification?.dishes || ['招牌鱼籽炸酱面']))
+        : (classification?.dishes || []))
         .map((d) => sanitizeForWebAi(d, review?.customerName || '').slice(0, 24))
-        .filter(Boolean)
+        .filter(n=>DISH_CATALOG.includes(n)||validMention(safeContent,n))
         .slice(0, 5);
       const safePrev = sanitizeForWebAi(currentDraft, review?.customerName || '');
       const prevOpener = extractOpeningAvoidPhrase(safePrev);
-      const safeRecent = (Array.isArray(recentReplies) ? recentReplies : [])
-        .slice(0, 3)
-        .map((r) => extractOpeningAvoidPhrase(sanitizeForWebAi(r, review?.customerName || '')))
-        .filter(Boolean);
+
 
       // First pass and any compliance rewrite share one deadline.
       const budget = Math.max(1,Math.min(1250,Number(process.env.SAIG_AI_WORK_TIMEOUT_MS)||1250));
@@ -442,7 +412,7 @@ export async function generateSmartReplyDraft({
           },
           context: {
             storeName: '陶仙居鱼籽炸酱面',
-            avoidOpenings: [...new Set([prevOpener, ...safeRecent].filter(Boolean))].slice(0, 5),
+            avoidOpenings: prevOpener?[prevOpener]:[],
             redlines: [
               '45至105字自然口语中文，紧扣顾客提到的具体菜品与细节',
               '严禁承诺退款、赔付、免单、补偿金额或增派人手',
@@ -483,9 +453,7 @@ export async function generateSmartReplyDraft({
             retryHint='请根据本单内容换个切入点，避免与已用答复重复';
             fallbackReason='ai_repeated';continue;
           }
-          const coveredIssues = Array.isArray(aiRes.data?.coveredIssues) && aiRes.data.coveredIssues.length > 0
-            ? aiRes.data.coveredIssues.map((x) => sanitizeForWebAi(String(x || '')).slice(0, 24)).filter(Boolean).slice(0, 4)
-            : ['ai_work_draft'];
+          const coveredIssues=reviewEvidence(safeContent).map(e=>e.focus);
           const modelName = aiRes.model || 'deepseek-flash';
           return {
             draft: checked.draft,

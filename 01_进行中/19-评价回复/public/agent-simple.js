@@ -309,7 +309,7 @@
 
     // 另一种语气只预览。保留店主当前修改，无需写入再恢复，也不会推送中间草稿。
     const endpoint=`api/reviews/${encodeURIComponent(review.id)}/draft`;
-    const draft=(tone,previewOnly)=>apiJson(endpoint,{method:'POST',body:JSON.stringify({tone,previewOnly})});
+    const draft=(tone,previewOnly)=>apiJson(endpoint,{method:'POST',body:JSON.stringify({tone,previewOnly,expectedHash:review.draftHash})});
     const selected=hadCustomDraft&&tones.some(t=>t.key===originalTone)?originalTone:primaryTone;
     const other=selected===primaryTone?altTone:primaryTone;
     // 另一种语气在后台只读预览，不延迟当前草稿，也不修改店主的草稿。
@@ -338,14 +338,13 @@
 
     const sentiment = currentReview.classification.sentiment;
     const sentLabel = currentReview.classification.sentimentLabel;
-    const confPct = Number.isFinite(currentReview.classification.confidence)?Math.round(currentReview.classification.confidence*100)+'%':'待核对';
     const isUrgent = currentReview.status !== 'sent' &&
       (sentiment === 'negative' || currentReview.classification.riskLevel === 'medium');
 
     const statusBadgeClass = currentReview.status === 'sent'
       ? 'saig-pill-sent'
       : 'saig-pill-pending';
-    const statusText = currentReview.status === 'sent' ? '已由店主发出' : '待店主确认';
+    const statusText = currentReview.status === 'sent' ? '已在本店回复' : '待店主确认';
 
     const dishesHtml = (currentReview.dishesOrdered || [])
       .map((d) => `<span class="saig-tag-chip">${escapeHtml(d)}</span>`)
@@ -400,7 +399,7 @@
       <div class="saig-review-box">
         <div class="saig-review-meta">
           <div class="saig-badge-row">
-            <span class="saig-pill saig-pill-${escapeHtml(sentiment)}">${escapeHtml(sentLabel)} · 置信度 ${confPct}</span>
+            <span class="saig-pill saig-pill-${escapeHtml(sentiment)}">${escapeHtml(sentLabel)} · ${(currentReview.classification.aspects||[]).length} 项评价细节</span>
             ${currentReview.classification.isSarcasm ? '<span class="saig-pill saig-pill-sarcasm">反讽识别</span>' : ''}
             ${currentReview.hasMaskedPii ? '<span class="saig-pill saig-pill-pii">隐私已脱敏</span>' : ''}
           </div>
@@ -428,7 +427,7 @@
         </div>
 
         <div class="saig-sent-banner${currentReview.status === 'sent' ? '' : ' saig-hidden'}" data-role="sentBanner">
-          <strong data-role="sentMeta">已由店主确认发出</strong>
+          <strong data-role="sentMeta">已由店主确认店内回复</strong>
           <p class="saig-sent-text" data-role="sentText">${escapeHtml(currentReview.sentReply || '')}</p>
         </div>
 
@@ -441,13 +440,13 @@
           <div class="saig-alert-callout saig-hidden" role="alert" data-role="compError"></div>
           <div class="saig-draft-actions">
             <button type="button" class="saig-btn saig-btn-sm" data-action="save">保存草稿（待确认）</button>
-            <button type="button" class="saig-btn saig-btn-primary saig-btn-sm" data-action="confirm">店主确认发出</button>
+            <button type="button" class="saig-btn saig-btn-primary saig-btn-sm" data-action="confirm">店主确认店内回复</button>
           </div>
           <div class="saig-confirm-strip" data-role="confirmStrip" hidden>
-            <span><strong>店主最终确认：</strong>核对语气得体且无顾客隐私泄露，正式发出此回复？</span>
+            <span><strong>店主最终确认：</strong>核对语气得体且无顾客隐私泄露，在本店评价页回复？不会同步外部平台。</span>
             <div class="saig-confirm-actions">
               <button type="button" class="saig-btn saig-btn-sm" data-action="cancelSend">再改改</button>
-              <button type="button" class="saig-btn saig-btn-ok saig-btn-sm" data-action="finalSend">确认正式发出</button>
+              <button type="button" class="saig-btn saig-btn-ok saig-btn-sm" data-action="finalSend">确认在店内回复</button>
             </div>
           </div>
         </div>
@@ -568,7 +567,7 @@
       draftDirty = false;
       compError.classList.add('saig-hidden');
       compTag.className = 'saig-compliance-tag is-ok';
-      compTag.textContent = '草稿已合规保存（待店主确认发出）';
+      compTag.textContent = '草稿已合规保存（待店主确认店内回复）';
       refreshLiveContext();
       return true;
     }
@@ -666,11 +665,11 @@
         }
         currentReview = res.data.review;
         statusPill.className = 'saig-pill saig-pill-sent';
-        statusPill.textContent = '已由店主发出';
+        statusPill.textContent = '已在本店回复';
         editorWrap.classList.add('saig-hidden');
         container.querySelector('.saig-tone-head')?.classList.add('saig-hidden');
         sentBanner.classList.remove('saig-hidden');
-        sentMeta.textContent = `已由 ${currentReview.confirmedBy || '陶仙居店主'} 确认正式发出`;
+        sentMeta.textContent = `已由 ${currentReview.confirmedBy || '陶仙居店主'} 确认在店内回复`;
         sentText.textContent = currentReview.sentReply;
         refreshLiveContext();
       } else if (action === 'openPro') {
@@ -725,7 +724,7 @@
         cardCtrl.setStep(2, 'done');
         cardCtrl.body.innerHTML = `
           <h3 class="saig-card-title">当前暂无待处理差评预警</h3>
-          <p class="saig-card-lead">太棒了！截至目前，评价库内所有差评与中评均已由店主确认发出。您可以随时在下方粘贴新的外卖评价，或打开工作台查看历史记录。</p>
+          <p class="saig-card-lead">太棒了！截至目前，评价库内所有差评与中评均已由店主确认店内回复。您可以随时在下方粘贴新的外卖评价，或打开工作台查看历史记录。</p>
           <div class="saig-card-footer">
             <span class="saig-review-submeta">总评价 ${ovRes.data?.counts?.total || 0} 条 · 分类准确率 ${ovRes.data?.accuracy?.percentage || 100}%</span>
             <button type="button" class="saig-btn saig-btn-pro saig-btn-sm" data-open-pro-all="1">查看评价与合规台账 ${icon('arrow')}</button>

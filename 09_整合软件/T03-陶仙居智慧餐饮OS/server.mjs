@@ -1,3 +1,4 @@
+import {copyWork,setHours} from './lib/poster-engine.mjs';
 import http from 'node:http';
 import {randomUUID} from 'node:crypto';
 import path from 'node:path';
@@ -12,12 +13,13 @@ import {exportCsv,importMenu} from './lib/business-csv.mjs';
 import {createStore} from './lib/store.mjs';
 import {createAI, judgeRequest} from './lib/ai-client.mjs';
 import {audit,guard,lookup,maskPII,number,oneOf,requireThat,str,strings,cents,shopDate} from './lib/compliance.mjs';
-import {getItemAllergens,normalizeAllergens,priceOrder,recommend} from './lib/dietary-solver.mjs';
-import {forecast,parseVoice,reports,setWeather} from './lib/kitchen-forecast.mjs';
-import {createReview,draftReply,publicReview,publishReview,reviewStats} from './lib/review-engine.mjs';
+import {getItemAllergens,normalizeAllergens,priceOrder,recommend,mealWork} from './lib/dietary-solver.mjs';
+import {voiceWorkSpec,verifyVoiceProposal} from './lib/spoken-ledger.mjs';
+import {ingredients,forecast,parseVoice,reports,setWeather} from './lib/kitchen-forecast.mjs';
+import {createReview,reviewWork,draftReply,publicReview,publishReview,reviewStats} from './lib/review-engine.mjs';
 import {applyCopy,checkCopy,posters,renderSVG} from './lib/poster-engine.mjs';
 import {callImageAI,isImageAiAvailable} from './lib/saig-image-ai.mjs';
-import {available,consent,join,loyaltyStats,planCampaign,redeem,segment,sendCampaign} from './lib/loyalty-engine.mjs';
+import {available,campaignProblem,campaignVersion,consent,join,loyaltyStats,planCampaign,redeem,segment,sendCampaign} from './lib/loyalty-engine.mjs';
 
 const ROOT=path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC=path.join(ROOT,'public');
@@ -29,12 +31,14 @@ async function staticFile(res,url) {
   let name;
   try {name=decodeURIComponent(url.pathname);} catch {requireThat(false,'路径不合法');}
   if (name==='/') name='/index.html';
-  const type=types[path.extname(name)];
+  const ext=path.extname(name);
+  const type=types[ext] || (name.startsWith('/scan/') && {'.wasm':'application/wasm','.txt':'text/plain; charset=utf-8'}[ext]);
   requireThat(type && !name.split('/').some(p=>p.startsWith('.')),'资源不存在',404);
   const file=await realpath(path.join(PUBLIC,name)).catch(()=>null);
   requireThat(file?.startsWith(PUBLIC+path.sep),'资源不存在',404);
   const data=await readFile(file);
-  res.writeHead(200,{'Content-Type':type,'Content-Length':data.length});
+  res.writeHead(200,{'Content-Type':type,'Content-Length':data.length,
+    ...(name==='/scan/read.js'?{'Content-Security-Policy':"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"}:{})});
   res.end(data);
 }
 async function bodyOf(req,menuCsv=false) {
@@ -149,11 +153,13 @@ export function createServer({store=createStore(),assess=createAI()}={}) {
   };
   // 备料量始终由账本计算。相同需求只请求一次建议，迟到的文字不能覆盖新数据。
   let prepMemo;
-  const adviceText=(f,copy)=>copy && !/\d+|[一二三四五六七八九十]+(?:斤|份|公斤|碗|袋|盒)/.test(copy)?
+  const adviceText=(f,copy)=>copy && /盘点|检查|核对|分批/.test(copy)&&
+    !/库存充足|售罄|已采购|已下单|优惠|预计下雨|一定|必须|上调|下调|增备|减半/.test(copy)&& !/\d+|[一二三四五六七八九十]+(?:斤|份|公斤|碗|袋|盒)/.test(copy)?
     prepNote(f)+' '+copy:prepNote(f);
   function prepare(f) {
-    const input={date:f.date,weather:f.weather,isWeekend:f.isWeekend,historyDays:f.historyDays,dishes:f.dishes};
-    const stamp=JSON.stringify([input,f.items.map(i=>i.qty)]);
+    const input={date:f.date,weather:f.weather,isWeekend:f.isWeekend,historyDays:f.historyDays,historySource:f.historySource,
+      dishes:f.dishes.filter(d=>d.expected>0).map(({itemId,expected})=>({itemId,expected}))};
+    const stamp=JSON.stringify([input,f.liveOrderQty,f.voiceQty,f.items.map(i=>[i.qty,i.availableQty,i.manual])]);
     if (prepMemo?.stamp!==stamp) {
       const pending=assess(18,'按当日销量更新明日备料',input,f,{work:true})
         .then(({copy})=>adviceText(f,copy)).catch(()=>prepNote(f));
@@ -336,6 +342,7 @@ export function createServer({store=createStore(),assess=createAI()}={}) {
       }
       return send(data,status);
     };
+    if(route==='POST /api/settings/hours')return commit('settings.updated','营业时间已更新',n=>setHours(n,b.hours));
     if (route==='POST /api/settings/approval') return commit('settings.updated','接单方式已更新',n=>{
       n.requiresApproval=oneOf(b.requiresApproval,[true,false]);
       return {requiresApproval:n.requiresApproval};
@@ -378,11 +385,13 @@ export function createServer({store=createStore(),assess=createAI()}={}) {
       return commit('ai.override','店长已记录调整',()=>({audit}));
     }
     if (route==='POST /api/recommend') {
-      const result=recommend(s.menu,b);
-      const {aiJudge,copy}=await assess(17,'点单约束求解',{query:b.query,parsed:result.parsed,items:result.recommendation.items},result,{work:true});
+      const initial=recommend(s.menu,b);
+      const quick=!!(initial.parsed.clarification||initial.parsed.allergy||/^(?:打包|外带|堂食|不打包|不辣|免辣|店里吃|微辣|推荐|换一套)?[。！!]?$/.test(b.query?.trim()||''));
+      const {aiJudge,copy,data:result=initial}=await assess(17,'点单约束求解',{},initial,
+        {work:true,structured:mealWork(s.menu,b,initial),quick});
       requireThat(store.state.menu.every((d,i)=>JSON.stringify(d)===JSON.stringify(s.menu[i])),'菜单有变，请重新推荐',409);
       if (copy && result.recommendation.budgetFit) result.recommendation.notes.push(copy);
-      return send({ok:true,parsed:result.parsed,recommendation:result.recommendation,aiJudge});
+      return send({ok:true,parsed:result.parsed,context:result.context,recommendation:result.recommendation,aiJudge});
     }
     if (route==='POST /api/orders') return commit(s.requiresApproval?'order.held':'order.created',
       s.requiresApproval?'等待店长接单':'后厨已收单',n=>orderTransaction(n,b,owner,session.commercialMode,key));
@@ -404,21 +413,37 @@ export function createServer({store=createStore(),assess=createAI()}={}) {
     if (route==='POST /api/ledger/voice'||route==='POST /api/forecast/recalc') {
       const voice=pathname.endsWith('/voice');
       if (voice && b.previewOnly!==undefined) oneOf(b.previewOnly,[true,false]);
-      const parsed=voice?parseVoice(b.transcript,s.menu,b.date):null;
+      const parse=text=>parseVoice(text,s.menu,b.date,{ledger:s.ledger,previousTranscript:b.previousTranscript});
+      let parsed=voice?parse(b.transcript):null;
+      if(voice) {
+        requireThat(!audit([b.previousTranscript,b.transcript].filter(Boolean).join('，')).some(h=>h.category==='pii') &&
+          !/虚构|编造|造假|假账|伪造/.test(b.transcript),'请去掉个人信息，只记录实际收支',422);
+        requireThat(b.expectedRevision==null||s.revision===b.expectedRevision,'经营数据有变，请重新预览',409);
+      }
       const calculate=next=>{
-        if (voice) next.ledger.unshift(...parsed.entries);
+        if (voice) { if(!parsed.unresolved.length) next.ledger.unshift(...parsed.entries); }
         else setWeather(next,b);
         const f=forecast(next);
         return voice?{...parsed,reports:reports(next.ledger,b.date),forecast:f}:{weather:f.weather,isWeekend:f.isWeekend,forecast:f};
       };
-      const preview=calculate({...s,ledger:[...s.ledger]});
-      const {aiJudge,copy}=await assess(18,voice?'口语记账核验':'明日备料决策',voice?
-        {transcript:b.transcript,alerts:parsed.alerts}:{weather:preview.weather,isWeekend:preview.isWeekend,dishes:preview.forecast.dishes},
-        parsed??preview.forecast,{work:true});
+      const baseline=voice?null:calculate({...s,ledger:[...s.ledger]});
+      const certain=voice&&parsed.entries.length===1&&!parsed.requiresConfirmation&&
+        parsed.entries[0].itemId!=='misc'&&b.transcript.includes(parsed.entries[0].itemName);
+      const structured=voice&&!certain&&b.previewOnly&&!b.previousTranscript&&!parsed.scan&& !/电话|地址|微信|联系人|身份证|银行卡|订单号|@/.test(b.transcript)?
+        {...voiceWorkSpec(maskPII(b.transcript),s.menu,ingredients),resolve:d=>verifyVoiceProposal(b.transcript,d,s.menu,ingredients,parse,parsed)}:null;
+      const {aiJudge,copy,data}=await assess(18,voice?'口语记账核验':'明日备料决策',voice?{}:
+        {weather:baseline.weather,isWeekend:baseline.isWeekend,historyDays:baseline.forecast.historyDays},
+        parsed??baseline.forecast,{work:!voice||!!structured,structured,quick:voice&&!structured});
+      if (voice&&data)parsed=data;
+      const preview=voice?calculate({...s,ledger:[...s.ledger]}):baseline;
       const advice=adviceText(preview.forecast,copy);
+      if(voice&&parsed.unresolved.length)aiJudge.auto_executed=false;
       const extra={aiJudge,advice};
       if (replay()) return;
-      if (voice && b.previewOnly) return send({ok:true,...preview,...extra,aiJudge:{...aiJudge,auto_executed:false}});
+      if (voice && b.previewOnly) return send({ok:true,...preview,...extra,revision:s.revision,aiJudge:{...aiJudge,auto_executed:false}});
+      if(voice&&(parsed.scan?.verified||session.commercialMode&&parsed.requiresConfirmation))
+        requireThat(b.ownerConfirmed===true&&b.expectedRevision!=null,
+          '请预览并核对改口、异常单价和扫码差额，再由店主确认。',422,parsed);
       requireThat(!voice || parsed.entries.length && !parsed.unresolved.length,'部分流水缺少品名、数量或金额，请补全',422,voice?{...parsed,aiJudge}:{});
       requireThat(store.state.revision===s.revision,'经营数据有变，请重新确认',409);
       return commit(voice?'ledger.added':'forecast.updated','备料数据已更新',next=>{
@@ -435,12 +460,16 @@ export function createServer({store=createStore(),assess=createAI()}={}) {
         requireThat(!order.rejectedAt && !order.awaitingApproval && !order.voidedAt,'该订单暂不能评价',409);
       }
       const r=createReview(b,s);
-      const {aiJudge,copy}=await assess(19,'评价接收与合规草拟',{content:r.content,rating:r.rating,dish:r.attributedDish,
-        painPoints:r.painPoints},r,{work:true});
+      const {aiJudge,data}=await assess(19,'评价接收与合规草拟',{},r,{work:true,structured:reviewWork(r,s.menu)});
       r.aiJudge=aiJudge;
-      r.draftReply=draftReply(r,'sincere',store.state.reviews,copy);
+      r.draftReply=draftReply(r,'sincere',store.state.reviews,data?.verifiedDraft);
       guard(r.draftReply);
       return commit('review.created','收到新评价',n=>{
+        if(r.orderId){
+          const current=lookup(n.orders,r.orderId);
+          requireThat(!current.voidedAt&&!current.rejectedAt&&JSON.stringify(current.items)===JSON.stringify(lookup(s.orders,r.orderId).items),
+            '订单菜品有变，请重新核对评价',409);
+        }
         n.reviews.unshift(r);
         return {review:owner?r:publicReview(r)};
       });
@@ -455,25 +484,30 @@ export function createServer({store=createStore(),assess=createAI()}={}) {
       });
       const r=lookup(s.reviews,id);
       requireThat(r.status!=='published','该评价已发布回复',409);
-      const {aiJudge,copy}=await assess(19,'评价归因与回复',{content:r.content,rating:r.rating,tone:b.tone,dish:r.attributedDish},r,{work:true});
+      const {aiJudge,data}=await assess(19,'评价归因与回复',{},r,{work:true,structured:reviewWork(r,s.menu,b.tone)});
       return commit('review.drafted','评价处理进度已更新',n=>{
         const review=lookup(n.reviews,id);
         requireThat(review.status!=='published','该评价已发布回复',409);
-        const draft=draftReply(review,b.tone,n.reviews,copy);
+        requireThat(review.draftReply===r.draftReply,'草稿有变，请刷新后核对',409);
+        const draft=draftReply(review,b.tone,n.reviews,data?.verifiedDraft);
         review.previousDrafts=[review.draftReply,...(review.previousDrafts||[])].slice(0,5);
         review.draftReply=draft; review.aiJudge=aiJudge;
+        review.draftRevision=(review.draftRevision??0)+1;
         guard(review.draftReply);
         return {review,aiJudge};
       });
     }
     if (route==='POST /api/posters/audit-copy') {
-      const result=checkCopy(s.menu,b);
-      const rewrite=b.autoRewrite===true && !result.passed;
-      if (rewrite) result.rewritten=result.cleanSuggestion;
-      const {aiJudge,copy}=await assess(20,'门店文案审核',result.original,result,{work:rewrite,context:{facts:result.cleanSuggestion}});
-      if (rewrite) {
-        if (copy) result.rewritten={...result.rewritten,body:copy};
-        const after=checkCopy(s.menu,{...result.rewritten,dishIds:b.dishIds});
+      const result=checkCopy(s.menu,b,s.shop);
+      const rewrite=b.autoRewrite===true&&!result.passed&&result.available;
+      if(rewrite)result.rewritten=result.cleanSuggestion;
+      const {aiJudge,data}=await assess(20,'门店文案审核',{},result,
+        {work:rewrite,structured:rewrite?copyWork(result):null,quick:!rewrite});
+      if(rewrite){
+        requireThat(store.state.revision===s.revision,'门店资料有变，请重新审核。',409);
+        const verify=c=>checkCopy(s.menu,{...c,dishIds:result.dishIds},s.shop);
+        if(data?.rewritten&&verify(data.rewritten).passed)result.rewritten=data.rewritten;
+        const after=verify(result.rewritten);
         requireThat(after.passed,'改写需要人工复核',422);
         result.after=after.original;
         result.rewritePassed=true;
@@ -514,18 +548,21 @@ export function createServer({store=createStore(),assess=createAI()}={}) {
       });
     }
     if (route==='POST /api/loyalty/recommend') {
-      const plan=planCampaign(s.members,b.segment,s.campaigns);
+      const plan=planCampaign(s.members,b.segment,s.campaigns,s);
       const groups=plan.groups.filter(g=>g.count);
       const {aiJudge,copy,messages}=await assess(21,'分层触达建议',{segment:plan.segment,eligible:plan.memberIds.length,
-        groups:groups.map(({segment,label,timing,count})=>({segment,label,timing,count})),
+        groups:groups.map(({segment,label,basis})=>({segment,label,dish:basis.dish,source:basis.source})),
         blocked:plan.blockedMembers.length},plan,{work:!!plan.memberIds.length});
       if(!authorize())return;
+      requireThat(groups.every(g=>g.version===campaignVersion(store.state,g.memberIds)),'拟稿期间会员授权、权益或菜单有变，请重新核对',409);
       const used=s.campaigns.map(c=>c.message);
       for (const g of groups) {
         const text=messages?.[g.segment]||(g===groups[0]?copy:null);
         if(!suitableCopy(text) || /\d|优惠|免单|折扣|抵扣|赠品|送券/.test(text) || (g.segment!=='birthday'&&text.includes('生日')))continue;
         const msg=text.slice(0,180)+(/退订/.test(text)?'':' 会员页可随时退订。');
-        if(!suitableCopy(msg,used))continue;
+        if(!suitableCopy(msg,used)||/券|满减|赠|立减|承诺|库存|限量|名额|到期/.test(msg))continue;
+        const recipients=s.members.filter(m=>g.memberIds.includes(m.id));
+        if(recipients.some(m=>campaignProblem(s,msg,m)))continue;
         g.message=msg;
         used.push(msg);
       }

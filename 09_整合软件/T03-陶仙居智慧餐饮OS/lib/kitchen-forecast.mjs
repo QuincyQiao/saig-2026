@@ -1,3 +1,4 @@
+import {prepareSpeech,reconcileScans,postedEntry,simulated,signedValue} from './spoken-ledger.mjs';
 import { randomUUID } from 'node:crypto';
 import { number, oneOf, requireThat, shopDate, str, maskPII } from './compliance.mjs';
 
@@ -295,7 +296,7 @@ const DINEIN_KEYWORDS = ['堂食', '店内', '到店', '店里', '堂吃'];
 
 function detectIntentHint(clause) {
   const hasExpense = EXPENSE_KEYWORDS.some((kw) => clause.includes(kw));
-  const hasRevenue = REVENUE_KEYWORDS.some((kw) => clause.includes(kw));
+  const hasRevenue = /(?<!外)卖|共收|收到/.test(clause) || REVENUE_KEYWORDS.some((kw) => clause.includes(kw));
   // Explicit spending verb takes priority when paired with ingredient or "花了/买了/进货/交了"
   if (hasExpense && !hasRevenue) return 'expense';
   if (hasRevenue && !hasExpense) return 'revenue';
@@ -321,7 +322,7 @@ function splitUtterance(text) {
     .replace(/[；;。\n\r]+/g, '｜')
     .replace(/[，,、]+/g, '｜')
     // Split on common spoken transition words
-    .replace(/(?<=[碗份杯个斤面蛋粉元块])(?=进货|买了|进了|采购|卖了)/g, '｜')
+    .replace(/(?<=[碗份杯个斤面蛋粉元块])(?=进货|买了|进了|采购)|(?<=[元块])(?=卖了)/g, '｜')
     .replace(/(?:另外|外加|加上|再加|还有|以及|顺便|同时|然后|接着|此外|又买了|又进了|又卖了|又出了)/g, (m) => {
       if (m.startsWith('又')) return `｜${m}`;
       return '｜';
@@ -343,7 +344,7 @@ function extractTrailingBareNumber(clause, excludeSpan = null) {
 
   // First prefer number right after 花了/用了/收了/实收/一共/共/计/付了
   const afterVerb = working.match(
-    new RegExp(`(?:花了|花费|用了|付了|交了|实收|共收|收了|一共|总共|合计|计)[^0-9零〇一二两俩三四五六七八九十百千万]{0,2}(${NUM_CHAR_CLASS}+)`)
+    new RegExp(`(?:花了|花费|用了|付了|交了|实收|共收|收了|一共|总共|合计|计)[^0-9零〇一二两俩三四五六七八九十百千万]{0,2}(${NUM_CHAR_CLASS}+)(?=$|[ ,，;；。]|块|元|钱|整|人民币)`)
   );
   if (afterVerb) {
     const val = parseSpokenNumber(afterVerb[1]);
@@ -457,18 +458,21 @@ function allocate(group, total) {
     paid = subtotal;
   }
 }
-export function parseVoice(transcript, menu, date = shopDate()) {
+export function parseVoice(transcript, menu, date = shopDate(),options={}) {
   const raw = str(transcript,1200);
   requireThat(/^\d{4}-\d\d-\d\d$/.test(date) && Number.isFinite(Date.parse(date)) &&
     new Date(date).toISOString().startsWith(date) && date <= shopDate(), '记账日期无效');
   const {text,corrections} = normalizeAsrNoise(raw);
-  const entries = [], alerts = [], unresolved = [];
+  const speech=prepareSpeech(text,parseSpokenNumber,parseMoneyPhrase,str(options.previousTranscript,1200,true));
+  corrections.push(...speech.corrections);
+  const entries = [], alerts = [], unresolved = speech.issues;
   let channel = '堂食', intent;
-  const clauses = splitUtterance(text.replace(/\s+/g,'').replace(/[,，](?=每|单价)/g,''));
-  for (const clause of clauses) {
+  const clauses = splitUtterance(speech.text);
+  for (const original of clauses) {
+    const {clause,details}=speech.settlement(original);
     channel = detectChannel(clause) || channel;
     const dish = matchItem(menu.filter(d=>!d.system),clause);
-    const ing = matchItem(ingredients,clause);
+    const ing = matchItem(ingredients,clause) ?? (/肉/.test(clause)&&!dish?{id:'meat',name:'肉类'}:null);
     const hint = detectIntentHint(clause);
     const unitPrice = extractUnitPrice(clause);
     const rest = unitPrice ? clause.replace(unitPrice.matched,'') : clause;
@@ -481,15 +485,20 @@ export function parseVoice(transcript, menu, date = shopDate()) {
     if (!dish && !ing && amount && /实收|共收|合计|一共|共花|总共|收了|花了/.test(clause) && entries.at(-1)?.type===type) {
       let start = entries.length-1;
       while (entries[start-1]?.type===type) start--;
+      if(start===entries.length-1&&entries[start].paidAmount!=null&&Math.round(entries[start].paidAmount*100)!==Math.round(amount.amount*100)){
+        unresolved.push('该笔结算与前述单价或实付不符，请明确更正金额。');continue;
+      }
       allocate(entries.slice(start),Math.round(amount.amount*100));
       continue;
     }
     intent = hint ?? type;
     const item = expense ? ing : dish;
+    if(!item&&!expense&&count)unresolved.push('未识别售出菜品，请使用当前菜单名称。');
     const quantity = count?.quantity ?? (unitPrice ? 1 : 0);
     const unit = count?.unit || unitPrice?.unit || (quantity ? '份' : '笔');
     const total = amount ? amount.amount : unitPrice ? quantity*unitPrice.unitPrice :
       dish && !expense ? quantity*dish.priceCents/100 : 0;
+    if (item&&!expense&&!count)unresolved.push(item.name+'缺少销量，请确认实际份数。');
     if (!total || (!item && !amount) || (!hint && !item && !expense && !/营业额|实收/.test(clause))) {
       if (count || item || amount || /[0-9一二两三四五六七八九十]/.test(clause)) unresolved.push(maskPII(clause));
       continue;
@@ -499,8 +508,9 @@ export function parseVoice(transcript, menu, date = shopDate()) {
     entries.push({id:randomUUID(),date,source:'voice',type,itemId:item?.id ?? 'misc',
       itemName:item?.name ?? maskPII(clause).slice(0,32),quantity,qty:quantity,unit,
       amountCents:Math.round(total*100),channel:expense?'采购支出':channel,
-      pricingSource:amount?'spoken_amount':unitPrice?'spoken_unit_price':'catalog_price'});
+      pricingSource:amount?'spoken_amount':unitPrice?'spoken_unit_price':'catalog_price',...details});
   }
+  const scan=reconcileScans(entries,speech,options.ledger,date);
   for (const entry of entries) {
     const ing = ingredients.find(i=>i.id===entry.itemId);
     entry.amount = entry.amountCents/100;
@@ -513,7 +523,9 @@ export function parseVoice(transcript, menu, date = shopDate()) {
       unitPrice:entry.unitPrice,refUnitPrice:ref,changePct:diff,
       message:ing.name+'单价较参考价'+(diff>0?'上涨':'下降')+Math.abs(diff)+'%，请核对数量和单位'});
   }
-  return {entries,alerts,corrections,unresolved,ledgerSummary:summary(entries)};
+  if(!entries.length&&!unresolved.length)unresolved.push('请说明卖出或采购的品名、份数和实际金额。');
+  return {entries,alerts,corrections,unresolved,scan,sourceTranscript:maskPII(speech.source),normalizedTranscript:maskPII(speech.text),
+    requiresConfirmation:!!(unresolved.length||alerts.length||corrections.length||scan?.verified),ledgerSummary:summary(entries)};
 }
 export function summary(rows) {
   let revenueCents=0,expenseCents=0;
@@ -526,8 +538,9 @@ export function summary(rows) {
 }
 export function reports(ledger, today=shopDate()) {
   const start=shopDate(-6,Date.parse(today));
-  return {daily:{date:today,...summary(ledger.filter(e=>e.date===today))},
-    weekly:{start,end:today,...summary(ledger.filter(e=>e.date>=start&&e.date<=today))}};
+  const actual=ledger.filter(e=>!simulated(e)&&postedEntry(e)&&e.date>=start&&e.date<=today);
+  return {daily:{date:today,...summary(actual.filter(e=>e.date===today))},
+    weekly:{start,end:today,...summary(actual)}};
 }
 export function addOrderRevenue(state,order,{action='sale',items=order.items,boxQty=order.boxQty,
     amountCents=order.paidCents,costCents=order.costCents}={}) {
@@ -540,54 +553,90 @@ export function addOrderRevenue(state,order,{action='sale',items=order.items,box
 }
 const factors = {sunny:[1.06,1.03,1.15],cloudy:[1,1,1],rainy:[0.88,1.12,0.76],cold:[0.98,1.28,0.6],hot:[1.02,0.72,1.48]};
 export function setWeather(state,b) {
-  state.weather = oneOf(b.weather,Object.keys(factors));
-  state.isWeekend = b.isWeekend===undefined ? null : oneOf(b.isWeekend,[true,false]);
-  const overrides = b.overrides ?? {};
-  requireThat(typeof overrides==='object' && !Array.isArray(overrides),'备料调整无效');
-  for (const [key,n] of Object.entries(overrides)) {
-    requireThat(ingredients.some(i=>i.id===key),'原料编号无效');
-    number(n,0,100000,false);
-  }
-  state.overrides=overrides;
-}
-export function forecast(state, today=shopDate()) {
-  const tomorrow=shopDate(1,Date.parse(today)), start=shopDate(-30,Date.parse(today));
-  const weekend = state.isWeekend ?? [0,6].includes(new Date(tomorrow).getUTCDay());
-  const weather=state.weather, demand=new Map(), dates=new Set();
-  for (const d of state.menu) demand.set(d.id,{history:0,live:0,voice:0});
-  for (const e of state.ledger) {
-    // 跨日退菜在退款当日冲账，备料冲回原单日期，避免当日出现负销量。
-    const date=e.orderDate??e.date;
-    if (e.type!=='revenue' || date<start || date>today) continue;
-    const bucket=date!==today?'history':e.source==='order'?'live':'voice';
-    if (bucket==='history') dates.add(date);
-    for (const {itemId,qty} of e.items ?? [e]) {
-      const row=demand.get(itemId);
-      if (row) row[bucket]+=qty;
+  if(b.weather!==undefined)state.weather=oneOf(b.weather,Object.keys(factors));
+  if(b.isWeekend!==undefined)state.isWeekend=oneOf(b.isWeekend,[true,false]);
+  if(b.resetOverrides===true)state.overrides={};
+  for(const key of ['overrides','inventory']){
+    if(b[key]===undefined)continue;
+    const patch=b[key];
+    requireThat(patch && typeof patch==='object' && !Array.isArray(patch),'请按清单填写备料和库存');
+    const next={...state[key]};
+    for (const [id,n] of Object.entries(patch)) {
+      const ing=ingredients.find(i=>i.id===id);
+      requireThat(ing,'原料编号无效');
+      if(n===null){delete next[id];continue;}
+      number(n,0,100000,false);
+      if(key==='inventory')requireThat(ing.purchaseUnit==='斤'?Number.isInteger(n*10):Number.isInteger(n),
+        ing.name+'请按'+ing.purchaseUnit+'填写可用库存');
+      next[id]=n;
     }
-    demand.get('box')[bucket]+=e.boxQty||0;
+    state[key]=next;
   }
-  const dishes = state.menu.map(d=>{
-    const {history,live,voice}=demand.get(d.id);
+}
+
+// 数量按原单日冲减，收入按实收日另算。清台付款、作废、未知菜品不增加有效历史日。
+export function forecast(state,today=shopDate()) {
+  const tomorrow=shopDate(1,Date.parse(today)),start=shopDate(-30,Date.parse(today));
+  const weekend=state.isWeekend??[0,6].includes(new Date(tomorrow).getUTCDay());
+  const weather=state.weather;
+  const ids=new Set(state.menu.map(d=>d.id));
+  const actual=new Map(),demo=new Map(),live=new Map(),voice=new Map();
+  function add(row,id,n) {
+    if(ids.has(id)&&Number.isFinite(n))row.set(id,(row.get(id)||0)+n);
+  }
+  for(const e of state.ledger){
+    const date=e.orderDate??e.date;
+    if(e.type!=='revenue'||date<start||date>today||!postedEntry(e)||e.quantityVerified===false||e.action==='payment')continue;
+    let row;
+    if(date===today) {
+      if(simulated(e))continue;
+      row=e.source==='order'?live:voice;
+    }else{
+      const series=simulated(e)?demo:actual;
+      if(!series.has(date))series.set(date,new Map());
+      row=series.get(date);
+    }
+    for(const item of e.items??[e])add(row,item.itemId,signedValue(e,item.qty??item.quantity));
+    add(row,'box',signedValue(e,e.boxQty));
+  }
+  const active=days=>[...days.values()].filter(day=>[...day].some(([id,n])=>id!=='box'&&n>0));
+  const real=active(actual);
+  const history=real.length?real:active(demo);
+  const historyDays=history.length;
+  const historySource=real.length?'actual':historyDays?'demo':'none';
+  const historyNotice=historyDays?(real.length?'实际销量':'模拟底账')+'共 '+historyDays+' 个销售日'+
+    (historyDays<7?'，历史偏少。':'。'):'没有已结束的销售日，仅按今日已确认销量估算。';
+  const dishes=state.menu.map(d=>{
+    const sum=history.reduce((n,row)=>n+Math.max(0,row.get(d.id)||0),0);
+    const ordered=Math.max(0,live.get(d.id)||0),spoken=Math.max(0,voice.get(d.id)||0);
     const weatherFactor=factors[weather][d.id==='mungbean'||d.id==='plum'?2:d.soup?1:0];
-    const avg=history/Math.max(1,dates.size);
-    // 今天尚未收档，增量信号独立于已结束营业日，避免把半天销量当成完整一天。
-    const expected=roundMoney((avg+0.32*(live+voice))*weatherFactor*(weekend?1.16:1));
-    return {itemId:d.id,name:d.name,dailyAvg:roundMoney(avg),live,voice,weatherFactor,expected};
+    // 当日未收档，不用半日销量拉低真实均值。没有已结销售日时单列模拟参考或只用今日量。
+    const avg=historyDays?sum/historyDays:0;
+    const baseline=real.length?Math.max(avg,(sum+ordered+spoken)/(historyDays+1)):
+      avg+(ordered+spoken)/Math.max(1,historyDays);
+    const expected=roundMoney(baseline*weatherFactor*(weekend?1.16:1));
+    return {itemId:d.id,name:d.name,dailyAvg:roundMoney(avg),live:ordered,voice:spoken,weatherFactor,expected};
   });
   const items=ingredients.map(ing=>{
     const uses=dishes.filter(d=>bom[d.itemId]?.[ing.id]);
     const raw=uses.reduce((n,d)=>n+bom[d.itemId][ing.id]*d.expected,0);
     const scale=ing.purchaseUnit==='斤'?10:1;
-    const override=state.overrides[ing.id];
-    const qty=override??Math.ceil(raw*scale)/scale;
+    const override=state.overrides?.[ing.id];
+    const availableQty=state.inventory?.[ing.id]??null;
+    const suggestedQty=Math.ceil(Math.max(0,raw-(availableQty??0))*scale-1e-8)/scale||0;
+    const qty=override??suggestedQty;
     const todayQty=uses.reduce((n,d)=>n+d.live+d.voice,0);
     const reason=uses.map(d=>d.name+' 日均'+d.dailyAvg+'、扫码'+d.live+'、语音'+d.voice+'、天气×'+d.weatherFactor).join('；')+
-      (weekend?'，周末×1.16':'，工作日')+'，折合'+roundMoney(raw)+ing.purchaseUnit+(override!==undefined?'，店长调整至'+qty:'，按采购单位取整');
+      (weekend?'，周末×1.16':'，工作日')+'，需求'+roundMoney(raw)+ing.purchaseUnit+
+      (availableQty==null?'，可用库存未填':'，扣库存'+availableQty+ing.purchaseUnit)+
+      (override!==undefined?'，店主指定'+qty:'，按规格补'+suggestedQty)+ing.purchaseUnit;
     return {id:ing.id,ingredientId:ing.id,name:ing.name,unit:ing.purchaseUnit,purchaseUnit:ing.purchaseUnit,
-      qty,suggestedQty:qty,purchaseQty:qty,requiredQty:roundMoney(raw),todayQty,estimatedCost:roundMoney(qty*ing.refUnitPrice),reason};
+      qty,suggestedQty,purchaseQty:qty,manual:override!==undefined,availableQty,requiredQty:roundMoney(raw),
+      todayQty,estimatedCost:roundMoney(qty*ing.refUnitPrice),reason};
   });
-  return {date:tomorrow,weather,isWeekend:weekend,historyDays:dates.size,dishes,items,
-    liveOrderQty:dishes.filter(d=>d.itemId!=='box').reduce((n,d)=>n+d.live,0),
-    voiceQty:dishes.reduce((n,d)=>n+d.voice,0),estimatedCost:roundMoney(items.reduce((n,i)=>n+i.estimatedCost,0))};
+  const sold=dishes.filter(d=>d.itemId!=='box');
+  const unmapped=sold.filter(d=>d.expected>0&&!bom[d.itemId]).map(d=>d.name);
+  return {date:tomorrow,weather,isWeekend:weekend,historyDays,historySource,historyNotice,unmapped,dishes,items,
+    liveOrderQty:sold.reduce((n,d)=>n+d.live,0),voiceQty:sold.reduce((n,d)=>n+d.voice,0),
+    estimatedCost:roundMoney(items.reduce((n,i)=>n+i.estimatedCost,0))};
 }
