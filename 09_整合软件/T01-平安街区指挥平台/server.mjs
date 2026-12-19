@@ -1,3 +1,4 @@
+import { SqlState } from './sqlite-store.mjs';
 import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -169,12 +170,13 @@ export function createServerApp({ dataDir, publicDir = path.join(here, 'public')
   // The kit owns authentication; its logout list is process-local. Remember only
   // ended ticket digests across restarts, outside the exportable incident ledger.
   const endedFile = path.join(store.dataDir, 'ended-sessions.json')
-  const ended = new Map(fs.existsSync(endedFile) ? JSON.parse(fs.readFileSync(endedFile, 'utf8')) : [])
+  const revoked = new SqlState(endedFile)
   function checkLogout(req, logout) {
     const ticket = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || '')?.[1] ??
       req.headers.cookie?.split(/;\s*/).find(v => v.startsWith('saig_ent_' + suite.id + '='))?.split('=')[1]
     if (!ticket) return
     const key = digest(ticket)
+    const ended=new Map(revoked.read([]))
     if (ended.has(key)) {
       delete req.headers.authorization
       delete req.headers.cookie
@@ -188,8 +190,7 @@ export function createServerApp({ dataDir, publicDir = path.join(here, 'public')
     for (const [k, until] of ended) if (until <= now) ended.delete(k)
     ended.set(key, now + 86400000)
     try {
-      fs.writeFileSync(endedFile + '.tmp', JSON.stringify([...ended]), { mode:0o600, flush:true })
-      fs.renameSync(endedFile + '.tmp', endedFile)
+      revoked.write([...ended])
     } catch {
       ended.delete(key)
       fail('注销未保存，请检查台账目录后重试', 503)
@@ -390,6 +391,7 @@ export function createServerApp({ dataDir, publicDir = path.join(here, 'public')
       if (pathname === '/api/health')
         return json({
           suite: suite.id,
+          storage: 'sqlite',
           service: pkg.name,
           version: pkg.version,
           aiSocket: Boolean(process.env.SAIG_AI_SOCKET),

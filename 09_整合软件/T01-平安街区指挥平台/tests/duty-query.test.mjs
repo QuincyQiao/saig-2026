@@ -1,8 +1,8 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import { EventEmitter } from 'node:events'
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { seed } from '../lib/core.mjs'
 import { setup } from './http.mjs'
@@ -56,7 +56,7 @@ test('未提供置信度不补 75%，显式零与未提供分开',async t=>{
 })
 test('口语仅发送问题和公开字典，拒绝未知标签、越权文字和丢失的约束，不写台账',async t=>{
   const {post,dataDir}=await setup(t)
-  const state=()=>readFileSync(join(dataDir,'state.json'),'utf8')
+  const state=()=>JSON.stringify(new SqlState(join(dataDir,'district')).read())
   const before=state()
   const question='待复核里摔到地上的有几件'
   const req={question}

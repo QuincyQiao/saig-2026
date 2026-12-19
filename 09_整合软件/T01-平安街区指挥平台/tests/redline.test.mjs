@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -9,7 +10,7 @@ import { seed } from '../lib/core.mjs'
 import { searchCaptures } from '../lib/trace-search.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const stateText = (dir) => fs.readFileSync(path.join(dir, 'state.json'), 'utf8')
+const stateText = (dir) => JSON.stringify(new SqlState(path.join(dir,'district')).read())
 test('所有写接口统一深层拦截图片、文件和非 JSON 载荷，不落盘', async (t) => {
   const { post, call, dataDir } = await setup(t)
   const before = stateText(dataDir)
