@@ -51,13 +51,38 @@ async function api(key,body){
 }
 /* ── 数据 ── */
 const arr=(v,f)=>Array.isArray(v)&&v.length?v.map(String):f;
+// 仅主站的公开体验按钮采用品牌地址。核对表见 品牌域名/products.mjs。
+const productSites={
+ pingan:{'T01':'','01':'/crowd','02':'/traffic','03':'/falls','04':'/conflict','05':'/gathering','06':'/objects','07':'/trace','08':'/parcels','09':'/search','10':'/alerts'},
+ tuntun:{'T02':'','11':'/meals','12':'/privacy','13':'/escrow','14':'/credit','15':'/match','16':'/diary'},
+ taoxianju:{'T03':'','17':'/order','18':'/finance','19':'/reviews','20':'/studio','21':'/crm'},
+ moyi:{'T04':'','22':'/design','23':'/guide','24':'/events','25':'/copyright'},
+ fengniao:{'T05':'','26':'/plan','27':'/quote','28':'/checkin'},
+ xiangkou:{'30':''},
+ zhixu:{'31':''},
+ bagong:{'32':''},
+ markin:{'33':''},
+ nuanyu:{'34':''}
+};
+function productUrl(id){
+ if(id==='29')return B+'29/';
+ const origin=location.hostname;
+ // 已授权的评审沿用原来的同站权限，备用站可独立运行。
+ const authorized=list.some(o=>o.open&&(o.id===id||o.seat===id));
+ if(!authorized&&(origin==='example.invalid'||origin==='www.example.invalid')){
+  for(const [host,pages] of Object.entries(productSites)){
+   if(Object.hasOwn(pages,id))return 'https://'+host+'.example.invalid'+pages[id]+'/';
+  }
+ }
+ return B+(id.startsWith('T')?'suite/':'run/')+id+'/';
+}
 function mergeSuites(remote){
  const got=new Map((Array.isArray(remote)?remote:[]).filter(s=>s&&Object.hasOwn(SUITES,s.id)).map(s=>[s.id,s]));
  return Object.entries(SUITES).map(([id,f])=>{
   const r=got.get(id)||{};
   return {...f,id,
    workflow:arr(r.workflow,f.workflow).slice(0,8),syntheticOnly:id==='T01',
-   live:r.live===true&&(id!=='T01'||r.syntheticOnly===true),url:B+'suite/'+id+'/'};
+   live:r.live===true&&(id!=='T01'||r.syntheticOnly===true),url:productUrl(id)};
  });
 }
 const suiteOf=seat=>suites.find(s=>s.id===seat);
@@ -199,7 +224,7 @@ function flagCard(t){
  const o=item(t.id), live=!!o?.live;
  return `<article class="flagship-card f${t.id}">${iconFor(t.id)}
  <div class="fc-main"><span class="fc-idx">#${t.id}</span><h3>${t.title}</h3><p>${t.line}</p></div>
- <div class="fc-act"><a class="launch" href="${B}${live?'run/':''}${t.id}/"${live?ext:''} aria-label="${live?'进入':'查看'}${t.title}">${live?'进入':'详情'}${svg(live?ICON.launch:ICON.arrow,18)}</a>
+ <div class="fc-act"><a class="launch" href="${live?productUrl(t.id):B+t.id+'/'}"${live?ext:''} aria-label="${live?'进入':'查看'}${t.title}">${live?'进入':'详情'}${svg(live?ICON.launch:ICON.arrow,18)}</a>
  ${live?`<a class="link" href="${B}${t.id}/" aria-label="查看${t.title}详情">详情${svg(ICON.next,14)}</a>`:''}</div></article>`;
 }
 function landAtHash(){
@@ -345,7 +370,7 @@ async function detail(o){
   main.innerHTML=back+`<section class="empty ${o.seat}">${head}<h1>${esc(o.name)}</h1><p>${scope==='T01'?'模拟体验正在准备中。':'此题尚无可运行的线上版本。'}</p>${callout}</section>`+pager;
   return;
  }
- const x=await api('project/'+o.id), f=B+'file/'+o.id+'/', r=B+'run/'+o.id+'/';
+ const x=await api('project/'+o.id), f=B+'file/'+o.id+'/', r=productUrl(o.id);
  if(scope==='T01'&&x.syntheticOnly!==true)throw Error('仅开放合成演练。');
  syncChrome(`#${o.id} ${x.title}`);
  const link=(href,t,cls='')=>`<a class="cta ${cls}" href="${href}"${ext}>${t}</a>`;
