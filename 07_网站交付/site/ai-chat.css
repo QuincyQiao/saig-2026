@@ -494,12 +494,12 @@ html[data-saig-id="31"] .zx-index #archiveSelect {min-inline-size:0;max-inline-s
 html:is([data-saig-id="18"],[data-saig-id="19"],[data-saig-id="21"]) :is(.saig-mode-bar,.saig-simple-shell,.saig-assistant-trigger,#stageSimpleBtn,#btnOpenAssistant),
 html[data-saig-id="17"] body:not(.elder) .elder-only,
 html[data-saig-id="17"] .ask-box::before,
-html[data-saig-id="18"] :is(.voice-capture-bar,#securityProbeDetails,#vaultInfoList .kv-row:nth-child(5),#vaultInfoList .kv-row:nth-child(3)),
+html[data-saig-id="18"] :is(.approval:has(#ledgerApproval),.voice-capture-bar,#securityProbeDetails,#vaultInfoList .kv-row:nth-child(5),#vaultInfoList .kv-row:nth-child(3)),
 html[data-saig-id="19"] :is(#aiJudgeLatency,#redlineResultBox),
 html[data-saig-id="20"] :is(.jv-tag[hidden],.jh-code,.jv-top>.jv-badge),
 html[data-saig-id="21"] :is(.stage-pane-head>span code,.stage-guide-strip,.td-source[title]),
 html[data-saig-id="34"] :is(#voice,.frame-voice) {display:none!important}
-html[data-saig-id="17"] .ask-box {
+html[data-saig-id="17"] .ask-box:has(.saig-field) {
   display:block;
   border:0;
   padding:0;

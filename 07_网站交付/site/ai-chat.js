@@ -98,7 +98,7 @@
     input.value=snap.value.slice(0,snap.start)+data+snap.value.slice(snap.end);
     try{input.setSelectionRange(snap.start+data.length,snap.start+data.length)}catch{}
     input.dispatchEvent(new Event('input',{bubbles:true}));
-    if(text.length>data.length)notify(f,t('已到字数上限，请核对后再提交。','Character limit reached. Check before submitting.'));
+    if(text.length>data.length){notify(f,t('已到字数上限，请核对后再提交。','Character limit reached. Check before submitting.'));return false}
     return true;
   }
 
@@ -187,6 +187,7 @@
   function bind(input,opts={}){
     if(!input?.isConnected||!input.matches('textarea,input:not([type]),input[type=text],input[type=search]'))return null;
     if(input.closest('.saig-field'))return input.closest('.saig-field');
+    if(input.closest('[data-saig-native="17"],[data-saig-native="T03"]'))return null;
     if(input.matches('[inputmode=numeric],[inputmode=decimal],[autocomplete=one-time-code]'))return null;
     const focused=input===document.activeElement;
     const box=el('span','saig-field'+(opts.compact?' is-compact':''));
@@ -336,6 +337,22 @@
       }
     }
   }
+  function previewFor(f){
+    if(catalog||id==='33')return null;
+    const fn=f.input.saigAnswer;
+    return typeof fn==='function'?fn:null;
+  }
+  function scopeOf(f){
+    const input=f.input;
+    // Only fixed page labels and the type of editor are allowed. No DOM text, form values, location, names or peer records.
+    const scope=input.closest('#ws,#cx,.cust,.admin,#desk,#service,#intentCard,#paneReq,#paneHelper,.partner-card,.owner-pane');
+    const role=scope?.matches('#cx,.cust,#service,#intentCard')?'顾客':
+      scope?.matches('#ws,.admin,#desk,.owner-pane')?'经营工作台':
+      scope?.matches('#paneReq')?'发起求助':scope?.matches('#paneHelper')?'接单':
+      document.body.classList.contains('mode-partner')?'个人查看':'当前页面';
+    const stage=f.opts.purpose||({ask:'资料问答',portal:'查找应用',native:'业务输入',draft:'草稿编辑'})[f.kind];
+    return {page:profile.name,role,task:stage,hasDraft:!!input.value.trim()};
+  }
   function submit(f,spoken){
     if(!active(f))return;
     const message=textOf(spoken||f.input.value);
@@ -355,11 +372,13 @@
     if(!active(f)||!message)return;
     if(answering)stopAnswer(answering);
     const controller=new AbortController(),signal=controller.signal;
+    const preview=previewFor(f),scope=scopeOf(f);
+    if(f.role!==scope.role){f.history=[];f.role=scope.role}
     f.turn=controller;answering=f;
     if(!call){
       if(!f.out)responseBox(f);
       f.out.hidden=false;f.stop.hidden=false;f.audio.hidden=false;
-      f.label.textContent=f.local?t('仅在本机处理','On this device'):catalog?t('展览资料','Exhibition guide'):t('AI 生成 · 请核对','AI-generated · Check before using');
+      f.label.textContent=preview?t('核对结果 · 未提交','Preview · Not submitted'):f.local?t('仅在本机处理','On this device'):catalog?t('展览资料','Exhibition guide'):t('AI 生成 · 请核对','AI-generated · Check before using');
       voiceToggle(f);
       f.decisions.replaceChildren();
       f.reply.replaceChildren();
@@ -378,7 +397,7 @@
     const actions=[];
     let text='';
     function emit(kind,raw){
-      if(signal.aborted||f.turn!==controller)return;
+      if(signal.aborted||f.turn!==controller||!active(f))return;
       let data;
       try{data=JSON.parse(raw)}catch{data=raw}
       if(kind==='action'){actions.push(data);return}
@@ -392,7 +411,15 @@
     }
     function line(s){emit('delta',JSON.stringify({t:s}))}
     try{
-      if(f.local||f.opts.localReply){
+      if(preview){
+        const reply=await preview.call(f.input,message,signal);
+        if(signal.aborted||!active(f)||scopeOf(f).role!==scope.role)return;
+        if(typeof reply!=='string'||!reply.trim())throw new Error();
+        for(const chunk of reply.match(/[^。！？\n]*[。！？\n]|.+$/g)||[]){
+          if(signal.aborted||!active(f))return;
+          line(chunk);await new Promise(requestAnimationFrame);
+        }
+      }else if(f.local||f.opts.localReply){
         const advice=f.opts.localReply?.(message)||t('已听到。点「转文字」就能把原话带回输入框，核对后再提交。','Choose Edit to return your words to the draft.');
         for(const chunk of String(advice).match(/[^。！？]*[。！？]|.+$/g)||[]){
           line(chunk);await new Promise(requestAnimationFrame);
@@ -412,11 +439,11 @@
         await profiles.guideAnswer({appId:id,query:message,signal,context:true,emit});
       }else{
         const history=f.history.slice(-8).map(x=>({role:x.role,content:x.content.slice(0,600)}));
-        await stream({appId:id,mode:call?'voice':'chat',message,history,pageContext:null},signal,emit);
+        await stream({appId:id,mode:call?'voice':'chat',message,history,pageContext:scope},signal,emit);
       }
       if(!text.trim()&&!signal.aborted)throw new Error();
       if(!signal.aborted){
-        if(!f.local&&!privateText(message)&&!privateText(text)){
+        if(!preview&&!f.local&&!privateText(message)&&!privateText(text)){
           f.history=[...f.history,{role:'user',content:message},{role:'assistant',content:publicText(text)}].slice(-8);
         }
         if(!call)decisions(f,actions);
@@ -424,7 +451,7 @@
       }
     }catch(err){
       if(signal.aborted)return;
-      const tip=err?.status===422?'请移除个人信息后再试。':err?.status===429?'当前咨询较多，请稍后再试。':'暂时无法回复，请稍后再试。';
+      const tip=preview?t('核对未完成，原填写已保留。请检查条件再试。','Preview unavailable. Review your draft and try again.'):err?.status===422?'请移除个人信息后再试。':err?.status===429?'当前咨询较多，请稍后再试。':'暂时无法回复，请稍后再试。';
       line((text?'\n':'')+tip);
       if(!call&&f.kind==='ask'&&!f.input.value){f.input.value=message;controls(f)}
     }finally{
@@ -523,7 +550,7 @@
     if(!words){notify(f,hint());return}
     if(sending){
       if(f.opts.send){if(insert(f,words,snap))submit(f,f.input.value);return}
-      if(!f.local||f.kind==='ask'){submit(f,words);return}
+      if(previewFor(f)||!f.local||f.kind==='ask'){submit(f,words);return}
     }
     if(insert(f,words,snap)&&!v.pressed)f.input.focus({preventScroll:true});
   }
@@ -537,7 +564,7 @@
   }
   function choice(v,delta=0){
     v.choice=delta< -44?'cancel':delta>44?'edit':'send';
-    const draft=v.f.local&&v.f.kind!=='ask'&&!v.f.opts.send;
+    const draft=v.f.local&&v.f.kind!=='ask'&&!v.f.opts.send&&!previewFor(v.f);
     v.panel.dataset.choice=v.choice;
     v.line.textContent=v.choice==='cancel'?t('松开取消','Release to cancel'):v.choice==='edit'||draft?t('松开转文字','Release to edit'):t('松开发送','Release to send');
   }
@@ -855,7 +882,7 @@
       const panel = one(host);
       if (!panel || panel.querySelector(':scope > .saig-alert-question')) return;
       const slot = add(panel, {
-        key: 'review-' + id, placeholder, compact: true,
+        key: 'review-' + id, placeholder, compact: true, purpose:placeholder,
         before: before ? panel.querySelector(':scope > ' + before) : null
       });
       if (slot) slot.classList.add('saig-alert-question');
@@ -999,7 +1026,8 @@
     if (id === '22' || id === '24') {
       const creative = id === '22';
       const subject = creative ? '#theme-input' : '#newTitle';
-      field(subject);
+      field(subject,{purpose:creative?'文创载体与视觉需求':'活动人数、预算与时间'});
+      if(!creative)field('#eventRequest',{purpose:'核对活动主题、人数、场地和时段'});
       // Existing document import remains available at the point of composition.
       const label = one('label[for="' + subject.slice(1) + '"]');
       const upload = one('.saig-simple-shell .saig-file-input');
@@ -1046,7 +1074,8 @@
     }
     if (id === 'T04') {
       native('#qa-form, #v-ask-form');
-      field('#craft-theme, #na-title');
+      field('#craft-theme',{purpose:'文创主题构思'});
+      field('#na-title',{purpose:'起草活动标题'});
       field('#craft-notes, #na-audience', { localOnly: true }, true);
     }
     if (id === '25') {
@@ -1187,7 +1216,7 @@
       label('.col-badge', /SSE\s*|服务端/g, '');
       label('#st span', /\s*·\s*传单 \d+\s*ms/, '');
       const query = get('#c-q');
-      if (query && !query.closest('.saig-field')) {
+      if (query && !query.closest('.saig-field,[data-saig-native]')) {
         const form = get('#c-ask');
         query.placeholder = '几个人吃，有什么忌口？';
         query.setAttribute('aria-label','口味、人数和预算');
@@ -1412,6 +1441,8 @@
     form.setAttribute('aria-label',partner?'我的班次与打卡':'排班与工时');
     const words = document.createElement('input');
     words.id = 'words';
+    words.saigAnswer=(text,signal)=>typeof window.saigPreviewShift==='function'
+      ?window.saigPreviewShift(text,signal):shiftHelp(text);
     words.autocomplete = 'off';
     words.maxLength = 160;
     words.placeholder = partner ? '查我的班次，或说出打卡口令' : '查排班、工时，或询问谁能替班';
@@ -1460,9 +1491,7 @@
     choices.append(note);
     form.append(words,action,choices);
     main.before(form);
-    const field = bind(words, {
-      kind:'native', localOnly:true,
-      localReply(text) {
+    function shiftHelp(text) {
         if (/请假|重排|打卡|结算|补齐|上岗|下岗/.test(text)) return '请核对口令后点击执行。通话不会更改班表和打卡记录。';
         if (/计时|工时/.test(text)) {
           const timer = get('#main #timer');
@@ -1491,8 +1520,8 @@
           }
         }
         return partner ? '可以查询自己的班次，或输入培训和打卡口令。' : '可查今日排班、工时，也可以询问哪个时段需要替班。';
-      }
-    });
+    }
+    const field = bind(words,{kind:'native',localOnly:true,localReply:shiftHelp});
     field?.querySelector('.saig-tools')?.append(action);
   }
 
@@ -1510,7 +1539,7 @@
     const caution=()=> '把要说明的情况说清楚就可以。点转文字放进草稿，核对无误后再提交。';
     const lookup=(s,more={})=>attach(s,local(()=> '说出要查的关键词，再点转文字，按当前页面的条件查找。',{compact:true,...more}));
     if(id==='11'){
-      attach('#text');
+      attach('#text',{purpose:'带饭需求核对'});
       attach('#reason,#appealReason,textarea[name="note"]',local(caution,{secondary:true}));
     }
     if(id==='12'){
@@ -1520,7 +1549,7 @@
       lookup('#search');
     }
     if(id==='13'){
-      attach('#crTitle',{compact:true});
+      attach('#crTitle',{compact:true,purpose:'核对担保积分'});
       lookup('#search');
       attach('#arbOpinion,#arbReason,#disputeReason,textarea[name="reason"]',local(caution));
     }
@@ -1529,7 +1558,7 @@
       attach('textarea[name="appealText"],textarea[name="reason"],textarea[name="aiAppealText"]',local(()=> '说说互助发生的时间、结果和需要复核的地方。不要写真实姓名和电话。'));
     }
     if(id==='15'){
-      attach('#reqText');
+      attach('#reqText',{purpose:'核对时间、地点和积分'});
       lookup('#histQ');
       attach('#stressText',local(caution,{secondary:true}));
     }
@@ -1539,8 +1568,8 @@
       attach('.ovnote',local(caution,{compact:true}));
     }
     if(id==='30'){
-      attach('#shop-story,#merged',{});
-      attach('#who,#what,#where',{secondary:true});
+      attach('#shop-story,#merged',{purpose:'摊位资料草拟'});
+      attach('#who,#what,#where',{secondary:true,purpose:'核对摊位、商品与位置'});
       attach('#intentNote',local(caution,{compact:true}));
       const question=one('#question');
       if(question){
@@ -1554,13 +1583,13 @@
       attach('#keywordsInput',local(()=> '选三个想留给未来的词，用顿号隔开，再点转文字。',{compact:true}));
     }
     if(id==='T02'){
-      attach('#f-text');
+      attach('#f-text',{purpose:'核对求助条件'});
       attach('#f-helperProbe,#f-probeText',local(()=> '约好时间和公共交接地点就行，不要透露宿舍号和联系方式。',{compact:true}));
       attach('#f-disputeReason,#f-disputeReason-r,#f-appeal,#f-settleReason,#f-draft',local(caution,{secondary:true}));
     }
     if(id==='T03'){
       const ask=one('textarea[data-bind="ask"]');
-      if(ask){
+      if(ask&&!ask.closest('[data-saig-native]')){
         const parent=ask.closest('.ask-row');
         const field=ask.closest('.saig-field')||bind(ask,{kind:'native',send:()=>parent.querySelector('[data-act="recommend"]')?.click()});
         const recommend=parent?.querySelector(':scope > [data-act="recommend"]');
