@@ -1,6 +1,7 @@
 import { readApiBody, parseJson } from './lib/synthetic-input.mjs';
 import { judgeSynthetic } from './lib/synthetic-judge.mjs';
 import http from 'node:http';
+import { setImmediate as yieldToIO } from 'node:timers/promises';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -243,8 +244,15 @@ export async function createServerContext(options = {}) {
     : null;
   await engine.warmup(firstSample);
 
-  // Seed 2 realistic multi-person conflict review alerts (with full 11-frame pre-5 + trigger + post-5 strips)
-  if (!store.state.seeded && store.state.alerts.length === 0 && manifest.sequences?.length) {
+  // 两段演示逐帧分析。帧间让出事件循环，首页和输入控件可以先加载。
+  async function prepareInitialAlerts() {
+    if (store.state.seeded || store.state.alerts.length || !manifest.sequences?.length) return;
+    const startupEngine = {
+      async analyzeImage(file) {
+        await yieldToIO();
+        return engine.analyzeImage(file);
+      }
+    };
     const seedSeqIds = ['SEQ-02', 'SEQ-01'];
     const baseTime = Date.now();
     for (let sIdx = 0; sIdx < seedSeqIds.length; sIdx++) {
@@ -252,7 +260,7 @@ export async function createServerContext(options = {}) {
       const seq = manifest.sequences.find(s => s.id === seqId);
       if (!seq) continue;
       const evalRes = await evaluateConflictSequence({
-        engine,
+        engine: startupEngine,
         sequenceId: seq.id,
         sequenceName: seq.name,
         cameraId: seq.cameraId,
@@ -280,6 +288,8 @@ export async function createServerContext(options = {}) {
     store.markSeeded();
   }
 
+  const ready = prepareInitialAlerts();
+  if (!options.serveWhilePreparing) await ready;
   let cachedBenchmark = null;
 
   const server = http.createServer(async (req, res) => {
@@ -290,6 +300,8 @@ export async function createServerContext(options = {}) {
         pathname = pathname.slice('/public'.length);
       }
       const method = (req.method || 'GET').toUpperCase();
+      // 所有业务请求共享同一批完整结果，不能读到半份记录或提前改动阈值。
+      if (pathname.startsWith('/api/')) await ready;
 
       if (req.method === 'POST' && ['/api/ai/judge', '/api/upload', '/api/test'].includes(pathname)) {
         try {
@@ -752,6 +764,7 @@ export async function createServerContext(options = {}) {
 
   return {
     server,
+    ready,
     engine,
     store,
     close: () => new Promise((resolve) => {
@@ -766,7 +779,7 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPat
 if (isMain) {
   const port = Number(process.env.PORT || 8804);
   const host = process.env.HOST || '0.0.0.0';
-  const ctx = await createServerContext();
+  const ctx = await createServerContext({ serveWhilePreparing: true });
   ctx.server.listen(port, host, () => {
     const status = ctx.engine.getStatus();
     console.log(`[SAIG #04 激烈肢体冲突识别] 在线模拟服务已启动: http://${host}:${port}`);
@@ -779,4 +792,5 @@ if (isMain) {
   };
   process.on('SIGINT', graceful);
   process.on('SIGTERM', graceful);
+  await ctx.ready;
 }
