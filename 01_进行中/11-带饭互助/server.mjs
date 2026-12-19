@@ -1,3 +1,4 @@
+import { stateFiles, writeTogether } from './sqlite-store.mjs';
 import {judgeWithAI} from './ai-judge-client.mjs'
 import {delivery} from './delivery.mjs'
 import {createDispatch} from './dispatch.mjs'
@@ -48,27 +49,26 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
   mkdirSync(directory,{recursive:true})
   const file=join(directory,'order.json'),historyFile=join(directory,'history.json')
   const controllerFile=join(directory,'controller.json')
-  let controller=existsSync(controllerFile)?JSON.parse(readFileSync(controllerFile,'utf8')).digest:null
+  const table=stateFiles()
+  let controller=table(controllerFile).read()?.digest??null
   const deviceDigest=req=>{
     const v=req.headers['x-room-key']
     return typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v)?createHash('sha256').update(v).digest('hex'):null
   }
   const validFor=()=> (clock?.()??Date.now())+600000
   const recovered=[]
-  function write(target,data){
-    writeFileSync(target+'.tmp',JSON.stringify(data),{mode:0o600})
-    renameSync(target+'.tmp',target)
-    return data
-  }
-  // 损坏的落盘文件不让服务起不来：原文件改名留档，再以空白状态继续。
+  const write=(target,data)=>table(target).write(data)
+  // 只隔离损坏的旧文件。已有数据库异常时停止写入，保留原始证据。
   function load(target,parse,fallback){
-    if(!existsSync(target)) return fallback()
-    try{return parse(JSON.parse(readFileSync(target,'utf8')))}catch{
+    const doc=table(target)
+    let raw
+    try{raw=doc.read()}catch(e){
+      if(!(e instanceof SyntaxError)||doc.revision||!existsSync(target))throw e
       const aside=target+'.corrupt-'+Date.now()
       renameSync(target,aside)
-      recovered.push(aside.split(/[\\/]/).pop())
-      return fallback()
+      recovered.push(basename(aside))
     }
+    return raw===undefined?fallback():parse(raw)
   }
   let coordinator
   function save(next){
@@ -85,13 +85,22 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
     check(Array.isArray(data?.records))
     return data.records
   },()=>[])
-  function archive(entry){
-    if(!entry||history.some(r=>r.trace===entry.trace)) return
-    history=[entry,...history].slice(0,HISTORY_LIMIT)
-    write(historyFile,{version:1,records:history})
+  function closeOrder(next,entry,clear=false){
+    const freshEntry=entry&&!history.some(r=>r.trace===entry.trace)
+    if(!freshEntry&&!clear)return save(next)
+    const records=freshEntry?[entry,...history].slice(0,HISTORY_LIMIT):history
+    const changes=[[table(file),next],[table(historyFile),{version:1,records:clear?[]:records}]]
+    if(clear&&records.length){
+      const archive=table(join(directory,'history.bak.json'))
+      archive.read()
+      changes.push([archive,{version:1,records}])
+    }
+    writeTogether(changes)
+    history=clear?[]:records
+    return next
   }
-  // 崩溃恢复：状态已终结但尚未归档（写盘之间中断）时补记。
-  if(terminal.includes(state.stage)) archive(record(state))
+  // 兼容旧版在写完状态、归档前意外中断的互助单。
+  if(terminal.includes(state.stage)&&!history.some(r=>r.trace===state.trace))closeOrder(state,record(state))
   function who(key){
     if(!state.pair)return 'demo'
     return key&&Object.keys(state.pair.keys).find(role=>key===state.pair.keys[role])||'guest'
@@ -180,7 +189,8 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
     join(dirname(dirname(room)),'campus11'):directory
   mkdirSync(liveDir,{recursive:true,mode:0o700})
   const channel=liveDir!==directory?delivery(join(liveDir,'delivery.key')):null
-  const live=createDispatch(join(liveDir,'live.json'),write,{suggest,eligible},clock,transport||channel?.transport)
+  const liveFile=join(liveDir,'live.json')
+  const live=createDispatch(liveFile,write,{suggest,eligible},clock,transport||channel?.transport,table(liveFile))
   function invite(s){
     if(!s.mandate||s.stage!=='matching')return
     const plan=suggest(s)
@@ -226,7 +236,7 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
           }
           return send(404,{error:'资源不存在'})
         }
-        if(path==='/api/health')return send(200,{ok:true,aiSocket:Boolean(process.env.SAIG_AI_SOCKET),protocol:'1.0',online:students.length+1,stage:state.stage,archived:history.length,recovered})
+        if(path==='/api/health')return send(200,{ok:true,storage:'sqlite',aiSocket:Boolean(process.env.SAIG_AI_SOCKET),protocol:'1.0',online:students.length+1,stage:state.stage,archived:history.length,recovered})
         if(path==='/api/state'){
           if(who(key)!=='guest'&&url.searchParams.get('since')===state.revision+':'+(state.pair?.epoch??0))return send(200,{unchanged:true})
           return send(200,present())
@@ -407,15 +417,7 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
         state=save(next)
         return send(200,{...view(state.privateKey),requesterKey:state.privateKey})
       }
-      if(path==='/api/reset'){
-        // 先归档再清空当前单：进行中的单以“撤销”入档并记录退回的冻结积分，绝不静默丢弃。
-        archive(closeOut(previous,'重置演示时撤销'))
-        if(clearHistory){
-          if(history.length) write(join(directory,'history.bak.json'),{version:1,records:history})
-          history=[]
-          write(historyFile,{version:1,records:history})
-        }
-      }
+      const closed=path==='/api/reset'?closeOut(previous,'重置演示时撤销'):null
       if(path==='/api/reset'&&!previous.pair&&previous.demoConditions)next.demoConditions=previous.demoConditions
       if(next.pair&&path==='/api/action'&&['decline','withdraw','rematch'].includes(body.action)){
         delete next.pair.keys.helper;delete next.pair.conditions
@@ -423,10 +425,15 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
         next.pair.epoch++
       }
       if(path==='/api/action')invite(next)
-      state=save(next)
-      if(terminal.includes(next.stage)&&previous.stage!==next.stage) archive(record(next))
+      const entry=closed||(terminal.includes(next.stage)&&previous.stage!==next.stage?record(next):null)
+      state=closeOrder(next,entry,clearHistory)
       send(200,present())
     }catch(e){
+      if(e.code==='STORE_CONFLICT'){
+        state=table(file).read()
+        history=table(historyFile).read({records:[]}).records
+        controller=table(controllerFile).read()?.digest??null
+      }
       if(!e.status) console.error(e)
       send(e.status||500,{error:e.status?e.message:'服务暂不可用',...(e.missing?{missing:e.missing}:{})})
     }

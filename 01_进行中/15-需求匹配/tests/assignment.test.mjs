@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createApp} from '../server.mjs';
@@ -102,7 +103,7 @@ test('分隔号码、全角支付和积分冲突均不留档，批量报告也�
  }
  const rep=await desk('stress-test',{lines:[x,food],label:x});
  assert.equal(rep.blocked,1);assert.equal(rep.pass,false);
- for(const src of [JSON.stringify(rep),readFileSync(join(s.dir,'state.json'),'utf8')])assert.ok(!src.includes('９９９９'));
+ for(const src of [JSON.stringify(rep),JSON.stringify(new SqlState(join(s.dir,'state.json')).read())])assert.ok(!src.includes('９９９９'));
 });
 test('明确地点与晚间不误判，取书、摄影各归其类',()=>{
  assert.equal(parseRequestText('从食堂带到薄荷苑3栋').building,'MH3');

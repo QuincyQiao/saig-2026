@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
@@ -77,7 +78,7 @@ test('一篇日记一个邀请范围，桌面不可代签。伙伴回报只进�
  await call(owner,path,undefined,403)
  assert.equal((await call(desk,'diaries',input,200,{nonce})).id,d.id)
  assert.equal((await call(desk,'diaries')).length,4)
- const contents=readFileSync(join(dir,'relay.json'),'utf8')
+ const contents=JSON.stringify(new SqlState(join(dir,'relay.json')).read())
  for(const val of [peer,owner,desk,tickets.peer,nonce])assert.ok(!contents.includes(val))
 })
 test('三种口吻的两方分享卡与正文不提前宣称成功。本人有异议的单子不计完成',()=>{
@@ -105,7 +106,7 @@ test('核验台账不留分隔手机号、邮件地址，核验意见不能替�
  const {dir,call}=await fixture(t)
  const row=await call(desk,'ai/judge',{diaryId:'sample-1',diaryText:'手机 138 0000 1212，邮箱 test@example.org'})
  assert.equal(row.decision,'FACT_DRIFT_BLOCKED')
- const saved=readFileSync(join(dir,'ai-judgements.json'),'utf8')
+ const saved=JSON.stringify(new SqlState(join(dir,'ai-judgements.json')).read())
  assert.doesNotMatch(saved,/138 0000 1212|test@example.org/)
  await call(desk,'ai/judge/override',{id:row.id,decision:'FAITHFUL_DELIVERED',note:'代为确认'},403)
 })

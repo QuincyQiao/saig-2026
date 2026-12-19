@@ -214,7 +214,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
 
   const routes = {
     'GET /api/health': () => ({
-      ok: true, service: 'tuntun-demand-match', order: '#15 需求匹配', version: '2.1.0',
+      ok: true, storage: engine.file?'sqlite':'memory', service: 'tuntun-demand-match', order: '#15 需求匹配', version: '2.1.0',
       students: engine.state.students.length, requests: engine.state.requests.length, maxCandidatesPerRound: MAX_CANDIDATES_PER_ROUND,
       sseClients: sseClients.size,
       aiSocket: Boolean(process.env.SAIG_AI_SOCKET), workAiAvailable: isWorkAiAvailable(), persisted: Boolean(engine.file), uptimeSec: Math.round((Date.now() - STARTED) / 1000), time: new Date().toISOString()

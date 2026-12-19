@@ -112,8 +112,8 @@ test('数据持久化到 data 目录，重启后恢复', async () => {
   } finally {
     await s.close();
   }
-  const file = path.join(s.dataDir, 'state.json');
-  assert.ok(fs.existsSync(file));
+  const file = path.join(s.dataDir, 'saig.sqlite');
+  assert.equal(fs.readFileSync(file).subarray(0,15).toString(),'SQLite format 3');
   const e2 = new Engine({ dataDir: s.dataDir });
   assert.equal(e2.getRequest(id).rounds.length, 1);
 });

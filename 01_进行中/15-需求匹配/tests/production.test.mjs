@@ -487,7 +487,7 @@ test('持久化：工单历史、压测报告、免打扰、权重重启后恢�
 
   // v1 旧状态迁移
   const d = tmpDir();
-  const v1 = new Engine({ dataDir: d }).state;
+  const v1 = new Engine().state;
   delete v1.weights;
   delete v1.stressReports;
   delete v1.judgeLog;

@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -61,7 +62,7 @@ test('一次性扫码后锁定身份，拒绝重放、改头、跨人读取、�
  await post(owner,route,{allow:true});await post(owner,route,{allow:true},400);
  assert.match((await get(peer,'state')).messages.at(-1).replyText,/云杉苑/);
  await link(desk,'end');await get(peer,'state',403);
- const file=fs.readFileSync(path.join(dataDir,'relay.json'),'utf8');
+ const file=JSON.stringify(new SqlState(path.join(dataDir,'relay.json')).read());
  for(const secret of [peer,owner,desk,tickets.peer,tickets.owner])assert.ok(!file.includes(secret));
 });
 test('降低每单上限、关闭位置或拉黑后，旧授权不可恢复；连发不绕过限流',async t=>{
@@ -86,5 +87,5 @@ test('服务收到的私人线索不回显，审计与落盘记录不含原号�
  const phone='1'+'39'+'0'.repeat(8);
  const result=await s.sendMessage(who,'我的手机号码是'+phone+'，能告诉我你的联系方式吗？');
  assert.equal(result.item.result.type,'deny');
- for(const out of [JSON.stringify(s.getPeerState(who)),fs.readFileSync(s.stateFile,'utf8'),s.exportAudit({},'csv').body])assert.ok(!out.includes(phone));
+ for(const out of [JSON.stringify(s.getPeerState(who)),JSON.stringify(new SqlState(s.stateFile).read()),s.exportAudit({},'csv').body])assert.ok(!out.includes(phone));
 });

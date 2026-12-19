@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -157,6 +158,7 @@ export class CreditLedgerStore {
     this.dataDir = dataDir;
     this.file = path.join(dataDir, 'credit_ledger.json');
     fs.mkdirSync(dataDir, { recursive: true });
+    this.db = new SqlState(this.file);
     this.state = this._loadOrInit();
   }
 
@@ -181,19 +183,12 @@ export class CreditLedgerStore {
   }
 
   _loadOrInit() {
-    if (fs.existsSync(this.file)) {
-      try {
-        const parsed = JSON.parse(fs.readFileSync(this.file, 'utf8'));
-        if (parsed && Array.isArray(parsed.history) && Array.isArray(parsed.decisions)) {
-          return {
-            ...this._defaultData(),
-            ...parsed
-          };
-        }
-      } catch {
-        throw new Error("互评账本读取失败，已保留原始记录。");
-      }
-      throw new Error("互评账本格式异常，已保留原始记录。");
+    let parsed;
+    try { parsed = this.db.read(); }
+    catch (cause) { throw new Error('互评账本读取失败，已保留原始记录。',{cause}); }
+    if (parsed !== undefined) {
+      if (Array.isArray(parsed?.history) && Array.isArray(parsed.decisions)) return {...this._defaultData(),...parsed};
+      throw new Error('互评账本格式异常，已保留原始记录。');
     }
     const init = this._defaultData();
     this._save(init);
@@ -201,9 +196,11 @@ export class CreditLedgerStore {
   }
 
   _save(target = this.state) {
-    const tmp = `${this.file}.tmp.${process.pid}`;
-    fs.writeFileSync(tmp, JSON.stringify(target, null, 2), 'utf8');
-    fs.renameSync(tmp, this.file);
+    try { this.db.write(target); }
+    catch (error) {
+      if (this.db.revision) this.state = this.db.read();
+      throw error;
+    }
   }
 
   _computeDerived() {

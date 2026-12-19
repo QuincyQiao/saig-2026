@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Duplex} from 'node:stream'
@@ -65,7 +66,7 @@ test('HTTP 设性格、发起、切换、确认、重读持久化日记，历史
  const reload=client(disk(root))
  assert.equal((await reload('/api/profile')).data.persona,'sun')
  assert.deepEqual((await reload(path)).data,done.data)
- assert.deepEqual(JSON.parse(readFileSync(new URL('diaries.json',root))).diaries[0].rounds,posted.data.rounds)
+ assert.deepEqual(new SqlState(new URL('diaries.json',root)).read().diaries[0].rounds,posted.data.rounds)
  const svg=await reload(path+'/export.svg')
  assert.equal(svg.status,200)
  assert.match(svg.headers,/image\/svg\+xml/)

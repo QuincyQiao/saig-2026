@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 // 状态与业务流程：求助 → 分轮派单(≤3) → 豚豚问主人(接/拒/超时) → 扩圈递补 → 成交；持久化到 data/
 import fs from 'node:fs';
 import path from 'node:path';
@@ -65,28 +66,24 @@ export class Engine {
   constructor({ dataDir = null } = {}) {
     this.dataDir = dataDir;
     this.file = dataDir ? path.join(dataDir, 'state.json') : null;
+    this.db = this.file ? new SqlState(this.file) : null;
     this.state = this.load();
   }
 
   load() {
-    if (this.file && fs.existsSync(this.file)) {
-      try {
-        const s = JSON.parse(fs.readFileSync(this.file, 'utf8'));
-        if (s && Array.isArray(s.students) && s.students.length) {
-          if (s.day !== today()) {
-            s.day = today();
-            for (const st of s.students) st.used = 0;
-          }
-          return migrate(s);
-        }
-      } catch {
-        // 损坏：留存现场再重建，便于排查
-        try {
-          fs.renameSync(this.file, `${this.file}.corrupt-${Date.now()}`);
-        } catch {
-          /* ignore */
-        }
+    let saved;
+    try { saved = this.db?.read(); }
+    catch (error) {
+      if (!(error instanceof SyntaxError) || this.db.revision || !fs.existsSync(this.file)) throw error;
+      fs.renameSync(this.file, this.file+'.corrupt-'+Date.now());
+    }
+    if (saved !== undefined) {
+      if (!Array.isArray(saved?.students) || !saved.students.length) throw Error('匹配数据异常，已保留原始记录');
+      if (saved.day !== today()) {
+        saved.day = today();
+        for (const st of saved.students) st.used = 0;
       }
+      return migrate(saved);
     }
     const s = migrate(freshState());
     this.state = s;
@@ -95,11 +92,12 @@ export class Engine {
   }
 
   save() {
-    if (!this.file) return;
-    fs.mkdirSync(this.dataDir, { recursive: true });
-    const tmp = `${this.file}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2));
-    fs.renameSync(tmp, this.file);
+    if (!this.db) return;
+    try { this.db.write(this.state); }
+    catch (error) {
+      if (this.db.revision) this.state = this.load();
+      throw error;
+    }
   }
 
   reset() {

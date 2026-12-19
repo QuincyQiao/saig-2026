@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync,readFileSync,writeFileSync,existsSync,readdirSync} from 'node:fs'
@@ -390,7 +391,7 @@ test('HTTP 规则接口 + 历史归档、统计、过滤、重启恢复与显式
   await c.post('/api/reset',{clearHistory:'yes'},400)
   await c.post('/api/reset',{clearHistory:true})
   assert.equal((await c.call('/api/history')).data.stats.total,0)
-  assert.equal(JSON.parse(readFileSync(join(dir,'history.bak.json'),'utf8')).records.length,3)
+  assert.equal(new SqlState(join(dir,'history.bak.json')).read().records.length,3)
 })
 
 test('损坏的落盘文件自动隔离留档，服务照常启动；终态未归档时启动补记',async t=>{
