@@ -26,6 +26,8 @@ const assets={
   '/':['public/index.html','text/html'],
   '/index.html':['public/index.html','text/html'],
   '/style.css':['public/style.css','text/css'],
+  '/ui-theme.js':['public/ui-theme.js','text/javascript'],
+  '/ui-theme.css':['public/ui-theme.css','text/css'],
   '/dialogue.js':['public/dialogue.js','text/javascript'],
   '/app.js':['public/app.js','text/javascript'],
   '/counter.js':['public/counter.js','text/javascript'],

@@ -22,6 +22,8 @@ const assets=new Map([
   ['/index.html',['public/index.html','text/html']],
   ['/app.js',['public/app.js','text/javascript']],
   ['/style.css',['public/style.css','text/css']],
+  ['/ui-theme.js',['public/ui-theme.js','text/javascript']],
+  ['/ui-theme.css',['public/ui-theme.css','text/css']],
   ['/patrol.html',['public/patrol.html','text/html']],
   ['/patrol.js',['public/patrol.js','text/javascript']],
   ['/patrol.css',['public/patrol.css','text/css']],

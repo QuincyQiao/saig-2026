@@ -706,6 +706,7 @@ export function createAppServer({ env = process.env, request = fetch, dataDir = 
       // 8. 静态资源服务（严格限制在 public 目录内）
       if ((method === 'GET' || method === 'HEAD') &&
           (['/', '/index.html', '/concierge.css', '/concierge.mjs', '/ui.mjs', '/voice.mjs', '/guest.mjs', '/desk.mjs',
+           '/ui-theme.js', '/ui-theme.css',
            '/qr.js', '/conversation.js', '/conversation.css', '/house.css', '/demo-autoplay.js', '/demo-autoplay.css',
            '/enterprise-console.js', '/enterprise-console.css', '/qr-scanner.js', '/manifest.json', '/icon.svg'].includes(pathname) || /^\/img\/[a-z0-9-]+\.(?:webp|jpe?g|png)$/i.test(pathname))) {
         const relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');

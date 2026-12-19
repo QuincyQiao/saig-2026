@@ -25,6 +25,7 @@ const assets={'/':['index.html','text/html'],'/index.html':['index.html','text/h
   '/commands.mjs':['commands.mjs','text/javascript'],'/billing.mjs':['billing.mjs','text/javascript'],
   '/dialogue.js':['dialogue.js','text/javascript'],
   '/app.mjs':['app.mjs','text/javascript'],'/access.mjs':['access.mjs','text/javascript'],
+  '/ui-theme.js':['ui-theme.js','text/javascript'],'/ui-theme.css':['ui-theme.css','text/css'],
   '/qr.js':['qr.js','text/javascript'],
   '/enterprise-console.js':['enterprise-console.js','text/javascript'],
   '/enterprise-console.css':['enterprise-console.css','text/css'],

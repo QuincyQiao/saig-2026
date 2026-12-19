@@ -726,7 +726,7 @@ export async function createServerContext(options = {}) {
         }
         return serveStaticFile(res, path.join(PUBLIC_DIR, 'index.html'));
       }
-      if (method === 'GET' && (pathname === '/patrol.html' || pathname === '/split.html' || pathname === '/qr.js' || pathname === '/styles.css' || pathname === '/app.js' || pathname === '/live-synth.js' || pathname === '/live-synth.css')) {
+      if (method === 'GET' && (pathname === '/patrol.html' || pathname === '/split.html' || pathname === '/qr.js' || pathname === '/styles.css' || pathname === '/app.js' || pathname === '/ui-theme.js' || pathname === '/ui-theme.css' || pathname === '/live-synth.js' || pathname === '/live-synth.css')) {
         return serveStaticFile(res, path.join(PUBLIC_DIR, pathname.slice(1)));
       }
       if (method === 'GET' && pathname.startsWith('/public/')) {

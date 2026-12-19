@@ -13,7 +13,7 @@ import {judgeSearchQuery} from './lib/ai-judge.mjs'
 const root=dirname(fileURLToPath(import.meta.url))
 const allowed=cameras.map((_,i)=>cameraId(i))
 const statuses=['待人工复核','确认线索','排除']
-const assets=new Map([['/','index.html'],['/app.mjs','app.mjs'],['/query.mjs','query.mjs'],['/appearance.mjs','appearance.mjs'],['/app.css','app.css'],['/live-synth.js','live-synth.js'],['/live-synth.css','live-synth.css']])
+const assets=new Map([['/','index.html'],['/app.mjs','app.mjs'],['/query.mjs','query.mjs'],['/appearance.mjs','appearance.mjs'],['/app.css','app.css'],['/ui-theme.js','ui-theme.js'],['/ui-theme.css','ui-theme.css'],['/live-synth.js','live-synth.js'],['/live-synth.css','live-synth.css']])
 function requireInput(ok,msg='参数无效',status=400){
   if(!ok)throw Object.assign(Error(msg),{status})
 }

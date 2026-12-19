@@ -9,7 +9,7 @@ import {runLiveSynth as runLiveSynth08} from './lib/live-synth.mjs'
 import {judgeMaskParcel} from './lib/ai-judge.mjs'
 
 const here=fileURLToPath(new URL('.',import.meta.url))
-const assets={'/':'index.html','/app.mjs':'app.mjs','/view.mjs':'view.mjs','/style.css':'style.css','/live-synth.js':'live-synth.js','/live-synth.css':'live-synth.css'}
+const assets={'/':'index.html','/app.mjs':'app.mjs','/view.mjs':'view.mjs','/style.css':'style.css','/ui-theme.js':'ui-theme.js','/ui-theme.css':'ui-theme.css','/live-synth.js':'live-synth.js','/live-synth.css':'live-synth.css'}
 const types={html:'text/html; charset=utf-8',mjs:'text/javascript; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',png:'image/png'}
 function isAllowedHost(host){
   if(typeof host!=='string'||!/^[^:]+(:\d{1,5})?$|^\[::1\](:\d{1,5})?$/.test(host))return false

@@ -18,6 +18,8 @@ for(const size of [192,512])assets.set('/tuntun-'+size+'.png',['tuntun-'+size+'.
 assets.set('/app-manifest.json',['app-manifest.json','application/manifest+json'])
 assets.set('/notify.js',['notify.js','text/javascript'])
 assets.set('/qr.js',['qr.js','text/javascript'])
+assets.set('/ui-theme.js',['ui-theme.js','text/javascript'])
+assets.set('/ui-theme.css',['ui-theme.css','text/css'])
 for(const img of ['campus-canteen.webp','campus-library.webp','campus-delivery.webp','tuntun-mascot-3d.webp','dish-hot-dry.webp'])assets.set('/img/'+img,['img/'+img,'image/webp'])
 const posts=['/api/open','/api/refresh-invites','/api/conditions','/api/ai/judge','/api/pair','/api/join','/api/screen','/api/send','/api/parse-task','/api/action','/api/reset','/api/preview','/api/validate','/api/student-rule']
 
@@ -27,7 +29,7 @@ export function route(url,base=process.env.BASE_PATH||'') {
   try{path=new URL(url,'http://127.0.0.1').pathname}catch{return null}
   if(base&&path.startsWith(base.replace(/\/$/,''))) path=path.slice(base.replace(/\/$/,'').length)||'/'
   path=path.replace(/^\/saig26\/run\/11(?:\/~[\w-]+)?(?=\/|$)/,'')||'/'
-  const tail=path.match(/(\/api\/(?:ai\/judge|[\w.-]+)|\/(?:index\.html|notify\.js|app-manifest\.json|tuntun-(?:192|512)\.png|qr\.js|style\.css|app\.js|demo-autoplay\.(?:js|css)))$/)
+  const tail=path.match(/(\/api\/(?:ai\/judge|[\w.-]+)|\/(?:index\.html|notify\.js|app-manifest\.json|tuntun-(?:192|512)\.png|qr\.js|style\.css|app\.js|ui-theme\.(?:js|css)|demo-autoplay\.(?:js|css)))$/)
   if(tail) return tail[1]
   return path.endsWith('/')?'/':path
 }

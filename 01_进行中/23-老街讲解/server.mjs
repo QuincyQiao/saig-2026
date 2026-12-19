@@ -19,6 +19,8 @@ const DEFAULT_QA_LOG_PATH = path.resolve(__dirname, 'data', 'qa-log.jsonl');
 const STATIC_ALLOWLIST = new Set([
   '/index.html',
   '/styles.css',
+  '/ui-theme.js',
+  '/ui-theme.css',
   '/conversation.js','/conversation.css','/guide.js','/guide.css',
   '/app.js',
   '/voice-player.js',

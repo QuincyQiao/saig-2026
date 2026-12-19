@@ -157,7 +157,7 @@ body:not(.saig-mode-simple)::before{height:60px}
 .saig-file-remove{width:32px;height:32px}
 .saig-textarea,.saig-draft-input{font-size:16px}
 }
-@media (prefers-color-scheme:dark){:root{--saig-paper:#15120f;--saig-card:#1f1b17;--saig-soft:#28231e;--saig-sunk:#2f2923;--saig-border:#3a332b;--saig-border-strong:#4b4238;--saig-ink:#f2ebe1;--saig-ink-2:#d4c8b9;--saig-ink-3:#a69a8c;--saig-clay:#dc6a4c;--saig-clay-dark:#e8805f;--saig-clay-soft:#3a221b;--saig-clay-line:#6a3526;--saig-brass:#d4a65a;--saig-brass-dark:#dcb571;--saig-brass-soft:#2e2618;--saig-brass-line:#5a4826;--saig-ok:#6cc39c;--saig-ok-soft:#1a2c24;--saig-ok-line:#2d5645;--saig-warn:#e3a95a;--saig-warn-soft:#32271a;--saig-warn-line:#5b4422;--saig-danger:#ef7a6e;--saig-danger-soft:#3a1f1c;--saig-danger-line:#5e2c27;--saig-indigo:#b9c3e6;--saig-indigo-soft:#23273a;--saig-shadow:none}
+@media (prefers-color-scheme:dark){@scope (:root:not([data-saig-appearance])){:root{--saig-paper:#15120f;--saig-card:#1f1b17;--saig-soft:#28231e;--saig-sunk:#2f2923;--saig-border:#3a332b;--saig-border-strong:#4b4238;--saig-ink:#f2ebe1;--saig-ink-2:#d4c8b9;--saig-ink-3:#a69a8c;--saig-clay:#dc6a4c;--saig-clay-dark:#e8805f;--saig-clay-soft:#3a221b;--saig-clay-line:#6a3526;--saig-brass:#d4a65a;--saig-brass-dark:#dcb571;--saig-brass-soft:#2e2618;--saig-brass-line:#5a4826;--saig-ok:#6cc39c;--saig-ok-soft:#1a2c24;--saig-ok-line:#2d5645;--saig-warn:#e3a95a;--saig-warn-soft:#32271a;--saig-warn-line:#5b4422;--saig-danger:#ef7a6e;--saig-danger-soft:#3a1f1c;--saig-danger-line:#5e2c27;--saig-indigo:#b9c3e6;--saig-indigo-soft:#23273a;--saig-shadow:none}
 .saig-msg-user{color:#15120f}
 .saig-pill-sarcasm{background:#f2ebe1;color:#3b2421;border-color:#f2ebe1}
 .saig-pill-pii{border-color:#3a3f58}
@@ -170,7 +170,7 @@ body:not(.saig-mode-simple)::before{height:60px}
 .saig-alert-callout.is-warn{color:#f0c27a}
 .saig-alert-callout.is-ok{color:#a8dcc3}
 .saig-file-remove:hover{background:rgba(255,255,255,0.08)}
-}
+}}
 @media (prefers-reduced-motion:reduce){.saig-step-badge.is-running .saig-step-dot{animation:none}
 .saig-msg-user,.saig-msg-agent,.saig-confirm-strip{animation:none}
 .saig-mode-btn,.saig-chip,.saig-btn,.saig-tone-btn,.saig-batch-tab{transition:none}

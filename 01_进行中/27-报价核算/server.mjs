@@ -20,7 +20,7 @@ const assets=new Map([
   ['/split',['public/split.html','text/html']],
   ['/split.html',['public/split.html','text/html']],
   ['/brand-logo.png',['public/brand-logo.png','image/png']],
-  ...['style.css','quote.css','dialogue.css','dialogue.js','workbench.mjs','app.mjs','split.mjs','client-quote.mjs','demo-autoplay.css','demo-autoplay.js','agent-simple.css','agent-simple.js','qr.js','dual-shell.css']
+  ...['style.css','ui-theme.js','ui-theme.css','quote.css','dialogue.css','dialogue.js','workbench.mjs','app.mjs','split.mjs','client-quote.mjs','demo-autoplay.css','demo-autoplay.js','agent-simple.css','agent-simple.js','qr.js','dual-shell.css']
     .map(name=>['/'+name,['public/'+name,name.endsWith('.css')?'text/css':'text/javascript']]),
   ...['calc','rmb','audit','csv','assistant'].map(name=>['/lib/'+name+'.mjs',['lib/'+name+'.mjs','text/javascript']])
 ])
@@ -66,7 +66,7 @@ export function pickLanIPv4(ifaces=networkInterfaces()) {
   return list[0]?.ip||null
 }
 
-const QUOTE_ASSET_PREFIX_RE=/^\/quote(?:\/[A-Za-z0-9_-]{3,48})?(?=\/(?:brand-logo\.png|quote\.css|dialogue\.(?:js|css)|workbench\.mjs|style\.css|app\.mjs|split\.mjs|client-quote\.mjs|qr\.js|dual-shell\.css|agent-simple\.(?:css|js)|demo-autoplay\.(?:css|js)|lib\/(?:calc|rmb|audit|csv|assistant)\.mjs|api\/))/
+const QUOTE_ASSET_PREFIX_RE=/^\/quote(?:\/[A-Za-z0-9_-]{3,48})?(?=\/(?:brand-logo\.png|quote\.css|dialogue\.(?:js|css)|workbench\.mjs|style\.css|ui-theme\.(?:css|js)$|app\.mjs|split\.mjs|client-quote\.mjs|qr\.js|dual-shell\.css|agent-simple\.(?:css|js)|demo-autoplay\.(?:css|js)|lib\/(?:calc|rmb|audit|csv|assistant)\.mjs|api\/))/
 
 function normalizeRoutePath(rawPath) {
   let clean=rawPath||'/'

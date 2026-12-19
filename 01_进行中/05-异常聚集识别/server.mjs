@@ -50,7 +50,7 @@ export async function infer(rgb,run=native){
   check(detected.length<=400,'人数超出单帧处理上限')
   return {boxes:detected,engine:'Apple Vision'}
 }
-const mime={'/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8','/live-synth.js':'text/javascript; charset=utf-8','/live-synth.css':'text/css; charset=utf-8'}
+const mime={'/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8','/ui-theme.js':'text/javascript; charset=utf-8','/ui-theme.css':'text/css; charset=utf-8','/live-synth.js':'text/javascript; charset=utf-8','/live-synth.css':'text/css; charset=utf-8'}
 const actions=['人工复核确认','设为白名单常态','解除提示']
 const sceneNames={surge:'沿江通道',corner:'街角广场',queue:'陶仙居门前',show:'街头演出区',upload:'现场图片 · 匿名示意'}
 const octet='(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)'

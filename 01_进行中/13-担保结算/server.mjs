@@ -289,7 +289,7 @@ async function route(req, res, { engine, seed, publicOrigin, roles, room,broadca
     if (method !== 'GET' && method !== 'HEAD') return sendJson(res, 405, { ok: false, error: { code: 'METHOD_NOT_ALLOWED', message: '静态资源仅支持 GET' } });
     if (path === '/' || path === '/index.html') return serveFile(res, join(PUBLIC_DIR, 'index.html'), method);
     if (path === '/state-diagram.svg' || path === '/状态流转图.svg') return serveFile(res, DIAGRAM_FILE, method);
-    if (path === '/offer.mjs' || path === '/app.js' || path === '/style.css' || path === '/qr.js' || path === '/demo-autoplay.js' || path === '/demo-autoplay.css' || path === '/brand-logo.png' || path === '/campus-delivery.webp') return serveFile(res, join(PUBLIC_DIR, path.slice(1)), method);
+    if (path === '/offer.mjs' || path === '/app.js' || path === '/style.css' || path === '/ui-theme.js' || path === '/ui-theme.css' || path === '/qr.js' || path === '/demo-autoplay.js' || path === '/demo-autoplay.css' || path === '/brand-logo.png' || path === '/campus-delivery.webp') return serveFile(res, join(PUBLIC_DIR, path.slice(1)), method);
     return sendJson(res, 404, { ok: false, error: { code: 'NOT_FOUND', message: '文件不存在' } });
   }
 

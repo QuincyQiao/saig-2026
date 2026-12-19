@@ -35,7 +35,7 @@ const SECURITY_HEADERS = {
 };
 
 // 静态白名单：只放行这些文件（含宿主注入的 demo-autoplay.* 与本地二维码库 qr.js），杜绝目录穿越
-const STATIC = new Set(['index.html', 'app.js', 'style.css', 'qr.js', 'demo-autoplay.js', 'demo-autoplay.css', 'favicon.ico', 'favicon.svg', 'brand-logo.png', 'campus-library.webp']);
+const STATIC = new Set(['index.html', 'app.js', 'style.css', 'ui-theme.js', 'ui-theme.css', 'qr.js', 'demo-autoplay.js', 'demo-autoplay.css', 'favicon.ico', 'favicon.svg', 'brand-logo.png', 'campus-library.webp']);
 
 function getLanHosts() {
   const out = [];
