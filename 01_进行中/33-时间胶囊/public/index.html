@@ -175,7 +175,7 @@
               <div class="draft-banner">
                 <div class="draft-banner-text">
                   <svg class="ico" aria-hidden="true"><use href="#i-pen"/></svg>
-                  <span><strong>草稿预览态 · 尚未保存，未生成 NFC 卡</strong>修改后需重新勾选本人确认。</span>
+                  <span><strong>草稿预览 · 尚未封存</strong>修改后需重新核对并勾选本人确认。</span>
                 </div>
                 <button type="button" class="btn-ghost-sm" id="backToInterviewBtn"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left"/></svg>返回修改访谈回答</button>
               </div>
@@ -213,7 +213,7 @@
                   <!-- Dynamic SVG Commemorative Preview -->
                   <div class="art-section">
                     <div class="panel-head">
-                      <h3>定制 SVG 纪念配图</h3>
+                      <h3>定制纪念配图</h3>
                       <div class="btn-row">
                         <select id="draftSeasonSelect" class="select-compact" aria-label="配图季节">
                           <option value="autumn">秋 · 东湖落金</option>
@@ -231,7 +231,7 @@
                     </div>
                     <figure class="season-photo-wrap"><img id="seasonRealPhoto" class="season-photo" src="./img/capsule-autumn.webp" alt="武汉四季实景配图"></figure>
                     <div class="svg-frame" id="draftSvgPreview"></div>
-                    <p class="compliance-note"><span class="aigc-badge">AIGC</span>AI 辅助生成矢量插画 · 画面和 SVG 元数据均保留标识。</p>
+                    <p class="compliance-note"><span class="aigc-badge">AIGC</span>AI 辅助生成插画，图片和文件均保留标识。</p>
                   </div>
                 </div>
 
@@ -244,21 +244,21 @@
                     </div>
                     <div class="check-verdict" id="checkVerdict">
                       <div class="verdict-head">
-                        <span class="decision-pill" id="aiDecisionBadge">PENDING</span>
+                        <span class="decision-pill" id="aiDecisionBadge">待核对</span>
                         <span class="verdict-label" id="checkVerdictLabel">待核检</span>
                       </div>
                       <div class="verdict-bar-row">
                         <span class="verdict-meter" aria-hidden="true"><span class="verdict-fill" id="checkVerdictFill"></span></span>
                         <span class="verdict-score tnum" id="checkVerdictScore">十年可读性 —</span>
                       </div>
-                      <div class="verdict-meta tnum" id="aiVerdictMeta">本人确认前绝不自动封存 · 审计仅留脱敏元数据</div>
+                      <div class="verdict-meta tnum" id="aiVerdictMeta">这封信尚未封存</div>
                     </div>
                     <div id="aiOverrideBanner" class="override-banner hidden"></div>
                     <ul class="check-list" id="checkList"></ul>
                     <div class="check-foot" id="aiCheckFoot">
                       <div class="btn-row">
-                        <button type="button" class="btn-secondary btn-sm-compact" id="runAiJudgeBtn"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>重新 AI 核检</button>
-                        <button type="button" class="btn-ghost-sm" id="toggleOverrideBtn"><svg class="ico" aria-hidden="true"><use href="#i-pen"/></svg>人工一键覆写并留痕</button>
+                        <button type="button" class="btn-secondary btn-sm-compact" id="runAiJudgeBtn"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>提交草稿核对</button>
+                        <button type="button" class="btn-ghost-sm" id="toggleOverrideBtn"><svg class="ico" aria-hidden="true"><use href="#i-pen"/></svg>人工复核</button>
                         <button type="button" class="btn-ghost-sm" id="checkEditBtn"><svg class="ico" aria-hidden="true"><use href="#i-lines"/></svg>逐句改写</button>
                       </div>
                     </div>
@@ -266,10 +266,10 @@
                       <p class="muted-xs">仅用于边界例外的人工复核留痕；未勾选本人确认或命中隐私凭据红线时禁止覆写放行，且永不自动封存。</p>
                       <div class="override-controls">
                         <select id="aiOverrideDecisionSelect" class="select-compact" aria-label="人工覆写结论">
-                          <option value="POLISH_SUGGESTED">POLISH_SUGGESTED · 建议补充语境</option>
-                          <option value="READY_TO_SEAL">READY_TO_SEAL · 复核认可，可由本人点击封存</option>
-                          <option value="CONFIRM_REQUIRED">CONFIRM_REQUIRED · 维持待本人确认</option>
-                          <option value="REDLINE_BLOCKED">REDLINE_BLOCKED · 人工标记红线拦截</option>
+                          <option value="POLISH_SUGGESTED">建议补充语境</option>
+                          <option value="READY_TO_SEAL">复核认可，可由本人点击封存</option>
+                          <option value="CONFIRM_REQUIRED">维持待本人确认</option>
+                          <option value="REDLINE_BLOCKED">人工标记红线拦截</option>
                         </select>
                         <input type="text" id="aiOverrideReasonInput" placeholder="简述人工复核理由（勿含真实隐私）" />
                         <button type="button" class="btn-primary btn-sm-compact" id="submitOverrideBtn">确认覆写并留痕</button>
@@ -288,7 +288,7 @@
                     </div>
 
                     <ul class="seal-promises" aria-label="封存红线">
-                      <li><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg><span><strong>内容仅本人可见</strong>默认 private，凭口令启封</span></li>
+                      <li><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg><span><strong>内容仅本人可见</strong>默认私密，凭口令启封</span></li>
                       <li><svg class="ico" aria-hidden="true"><use href="#i-consent"/></svg><span><strong>公开须本人同意</strong>默认关闭，可随时撤回</span></li>
                       <li><svg class="ico" aria-hidden="true"><use href="#i-seal"/></svg><span><strong>本人确认后才保存</strong>生成不可逆存证哈希，绝不自动保存</span></li>
                     </ul>
@@ -511,7 +511,7 @@
             </summary>
             <div class="verify-drawer-body">
               <div class="panel-head">
-                <p class="muted-sm">核验未获授权的外部公开访问与无口令直读均会被服务端安全拦截并记入审计留痕。</p>
+                <p class="muted-sm">检查未授权访问是否已被拦截并留有记录。</p>
                 <select id="probeTargetSelect" class="select-compact" aria-label="选择验核胶囊"></select>
               </div>
               <div class="btn-row">
@@ -564,7 +564,7 @@
                     <th>裁决</th>
                     <th>十年可读性</th>
                     <th>本人确认</th>
-                    <th>模型来源</th>
+                    <th>核对方式</th>
                     <th>基调与覆写留痕</th>
                   </tr>
                 </thead>

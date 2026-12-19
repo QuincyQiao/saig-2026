@@ -503,7 +503,7 @@ async function requestDraftCompose() {
     state.editedLetter = data.draft.fullLetter;
     state.editMode = 'anchor';
     state.activeAnchorIndex = -1;
-    state.aiJudgement = null;
+    discardReview();
     document.getElementById('aiOverrideDrawer')?.classList.add('hidden');
     const ovFb = document.getElementById('aiOverrideFeedback');
     if (ovFb) {
@@ -513,9 +513,8 @@ async function requestDraftCompose() {
 
     renderDraftReview();
     switchStudioStage('review');
-    requestAiJudge(true);
   } catch (err) {
-    errEl.textContent = '整理草稿时出现异常：' + err.message;
+    errEl.textContent = '草稿暂时未能整理，回答已保留，请稍后重试。';
   }
 }
 
@@ -548,6 +547,7 @@ function buildHighlightedHtml(letterText, anchors) {
 }
 
 function invalidateConfirmation() {
+  discardReview();
   document.getElementById('ownerConfirmCheckbox').checked = false;
   document.getElementById('sealFeedback').textContent = '';
   syncConfirmState();
@@ -565,8 +565,8 @@ function syncConfirmState() {
   if (row) {
     row.className = `check-item ${checked ? 'is-ok' : 'is-hold'}`;
     row.querySelector('.check-value').textContent = checked
-      ? '已勾选本人确认（自动封存恒关闭，需本人点击封存按钮）'
-      : '未勾选本人确认（封存通道锁定，需本人确认后方可保存）';
+      ? '已勾选。点击封存后才会保存这封信。'
+      : '尚未勾选，信件不会保存。';
   }
 }
 
@@ -595,6 +595,12 @@ function readabilityOf(text) {
   return { chars, sentences, paragraphs, avg, label, ok: avg <= 60 };
 }
 
+function decisionText(code) {
+  return ({
+    READY_TO_SEAL: '可以封存', CONFIRM_REQUIRED: '待本人确认',
+    POLISH_SUGGESTED: '建议补充', REDLINE_BLOCKED: '暂不能封存',
+  })[code] || '待核对';
+}
 const DECISION_TONE_MAP = {
   READY_TO_SEAL: 'ok',
   POLISH_SUGGESTED: 'hold',
@@ -624,7 +630,7 @@ const RISK_FLAG_LABELS = {
 };
 
 function formatRiskFlag(flag) {
-  return RISK_FLAG_LABELS[flag] || flag;
+  return RISK_FLAG_LABELS[flag] || '请核对这一项';
 }
 
 function renderLetterCheck(report) {
@@ -649,19 +655,20 @@ function renderLetterCheck(report) {
 
   const decision = j?.decision || (localHits.length ? 'REDLINE_BLOCKED' : (confirmed ? 'READY_TO_SEAL' : 'CONFIRM_REQUIRED'));
   const toneClass = DECISION_TONE_MAP[decision] || 'hold';
-  const readabilityScore = typeof j?.readability_score === 'number' ? j.readability_score : (read.ok ? 80 : 62);
+  const readabilityScore = typeof j?.readability_score === 'number' ? j.readability_score : null;
   const verdictText = j?.verdict_label || (
     decision === 'REDLINE_BLOCKED'
-      ? '疑似含隐私信息，待 AI 复核拦截'
+      ? '疑似含隐私信息，请修改后再核对'
       : decision === 'CONFIRM_REQUIRED'
-        ? '尚未勾选本人确认，已拦截自动封存'
-        : '准备就绪，待本人显式点击封存'
+        ? '请核对草稿并由本人确认'
+        : '请由本人点击封存'
   );
 
   verdictBox.className = `check-verdict is-${toneClass}`;
-  if (badgeEl) badgeEl.textContent = decision;
+  if (badgeEl) badgeEl.textContent = decisionText(decision);
   if (verdictLabelEl) verdictLabelEl.textContent = verdictText;
-  if (verdictScoreEl) verdictScoreEl.textContent = `十年可读性 ${readabilityScore}/100`;
+  if (verdictScoreEl) verdictScoreEl.textContent = readabilityScore == null ? (read.ok ? '文意清楚' : '可再补充') : `十年可读性 ${readabilityScore}/100`;
+  if (verdictFillEl) verdictFillEl.hidden = readabilityScore == null;
   if (verdictFillEl) verdictFillEl.style.transform = `scaleX(${Math.max(0, Math.min(1, readabilityScore / 100))})`;
 
   if (sourceBadgeEl) {
@@ -679,17 +686,18 @@ function renderLetterCheck(report) {
 
   if (verdictMetaEl) {
     if (j) {
-      const confPct = Math.round(Number(j.confidence || 0) * 100);
-      verdictMetaEl.textContent = `置信度 ${confPct}% · 仅本人确认后才会封存`;
+      verdictMetaEl.textContent = '本次核对已完成，修改后请重新核对。';
     } else {
-      verdictMetaEl.textContent = '正在向服务端发起脱敏 AI 封存前核检 · 绝不自动封存';
+      verdictMetaEl.textContent = state.aiJudging
+        ? '正在核对这版草稿…'
+        : '编辑只在本页进行。点击「提交草稿核对」后才会核对新版信件。';
     }
   }
 
   if (overrideBannerEl) {
     if (j?.override) {
       overrideBannerEl.classList.remove('hidden');
-      overrideBannerEl.innerHTML = `<strong>已人工一键覆写留痕：</strong>${esc(j.override.previous_decision)} → <code>${esc(j.override.decision)}</code> · ${esc(j.override.reason)}（${esc((j.override.overridden_at || '').replace('T', ' ').slice(0, 19))}）`;
+      overrideBannerEl.innerHTML = `<strong>人工复核记录</strong>${esc(decisionText(j.override.previous_decision))} → <code>${esc(decisionText(j.override.decision))}</code> · ${esc(j.override.reason)}（${esc((j.override.overridden_at || '').replace('T', ' ').slice(0, 19))}）`;
     } else {
       overrideBannerEl.classList.add('hidden');
       overrideBannerEl.innerHTML = '';
@@ -709,13 +717,17 @@ function renderLetterCheck(report) {
   ].includes(f));
   const hasPrivacyBlock = decision === 'REDLINE_BLOCKED' || privacyFlags.length > 0 || localHits.length > 0;
   const privacyDesc = hasPrivacyBlock
-    ? `命中 ${esc((privacyFlags.length ? privacyFlags.map(formatRiskFlag) : localHits).join('、'))}，已阻断外发模型且审计不留原文`
-    : '零身份证/银行卡/登录密码/手机号凭据，符合隐私边界';
+    ? `命中 ${esc((privacyFlags.length ? privacyFlags.map(formatRiskFlag) : localHits).join('、'))}，请修改后再核对`
+    : '未发现明显的身份证号、银行卡号、密码或手机号';
 
-  const toneSummary = j?.tone_summary || `${d.toneLabel || '温柔娓娓道来'} · 待服务端基调核检`;
-  const evidenceList = Array.isArray(j?.evidence) ? j.evidence : [];
-  const reasoningText = j?.reasoning || '正在运行敏感隐私拦截、本人确认门禁与十年可读性多因子核检…';
-  const actionText = j?.suggested_action || '请由本人核对信件、勾选确认并设置口令后点击封存。';
+  const toneSummary = hasPrivacyBlock ? '请先处理隐私提醒' : (j?.tone_summary || d.toneLabel || '待核对');
+  // The confirmation row already shows the current checkbox state.
+  const evidenceList = !hasPrivacyBlock && Array.isArray(j?.evidence)
+    ? j.evidence.filter(line => typeof line === 'string' && !/ownerConfirmed|auto_executed|[A-Z]{2,}_[A-Z_]+|===|!==/.test(line))
+    : [];
+  const reasoningText = hasPrivacyBlock ? '请删去私密信息，再核对内容。'
+    : j?.reasoning || (state.aiJudging ? '正在核对原话和语气…' : '看看信里是否保留了你想说的事。');
+  const actionText = hasPrivacyBlock ? '请先修改这封信。' : j?.suggested_action || '请由本人核对信件、勾选确认并设置口令后点击封存。';
 
   list.innerHTML = `
     <li class="check-item ${hasPrivacyBlock ? 'is-warn' : 'is-ok'}">
@@ -736,7 +748,7 @@ function renderLetterCheck(report) {
     <li class="check-item ${readabilityScore >= 72 ? 'is-ok' : 'is-hold'}">
       ${icon('lines')}
       <div>
-        <span class="check-key">十年可读性与原话保真</span>
+        <span class="check-key">原话保留与可读性</span>
         <span class="check-value"><span class="tnum">${readabilityScore}</span>/100 分 · <span class="tnum">${read.chars}</span> 字 · <span class="tnum">${read.paragraphs}</span> 段 · 原话匹配 <span class="tnum">${fidelityScore}%</span></span>
         ${evidenceList.length ? `<span class="evidence-chips">${evidenceList.slice(0, 4).map((e) => `<span class="evidence-chip">${esc(e)}</span>`).join('')}</span>` : ''}
       </div>
@@ -744,14 +756,14 @@ function renderLetterCheck(report) {
     <li class="check-item ${confirmed ? 'is-ok' : 'is-hold'}" id="checkConfirmRow">
       ${icon('seal')}
       <div>
-        <span class="check-key">本人确认门禁（永不自动封存）</span>
-        <span class="check-value">${confirmed ? '已勾选本人确认（自动封存恒关闭，需本人点击封存按钮）' : '未勾选本人确认（封存通道锁定，需本人确认后方可保存）'}</span>
+        <span class="check-key">本人确认</span>
+        <span class="check-value">${confirmed ? '已勾选。点击封存后才会保存这封信。' : '尚未勾选，信件不会保存。'}</span>
       </div>
     </li>
     <li class="check-item ${toneClass === 'warn' ? 'is-warn' : (toneClass === 'ok' ? 'is-ok' : 'is-hold')}">
       ${icon('spark')}
       <div>
-        <span class="check-key">AI 核检依据与建议</span>
+        <span class="check-key">核对建议</span>
         <span class="check-value">${esc(reasoningText)}</span>
         <span class="muted-xs">建议动作：${esc(actionText)}</span>
       </div>
@@ -759,70 +771,69 @@ function renderLetterCheck(report) {
   `;
 }
 
-let judgeTimer = null;
 let judgeRevision = 0;
 
-function requestAiJudge(immediate = false) {
-  if (!state.draft) return;
-  if (judgeTimer) {
-    clearTimeout(judgeTimer);
-    judgeTimer = null;
-  }
-  const run = async () => {
-    const rev = ++judgeRevision;
-    const letterText = (document.getElementById('letterEditTextarea')?.value || state.editedLetter || '').trim();
-    if (!letterText) return;
-    state.aiJudging = true;
-    renderLetterCheck(state.draft?.fidelityReport);
-    try {
-      const res = await fetch('./api/ai/judge', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          letterText,
-          ownerConfirmed: Boolean(document.getElementById('ownerConfirmCheckbox')?.checked),
-          answers: state.draft?.answers || {},
-          fidelityReport: state.draft?.fidelityReport || null,
-          tone: state.draft?.tone || state.answers.step5_tone,
-          toneLabel: state.draft?.toneLabel || '',
-          moodTag: state.answers.moodTag,
-          seasonTag: state.answers.seasonTag,
-          keywords: state.draft?.keywords || [],
-        }),
-      });
-      const data = await res.json();
-      if (rev !== judgeRevision) return;
-      if (res.ok && data.ok) {
-        state.aiJudgement = data;
-        const sel = document.getElementById('aiOverrideDecisionSelect');
-        if (sel) {
-          sel.value = data.decision === 'POLISH_SUGGESTED'
-            ? 'READY_TO_SEAL'
-            : (data.decision === 'READY_TO_SEAL' ? 'POLISH_SUGGESTED' : 'POLISH_SUGGESTED');
-        }
-      }
-    } catch {
-      // Keep graceful local card view on transient network error
-    } finally {
-      if (rev === judgeRevision) {
-        state.aiJudging = false;
-        renderLetterCheck(state.draft?.fidelityReport);
+// Editing stays in the browser. A reply for an earlier draft cannot reinstate approval.
+function discardReview() {
+  judgeRevision++;
+  state.aiJudgement = null;
+  state.aiJudging = false;
+  document.getElementById('aiOverrideFeedback').textContent = '';
+}
+
+async function requestAiJudge() {
+  if (!state.draft || state.aiJudging) return;
+  const rev = ++judgeRevision;
+  const letterText = (document.getElementById('letterEditTextarea')?.value || state.editedLetter || '').trim();
+  if (!letterText) return;
+  state.aiJudging = true;
+  renderLetterCheck(state.draft?.fidelityReport);
+  try {
+    const res = await fetch('./api/ai/judge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        letterText,
+        ownerConfirmed: Boolean(document.getElementById('ownerConfirmCheckbox')?.checked),
+        answers: state.draft?.answers || {},
+        fidelityReport: state.draft?.fidelityReport || null,
+        tone: state.draft?.tone || state.answers.step5_tone,
+        toneLabel: state.draft?.toneLabel || '',
+        moodTag: state.answers.moodTag,
+        seasonTag: state.answers.seasonTag,
+        keywords: state.draft?.keywords || [],
+      }),
+    });
+    const data = await res.json();
+    if (rev !== judgeRevision) return;
+    if (res.ok && data.ok) {
+      state.aiJudgement = data;
+      const sel = document.getElementById('aiOverrideDecisionSelect');
+      if (sel) {
+        sel.value = data.decision === 'POLISH_SUGGESTED'
+          ? 'READY_TO_SEAL'
+          : (data.decision === 'READY_TO_SEAL' ? 'POLISH_SUGGESTED' : 'POLISH_SUGGESTED');
       }
     }
-  };
-  if (immediate) run();
-  else judgeTimer = setTimeout(run, 320);
+  } catch {
+    // Keep graceful local card view on transient network error
+  } finally {
+    if (rev === judgeRevision) {
+      state.aiJudging = false;
+      renderLetterCheck(state.draft?.fidelityReport);
+    }
+  }
 }
 
 async function submitAiOverride() {
   const fb = document.getElementById('aiOverrideFeedback');
   const btn = document.getElementById('submitOverrideBtn');
   if (!state.aiJudgement?.id) {
-    fb.textContent = '正在先完成一次 AI 核检，请稍候再提交覆写…';
+    fb.textContent = '请先核对这版草稿，再提交复核意见。';
     fb.className = 'feedback-msg';
-    requestAiJudge(true);
     return;
   }
+  const revision = judgeRevision;
   const decision = document.getElementById('aiOverrideDecisionSelect').value;
   const reason = document.getElementById('aiOverrideReasonInput').value.trim() || '本人审阅信件风格与边界后人工一键覆写留痕';
   btn.disabled = true;
@@ -840,8 +851,9 @@ async function submitAiOverride() {
       }),
     });
     const data = await res.json();
+    if (revision !== judgeRevision) return;
     if (!res.ok) {
-      fb.textContent = `[HTTP ${res.status}] ${data.error || '人工覆写未通过红线校验'}`;
+      fb.textContent = `${data.error || '人工覆写未通过红线校验'}`;
       fb.className = 'feedback-msg error';
       return;
     }
@@ -951,6 +963,14 @@ function refreshFidelityLive() {
   renderFidelityAndLetter(state.draft.fidelityReport);
 }
 
+function updatePreviewSignature() {
+  const wrap = document.getElementById('draftSvgPreview');
+  const line = [...wrap.querySelectorAll('text')].find(el => el.textContent.startsWith('落款：'));
+  if (line && state.draft) {
+    line.textContent = '落款：' + state.draft.authorAlias + '  ·  ' + state.draft.dateLabel;
+    state.draftSvg = wrap.innerHTML;
+  }
+}
 let artRevision = 0;
 async function refreshDraftArtwork() {
   invalidateConfirmation();
@@ -968,7 +988,6 @@ async function refreshDraftArtwork() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       ...state.answers,
-      authorAlias: document.getElementById('confirmAliasInput').value.trim() || state.draft.authorAlias,
       elapsedSeconds: state.elapsedSeconds,
     }),
   });
@@ -976,6 +995,7 @@ async function refreshDraftArtwork() {
   if (revision === artRevision && res.ok && data.previewSvg) {
     state.draftSvg = data.previewSvg;
     document.getElementById('draftSvgPreview').innerHTML = data.previewSvg;
+    updatePreviewSignature();
   }
 }
 
@@ -1027,7 +1047,7 @@ async function submitSealCapsule(forceUnconfirmedTest = false) {
     });
     const data = await res.json();
     if (!res.ok) {
-      fb.textContent = `[HTTP ${res.status}] ${data.error || '封存失败'}（已记入隐私审计日志）`;
+      fb.textContent = `${data.error || '封存失败'}（已记入隐私审计日志）`;
       fb.className = 'feedback-msg error';
       return;
     }
@@ -1043,7 +1063,7 @@ async function submitSealCapsule(forceUnconfirmedTest = false) {
     switchStudioStage('sealed');
     if (state.appMode !== 'writer') loadAuditorConsole();
   } catch (err) {
-    fb.textContent = '封存请求异常：' + err.message;
+    fb.textContent = '暂时无法确认封存结果，请先查看封存记录。';
     fb.className = 'feedback-msg error';
   } finally {
     review.inert = false;
@@ -1064,7 +1084,7 @@ function renderSealedStage() {
       <span class="token-field"><span class="token-key">默认权限</span><span class="status-tag tag-private">${icon('lock')}默认私密 · 仅本人可见</span></span>
     </div>
     <details><summary>${icon('key')}查看本人专属凭证（请勿分享）</summary><code>${esc(s.ownerToken)}</code></details>
-    <div class="muted-xs">请妥善保管私密口令或专属凭证。未获您明确公开授权前，任何外部读取均会被服务端自动拦截；公证台仅同步不可逆存证指纹。</div>
+    <div class="muted-xs">请妥善保管私密口令或专属凭证。未获您明确公开授权前，信件不会公开。公证台只展示存证摘要。</div>
   `;
 
   document.getElementById('sealedQrWrap').innerHTML = s.qrSvg;
@@ -1213,12 +1233,12 @@ async function loadAuditorConsole() {
           .map((j) => {
             const badgeClass = j.decision === 'READY_TO_SEAL' ? 'ok' : (j.decision === 'REDLINE_BLOCKED' ? 'deny' : 'hold');
             const overrideText = j.override
-              ? ` · [人工覆写: ${j.override.previous_decision}→${j.override.decision} · ${j.override.reason}]`
+              ? ` · [人工覆写: ${decisionText(j.override.previous_decision)} → ${decisionText(j.override.decision)} · ${j.override.reason}]`
               : '';
             return `
               <tr>
                 <td><code>${esc((j.created_at || '').replace('T', ' ').slice(0, 19))}</code></td>
-                <td><span class="audit-badge ${badgeClass}">${esc(j.decision)}</span></td>
+                <td><span class="audit-badge ${badgeClass}">${esc(decisionText(j.decision))}</span></td>
                 <td class="tnum">${esc(String(j.readability_score ?? 0))}/100</td>
                 <td>${j.owner_confirmed ? '已勾选' : '未勾选'}</td>
                 <td>${j.model_source&&!/^local/.test(j.model_source)?'AI 辅助核对':'本机核对'}</td>
@@ -1350,11 +1370,9 @@ function bindGlobalEvents() {
   document.getElementById('letterEditTextarea').addEventListener('input', () => {
     invalidateConfirmation();
     refreshFidelityLive();
-    requestAiJudge(false);
   });
   document.getElementById('letterEditTextarea').addEventListener('change', () => {
     refreshFidelityLive();
-    requestAiJudge(false);
   });
   document.getElementById('confirmAliasInput').addEventListener('input', invalidateConfirmation);
   document.getElementById('confirmAliasInput').addEventListener('change', event => {
@@ -1369,9 +1387,8 @@ function bindGlobalEvents() {
     draft.fullLetter = replaceSignature(draft.fullLetter);
     draft.authorAlias = alias;
     document.getElementById('draftAlias').textContent = '落款：' + alias;
+    updatePreviewSignature();
     refreshFidelityLive();
-    refreshDraftArtwork();
-    requestAiJudge(false);
   });
   document.getElementById('modeAnchorBtn').addEventListener('click', () => {
     refreshFidelityLive();
@@ -1381,7 +1398,6 @@ function bindGlobalEvents() {
   document.getElementById('refreshFidelityBtn').addEventListener('click', () => {
     refreshFidelityLive();
     toggleEditMode('anchor');
-    requestAiJudge(true);
   });
   document.getElementById('restoreOriginalDraftBtn').addEventListener('click', () => {
     if (state.draft) {
@@ -1389,14 +1405,13 @@ function bindGlobalEvents() {
       state.editedLetter = state.draft.fullLetter;
       document.getElementById('letterEditTextarea').value = state.draft.fullLetter;
       refreshFidelityLive();
-      requestAiJudge(true);
     }
   });
   document.getElementById('checkEditBtn').addEventListener('click', () => {
     toggleEditMode('manual');
     document.getElementById('letterEditTextarea').focus({ preventScroll: false });
   });
-  document.getElementById('runAiJudgeBtn').addEventListener('click', () => requestAiJudge(true));
+  document.getElementById('runAiJudgeBtn').addEventListener('click', requestAiJudge);
   document.getElementById('toggleOverrideBtn').addEventListener('click', () => {
     const drawer = document.getElementById('aiOverrideDrawer');
     drawer.classList.toggle('hidden');
@@ -1406,8 +1421,9 @@ function bindGlobalEvents() {
   document.getElementById('draftSeasonSelect').addEventListener('change', refreshDraftArtwork);
   document.getElementById('draftMoodSelect').addEventListener('change', refreshDraftArtwork);
   document.getElementById('ownerConfirmCheckbox').addEventListener('change', () => {
+    discardReview();
     syncConfirmState();
-    requestAiJudge(true);
+    renderLetterCheck(state.draft?.fidelityReport);
   });
   document.getElementById('sealPassphraseInput').addEventListener('input', updatePassphraseMeter);
   document.getElementById('confirmSealBtn').addEventListener('click', () => submitSealCapsule(false));
@@ -1470,7 +1486,7 @@ function bindGlobalEvents() {
         ? wantPublic
           ? '已授权公开：您的胶囊现可在「公开时光广场」展示（随时可取消撤回）。'
           : '已恢复严格私密：胶囊已从公开广场移除，仅本人可凭口令读取。'
-        : `[HTTP ${res.status}] ${data.error}`;
+        : `${data.error}`;
       fb.className = `feedback-msg ${res.ok ? 'success' : 'error'}`;
       if (res.ok && state.appMode !== 'writer') loadAuditorConsole();
     } catch {
@@ -1490,9 +1506,11 @@ function bindGlobalEvents() {
     const targetId = document.getElementById('probeTargetSelect')?.value || 'cap-demo-private';
     const box = document.getElementById('probeResultBox');
     const res = await fetch(`./api/public/capsules/${encodeURIComponent(targetId)}`);
-    const data = await res.json();
+    await res.json();
     box.classList.remove('hidden');
-    box.textContent = `GET ./api/public/capsules/${targetId}\nHTTP Status: ${res.status}\n${JSON.stringify(data, null, 2)}`;
+    box.textContent = res.status === 403
+      ? '已拦截公开查阅，信件仍为私密状态。'
+      : res.ok ? '当前访问已获许可。' : '未能核对权限，请稍后再试。';
     loadAuditorConsole();
   });
 
@@ -1500,9 +1518,11 @@ function bindGlobalEvents() {
     const targetId = document.getElementById('probeTargetSelect')?.value || 'cap-demo-private';
     const box = document.getElementById('probeResultBox');
     const res = await fetch(`./api/capsules/${encodeURIComponent(targetId)}`);
-    const data = await res.json();
+    await res.json();
     box.classList.remove('hidden');
-    box.textContent = `GET ./api/capsules/${targetId} (无本人私密口令/凭证)\nHTTP Status: ${res.status}\n${JSON.stringify(data, null, 2)}`;
+    box.textContent = res.status === 403
+      ? '未提供本人凭证，查阅已被拦截。'
+      : res.ok ? '当前访问已获许可。' : '未能核对权限，请稍后再试。';
     loadAuditorConsole();
   });
 }
