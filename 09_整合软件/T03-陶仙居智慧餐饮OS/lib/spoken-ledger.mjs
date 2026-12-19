@@ -3,7 +3,8 @@ const num='[0-9零〇一幺壹二两俩贰三叁四肆五伍六陆七柒八捌�
 const unit='公斤|斤|碗|份|杯|套|个|板|袋|瓶|盒|桶|箱|壶|把|盘|包|只|单';
 const money=num+'(?:(?:元|块钱?)(?:半|[0-9零一二两三四五六七八九](?:毛|角)?)?|毛钱?|角)?';
 const correct='(?:说错了?|记错了?|更正(?:为|一下)?|口误|(?:哦|喔|啊|哎)不(?:对)?|不对|改到|改成|改为|改一下|应该是|实际是|其实是|准确是|重新算)';
-const correctionStart=new RegExp('^(?:刚才(?:那笔|那条)?|上笔|前面)?(?:'+correct+'|不是|把.+改|单价|实付|实收|每(?:斤|公斤|份)|抹掉|其中|不含扫码|包含扫码|扫码(?:在|不|没|的))');
+const quantityChange='(?:数量|份数)[,，]?(?:改到|改成|改为|更正为)';
+const correctionStart=new RegExp('^(?:刚才(?:那笔|那条)?|上笔|前面)?(?:'+quantityChange+'|'+correct+'|不是|把.+改|单价|实付|实收|每(?:斤|公斤|份)|抹掉|其中|不含扫码|包含扫码|扫码(?:在|不|没|的))');
 const cents=n=>Math.round(n*100);
 const compact=s=>String(s||'').normalize('NFKC').replace(/\s+/g,'');
 const scanWord='(?:扫码(?:点单|下单|收入|订单|收款|支付|单)?|线上点单|系统(?:已记|已录|订单)|已入账)';
@@ -18,20 +19,25 @@ function repair(text,corrections,issues,parseNumber) {
     corrections.push({from:n+(u||''),to:next+(nu||u||'')});
     return next+(nu||u||'');
   });
-  const re=new RegExp('[,，]?(?:刚才(?:那笔|那条)?|上笔|前面)?'+correct+'[,，]?(?:(?:我|应该|其实|实际|是|改成|改为|只|卖了|进了|买了|最后|总共|付了|花了|收了|实付|实收|单价|每(?:公斤|斤|份|碗))[,，]?)*'+N+U,'g');
+  const re=new RegExp('[,，]?(?:刚才(?:那笔|那条)?|上笔|前面)?(?:'+quantityChange+'|'+correct+')[,，]?(?:(?:我|应该|其实|实际|是|改成|改为|只|卖了|进了|买了|最后|总共|付了|花了|收了|实付|实收|单价|每(?:公斤|斤|份|碗))[,，]?)*'+N+U,'g');
   let match;
   while((match=re.exec(s))){
     const left=s.slice(0,match.index).replace(/[,，]$/,'');
     const suffix=s.slice(match.index+match[0].length);
     const u=match[2],newValue=match[1];
     const price=/单价|每(?:斤|公斤|份|碗)/.test(match[0]);
-    const kind=price?'unit':u&&!/元|块/.test(u)?'qty':u||/实收|实付|付了|收了|花了/.test(match[0])?'money':'last';
+    // “数量改成六”只匹配原来的数量，不能把末尾单价、实付或另一道菜当作修改对象。
+    const quantity=/数量|份数/.test(match[0]);
+    const kind=quantity?'qty':price?'unit':u&&!/元|块/.test(u)?'qty':u||/实收|实付|付了|收了|花了/.test(match[0])?'money':'last';
     const candidates=[...left.matchAll(new RegExp('('+num+')('+unit+'|元|块)?','g'))].filter(m=>{
       const part=left.slice(0,m.index);
       if(/每(?:公斤|斤|份|碗)$|单价$/.test(part))return kind==='unit'||kind==='last';
-      if(m[2]&&!/元|块/.test(m[2]))return kind==='last'||kind==='qty'&&m[2]===u;
+      if(m[2]&&!/元|块/.test(m[2]))return kind==='last'||kind==='qty'&&(!u||m[2]===u);
       return kind!=='unit'&&kind!=='qty'&&(m[2]||m.index+m[0].length===left.length);
     });
+    if(quantity&&(candidates.length>1||price||/份数/.test(match[0])&&candidates[0]?.[2]!=='份')){
+      issues.push('请完整重述要修改的品名、数量和单位。');break;
+    }
     const last=candidates.at(-1);
     if(!last){issues.push('改口没有可核对的原数量或金额，请完整重述这一笔。');break;}
     // 改口重复说了品名时，沿用原业务动词并替换该条，不额外生成一笔。

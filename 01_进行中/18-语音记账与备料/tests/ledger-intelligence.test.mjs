@@ -30,6 +30,19 @@ test('原价、单价、折让、实付按分交叉核算，不把末尾支付�
   }
 });
 
+test('通话追改数量不改末尾单价，无法确定对象时请店主重述',()=>{
+  const first='门店今天卖了三十八份鱼子炸酱面。';
+  for(const result of [parse('数量改成三十六份。',{previousTranscript:first}),parse(first+'，数量改成三十六份。')]){
+    assert.equal(result.ok,true);
+    assert.deepEqual(result.items.map(x=>[x.quantity,x.amount]),[[36,792]]);
+    assert.throws(()=>verifyVoiceCommit(result.sourceTranscript,result.items,[]),/核实/);
+  }
+  const original='进猪肉八斤每斤十五元';
+  assert.deepEqual(parse('数量改为六',{previousTranscript:original}).items.map(x=>[x.quantity,x.amount]),[[6,90]]);
+  assert.equal(parse('数量改成五元',{previousTranscript:original}).ok,false);
+  assert.equal(parse('数量改成五份',{previousTranscript:'卖了两份三鲜豆皮，卖了三份热干面'}).ok,false);
+});
+
 test('追改只替换对应项，未成交、冲突和估算不能直接入账',()=>{
   const one=parse('卖了三十碗热干面，不是三十碗，是二十碗');
   assert.deepEqual(one.items.map(x=>x.quantity),[20]);
