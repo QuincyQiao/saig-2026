@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import {checkEventPurpose} from './event-brief.mjs';
 import {canJoin,isOpen,schedule,dueStage,inAppMessage,passPublicFields} from './event-flow.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -168,7 +169,7 @@ export class ActivityStore {
   }
 
   async createActivity(input, { env = process.env,draft=true } = {}) {
-    passPublicFields(input);
+    checkEventPurpose(input);
     await this.init();
     const title = String(input.title || '').trim();
     const dateText = String(input.dateText || '').trim();
@@ -289,7 +290,7 @@ export class ActivityStore {
   }
 
   async updateActivity(activityId, patch) {
-    passPublicFields(patch);
+    checkEventPurpose(patch);
     await this.init();
     const found = await this.mutex.run('activities', async () => {
       const activities = await this._readJson(this.activitiesFile, []);
@@ -297,6 +298,8 @@ export class ActivityStore {
       if (idx === -1) return false;
       // 名额下调不得低于已报名人数（防止已确认名额被挤出）
       const registered = (await this._readBucket(activityId)).registrations.length;
+      if (patch.capacity!==undefined && Number(patch.capacity)<registered)
+        throw httpError(422,'CAPACITY_BELOW_REGISTERED','名额不能低于本场已报名人数。');
       activities[idx] = this._applyPatch(activities[idx], patch, registered);
       await this._writeJson(this.activitiesFile, activities);
       return true;

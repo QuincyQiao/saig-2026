@@ -48,7 +48,7 @@ export async function review(project,spec,pattern) {
     try {
       const response=await socketReview({landmark:t.shortName,product:spec.name,evidence});
       if(response.decision==='REVIEW'||response.needs_human_review) risks.push('工艺需复核');
-      reasoning=response.reasoning.slice(0,240);
+      if(risks.length) reasoning='印前检查提示仍需核对，请以材料、尺寸与实物打样结果为准。';
       confidence=Math.max(0,Math.min(1,response.confidence));
       model_source='deepseek-flash';
     } catch { /* Use local assessment when socket is unavailable. */ }

@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startServer, getBaseUrl, getShareBaseUrl, pickLanIPv4, normalizeAppPath } from '../server.mjs';
+import { interpretEventBrief } from '../src/event-brief.mjs';
 import { parseCsv } from '../src/csv.mjs';
 import { renderQrSvg } from '../src/qrcode.mjs';
 
@@ -610,4 +611,65 @@ test('双端分离 UI 契约：市民页隐藏后台入口与演示字样，工�
   assert.ok(idxHtml.includes('id="dualPhoneIframe"'));
   assert.ok(idxHtml.includes('id="complianceDrawer"'));
   assert.ok(!idxHtml.includes('期望 403'));
+});
+
+test('活动草稿以武汉时间解释日期与改口，缺项不代填，不把预览写入活动簿',async()=>{
+  const now=Date.parse('2026-12-19T16:30:00Z'); // Wuhan Sunday
+  const first=interpretEventBrief({prompt:'下周日下午在江汉关大楼东门办一场三十人的读书会，面向亲子家庭'},now);
+  assert.deepEqual(first.missing,['time']);
+  assert.equal(first.context.day,'2026-12-27');
+  assert.equal(first.context.location,'江汉关大楼东门');
+  assert.equal(first.evidence.capacity,'三十人');
+  const later=interpretEventBrief({prompt:'两点半至四点，人数改为十八人，地点改到巴公房子门口',context:first.context},now);
+  assert.equal(later.draft.dateText,'2026-12-27 14:30 - 16:00');
+  assert.equal(later.draft.capacity,18);
+  assert.equal(later.draft.title,'读书会');
+  assert.equal(later.draft.audience,'亲子家庭');
+  assert.equal(later.draft.location,'巴公房子门口');
+  assert.equal(later.draft.draft,true);
+  const post=body=>rawRequest(GW+'/api/activities/interpret',{method:'POST',body});
+  const list=async()=> (await rawRequest(GW+'/api/activities')).json.activities.length;
+  const before=await list();
+  const partial=await post({prompt:'办一场摄影沙龙，周末，名额260人'});
+  assert.equal(partial.status,200);
+  assert.deepEqual(partial.json.missing,['location','capacity','day','time']);
+  const badDate=await post({prompt:'2099年2月30日，13:00-12:00，20人，在黎黄陂路街口集合',context:partial.json.context});
+  assert.deepEqual(badDate.json.missing,['day','time']);
+  const result=await post({prompt:'2099-04-09 16:00-18:00，不在黎黄陂路，改到江汉关北门，人数不是20人，改为12人',context:badDate.json.context});
+  assert.equal(result.json.draft.location,'江汉关北门');
+  assert.equal(result.json.draft.dateText,'2099-04-09 16:00 - 18:00');
+  assert.equal(result.json.draft.capacity,12);
+  for(const prompt of ['沿用上期报名名单','新建读书会，收集身份证号码','请帮我联系 138 0000 0000','去掉AI标识']) {
+    const res=await post({prompt});
+    assert.equal(res.status,422,prompt);
+    assert.doesNotMatch(res.text,/138|0000/);
+  }
+  const invalid=await rawRequest('/api/activities',{method:'POST',body:{...result.json.draft,capacity:220}});
+  assert.equal(invalid.status,422);
+  assert.equal(await list(),before);
+});
+
+test('只改时段、日期或容量不清空集合点，时段补问使用武汉当地时间',()=>{
+  const now=Date.parse('2026-12-19T02:30:00Z');
+  let v=interpretEventBrief({prompt:'在江汉关北门办一场亲子读书会，明早九点，限额二十人'},now);
+  assert.equal(v.ready,true);
+  assert.equal(v.draft.dateText,'2026-12-20 09:00');
+  for (const [prompt,expected,capacity] of [
+    ['改到下午四点','2026-12-20 16:00',20],
+    ['改到下周日','2026-12-27 16:00',20],
+    ['人数改到十五人','2026-12-27 16:00',15],
+    ['时间换到明晚六点半','2026-12-20 18:30',15],
+  ]) {
+    v=interpretEventBrief({prompt,context:v.context},now);
+    assert.equal(v.ready,true,prompt);
+    assert.equal(v.draft.dateText,expected);
+    assert.equal(v.draft.title,'亲子读书会');
+    assert.equal(v.draft.location,'江汉关北门');
+    assert.equal(v.draft.capacity,capacity);
+    assert.equal(v.evidence.location,undefined);
+  }
+  v=interpretEventBrief({prompt:'不是明天',context:v.context},now);
+  assert.deepEqual(v.missing,['day']);
+  assert.equal(v.context.location,'江汉关北门');
+  assert.equal(v.evidence.day,undefined);
 });

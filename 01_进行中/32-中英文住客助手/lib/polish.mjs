@@ -64,7 +64,7 @@ export async function polish(result, env = process.env, request = fetch) {
             content:
               'Polish the hotel answer in its original language. Select only natural, meaning-preserving replacement pairs from edits. Return just a JSON array of zero-based indices to apply, e.g. [0,1]. No free text.',
           },
-          { role: 'user', content: JSON.stringify({ language: result.lang, answer: result.answer, edits }) },
+          { role: 'user', content: JSON.stringify({ language: result.lang, edits }) },
         ],
       }),
     });

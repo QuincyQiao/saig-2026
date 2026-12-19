@@ -1,3 +1,4 @@
+import { fetch, listen } from './http.mjs';
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -26,8 +27,7 @@ describe('T05 四步打通：报价核对 / 施工打卡 / 印刷出图 / 项目
   before(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fn26-t05-'));
     server = createAppServer({ dataDir: tmp, env: { ...process.env, SAIG_AI_OFFLINE: '1' } }).server;
-    await new Promise((r) => server.listen(0, '127.0.0.1', r));
-    base = `http://127.0.0.1:${server.address().port}`;
+    base = await listen(server);
   });
   after(async () => { await new Promise((r) => server.close(r)); fs.rmSync(tmp, { recursive: true, force: true }); });
 
@@ -108,8 +108,7 @@ describe('T05 四步打通：报价核对 / 施工打卡 / 印刷出图 / 项目
     const b = D.makeVariant(a, 'B', 'cheaper').variant;
     assert.equal((await post('/api/t05/project', { project: { venueIndex: 1, variants: [a, b], active: 1, proposalId: 'P26-001' } })).status, 200);
     const again = createAppServer({ dataDir: tmp, env: { ...process.env, SAIG_AI_OFFLINE: '1' } }).server;
-    await new Promise((r) => again.listen(0, '127.0.0.1', r));
-    const got = await (await fetch(`http://127.0.0.1:${again.address().port}/api/t05/project`)).json();
+    const got = await (await fetch(await listen(again) + '/api/t05/project')).json();
     await new Promise((r) => again.close(r));
     assert.equal(got.project.variants.length, 2);
     assert.equal(got.project.variants[1].name, '方案 B');

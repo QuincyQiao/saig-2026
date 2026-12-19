@@ -1,3 +1,4 @@
+import { fetch, listen } from './http.mjs';
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -58,8 +59,7 @@ describe('甲方手机端：路由、脱敏、水印与 SSE 双向同步', () =>
   before(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fn26-dual-'));
     server = createAppServer({ dataDir: tmp, env: { ...process.env, SAIG_AI_OFFLINE: '1' } }).server;
-    await new Promise((r) => server.listen(0, '127.0.0.1', r));
-    base = `http://127.0.0.1:${server.address().port}`;
+    base = await listen(server);
   });
   after(async () => { await new Promise((r) => server.close(r)); fs.rmSync(tmp, { recursive: true, force: true }); });
 

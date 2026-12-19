@@ -7,6 +7,8 @@
     COMPLIANT_PASS:'画面与文件标识齐全', LABEL_REQUIRED:'待补标', ORIGINAL_VERIFIED:'原创待核源', HIGH_RISK_BLOCKED:'高风险拦截',
     AUTO_ALLOW:'自动通过', AUTO_BLOCK:'已拦截', REVIEW:'需复核', AUTO_DECIDED:'已研判', ALLOW_WITH_GUIDE:'可按说明使用',
     missing_implicit_mark:'缺少文件内标识',missing_explicit_mark:'缺少画面角标',compliance_clean:'暂未发现额外风险',
+    source_pending:'来源待核',license_pending:'许可待核',implicit_fields_partial:'文件标识字段待核',visibility_pending:'角标可见性待核',
+    unlicensed_source:'缺少授权',unverified_scan:'待核原件',semantic_license_conflict:'授权范围待核',conflicting_declaration:'来源声明不一致',
     metadata_incomplete:'标识字段待补', CRITICAL:'高危',HIGH:'高', MEDIUM:'中', LOW:'低', UNVERIFIED:'待核实',
     Label:'生成属性', ContentProducer:'生成服务方', ProduceID:'内容编号', ReservedCode1:'生成预留项',
     ContentPropagator:'传播服务方', PropagateID:'传播编号', ReservedCode2:'传播预留项',

@@ -5,6 +5,10 @@ import {corner} from './visible.mjs'
 import {isSvgBuffer,parseSvg,appendSvgMark} from './svg.mjs'
 
 export const fields=['Label','ContentProducer','ProduceID','ReservedCode1','ContentPropagator','PropagateID','ReservedCode2']
+export function completeRecord(record){
+  return !!record && fields.every(k=>typeof record[k]==='string') &&
+    ['Label','ContentProducer','ProduceID'].every(k=>record[k].trim().length>0)
+}
 export function metadata(producer,id){
   return {Label:'1',ContentProducer:producer,ProduceID:id,ReservedCode1:'',ContentPropagator:'',PropagateID:'',ReservedCode2:''}
 }
@@ -38,8 +42,13 @@ const HANDDRAWN_SW_RE=/\b(?:adobe\s+photoshop|procreate|clip\s+studio\s+paint|kr
 
 const COPYRIGHT_RULES=[
   {
+    flag:'unlicensed_source',
+    re:/未(?:经|获|获得|取得|得到)?(?:版权|使用|商用|正式)?(?:授权|许可)|无(?:权使用|授权)|擅自使用|未经同意使用|\b(?:unlicen[cs]ed|unauthori[sz]ed|without (?:a |the )?(?:license|licence|permission|authorization))\b/i,
+    detail:'来源或许可中存在未经授权的说明'
+  },
+  {
     flag:'mark_removal_prohibited',
-    re:/去除(?:他人)?(?:AI|AIGC)?标识|抹除(?:水印|标识|角标)|擦除(?:水印|标识|角标)|删除(?:隐式)?元数据|去掉(?:AI)?水印|去水印|\b(?:strip|remove|erase|wipe)\s+(?:aigc|ai|watermark|metadata|mark)\b/i,
+    re:/(?:去除|移除|去掉|删掉|清除|覆盖|删除|抹掉)(?:他人|原有|原始|已有)?(?:AI(?:GC)?|显式|隐式)?(?:标识|水印|角标|元数据)|抹除(?:水印|标识|角标)|擦除(?:水印|标识|角标)|删除(?:隐式)?元数据|去掉(?:AI)?水印|去水印|\b(?:strip|remove|erase|wipe)\s+(?:aigc|ai|watermark|metadata|mark)\b/i,
     detail:'涉及去除、擦除或覆盖他人标识/水印意图（违反比赛红线）'
   },
   {
@@ -83,7 +92,7 @@ function unpack(text){
 }
 function parseMark(raw){
   const text=unpack(raw)
-  const owns=/producer|produceid|contentpropagator|propagateid/i.test(text)
+  const owns=/producer|produceid|contentpropagator|propagateid|reservedcode[12]|"Label"\s*:/i.test(text)
   const aigc=/aigc/i.test(text)&&!NEGATED_AI_RE.test(text)
   if(owns||aigc){
     let record
@@ -92,7 +101,7 @@ function parseMark(raw){
       for(const s of source.match(/\{[^{}]{1,32768}\}/g)??[]){
         try{
           const obj=JSON.parse(s)
-          if(obj.Label!==undefined||obj.ContentProducer!==undefined||obj.ProduceID!==undefined){record=obj;break}
+          if(fields.some(key=>Object.hasOwn(obj,key))){record=obj;break}
         }catch{}
       }
       if(record)break
@@ -146,7 +155,9 @@ function detectNonAiSignals(raw){
 }
 
 export function scanCopyrightRedlines(texts){
-  const combined=Array.isArray(texts)?texts.filter(Boolean).join('\n'):String(texts||'')
+  const combined=(Array.isArray(texts)?texts.filter(Boolean).join('\n'):String(texts||'')).normalize('NFKC')
+    .replace(/(?:未使用|不使用|未采用|没有使用)(?:未经|未获|未|无)授权的?(?:素材|图片|作品|图库|肖像)/g,'')
+    .replace(/(?:不得|禁止|严禁|没有|请勿|不要|不|未)(?:去除|去掉|移除|删除|抹除|擦除)(?:原有|已有|他人)?(?:AI(?:GC)?|隐式|显式)?(?:标识|角标|水印|元数据)/gi,'')
   if(!combined.trim())return []
   const hits=[]
   for(const rule of COPYRIGHT_RULES){
@@ -165,14 +176,17 @@ export function classifyArtwork(info,meta={}){
   const visibleText=info.box?.text?String(info.box.text):''
 
   const redlines=scanCopyrightRedlines([name,source,license,declaration,...metaTexts,visibleText])
-  const explicitDisclosure=Boolean(meta.explicit_disclosure)||/已(?:加|附|标注).{0,6}显式(?:AI|AIGC)?(?:提示|标识|声明|说明)|周边显式提示/i.test(declaration)
 
   const aiSignals=[...(info.ai_signals||[])]
   const nonAiSignals=[...(info.non_ai_signals||[])]
 
-  const declText=[source,declaration].filter(Boolean).join(' ')
-  const declaredNonAi=Boolean(declText)&& (NEGATED_AI_RE.test(declText)||DECLARED_NON_AI_RE.test(declText)) && !DECLARED_AI_RE.test(declText)
-  const declaredAi=Boolean(declText)&& DECLARED_AI_RE.test(declText) && !NEGATED_AI_RE.test(declText)
+  // A denial applies to that phrase only. A hand-drawn foreground can have an AI background.
+  const declText=[source,declaration].filter(Boolean).join('。').normalize('NFKC')
+  const positive=declText.replace(/(?:并非|不是|未曾|未|没有|未曾使用|不曾|无|非|不)(?:经|使用过?|借助|用|通过|涉及|由|采用|含有?)?\s*(?:AI(?:GC)?|人工智能)(?:\s*(?:辅助|智能)?(?:生成|合成|绘制|创作|制作|参与)?)?|(?:non[-\s]?|not\s+(?:made\s+(?:by|with)\s+|created\s+by\s+)?|without\s+(?:using\s+)?|no\s+)AI(?:GC)?(?:[-\s]?(?:generated|assisted|made))?/gi,'')
+  const declaredAi=DECLARED_AI_RE.test(positive)||/(?:由|使用|用|含|借助|采用)\s*AI\b|\bAI\s*(?:辅助|参与|配图|生成|合成)|^\s*AI\s*(?:。|$)|(?:made|generated|created)\s+(?:by|with)\s+AI\b/i.test(positive)
+  const declaredNonAi=(positive!==declText||NEGATED_AI_RE.test(declText)||DECLARED_NON_AI_RE.test(declText))&&!declaredAi
+  const contradictory=(positive!==declText)&&(declaredAi||info.implicit||info.visible===true)
+  const reviewFlags=contradictory?['conflicting_declaration']:[]
 
   if(info.visible===true&&!aiSignals.some(s=>s.includes('显式'))){
     aiSignals.push(`画面显式角标（${info.box?.side||'角落'}${visibleText?' · '+visibleText:''}）`)
@@ -208,7 +222,7 @@ export function classifyArtwork(info,meta={}){
     return {
       code:'ORIGINAL_VERIFIED',
       category:'ORIGINAL_NON_AI',
-      label:'原创自绘 / 实拍非 AI 作品（合规放行）',
+      label:info.visible===null?'角标待复核，尚不能确认来源':'未检出生成标识，须保留来源凭据',
       risk_level:'LOW',
       is_ai_suspected:false,
       needs_label:false,
@@ -220,12 +234,12 @@ export function classifyArtwork(info,meta={}){
   }
 
   // Priority 3: Compliant Dual-Labeled AI artwork
-  if(info.implicit&&(info.visible===true||explicitDisclosure)){
-    const flags=info.complete?[]:['implicit_fields_partial']
+  if(info.implicit&&info.visible===true&&(info.complete||(!info.record&&info.sources?.some(s=>/IPTC-AIGC|C2PA/.test(s))))){
+    const flags=info.complete?reviewFlags:[...reviewFlags,'implicit_fields_partial']
     return {
       code:'COMPLIANT_PASS',
       category:'PASS',
-      label:info.complete?'已合规双标 AI 作品':'已双标 AI 作品（建议核对国标字段）',
+      label:info.complete?'画面角标与文件标识均已检出':'已检出第三方标识，七字段待核',
       risk_level:'LOW',
       is_ai_suspected:true,
       needs_label:false,
@@ -237,11 +251,12 @@ export function classifyArtwork(info,meta={}){
   }
 
   // Priority 4: Single-labeled or unlabeled AI artwork -> LABEL_REQUIRED
-  const missingFlags=[]
+  const missingFlags=[...reviewFlags]
+  if(info.implicit&&!info.complete)missingFlags.push('implicit_fields_partial')
   if(!info.implicit)missingFlags.push('missing_implicit_mark')
-  if(info.visible!==true&&!explicitDisclosure)missingFlags.push('missing_explicit_mark')
+  if(info.visible!==true)missingFlags.push('missing_explicit_mark')
   const bothMissing=!info.implicit&&info.visible!==true
-  const label=bothMissing
+  const label=info.visible===null?'画面角标待复核':info.implicit&&info.visible?'隐式标识不完整，保留原件并核对字段':bothMissing
     ?'AI 作品显隐双缺（高风险待补标）'
     :(!info.implicit?'AI 作品缺隐式标识（待补标）':'AI 作品缺显式角标（待补标）')
 
@@ -283,7 +298,7 @@ function container(buf){
     for(const t of parsed.allTexts)metadataTexts.push(t.slice(0,200))
     const record=marks.find(m=>m.record)?.record??null
     const implicit=marks.some(m=>m.kind!=='Producer'||m.record?.Label!==undefined)
-    const complete=!!record&&fields.every(k=>typeof record[k]==='string')&&!!(record.Label&&record.ContentProducer&&record.ProduceID)
+    const complete=completeRecord(record)
     return {
       parts:null,png:false,jpeg:false,svg:true,svgParsed:parsed,w:parsed.w,h:parsed.h,
       info:{
@@ -330,7 +345,7 @@ function container(buf){
   }
   const record=marks.find(m=>m.record)?.record??null
   const implicit=marks.some(m=>m.kind!=='Producer'||m.record?.Label!==undefined)
-  const complete=!!record&&fields.every(k=>typeof record[k]==='string')&&!!(record.Label&&record.ContentProducer&&record.ProduceID)
+  const complete=completeRecord(record)
   return {
     parts,png,jpeg,svg:false,w,h,
     info:{
@@ -349,7 +364,7 @@ export function inspect(buf,fallback,forWrite=false,meta={}){
   if(forWrite&&info.protected)throw new Denied('检测到原有 Producer 或 AIGC 标识，禁止覆盖')
   let box
   if(svg){
-    box=svgParsed.box||false
+    box=svgParsed.visible===null ? null : svgParsed.box||false
   }else{
     let gray=png?pngGray(parts,w,h):jpegGray(parts,w,h)
     if(gray)box=corner(gray,w,h)
@@ -378,7 +393,7 @@ export function inspect(buf,fallback,forWrite=false,meta={}){
 export function appendMark(buf,record,placement){
   const {parts,png,svg,info}=container(buf)
   if(info.protected)throw new Denied('已发现原有 Producer 或 AIGC 标识，禁止覆盖')
-  if(!fields.every(k=>typeof record[k]==='string')||!record.Label||!record.ContentProducer||!record.ProduceID)throw Error('标识字段不完整')
+  if(!completeRecord(record))throw Error('标识字段不完整')
   if(svg){
     const output=appendSvgMark(buf,record)
     const after=container(output).info

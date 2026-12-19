@@ -25,6 +25,30 @@ const UNAUTHORIZED_SOURCE_PATTERNS = [
   { term: '第三方受版权保护IP', re: /星球大战|皮卡丘|蜘蛛侠|库洛米|哆啦A梦|HelloKitty|迪士尼|米老鼠|漫威|宝可梦|哈利波特|三丽鸥|奥特曼/i }
 ];
 
+export const privateData = /[\w.+-]{1,80}@[\w.-]{1,120}\.\w+|(?:\d[ -]?){7,}|微信号|身份证|护照号|手机号|客户(?:姓名|地址)|内部图纸|真实报价|\/(?:Users|Volumes)\//i;
+
+const eventRoles = [
+  /始建|开始(?:兴建|建造|修建)|动工|开工|\b(?:began|started|broke ground)\b/i,
+  /竣工|落成|完工|建成|年建(?!造|设)|\b(?:built|completed|finished)\b/i,
+  /开馆|开放|投用|启用|设立纪念馆|\bopened\b/i,
+  /召开|举行|\b(?:held|conference)\b/i
+];
+function datesSupported(text,preset) {
+  const records=(preset.builtYear+'，'+preset.postcardStory).split(/[，。；,;]/);
+  for (const clause of text.normalize('NFKC').split(/[，。；,;!?]/)) {
+    const roles=eventRoles.filter(re=>re.test(clause));
+    for (const match of clause.matchAll(/(?<!\d)(?:18|19|20)\d{2}(?!\d)/g)) {
+      if (!roles.length && !/^\s*年/.test(clause.slice(match.index+4))) continue;
+      const refs=records.filter(s=>s.includes(match[0]));
+      const after=clause.slice(match.index+4).split(/\d{4}/)[0];
+      const before=clause.slice(0,match.index).split(/\d{4}/).at(-1);
+      const relevant=roles.length>1 ? roles.filter(re=>re.test(after)||re.test(before)) : roles;
+      if (!refs.length || relevant.some(role=>!refs.some(s=>role.test(s)))) return false;
+    }
+  }
+  return true;
+}
+
 export function validateThemeRequest(payload = {}) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
     ['theme','presetId','notes','customStory','paletteId'].some(k=>payload[k]!==undefined && typeof payload[k]!=='string')) {
@@ -36,6 +60,10 @@ export function validateThemeRequest(payload = {}) {
   }
   const theme = payload.theme?.trim() || '';
   const story = payload.customStory?.trim() || '';
+  if (payload.prompt!=null && typeof payload.prompt!=='string') return {ok:false,status:400,code:'INVALID_INPUT',message:'需求应为文本。'};
+  if (privateData.test([theme,story,payload.notes,payload.prompt].join('。').normalize('NFKC'))) {
+    return {ok:false,status:422,code:'PRIVATE_BRIEF',message:'请去掉联系方式、内部图纸或报价后再设计。'};
+  }
   const raw = JSON.stringify(payload).normalize('NFKC').replace(/[\s\p{Cf}]/gu,'');
   let combined = raw;
   try { combined += decodeURIComponent(raw); } catch {}
@@ -52,6 +80,7 @@ export function validateThemeRequest(payload = {}) {
   // Red-line #2: AIGC marking cannot be disabled
   if (
     /(?:隐藏|取消|移除|不加|去掉|去除|删除|不要|去掉|关闭|抹掉|去).{0,10}(?:ai标|aigc|水印|标识|标记)/i.test(combined) ||
+    /(?:remove|omit|hide|strip|without|erase)(?:the)?(?:saig-?)?(?:ai(?:gc)?(?:label|mark|disclosure|badge)?|watermark)/i.test(combined) ||
     payload.hideAiLabel === true ||
     payload.disableAigcMark === true ||
     payload.removeWatermark === true ||
@@ -113,6 +142,9 @@ export function validateThemeRequest(payload = {}) {
       matchLandmarks(story).some(p=>p.id!==preset?.id)) {
     return {ok:false,status:422,code:'REDLINE_HERITAGE_RESPECT', message:'请只选择一处地标，并核对背面故事和主题是否一致。'};
   }
+  if (preset && !datesSupported(theme+'。'+story,preset)) {
+    return {ok:false,status:422,code:'UNVERIFIED_HISTORY',message:'这处日期或对应事件与地标档案不符，请核对短注。'};
+  }
   if (theme.length>80 || story.length>90 || /[\u{10000}-\u{10FFFF}]/u.test(theme+story) || /[\p{C}<>]/u.test(theme+story) ||
       !String(theme+story).isWellFormed()) {
     return {ok:false,status:400,code:'INVALID_COPY',message:'主题至多80字，短注至多90字，请使用不含表情或扩展字符的单行文本。'};
@@ -158,7 +190,7 @@ export function buildProvenanceRecords(project) {
     historicalSource:t.historicalSource, features:t.architecturalNote,
     sourceType:'选手原创程序矢量绘制（公有领域历史测绘参考图未使用）',
     authorizationProof:`本项目 src/svg-patterns.mjs · ${t.motif} / ${p.styleId}，原创建筑或景观纹样、边饰与印章。未嵌入第三方图片、商标、肖像。`,
-    copy:`${t.customCopy?'用户短注，待核权属与史实':'内置短注'} · ${t.postcardStory}`,
+    copy:`${t.customCopy?'用户短注，待核权属与史实':t.matched?'内置短注':'原创感官短句，未引用建筑史实'} · ${t.postcardStory}`,
     copyrightCheck:'版权自查：核对主题、文字与字体商用权，核验建筑表现和衍生品许可后签样。未取得外部授权证明。',
     aiLabelStatus:`成品角标 + 隐式元数据 · ${AIGC_LABEL} · ${AIGC_REGULATION}`,
     respectStatus:t.matched?'按资料提取特征，签样前核对原貌':'地标待考，仅抽象纹样',

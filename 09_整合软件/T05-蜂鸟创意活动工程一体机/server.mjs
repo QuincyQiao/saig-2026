@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sanitizeForClient, WATERMARK_TEXT } from './lib/proposals.mjs';
+import { resolveMaterial } from './lib/semantic.mjs'
 import { thinkAndJudge, modifyWithAI, sceneFrom, parseBrief, readVenue } from './lib/ai-advisor.mjs';
 import { aiAvailable, judge, merge } from './lib/ai-socket.mjs';
 import { createEnterpriseKit } from './lib/enterprise-kit.mjs';
@@ -17,7 +18,7 @@ import { toCsv } from './lib/enterprise-kit.mjs';
 import { assess, statusLabels, crewTasks, notice } from './lib/t05/checkin.mjs';
 import { auditBase, printItems, billPoints } from './src/design.js';
 import { onDevice } from './lib/loopback.mjs'
-import { workflow, entries, selectedProject, versionList, versionAt, storeRevision, reprice, confirmAction, bindPublication, logPublication, bindRecord, printReview, digest } from './lib/t05/workflow.mjs'
+import { workflow, entries, currentSign, selectedProject, versionList, versionAt, storeRevision, reprice, confirmAction, bindPublication, logPublication, bindRecord, printReview, digest } from './lib/t05/workflow.mjs'
 import { zipSync } from './src/zip.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -98,6 +99,22 @@ export function createAppServer({ dataDir = process.env.DATA_DIR || DEFAULT_DATA
     const filename = path.join(ROOT, file);
     if (fs.existsSync(filename)) deploymentFiles[file] = fs.readFileSync(filename, 'utf8');
   }
+  // 精简部署可能不含隐藏的示例文件。只提供与本项目启动器一致的空白示例。
+  deploymentFiles['.env.example'] ??= `# 蜂鸟创意 · 活动工程四步一体机 (fengniao-t05) · 8826
+PORT=8826
+HOST=127.0.0.1
+DATA_DIR=./data
+ENTERPRISE_LOCK=1
+# 必填，设置独立的 4 至 16 位数字 PIN
+ENTERPRISE_ADMIN_PIN=
+ENTERPRISE_API_TOKEN=
+SAIG_AI_OFFLINE=1
+ENTERPRISE_AI_BASE_URL=
+ENTERPRISE_AI_MODEL=
+ENTERPRISE_AI_API_KEY=
+ENTERPRISE_ALLOW_LAN_AI=0
+ENTERPRISE_ALLOW_LAN_WEBHOOK=0
+`
   const enterpriseKit = createEnterpriseKit({
     appId: 'T05', appTitle: '蜂鸟创意 · 活动工程四步一体机', dataDir, port: 8826, env, deploymentFiles,
     roles: ['designer', 'crew', 'client'], adminRoles: ['designer'], syntheticOnly: false,
@@ -556,12 +573,38 @@ export function createAppServer({ dataDir = process.env.DATA_DIR || DEFAULT_DATA
         appendAudit({ type: 'ai_think', decision: verdict.decision, label: verdict.verdict_label, confidence: verdict.confidence, model_source: verdict.model_source });
         return json(res, 200, verdict);
       }
+      if (method==='POST' && p==='/api/ai/material') {
+        const matched=await resolveMaterial(body,ai)
+        if(!current().allowed)return
+        return json(res,200,matched)
+      }
       if (p === '/api/ai/modify') {
-        const text = String(body?.text || '').slice(0, 300);
-        const result = await modifyWithAI({ text, state: body?.state || {}, ...ai });
+        requireField(method==='POST' && typeof body.text==='string' && body.text.length<=300,'请提供有效的变更要求',400)
+        const state=body.state || {}
+        requireField(typeof state==='object' && !Array.isArray(state),'请核对当前点位信息',400)
+        const basis=()=>{
+          const log=entries(space)
+          return [log.findLast(r=>r.type==='revision')?.key||'',currentSign(space,log)?.id||'']
+        }
+        const [key,receipt]=basis()
+        requireField(body.baseKey==null || body.baseKey===key,'版本已变更，请核对新方案',409)
+        requireField(body.receiptId==null || body.receiptId===receipt,'签收记录已变更，请核对新方案',409)
+        const project=selectedProject(space)
+        const saved=project?.variants?.[project.active||0]
+        // 已保存方案从本项目读取价表。尚在本地编辑时，前端只传必要的数量和锁定信息。
+        const scene=body.draft===true ? undefined : saved || body.scene || state.scene
+        if (scene) {
+          requireField(state.id==null || state.id===scene.id,'所选方案已变更，请重新选择',409)
+          requireField(state.version==null || state.version===scene.version,'点位已经更新，请重新核对',409)
+        }
+        const letter=['A','B','C','D','E'].find(id=>!project?.variants?.some(v=>v.id===id) && id!==(scene||state).id)
+        const result = await modifyWithAI({ text:body.text,state,scene,letter:letter||null,asVariant:body.asVariant===true,...ai })
         if (!current().allowed) return;
-        appendAudit({ type: 'ai_modify', text: text.slice(0, 80), decision: result.decision, summary: result.summary, model_source: result.model_source });
-        return json(res, 200, result);
+        const [latest,signed]=basis()
+        requireField(key===latest && receipt===signed,'推理期间方案或签收已变更，请重新核对',409)
+        if (!result.readOnly) appendAudit({ type:'ai_modify',decision:result.decision,model_source:result.model_source,
+          items:result.actions.map(({op,type,qty})=>({op,type,qty})),status:'proposed' })
+        return json(res, 200, {...result,baseKey:key,receiptId:receipt});
       }
       if (p === '/api/ai/override') {
         const record = {
@@ -576,6 +619,7 @@ export function createAppServer({ dataDir = process.env.DATA_DIR || DEFAULT_DATA
       }
       if (p === '/api/t05/project') {
         if (!body?.project || !Array.isArray(body.project.variants)) return json(res, 400, { error: '缺少方案数据' });
+        if (body.receiptId!=null) requireField(body.receiptId===(currentSign(space)?.id||''),'签收已变化，请核对最新方案',409)
         if (body.project.proposalId) requireField(store.ownsId(body.project.proposalId), '方案编号与项目不符', 409);
         const revision=storeRevision(space,body.project,{catalog:workspaces.catalog.read(),device,baseKey:body.baseKey,
           requestKey:String(req.headers['idempotency-key']||body.idempotencyKey||'').slice(0,128)})

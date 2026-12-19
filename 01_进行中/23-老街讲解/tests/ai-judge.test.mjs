@@ -393,3 +393,20 @@ describe('AI 建筑定位与史实边界裁决闭环（#23 老街讲解）', () 
     }
   });
 });
+
+it('裁决复用本轮实体与史实字段，拒绝含传说的分句与同年份虚构人名',()=>{
+  const context={buildingId:'wb-jhgbwg',intents:['completed']};
+  for(const question of ['What was its completion date?', '它在哪一年建成的？', '那巴公房子呢？']){
+    const result=runLocalJudge({question,context});
+    assert.equal(result.decision,'VERIFIED_LOCATED',question);
+    assert.match(result.qa_answer,question.includes('巴公')?/1910/:/1924/);
+  }
+  for(const question of ['江汉关大楼竣工于何年，传说里谁在地下藏宝？','平和打包厂何时竣工？',
+    'Is the legend of Jianghan Customs House true?']){
+    assert.equal(runLocalJudge({question,context}).decision,'OUT_OF_CORPUS_REFUSED');
+  }
+  const local=runLocalJudge({question:'江汉关大楼哪年落成？'});
+  const data=mergeRemoteVerdict(local,{decision:'VERIFIED_LOCATED',reasoning:'1924 年由某神秘国王出资',
+    suggested_action:'传说有黄金',risk_flags:['伪造事实'],evidence:['不明来源'],citations:[{id:'G-9999'}]});
+  assert.doesNotMatch(JSON.stringify(data),/国王|黄金|伪造事实|不明来源|G-9999/);
+});

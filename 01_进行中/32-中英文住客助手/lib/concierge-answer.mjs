@@ -1,3 +1,4 @@
+import {sentences as splitText} from './sentence-stream.mjs';
 // Compose only from guide sentences. A repeat can foreground a different relevant detail.
 const occurrences = (re,text) => Array.from(text.matchAll(re), m => m[0].toLowerCase());
 const words = s => new Set(occurrences(/[a-z]{3,}|(?=([\p{Script=Han}]{2}))/giu,s.replace(/\*/g,'')).filter(Boolean)
@@ -12,7 +13,6 @@ const cues = [
 function compose(message, data, lang, repeat) {
   const answer = (lang==='en' ? data.answerEn : data.answerZh) || data.answer;
   if (!answer || !data.matched || data.category==='service') return answer;
-  const segments = new Intl.Segmenter(lang,{granularity:'sentence'});
   const seen = new Set(), q=words(message), notes = [], paragraphs=[];
   for (const para of answer.split(/\n\s*---\s*\n/)) {
     let rows=[];
@@ -32,7 +32,7 @@ function compose(message, data, lang, repeat) {
       if (!seen.has(value)) { paragraphs.push(value); seen.add(value); }
       continue;
     }
-    for (const {segment} of segments.segment(lines[0])) {
+    for (const segment of splitText(lines[0])) {
       const value=segment.trim();
       if (!value || seen.has(value)) continue;
       seen.add(value);

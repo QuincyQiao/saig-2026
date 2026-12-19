@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import http from 'node:http'
-import {once} from 'node:events'
+import {fetch,listen,listenStub} from './http.mjs'
 import {createAppServer} from '../server.mjs'
 import {generate,fresh,bill,materialList,printItems,makeVariant,addItem} from '../src/design.js'
 import {parseBrief,thinkAndJudge,readVenue} from '../lib/ai-advisor.mjs'
@@ -18,9 +18,7 @@ async function fixture(t){
   async function restart(){
     await shutdown()
     server=createAppServer({dataDir,env}).server
-    server.listen(0,'127.0.0.1')
-    await once(server,'listening')
-    url=`http://127.0.0.1:${server.address().port}/saig26/run/26/~test/api/`
+    url=`${await listen(server)}/saig26/run/26/~test/api/`
   }
   await restart()
   t.after(async()=>{await shutdown();fs.rmSync(dataDir,{recursive:true,force:true})})
@@ -60,7 +58,7 @@ test('不同输入可复算，离线绝不外送，在线接口总时限不受�
     const timer=setInterval(()=>res.write(' '),25)
     res.on('close',()=>clearInterval(timer))
   })
-  stub.listen(socket);await once(stub,'listening')
+  await listenStub(t,stub,socket)
   t.after(async()=>{stub.closeAllConnections();await new Promise(ok=>stub.close(ok));fs.rmSync(folder,{recursive:true,force:true})})
   const online={SAIG_AI_SOCKET:socket,SAIG_AI_TIMEOUT_MS:'12000'}
   const a=generate(fresh(0)),b=generate(fresh(2))
@@ -117,6 +115,32 @@ test('正式项目按版本核算，双端隔离、备选签收、整改、人�
   assert.equal((await api(root+'client-signoff',sign,200,client)).duplicate,true)
   assert.equal(signed.signoff.totalCents,bill(b).totalCents)
   assert.equal((await api(p)).project.active,1)
+  // 查询和试算必须以刚签收的 B 版计价，不能撤销签收、改变审批或留下新版本。
+  const request={state:{id:'B',version:b.version},baseKey:f.key,receiptId:signed.signoff.id}
+  const snapshot=async()=>({project:(await api(p)).project,flow:await api(wf),history:await api('t05/versions'),audit:await api('ai/audit')})
+  const before=await snapshot()
+  const ask={...request,text:'如果移除签到台，能节省多少？先别动方案'}
+  await api('ai/modify',ask,401,client)
+  await api('ai/modify',ask,401,crew)
+  await api('ai/modify',{...ask,baseKey:'obsolete'},409)
+  await api('ai/modify',{...ask,receiptId:''},409)
+  await api('ai/modify',{...ask,state:{id:'A'}},409)
+  await api(p,{...save,baseKey:f.key,receiptId:'',idempotencyKey:'before-signing'},409)
+  const trial=await api('ai/modify',ask)
+  assert.equal(trial.mode,'preview')
+  assert.deepEqual(trial.actions,[])
+  assert.equal(trial.quote.variantId,'B')
+  assert.equal(trial.quote.beforeCents,signed.signoff.totalCents)
+  assert.equal(trial.quote.afterCents,bill({...b,pt:b.pt.filter(x=>x.type!=='desk')}).totalCents)
+  assert.ok(trial.quote.deltaCents<0)
+  assert.equal((await api('ai/modify',{...request,text:'当前含税报价是多少？'})).quote.beforeCents,bill(b).totalCents)
+  assert.deepEqual(await snapshot(),before)
+  const suggestion=await api('ai/modify',{...request,text:'保留展板，加两盆绿植'})
+  assert.equal(suggestion.mode,'change')
+  assert.equal(suggestion.auto_executed,false)
+  const after=await snapshot()
+  assert.equal(after.audit.records[0].status,'proposed')
+  assert.deepEqual({...after,audit:before.audit},before)
   const tasks='t05/crew/tasks?project='+id
   assert.equal((await api(tasks,null,200,crew)).variantId,'B')
   const row=printItems(b)[0], ctx={title:b.title,kind:b.kind,theme:b.theme}

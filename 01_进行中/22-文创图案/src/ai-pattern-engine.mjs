@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { callWorkAI } from './saig-work-ai.mjs';
 import { sanitizeSvgFragment, sanitizeHexColor } from './svg-sanitizer.mjs';
 import { buildThemeSpec, resolvePalette, PALETTES } from './presets.mjs';
-import { validateThemeRequest } from './compliance.mjs';
+import { designTopics, safeDesignText } from './design-intent.mjs';
 
 export const COMPOSITIONS = ['radial_medallion', 'diamond_lattice', 'arch_scroll', 'wave_tile'];
 
@@ -343,17 +343,17 @@ export async function generateAiPatternDesign(
   });
 
   // 决定是否调用共享 AI 网关：当用户传入自由主题或故事且未禁用 skipAi 时优先调用 /work/22
-  const shouldCallAi = !skipAi && Boolean(String(theme || customStory || '').trim());
+  const topics=designTopics(theme,baseSpec.matched ? baseSpec : null);
+  const shouldCallAi = !skipAi && !baseSpec.matched && Boolean(topics);
   let aiRes = { ok: false, reason: 'skipped' };
 
   if (shouldCallAi) {
     aiRes = await callWorkAI('22', {
       action: 'design_cultural_pattern',
       input: {
-        theme: String(theme || baseSpec.name).trim(),
-        customStory: String(customStory || '').trim(),
+        theme: topics,
         matchedLandmark: baseSpec.matched ? baseSpec.shortName : null,
-        palettePreference: paletteId || 'auto',
+        palettePreference: Object.hasOwn(PALETTES,paletteId) ? paletteId : 'auto',
       },
       context: {
         role: '东方文创图案首席设计师与传统纹样矢量师',
@@ -362,7 +362,7 @@ export async function generateAiPatternDesign(
       },
       schema: PATTERN_SCHEMA,
       env,
-    });
+    }).catch(()=>({ok:false}));
   }
 
   let finalDesign = { ...localDesign };
@@ -371,18 +371,13 @@ export async function generateAiPatternDesign(
 
   if (aiRes.ok && aiRes.data && typeof aiRes.data === 'object') {
     const d = aiRes.data;
-    const rawThemeName = typeof d.themeName === 'string' ? d.themeName.trim().slice(0, 32) : '';
     const rawStory = typeof d.story === 'string' ? d.story.trim().slice(0, 80) : '';
     const rawSeal = typeof d.sealText === 'string' ? Array.from(d.sealText.replace(/[^\u4e00-\u9fa5]/g, '')).slice(0, 4).join('') : '';
     const rawMotifName = typeof d.motifName === 'string' ? d.motifName.trim().slice(0, 24) : '';
     const composition = COMPOSITIONS.includes(d.composition) ? d.composition : localDesign.composition;
 
     // 对 AI 生成文案做二次合规复核（绝不允许模型返回违禁/侵权/篡改文案）
-    const claim=/(?:\d{3,4}\s*年|始建|建成于|落成于|旧址|列入|开埠|国保|省保|文保|[一二三四五六七八九十百千]+年前|全国首|中国首|世界首|据史|创建于|相传|传说|清朝|民国|光绪|宣统|(?:gpt|deepseek|gemini|astra|claude|codex|qwen|kimi)\b|\d+\s*ms\b|[a-z]+_[a-z]+|https?:|\/Users\/|\/Volumes\/)/i;
-    const aiTextSafe = !claim.test([rawThemeName,rawStory,rawMotifName,d.paletteName].join(' ')) && validateThemeRequest({
-      theme: rawThemeName || baseSpec.name,
-      customStory: rawStory || '',
-    }).ok;
+    const aiTextSafe = safeDesignText(d,baseSpec);
 
     const sanitizedSvg = sanitizeSvgFragment(d.motifSvg || '', { fallbackSvg: localDesign.motifSvg });
 
@@ -398,9 +393,9 @@ export async function generateAiPatternDesign(
 
     finalDesign = {
       ...localDesign,
-      themeName: aiTextSafe && rawThemeName ? rawThemeName : localDesign.themeName,
+      themeName: baseSpec.name,
       story: customStory.trim() ? customStory.trim() : (aiTextSafe && rawStory ? rawStory : localDesign.story),
-      sealText: rawSeal.length === 4 ? rawSeal : localDesign.sealText,
+      sealText: aiTextSafe && rawSeal.length === 4 ? rawSeal : localDesign.sealText,
       palette5: aiColors5,
       paletteName: (aiTextSafe && typeof d.paletteName === 'string' && d.paletteName.trim().slice(0, 18)) || 'AI 定制配色',
       composition,

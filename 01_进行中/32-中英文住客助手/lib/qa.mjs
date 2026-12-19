@@ -107,7 +107,7 @@ function normalize(raw) {
 
 const genericHistory = /巴公房子|巴公邸|巴诺夫|bagong|panoff|1910/i;
 const unsupported =
-  /酒店电话|入住率|电话是多少|客服电话号码|有没有房|房间价格|每晚多少钱|哪年翻修|哪国设计|wifi.{0,6}几兆|网速多少|多少兆|带宽|mbps|wifi speed|how fast|房东|业主|谁住过|谁设计|谁画|门票多少钱.*巴公|几扇窗|多少扇|共有多少|多高|多大面积|占地|建造费用|哪年开业|开业时间|什么时候开业|修缮年份|有多少套|加床费|停车费|早餐费|游客能进|预约电话|外线电话|独立卫浴|无障碍客房|无障碍卫生间|盲文|走廊宽|门宽|游泳|泳池|健身|桑拿|温泉|房价|押金|取消预订|空房|房间数量|多少间|几间房|多少层|几层楼|占地|面积|建筑师|设计者|谁设计|产权|老板|投资额|成本|砖块数|多少.{0,4}砖|建了多久|历时|三阳路|充电桩|接驳车|班车|实时|天气预报|明天.{0,4}天气|\b(?:who owns|owner|phone number|how much per night|room price|designer|ownership|built by aliens|how tall|how high|windows|opened as|open to the public|room size|accessible rooms?|accessible bathrooms?|door width|pool|gym|spa|sauna|room rates?|deposits?|cancellation|vacancy|rooms available|shuttle|architect|designed|how many (?:rooms|floors|bricks|windows)|square (?:feet|metres|meters)|floor area|construction time|weather forecast|live traffic|opening date)\b/;
+  /免费(?:接机|送机)|接机费|接送机价格|浴缸|房型价格|都市传说|闹鬼|幽灵|\b(?:free airport transfer|free pickup|bathtub|ghosts?|haunted)\b|酒店电话|入住率|电话是多少|客服电话号码|有没有房|房间价格|每晚多少钱|哪年翻修|哪国设计|wifi.{0,6}几兆|网速多少|多少兆|带宽|mbps|wifi speed|how fast|房东|业主|谁住过|谁设计|谁画|门票多少钱.*巴公|几扇窗|多少扇|共有多少|多高|多大面积|占地|建造费用|哪年开业|开业时间|什么时候开业|修缮年份|有多少套|加床费|停车费|早餐费|游客能进|预约电话|外线电话|独立卫浴|无障碍客房|无障碍卫生间|盲文|走廊宽|门宽|游泳|泳池|健身|桑拿|温泉|房价|押金|取消预订|空房|房间数量|多少间|几间房|多少层|几层楼|占地|面积|建筑师|设计者|谁设计|产权|老板|投资额|成本|砖块数|多少.{0,4}砖|建了多久|历时|三阳路|充电桩|接驳车|班车|实时|天气预报|明天.{0,4}天气|\b(?:who owns|owner|phone number|how much per night|room price|designer|ownership|built by aliens|how tall|how high|windows|opened as|open to the public|room size|accessible rooms?|accessible bathrooms?|door width|pool|gym|spa|sauna|room rates?|deposits?|cancellation|vacancy|rooms available|shuttle|architect|designed|how many (?:rooms|floors|bricks|windows)|square (?:feet|metres|meters)|floor area|construction time|weather forecast|live traffic|opening date)\b/;
 const unpriced =
   /早餐(?:是|要|需要|是否|有|能|可以|要不要)?(?:收费|免费|价位|包含在|包括在)|(?:房费|房价).{0,6}含早|免费(?:停车|早餐)|(?:free|complimentary) (?:parking|breakfast)|(?:早餐|含早|加床|停车|儿童|房费).{0,12}(?:多少钱|几元|几块|价格|怎么收费|收费标准|价钱|免费吗|包不包)|(?:含早吗|含早餐|包括早餐|包早|含不含早)|\b(?:cost|price|how much|included|free of charge|free breakfast|free parking)\b[^,?!.]{0,30}\b(?:breakfast|parking|extra bed|room)\b|\b(?:breakfast|parking|extra bed)\b(?: is| are| it| a| for| of| an| extra| additional| the| at| per| room| what| does| to| have| pay){0,6} (?:included|free|price|cost|fee|charge)\b/;
 
@@ -305,6 +305,15 @@ export function answerQuestion(query, options = {}) {
     ? [scores.get('service_first_aid')]
     : [...scores.values()].sort((a, b) => b.score - a.score).slice(0, 4);
   if (!chosen.length) return buildOutOfKbResponse(lang);
+  const directHandoffHit = has('stay_front_desk_24h', 'service_complaint_emergency') ||
+    /连不上|断网|won.t connect|can.t connect|not working|人工|转前台|联系前台|speak to|talk to/.test(text);
+  return answerFromEntries(chosen.map(c => c.entry), lang, directHandoffHit, chosen[0].score);
+}
+
+// Recompose only from current guide entries, including when a follow-up supplied no title.
+export function answerFromEntries(entries, lang, directHandoffHit = false, score = 0) {
+  if (!entries.length) return buildOutOfKbResponse(lang);
+  const chosen = entries.map(entry => ({ entry, score }));
   const primary = chosen[0];
   const answerZh = chosen.map((c) => c.entry.answerZh).join('\n\n---\n\n');
   const answerEn = chosen.map((c) => c.entry.answerEn).join('\n\n---\n\n');
@@ -323,8 +332,6 @@ export function answerQuestion(query, options = {}) {
     }
   }
 
-  const directHandoffHit = has('stay_front_desk_24h', 'service_complaint_emergency') ||
-    /连不上|断网|won.t connect|can.t connect|not working|人工|转前台|联系前台|speak to|talk to/.test(text);
   const handoffRecommended = directHandoffHit || chosen.some((c) => Boolean(c.entry.handoffRecommended));
   const handoffEntry = chosen.find((c) => c.entry.handoffRecommended)?.entry || primary.entry;
 
@@ -452,7 +459,7 @@ const symptoms = /救命|救护车|不舒服|摔倒|跌倒|摔伤|流血|心脏�
 const safety = /着火|失火|起火|火灾|火警|冒烟|浓烟|有烟|砸门|强行开门|有人撬门|焦[糊味]|煤气|燃气泄漏|漏电|触电|被困|困在|闯入|袭击|威胁|不安全|有人跟踪|盗窃|打架|\b(?:fire(?! (?:exit|drill|escape|policy|extinguisher))|smoke(?! free)|gas leak|smell gas|trapped|stuck in|break.in|intruder|assault|unsafe|attack|threat|police|robbery)\b/i;
 const failure = /断电|停电|没电了|停水|断水|漏水|爆管|水管爆|淹水|被淹|跳闸|门锁坏|锁在门外|power (?:out|failure|cut)|blackout|no (?:power|electricity|water)|flood|leaking|water leak|a leak|overflowing|burst pipe|locked out/i;
 const equipment = /空调|电梯|门锁|暖气|热水|马桶|淋浴|水管|air[ -]?con|\ba\/?c\b|elevator|\blift\b|door lock|heater|hot water|toilet|shower|pipe/i;
-const fault = /坏了?|故障|失灵|不能用|不工作|不制冷|不凉|不出水|卡住|stuck|not running|won.t start|没有热水|没热水|报修|漏|broken|doesn'?t work|isn'?t working|not (?:working|cooling)|won'?t (?:work|open)|no hot water|out of order|malfunction/i;
+const fault = /坏了?|故障|失灵|不能用|不工作|不制冷|不凉|不出水|卡住|stuck|not running|won.t start|没有热水|没热水|报修|漏|broken|doesn'?t work|isn'?t working|not (?:working|cooling)|repair needed|won'?t (?:work|open)|no hot water|out of order|malfunction/i;
 const urgent = /紧急|马上|立刻|赶紧|急需|求救|\b(?:asap|urgent(?:ly)?|emergency|immediately|right now|sos)\b/i;
 const direct = /转.{0,3}(?:人工|前台)|人工服务|找前台|真人|请派|来人|请人|帮我(?:叫|订|安排|处理|联系)|投诉|太吵|隔壁吵|换房|退费|\b(?:human|real person|live agent|speak to|talk to|contact reception|call the front desk|complain\w*|too noisy|noisy neighbou?r|refund|change rooms?)\b/i;
 const service = /帮我(?:送|开|换)|请送|送.{0,4}(?:来|到)|加送|多给|打扫|清扫|换一下|安排|预约|代叫|帮忙叫|叫.{0,3}车|帮我延|\b(?:bring|deliver|send|arrange|reserve|book (?:me|a)|call (?:me )?a (?:taxi|cab)|clean my|fix|repair)\b/i;
@@ -485,12 +492,12 @@ export function inferIntent(message, qa) {
     .replace(/不是紧急情况|不紧急|非紧急|not (?:an )?(?:urgent|emergency)|no (?:fire|smoke|emergency)\b/g, '');
   const medical = symptoms.test(text);
   const danger = safety.test(text);
-  const broken = equipment.test(text) && fault.test(text);
+  const broken = (equipment.test(text) && fault.test(text)) || qa.pendingRepair;
   const repair = broken || failure.test(text) || qa.handoffCategory === 'maintenance';
   const house = supplies.test(text) || qa.handoffCategory === 'housekeeping';
   const complaint = qa.handoffCategory === 'complaint' || /投诉|complain|noisy/i.test(text);
   const booking = /(?:想|需要|帮我|申请|安排|please|i.d like|i need).{0,12}(?:延迟退房|提前入住|late check[ -]?out|early check[ -]?in)|(?:延迟退房|late check[ -]?out)\s*please/i.test(text);
-  const request = booking || direct.test(text) || service.test(text) || house || complaint || repair ||
+  const request = booking || direct.test(text) || service.test(text.replace(/怎么安排|如何安排|怎么预约/g, "")) || house || complaint || repair || qa.requiresDesk ||
     /连不上|断网|can'?t connect|not working|需要.{0,4}协助|need (?:help|assistance)/i.test(text);
   const immediate = urgent.test(text.replace(/emergency (?:exits?|stairs?|routes?|procedures?)/g, ''));
   const p1 = medical || danger || failure.test(text) || broken ||
@@ -502,11 +509,11 @@ export function inferIntent(message, qa) {
     medical && '医疗求助 / Medical distress', danger && '安全威胁 / Safety hazard',
     repair && '设施故障 / Facility fault', immediate && '要求立即处理 / Time-sensitive',
     house && '客房需求 / Room service', complaint && '投诉 / Complaint',
-    booking && '房态确认 / Availability check',
+    booking && '房态确认 / Availability check', qa.partial && '部分内容待核实 / Unverified detail',
     direct.test(text) && '要求人工 / Staff requested', service.test(text) && '现场服务 / On-site service',
     qa.matched ? '指南 / Guide · ' + qa.title : '指南无确切答案 / No verified answer',
   ].filter(Boolean);
-  const uncertain = !qa.matched && !request && !p1;
+  const uncertain = (!qa.matched && !request || qa.partial) && !p1;
   const confidence = p1 ? (medical || danger || broken ? 0.98 : 0.92)
     : uncertain ? 0.6 : request ? Math.min(0.97, 0.83 + evidence.length * 0.04) : qa.confidence;
   return {

@@ -39,7 +39,7 @@ function source(db,b) {
     const {variant='line',product='postcard'}=b;
     bytes=art(project,variant,product,'png',b.implicit===true,db);
     const st=project.variants.find(v=>v.id===variant);
-    origin={craftProjectId:project.id,buildingId:project.buildingId,variant,product};
+    origin={craftProjectId:project.id,buildingId:project.buildingId,guideRef:project.guideRef,variant,product};
     name=project.theme;
     credit=st?.artModel?`墨以文化 · ${st.artModel} · AI辅助生成`:'墨以文化 · AI辅助生成';license='原创AI辅助生成 · 版权归属墨以文化';
   }else if(b.sampleName){
@@ -111,7 +111,7 @@ export function batchSamples() {
   return {rows,total,scored,correct,accuracy:scored?correct/scored:0};
 }
 export function ledgerCsv(ledger) {
-  return csv([['登记编号','时间','动作','作品','来源','许可','项目','原件SHA256','文件SHA256','显式','隐式','分类','活动过审',...fields],
+  return csv([['登记编号','时间','动作','作品','来源','许可','项目','原件SHA256','文件SHA256','显式','隐式','分类','活动过审','地标','导览版次','引用出处',...fields],
     ...ledger.map(r=>[r.id,r.at,r.action,r.meta.name,r.meta.source,r.meta.license,r.origin.craftProjectId,r.originalSha256,r.sha256,
-      r.visible,r.implicit,r.code,r.approvedForEvent,...fields.map(k=>r.record?.[k])])]);
+      r.visible,r.implicit,r.code,r.approvedForEvent,r.origin.buildingId,r.origin.guideRef?.editionId,r.origin.guideRef?.citations.join("、"),...fields.map(k=>r.record?.[k])])]);
 }

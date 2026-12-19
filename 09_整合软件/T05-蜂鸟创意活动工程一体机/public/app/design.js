@@ -303,7 +303,8 @@ export function generate(s) {
 }
 
 const has = (s, type) => s.pt.some(p => p.type === type)
-const count = (s, type) => s.pt.filter(p => p.type === type).reduce((n, p) => n + (GROUPED.has(type) ? p.qty : 1), 0)
+// 点位编辑器允许非分组物料也填数量。盘点、增减和报价始终以同一个 qty 为准。
+const count = (s, type) => s.pt.reduce((n,p) => n + (p.type === type ? p.qty : 0), 0)
 export const countType = count
 const backOf = s => s.pt.find(p => p.type === 'back')
 const stageOf = s => s.pt.find(p => p.type === 'stage')
@@ -353,15 +354,17 @@ function slotFor(s, type, n) {
 }
 
 function resizeSeating(p) {
-  const blk = seatBlock(p.qty, Math.max(p.length, 2.2))
-  p.length = blk.length; p.depth = blk.depth; p.rows = blk.rows; p.cols = blk.cols
+  // 6.05 / 0.55 有浮点误差，不能每次调整数量都少一列或改窄手填的座区。
+  p.cols = Math.max(1,Math.min(14,Math.floor((p.length+1e-6)/0.55)))
+  p.rows = Math.ceil(p.qty/p.cols)
+  if (!p.manualSize) p.depth = round(p.rows*0.9)
 }
 
-export function addItem(s, type, qty) {
-  if (!kinds[type]) return null
+export function addItem(s, type, qty, allowed = () => true) {
+  if (!Object.hasOwn(kinds,type)) return null
   const name = typeName(type)
   if (GROUPED.has(type)) {
-    const existing = s.pt.filter(p => p.type === type)
+    const existing = s.pt.filter(p => p.type === type && allowed(p))
     const n = qty || (type === 'seating' ? 20 : 2)
     if (existing.length) {
       const target = existing.reduce((a, b) => (a.qty <= b.qty ? a : b))
@@ -395,25 +398,19 @@ export function addItem(s, type, qty) {
   return `加了 ${n} ${kinds[type][5]}${name}`
 }
 
-export function removeItem(s, type, qty) {
+export function removeItem(s, type, qty, allowed = () => true) {
   const name = typeName(type)
-  const list = s.pt.filter(p => p.type === type)
+  const list = s.pt.filter(p => p.type === type && allowed(p))
   if (!list.length) return null
-  if (GROUPED.has(type)) {
-    let n = qty || list.reduce((a, p) => a + p.qty, 0)
-    let removed = 0
-    for (const p of [...list].reverse()) {
-      if (!n) break
-      const take = Math.min(p.qty, n)
-      p.qty -= take; n -= take; removed += take
-      if (p.qty <= 0) s.pt.splice(s.pt.indexOf(p), 1)
-      else if (type === 'seating') resizeSeating(p)
-    }
-    return `减了 ${removed} ${kinds[type][5]}${name}`
+  let n = qty ?? list.reduce((a,p) => a+p.qty,0), removed = 0
+  for (const p of list.reverse()) {
+    if (!n) break
+    const take = Math.min(p.qty,n)
+    setPointQty(s,p.id,p.qty-take)
+    n -= take
+    removed += take
   }
-  const n = Math.min(qty || list.length, list.length)
-  for (const p of list.slice(-n)) s.pt.splice(s.pt.indexOf(p), 1)
-  return `去掉了 ${n} ${kinds[type][5]}${name}`
+  return removed ? '减了 ' + removed + ' ' + kinds[type][5] + name : null
 }
 
 export function setQty(s, type, qty) {
@@ -430,101 +427,180 @@ export function setPointQty(s, id, qty) {
   if (p.type === 'seating') resizeSeating(p)
 }
 
-// “更好看一点”：补上还没有的氛围元素，并把灯光调成暖光
-export function beautify(s) {
+// 手填点位不参加自动减配，显式锁定的点位也不能通过口语直接改写。
+function listed(source, keys, value) {
+  return keys.some(k => Array.isArray(source?.[k]) && source[k].includes(value))
+}
+export function lockedPoint(s,p,guards={},automatic=false) {
+  return p.locked === true || p.protected === true || (automatic && Boolean(p.manual || p.manualSize)) ||
+    [s,guards].some(v => listed(v,['lockedIds','lockedPointIds','protectedIds','locked','lockedItems'],p.id) ||
+      listed(v,['lockedTypes','protectedTypes','locked','lockedItems'],p.type))
+}
+const keepType = (s,type,guards) => lockedPoint(s,{type},guards)
+
+// 创意建议也走现有的本地物料库和点位布局，不允许额外改动保护项。
+export function beautify(s,guards={}) {
   const changes = []
-  const wants = [['arch', 1], ['greenery', 2], ['fairylight', 2], ['ledscreen', 1]]
-  let added = 0
-  for (const [type, n] of wants) {
-    if (added >= 2) break
-    if (!has(s, type)) { changes.push(addItem(s, type, n)); added++ }
+  for (const [type,n] of [['arch',1],['greenery',2],['fairylight',2],['ledscreen',1]]) {
+    if (changes.length >= 2) break
+    if (!has(s,type) && !keepType(s,type,guards)) changes.push(addItem(s,type,n))
   }
-  if (!added) { changes.push(addItem(s, 'greenery', 2)); changes.push(addItem(s, 'fairylight', 1)) }
-  if (s.lighting === 'daylight') { s.lighting = 'warm'; changes.push('灯光换成暖光氛围') }
+  if (s.lighting === 'daylight' && !guards.holdLighting) {
+    s.lighting='warm'
+    changes.push('灯光换成暖光氛围')
+  }
   return changes.filter(Boolean)
 }
 
-// 压到预算内：按“最不伤效果”的顺序逐步减配
+// 每一步都按原账本重新计税，记录实际被减掉的点位，回放时不能换到同类的锁定点。
 const TRIM_STEPS = [
   ['parlight', 2, 2], ['fairylight', 1, 0], ['greenery', 1, 0], ['ledscreen', 1, 0], ['washlight', 2, 2],
   ['flag', 1, 0], ['refreshment', 1, 0], ['lounge', 1, 0], ['panel', 1, 2], ['vip', 1, 1], ['arch', 1, 0],
   ['bench', 1, 0], ['tracklight', 1, 1], ['speaker', 1, 1], ['barrier', 1, 0], ['table', 1, 4]
 ]
-export function trimPlan(s, targetYuan) {
-  const t = clone(s), steps = []
-  const target = Math.round(targetYuan * 100)
-  let total = bill(t).totalCents
-  let guard = 0
-  while (total > target && guard++ < 60) {
-    let did = false
-    for (const [type, step, keep] of TRIM_STEPS) {
-      if (count(t, type) - step >= keep && count(t, type) > keep) {
-        const msg = removeItem(t, type, step)
-        if (msg) { steps.push({ op: 'remove', type, qty: step }); did = true; break }
+export function trimPlan(s, targetYuan, guards={}) {
+  const t=clone(s), actions=[]
+  const targetCents=toCents(targetYuan)
+  let totalCents=bill(t).totalCents
+  for (const [type,step,keep] of TRIM_STEPS) {
+    const list=t.pt.filter(p => p.type===type && !lockedPoint(t,p,guards,true)).reverse()
+    let left=count(t,type)-keep
+    for (const p of list) {
+      if (totalCents<=targetCents || left<=0) break
+      const before=p.qty
+      // 只试算当前点位可去掉的数量；大批量时二分查找最少的减配步数。
+      const limit=Math.min(left,before)
+      const tryQty = n => {
+        p.qty=before-n
+        if (!p.qty) t.pt.splice(t.pt.indexOf(p),1)
+        const cents=bill(t).totalCents
+        if (!p.qty) t.pt.push(p)
+        p.qty=before
+        return cents
       }
+      let lo=1, hi=Math.ceil(limit/step)
+      while (lo<hi) {
+        const mid=Math.floor((lo+hi)/2)
+        if (tryQty(mid*step)<=targetCents) hi=mid
+        else lo=mid+1
+      }
+      const qty=Math.min(limit,hi*step)
+      const next=tryQty(qty)
+      if (next>=totalCents) continue
+      setPointQty(t,p.id,before-qty)
+      actions.push({op:'remove',type,pointId:p.id,qty,from:before})
+      left-=qty
+      totalCents=next
     }
-    if (!did) break
-    total = bill(t).totalCents
+    if (totalCents<=targetCents) break
   }
-  // 合并同类步骤
-  const merged = []
-  for (const st of steps) {
-    const m = merged.find(x => x.type === st.type)
-    if (m) m.qty += st.qty
-    else merged.push({ ...st })
-  }
-  return { actions: merged, totalCents: total, reached: total <= target }
+  return { actions,totalCents,targetCents,reached:totalCents<=targetCents,overCents:Math.max(0,totalCents-targetCents) }
 }
 export function describeActions(actions) {
-  return actions.map(a => (a.op === 'remove' ? '减 ' : '加 ') + a.qty + ' ' + kinds[a.type][5] + typeName(a.type)).join('、')
-}
-export function applyActions(s, actions) {
-  const out = []
-  for (const a of actions || []) {
-    if (!kinds[a.type]) continue
-    const msg = a.op === 'remove' ? removeItem(s, a.type, a.qty) : a.op === 'set' ? setQty(s, a.type, a.qty ?? 0) : addItem(s, a.type, a.qty)
-    if (msg) out.push(msg)
-  }
-  return out
+  const summary=new Map()
+  for (const a of actions) summary.set(a.type,(summary.get(a.type)||0)+a.qty)
+  return [...summary].map(([type,n]) => '减 ' + n + ' ' + kinds[type][5] + typeName(type)).join('、')
 }
 
-// 应用一句话意图（不含“新增方案”，由调用方先复制方案再调用）
-export function applyIntent(s, intent) {
-  const changes = []
-  if (intent.people && intent.people !== s.people) {
-    s.people = Math.max(1, Math.min(5000, intent.people))
-    changes.push('人数改为 ' + s.people + ' 人')
-    if (venuePreset(s.kind)===2) {
-      const want = Math.ceil(s.people * 0.96)
-      const msg = setQty(s, 'seating', want)
-      if (msg) changes.push(msg)
+// 草稿只上送数量与锁定信息，服务端也能先核对目标。不依赖场地尺寸、单价或渲染。
+export function quantityTarget(s,a,guards={}) {
+  const {type,op,pointId,qty,from}=a
+  if (!Object.hasOwn(kinds,type) || !['add','remove','set'].includes(op) ||
+      (qty!=null && (!Number.isSafeInteger(qty) || qty<0 || qty>500 || (!qty && op!=='set'))) ||
+      (qty==null && (op==='set' || op==='add' && GROUPED.has(type)))) throw Error('请确认物料、操作和准确的数量')
+  const name=typeName(type), unit=kinds[type][5]
+  const point=pointId && s.pt.find(p=>p.id===pointId && p.type===type)
+  if (pointId && !point) throw Error('目标点位已变动，请重新选择')
+  const now=point ? point.qty : count(s,type)
+  if (from!=null && now!==from) throw Object.assign(Error((pointId||name)+'当前是 '+now+' '+unit+'，与起始数量不一致，请确认目标总数'),
+    {pending:{type,op:'set',...(pointId&&{pointId})}})
+  const want=op==='set'?qty:op==='remove'?now-(qty??now):now+(qty??1)
+  if (want===now) return null
+  if (want<0) throw Error(name+'当前只有 '+now+' '+unit+'，请确认减少数量')
+  const allowed=p=>!lockedPoint(s,p,guards)
+  const list=s.pt.filter(p=>p.type===type)
+  const fixed=list.filter(p=>!allowed(p)).reduce((n,p)=>n+p.qty,0)
+  if (keepType(s,type,guards) || (point ? !allowed(point) : want<fixed || GROUPED.has(type) && now>0 && now===fixed))
+    throw Error((pointId||name)+'有锁定或要求保留的点位，请核对可调整数量')
+  if (point && want>500) throw Error('单个点位最多 500 '+unit)
+  if (['back','stage','truss','carpet','avdesk','power'].includes(type) && want>1 && want>now) throw Error(name+'请保留一个，重复布置需手动确认位置')
+  return {name,unit,now,want,point,allowed}
+}
+function changeQuantity(s,a,guards) {
+  const {type,pointId}=a
+  const target=quantityTarget(s,a,guards)
+  if (!target) return null
+  const {name,unit,now,want,point,allowed}=target
+  if (point) {
+    setPointQty(s,point.id,want)
+  } else {
+    if (want<now) removeItem(s,type,now-want,allowed)
+    else addItem(s,type,want-now,allowed)
+    if (count(s,type)!==want) throw Error(name+'无法一次调整到 '+want+' '+unit+'，请分批核对落位')
+  }
+  if (s.pt.length>300 || new Set(s.pt.map(p=>p.id)).size!==s.pt.length || s.pt.some(p=>p.qty>500)) throw Error('请核对点位编号、数量和可用空间')
+  return (pointId ? pointId+' ' : '')+name+' '+now+' → '+want+' '+unit
+}
+function runActions(s,actions,guards) {
+  return actions.map(a=>changeQuantity(s,a,guards)).filter(Boolean)
+}
+export function applyActions(s, actions=[],guards={}) {
+  const work=clone(s)
+  const messages=runActions(work,actions,guards)
+  if (messages.length) Object.assign(s,work)
+  return messages
+}
+
+// 所有试算均以独立副本为输入。失败、空操作和纯询问不改变点位、seq 或版本。
+export function simulateIntent(s,intent) {
+  const next=clone(s), changes=[]
+  if (intent.people!=null && intent.people!==next.people) {
+    if (!Number.isSafeInteger(intent.people) || intent.people<1 || intent.people>3000) throw Error('请填写 1 至 3000 的预计人数')
+    changes.push('人数 '+next.people+' → '+intent.people)
+    next.people=intent.people
+  }
+  changes.push(...runActions(next,intent.actions||[],intent))
+  if (intent.lighting && intent.lighting!==next.lighting) {
+    if (!Object.hasOwn(lightings,intent.lighting)) throw Error('请选择已有灯光方案')
+    next.lighting=intent.lighting
+    changes.push('灯光换成'+lightings[next.lighting])
+  }
+  if (intent.theme!=null && intent.theme!==next.theme) {
+    if (!Number.isInteger(intent.theme) || !themes[intent.theme]) throw Error('请选择已有配色')
+    next.theme=intent.theme
+    changes.push('配色换成'+themes[next.theme][0])
+  }
+  if (intent.beautify) changes.push(...beautify(next,intent))
+  if (intent.budget!=null && intent.budget!==next.budget) {
+    if (!(Number.isFinite(intent.budget) && intent.budget>0 && intent.budget<=1e10)) throw Error('请确认新的预算总额')
+    changes.push('预算 '+cash(toCents(next.budget||0))+' → '+cash(toCents(intent.budget)))
+    next.budget=intent.budget
+  }
+  let plan=null
+  if (intent.trim) {
+    const guards={...intent,protectedTypes:[...(intent.protectedTypes||[]),...(intent.actions||[]).map(a=>a.type)]}
+    const current=bill(next).totalCents
+    const goal=intent.budget || (intent.flavor==='cheaper' ? Math.floor(current*0.8)/100 : next.budget)
+    if (!goal) throw Object.assign(Error('请说明想控制在多少元以内'),{pending:{field:'budget'}})
+    plan=trimPlan(next,goal,guards)
+    if (plan.actions.length) {
+      runActions(next,plan.actions,guards)
+      if (bill(next).totalCents!==plan.totalCents) throw Error('减配结果与账本不符，请重新核价')
+      changes.push(describeActions(plan.actions))
     }
   }
-  changes.push(...applyActions(s, intent.actions))
-  if (intent.lighting && intent.lighting !== s.lighting) {
-    s.lighting = intent.lighting
-    changes.push('灯光换成' + lightings[s.lighting])
-    if (intent.lighting === 'stage' && count(s, 'parlight') < 6) changes.push(addItem(s, 'parlight', 6 - count(s, 'parlight')))
-  }
-  if (intent.theme != null && intent.theme !== s.theme && themes[intent.theme]) {
-    s.theme = intent.theme
-    changes.push('配色换成' + themes[s.theme][0])
-  }
-  if (intent.beautify) changes.push(...beautify(s))
-  if (intent.budget) s.budget = intent.budget
-  if (intent.trim) {
-    const before = bill(s).totalCents
-    const target = intent.budget || Math.min(s.budget || Infinity, Math.floor(before / 100 * 0.85))
-    const plan = trimPlan(s, target)
-    if (plan.actions.length) {
-      applyActions(s, plan.actions)
-      changes.push(describeActions(plan.actions))
-      const after = bill(s).totalCents
-      changes.push(`总价从 ${cashShort(before)} 降到 ${cashShort(after)}` + (plan.reached ? '' : '，还差 ' + cashShort(after - target * 100) + ' 需要再取舍'))
-    } else if (before <= target * 100) changes.push('当前总价已在预算内')
-  }
-  s.version = (s.version || 0) + 1
-  return changes.filter(Boolean)
+  if (changes.length && JSON.stringify(next.pt)===JSON.stringify(s.pt) &&
+      ['people','theme','lighting','budget'].every(k=>s[k]===next[k])) return {next:clone(s),changes:[],plan}
+  if (changes.length) next.version=(s.version||0)+1
+  return {next,changes,plan}
+}
+
+// 供已有调用方直接编辑；试算、查询、另建版本必须走独立副本。
+export function applyIntent(s,intent) {
+  if (intent.createVariant || (intent.readOnly && !intent.inspirationDraft)) return []
+  const {next,changes}=simulateIntent(s,intent)
+  if (changes.length) Object.assign(s,next)
+  return changes
 }
 
 // 新方案（B/C…）：复制当前方案，并让它和原方案拉开差异

@@ -163,7 +163,7 @@ export function initGuest({ embed }) {
   const D=window.SaigDialog;
   let utteranceEnd=null, loadedTickets=false;
   let msgSeq = 0;
-  const conversationLog = [];
+  let latestSummary = '';
   const deliveredReplyIds = new Set();
   const myTicketIds = new Set();
 
@@ -314,8 +314,6 @@ export function initGuest({ embed }) {
   }
 
   function appendUserMessage(text) {
-    conversationLog.push(text.slice(0, 140));
-    if (conversationLog.length > 2) conversationLog.shift();
     const row = document.createElement('div');
     row.className = 'msg-row user';
     row.innerHTML = `<div class="bubble"><div class="bubble-content">${escapeHtml(D.plain(text,uiLang()==='en'))}</div></div>`;
@@ -417,6 +415,8 @@ export function initGuest({ embed }) {
   function appendAssistantMessage(data,owner) {
     const replyLang = data.lang === 'en' ? 'en' : 'zh';
     const question = data.question || '';
+    const summary = data.handoffSummary || '';
+    latestSummary = summary;
     const badgeClass = VERDICTS[data.sourceType] ? data.sourceType : 'official';
     const isEn = replyLang === 'en';
     const [vIcon, vZh, vEn] = VERDICTS[badgeClass];
@@ -431,7 +431,7 @@ export function initGuest({ embed }) {
             ${icon('bell')}
             <div>
               <strong>${isEn ? 'Shall I bring in the front desk?' : '建议请一楼前台跟进'}</strong>
-              <span>${escapeHtml(D.plain(data.handoffPrompt,isEn))}</span>
+              <span>${escapeHtml(D.plain(summary || data.handoffPrompt,isEn))}</span>
             </div>
           </div>
           <div class="auto-handoff-actions">
@@ -475,14 +475,14 @@ export function initGuest({ embed }) {
     row.querySelector('.btn-instant-dispatch')?.addEventListener('click', (e) => {
       const btn = e.currentTarget;
       btn.disabled = true;
-      quickDispatchQuestion(btn.dataset.q || '',btn.dataset.cat || 'general').then(ok=>{
+      quickDispatchQuestion(btn.dataset.q || '',btn.dataset.cat || 'general',summary).then(ok=>{
         if (!ok) btn.disabled=false;
         else { btn.textContent=isEn?'Request sent':'已送达前台'; row.querySelector('.btn-open-handoff')?.remove(); }
       });
     });
     row.querySelectorAll('[data-handoff-note]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        openHandoffModal(btn.dataset.handoffNote || '', btn.dataset.handoffCat || 'general');
+        openHandoffModal(btn.dataset.handoffNote || '', btn.dataset.handoffCat || 'general', summary);
         handoffForm.dataset.lang = replyLang;
       });
     });
@@ -526,7 +526,6 @@ export function initGuest({ embed }) {
       typing.remove();
       if (data.blocked) {
         userRow.remove();
-        conversationLog.pop();
         return triggerGuestPrivacyAlert();
       }
       if (!data.ok || !data.qa) throw Error();
@@ -551,24 +550,28 @@ export function initGuest({ embed }) {
   }
 
   // ---------------- 转前台工单 ----------------
-  function openHandoffModal(prefillNote = '', category = 'general') {
+  function openHandoffModal(prefillNote = '', category = 'general', summary = prefillNote ? '' : latestSummary) {
     if (inspectPrivacyText(prefillNote, true).blocked) {
       chatInput.value = '';
       return triggerGuestPrivacyAlert();
     }
     dialog.hangup();
     handoffForm.dataset.category = category;
-    handoffNote.value = prefillNote;
+    if (!handoffNote.value.trim() || handoffNote.value===handoffForm.dataset.prefill) {
+      handoffNote.value = prefillNote;
+      handoffForm.dataset.prefill = prefillNote;
+      handoffForm.dataset.summary = summary;
+    }
     handoffForm.dataset.lang = langMode;
-    const ctx = conversationLog.slice(-2).join(' ｜ ');
-    handoffCtxPreview.textContent = ctx || (uiLang() === 'en' ? 'No earlier questions — the desk will reach out directly.' : '暂无历史提问，前台将直接与您联系。');
+    const ctx = handoffForm.dataset.summary;
+    handoffCtxPreview.textContent = ctx || (uiLang() === 'en' ? 'Only the details you enter will be shared.' : '仅发送本次填写的内容。');
     openModal(handoffModal, '#handoffRoom');
   }
 
-  async function quickDispatchQuestion(question, category = 'general') {
+  async function quickDispatchQuestion(question, category = 'general', summary = '') {
     if (inspectPrivacyText(question, true).blocked) return triggerGuestPrivacyAlert();
     try {
-      const payload={guestNote:question,category,lang:langMode};
+      const payload={guestNote:question,contextSummary:summary,category,lang:langMode};
       const res = await fetch('./api/handoff', {
         method:'POST',headers:{ ...guestHeaders,'Content-Type':'application/json','Idempotency-Key':requests.issue(payload) },
         body:JSON.stringify(payload)
@@ -577,6 +580,7 @@ export function initGuest({ embed }) {
       if (data.blocked) return triggerGuestPrivacyAlert();
       if (!data.ok || !data.ticket) throw Error();
       requests.clear();
+      latestSummary = '';
       if (!myTicketIds.has(data.ticket.id)) appendTicketCreatedCard(data.ticket);
       notifyParentSync();
       await refreshGuestTickets();
@@ -586,12 +590,22 @@ export function initGuest({ embed }) {
     }
   }
 
+  // Edits replace the proposed details. Never send an earlier draft with a correction.
+  for (const field of [handoffRoom,handoffNote]) field.addEventListener('input',()=>{
+    if (field===handoffRoom) {
+      handoffForm.dataset.summary = (handoffForm.dataset.summary || '').replace(/^(?:Room \d+|\d+房)[， ·]*/i,'');
+    } else {
+      handoffForm.dataset.summary = '';
+    }
+    handoffCtxPreview.textContent = handoffForm.dataset.summary || (uiLang()==='en'?'Only the details above.':'仅发送上述内容。');
+  });
+
   handoffForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const payload = {
       room: handoffRoom.value.trim(),
       guestNote: handoffNote.value.trim(),
-      contextSummary: conversationLog.slice(-2).join(' ｜ '),
+      contextSummary: handoffForm.dataset.summary || '',
       category: handoffForm.dataset.category || 'general',
       lang: handoffForm.dataset.lang,
     };
@@ -620,6 +634,7 @@ export function initGuest({ embed }) {
       handoffForm.reset();
       closeModal(handoffModal);
       requests.clear();
+      latestSummary = '';
       if (!myTicketIds.has(data.ticket.id)) appendTicketCreatedCard(data.ticket);
       notifyParentSync();
       await refreshGuestTickets();

@@ -869,7 +869,6 @@ const UI = {
         : rec.decision === 'REDLINE_BLOCKED'
           ? 'ai-pill-redline'
           : 'ai-pill-warn';
-      const confPct = Math.round((Number(rec.confidence) || 0) * 100);
       const statusTag = rec.overridden
         ? `<span class="ai-pill ai-pill-verified">${escapeHtml(jui.overriddenTag)}</span>`
         : rec.needs_human_review
@@ -938,8 +937,6 @@ const UI = {
         <div class="ai-judge-head">
           <span class="ai-judge-title">${rec.decision === 'VERIFIED_LOCATED' ? ICON.verified : ICON.guard}<span>${escapeHtml(jui.title)}</span></span>
           <div class="ai-judge-meta">
-            <span class="ai-pill">${escapeHtml(jui.confidence)} ${confPct}%</span>
-            <span class="ai-pill">${escapeHtml(jui.model)}: ${state.lang==='en'?'Archive':'馆藏资料'}</span>
             <span class="ai-pill">${state.lang==='en'?'Reviewed':'已核对'}</span>
             ${auditBadge}
           </div>

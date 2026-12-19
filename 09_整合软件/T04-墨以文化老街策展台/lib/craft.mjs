@@ -1,4 +1,5 @@
 import {safeDraft} from './plan-copy.mjs';
+import { guideReference, passages } from './editions.mjs';
 import { buildings } from './heritage.mjs';
 import { check, csv, find, id, now, publicText, sha } from './common.mjs';
 import { designRisks } from './design-rules.mjs';
@@ -45,12 +46,20 @@ function centeredPrompt(prompt) {
   return prompt.includes(composition) ? prompt : `${composition}. ${prompt}`;
 }
 
+// Only public motifs and visual cues leave the studio. A saved story or
+// free-form note can contain private curatorial instructions.
+function designSignals(spec) {
+  const site=buildings.find(b=>b.id===spec.buildingId);
+  const cues=(spec.theme+' '+(spec.notes||'')).match(/江岸|汉口|老街|建筑|红砖|树影|街角|樱花|桂花|梅花|荷花|江水|长江|江风|砖雕|钟楼|石库门|门廊|窗棂|拱门|里份|茶席|汉绣|茶香|灯笼|纸伞|帆船|江豚|青花|瓷器|水波|清晨|晚霞|雪夜|夏夜|金色|青绿|暖金|夜色|黄昏|秋日|复古|水彩|版画|几何|印章|线稿/g)||[];
+  return [site?.name.zh, ...new Set(cues)].filter(Boolean).slice(0,8);
+}
+
 function defaultArtPrompts(spec) {
-  const subject = (spec.buildingId && BUILDING_ARCH[spec.buildingId])
-    ? `${BUILDING_ARCH[spec.buildingId]}${spec.theme ? `, inspired by "${spec.theme}"` : ''}`
-    : `original Wuhan Hankou heritage cultural illustration themed "${spec.theme}" (${spec.motif?.name || '江岸风物'}), respecting authentic historic Hankou brick-and-stone architecture`;
+  const subject = BUILDING_ARCH[spec.buildingId] ||
+    'original Wuhan Hankou heritage cultural illustration, respecting authentic historic Hankou brick-and-stone architecture';
   const pal = (spec.palette || spec.motif?.palette || ['#a23f2b', '#e5ac5e', '#253e41']).join(', ');
-  const extra = spec.notes ? `, subtle poetic mood: ${spec.notes}` : '';
+  const cues=designSignals(spec);
+  const extra=cues.length?', visual cues: '+cues.join(', '):'';
   return {
     line: `${composition}. Museum-grade fine architectural copperplate engraving and woodblock line art print of ${subject}${extra}. Delicate charcoal ink linework with subtle warm watercolor washes in ${pal} on textured cream cotton archival paper, subtle plane-tree leaves in lower corners. Strictly NO text, NO characters, NO letters, NO watermarks.`,
     flat: `${composition}. Refined mid-century modern editorial architectural travel poster and screenprint illustration of ${subject}${extra}. Crisp flat geometric color blocks, luminous golden sun halo behind roofline, stylized layered Yangtze river waves at base, cohesive museum palette ${pal} on archival cream paper. Strictly NO text, NO typography, NO letters, NO watermarks.`,
@@ -62,6 +71,7 @@ export function brief(body, sites = buildings) {
   const risks = designRisks(body);
   check(!risks.length && !scanCopyrightRedlines(JSON.stringify(body)).length, '设计触及肖像、版权、标识或历史原貌限制 ' + risks.join('、'), 422);
   const site = body.buildingId ? find(sites, body.buildingId) : null;
+  const guideRef=guideReference(site,body.guideRef);
   const theme = publicText(body.theme ?? site?.name.zh, 64, true);
   const seed = parseInt(sha([site?.id, theme, publicText(body.notes, 120)].join('|')).slice(0, 8), 16);
   const [, name, shape, palette] = motifs.find(([r]) => r.test(theme)) || motifs[seed % motifs.length];
@@ -72,6 +82,7 @@ export function brief(body, sites = buildings) {
     notes: publicText(body.notes, 120),
     seed,
     motif: site?.motif ?? { name, shape, palette, description: '原创几何意象，不作历史复原' },
+    guideRef,editionId:guideRef?.editionId||null,
     sources: site?.sources ?? [],
     model_source: 'local-pattern-engine'
   };
@@ -104,9 +115,11 @@ export function makeProject(input) {
     };
   });
   const anyPreset = variants.some(v => v.presetBuildingId);
+  const refs=passages({id:input.buildingId,sources:input.sources});
   const provenance = [
     { material: input.theme, source: '策展选题', license: '仅作主题指引', use: '主题' },
-    ...input.sources.map(s => ({ material: s.id, source: s.label, license: '公开史实引用，不复制原图', use: '核对原貌' })),
+    ...refs.map(s => ({ material:s.page?s.id+' 第'+s.page+'页':s.id, source: s.label, license: '公开史实引用，不复制原图',
+      use: input.guideRef?.keys.includes(s.key)?'导览引文 · 核对原貌':'核对原貌' })),
     { material: input.motif.name, source: input.model_source === 'local-pattern-engine' ? '墨以文化 · 策展架构' : `墨以文化 · ${input.model_source}`, license: '自有创意企划', use: '配色与构图方案' },
     ...styles.map(([vid, name]) => {
       const v = variants.find(x => x.id === vid);
@@ -126,6 +139,7 @@ export function makeProject(input) {
     seed: input.seed,
     motif: input.motif,
     sources: input.sources,
+    guideRef:input.guideRef,editionId:input.editionId,
     model_source: input.model_source,
     art_model: anyPreset ? 'gpt-image-2' : null,
     id: projectId,
@@ -141,16 +155,13 @@ export function makeProject(input) {
 export async function generate(body, sites) {
   const spec = brief(body, sites);
   const customTheme = Boolean(body.theme && String(body.theme).trim());
+  const tags=designSignals(spec);
+  const site=buildings.find(b=>b.id===spec.buildingId);
   const result = await callWorkAI('22', {
     action: 'design_cultural_pattern',
-    input: {
-      theme: spec.theme,
-      notes: spec.notes,
-      buildingId: spec.buildingId,
-      buildingContext: spec.buildingSummary
-    },
+    input: {theme:tags.join(' · '),buildingId:site?.id || null},
     context: {
-      motif: spec.motif,
+      motif: {shape:site?.motif.shape||spec.motif.shape,palette:site?.motif.palette||spec.motif.palette},
       rule: '尊重江岸历史建筑真实原貌，不引入他人作品、明星肖像、受保护商标或画面文字；为三套博物馆文创（line 铜版线稿版画 / flat 现代几何海报 / seal 传统藏书票印章）策划配色与简洁精准的英文无文字画师提示词'
     },
     schema: {
@@ -164,7 +175,7 @@ export async function generate(body, sites) {
       }
     }
   });
-  const d = result.data;
+  const d = result.ok ? result.data : null;
   const aiModel = result.model || 'gpt-6.3-astra';
   if (Array.isArray(d?.palette) && d.palette.length === 3 && d.palette.every(c => typeof c === 'string' && /^#[a-f0-9]{6}$/i.test(c))
     && parseInt(d.palette[2].slice(1, 3), 16) < 128 && parseInt(d.palette[2].slice(3, 5), 16) < 128 && new Set(d.palette).size === 3) {
@@ -176,7 +187,8 @@ export async function generate(body, sites) {
     spec.model_source = aiModel;
   }
   const subtitle=typeof d?.subtitle==='string'?d.subtitle.trim():'';
-  if(subtitle && subtitle.length<=24 && safeDraft(subtitle) &&
+  if(subtitle && subtitle.length<=24 && safeDraft(subtitle) && tags.some(t=>subtitle.includes(t)) &&
+    !/传说|传奇|传闻|相传|名人|赞助|限量|免费|价格|主办|首创|始建|落成|竣工|建成|修建|登记|授权|扫码|[a-z0-9@<>]/i.test(subtitle) &&
     !/(?:\d{3,4}|年前|曾经|建于|国保|文保|史料|传世|首座|唯一|创始|民国|清代|清朝|光绪|宣统|设计师|旧址)/u.test(subtitle) &&
     !scanCopyrightRedlines(subtitle).length){
     try{
@@ -185,20 +197,15 @@ export async function generate(body, sites) {
     } catch { /* Retain the approved title on invalid input. */ }
   }
   if (d?.prompts && typeof d.prompts === 'object') {
-    const safePrompt = (val) => {
-      if (typeof val !== 'string') return '';
-      const clean = val.replace(/\s+/g, ' ').trim();
-      if (clean.length < 24 || scanCopyrightRedlines(clean).length) return '';
-      return clean.slice(0, 680);
-    };
-    const p = {
-      line: safePrompt(d.prompts.line),
-      flat: safePrompt(d.prompts.flat),
-      seal: safePrompt(d.prompts.seal)
-    };
-    if (p.line || p.flat || p.seal) {
-      spec.artPrompts = p;
-      spec.model_source = aiModel;
+    const base=defaultArtPrompts(spec);
+    for (const [key] of styles) {
+      const hint=d.prompts[key];
+      if (typeof hint!=='string' || hint.length>800 || scanCopyrightRedlines(hint).length) continue;
+      const terms=hint.toLowerCase().match(/\b(?:woodblock|watercolor|fine linework|hatching|gold leaf|earth tones|muted|warm|soft shadows|geometric|symmetrical|relief|lattice|screenprint|letterpress|engraving)\b/g);
+      if (!terms) continue;
+      spec.artPrompts??={};
+      spec.artPrompts[key]=base[key]+' Surface: '+[...new Set(terms)].slice(0,4).join(', ')+'.';
+      spec.model_source=aiModel;
     }
   }
   spec.customTheme = customTheme;
@@ -284,7 +291,12 @@ export function art(project, variant = 'line', product = 'postcard', format = 's
   check(style, '未知图案', 404);
   const spec = find(project.products, product === 'bag' ? 'tote' : product);
   const drawing = scene(project, style.id, spec, db);
-  if (format === 'svg') return svg(drawing);
+  if (format === 'svg') {
+    const vector=svg(drawing);
+    if (!implicit) return vector;
+    const mark=metadata('墨以文化',[project.id,style.id,spec.id].join('-'));
+    return vector.replace('</svg>','<metadata id="aigc-mark">'+JSON.stringify(mark)+'</metadata></svg>');
+  }
   if (format === 'pdf') return pdf(drawing);
   check(format === 'png', '未知稿件格式');
   const bytes = png(drawing);

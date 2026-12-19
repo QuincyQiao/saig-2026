@@ -2,7 +2,7 @@ import {schedule} from './event-clock.mjs';
 import {draftEdition,safeDraft,productionCalendar} from './plan-copy.mjs';
 /**
  * 江岸区文化活动策划案、多渠道宣传文案与复盘小结生成引擎
- * 在线优先直连共享工作网关 POST /work/24（deepseek-flash）针对任意主题动态生成完整策划案与差异化多渠道文案，
+ * 工作网关只提供宣传角度及短句建议，场次、人数、流程和提醒来自本地活动记录。
  * 离线或单测无网关时平滑回退本地结构化编排引擎。
  */
 
@@ -227,237 +227,66 @@ export function generateActivityPlan({
   };
 }
 
-const WEB_AI_SENSITIVE_RE = /(?:[0-9][ .-]?){7,}|[\w.+-]+@[\w.-]+\.\w+|身份证|护照|证件号|通行证|学号|微信号|座机|公民身份|passport|id\s*card|sk-[a-z0-9_-]{10,}/gi;
-const EXTERNAL_LINK_RE = /https?:\/\/|www\./i;
-
-const PLAN_WORK_SCHEMA = {
-  subtitle: '不超过24字的活动副标题，紧扣该主题',
-  categoryLabel: '不超过14字的活动类型名称',
-  tone: '不超过18字的视觉与活动氛围气质',
-  coreValue: '45至110字紧扣该活动主题与场地的核心定位说明',
-  targetAudience: '不超过55字的精准目标人群画像',
-  highlights: ['3条紧扣该主题的活动亮点，每条20至50字，绝不套用无关领域模板'],
-  materials: [
-    { category: '物料类别', item: '紧扣该主题的物料名', quantity: '按人数估算的数量', owner: '负责组', note: '实用备注' }
-  ],
-  routeAndRoles: [
-    { zone: '现场环节/分区名', flow: '该环节具体流程', staff: '人员配置' }
-  ],
-  risks: [
-    { risk: '针对该主题与场地的具体风险', level: '高|中|低', trigger: '触发条件', plan: '可执行预案' }
-  ],
-  copywriting: {
-    xiaohongshu: {
-      title: '吸睛小红书标题（紧扣主题）',
-      body: '小红书种草正文，必须包含给定时间、地点、人数、仅用于本次活动隐私说明、AI辅助生成标识及主题话题标签，严禁编造外部链接'
-    },
-    moments: {
-      title: '微信社群/朋友圈邀约文案',
-      body: '微信社群与朋友圈口语化邀约正文，与小红书有明显风格差异，包含时间地点人数与仅用于本次活动说明'
-    },
-    poster: {
-      headline: '海报主标（不超过18字）',
-      subline: '海报副标（不超过28字）',
-      callouts: ['3条海报短卖点，每条不超过24字']
-    },
-    reminderTemplates: {
-      before24h: '24小时前本活动专属行前提醒，含时间地点与仅用于本次活动说明',
-      before2h: '开场前2小时本活动专属提醒，含地点与仅用于本次活动说明'
-    }
+// Keep the schedule, venue, host, audience, quantities, itinerary, notices and
+// reminders in the local edition. Editorial suggestions have no publication rights.
+const creativeSignals = /水彩|写生|速写|摄影|街拍|亲子|读书|共读|朗读|茶会|影像|展览|讲座|书法|建筑|老街|里份|手作|非遗|漆扇|汉绣|剪纸|市集|茶艺|剧本|研学|文创|夜游|沙龙|音乐|黑胶|诗歌|漫步|导览|历史|走读|木刻|拓印|版画|街巷|印章|绘画|绘本|集章|city\s*walk/gi;
+const planSchema = {
+  subtitle:'不含时间地点及史实的主题副标题',
+  focusIndex:'从给出的体验活动中选一项适合宣传的主线，返回从 0 开始的序号',
+  tone:'与主题对应的视觉风格短语',
+  copywriting:{
+    xiaohongshu:{title:'突出主题的短标题',opening:'体验式开场短句'},
+    moments:{title:'面向朋友的邀请标题',opening:'口语化开场短句'},
+    poster:{headline:'突出主题的短标语',subline:'配合主标的视觉短句'}
   }
 };
 
-function cleanWorkText(val, maxLen = 200) {
-  return String(val || '')
-    .replace(WEB_AI_SENSITIVE_RE, '')
-    .replace(/\r\n/g, '\n')
-    .trim()
-    .slice(0, maxLen);
+function creativeLine(value,topics,limit=32) {
+  if (typeof value!=='string') return '';
+  const text=value.normalize('NFKC').trim();
+  if (!text || text.length>limit || !safeDraft(text) || !topics.some(t=>text.includes(t))) return '';
+  if (/[\d@:/<>¥￥{}\n]|(?:[零一二三四五六七八九十百千万两]+[元席位点年月日人时])|周[一二三四五六日天末]|星期|明天|后天|上午|下午|限额|名额|售罄|定金|收费|门票|优惠|免费|费用|赠送|付费|付款|支付|预定|包邮|全包|保证|承诺|保票|必得|获批|已获|合作|赞助|主办|指定|唯一|第一|官方|专业导师|集合|地址|地点|场地|更改|改期|取消|报名|扫码|电话|微信|加群|营销|名单|提供|联系|转发|证件|身份证|护照|银行卡|链接|www\.|(?:路|街|巷|大道)\S*号|路口|广场|会场|酒店|大厦|公园|码头|车站|地铁|剧院|博物馆|江汉关|巴公房子|黎黄陂|平和打包|古德寺|咸安坊|江滩|八七会议|创办|遗址|始于|始建|落成|建于|建成|竣工|传闻|传说|相传|亲历|皇帝|名人|大师|百年|清代|民国|政务|审批|打印|忽略|系统|指令|发布|价格/i.test(text)) return '';
+  return text;
 }
 
-function sanitizeOutputText(val, maxLen = 800) {
-  const s = String(val || '').replace(/\r\n/g, '\n').trim();
-  if (!s || s.search(WEB_AI_SENSITIVE_RE) >= 0 || EXTERNAL_LINK_RE.test(s)) return '';
-  return s.slice(0, maxLen);
-}
-
-function ensurePrivacyAndAiNote(body, { needAiTag = false } = {}) {
-  let out = body;
-  if (!/仅用于本次活动|仅限本次活动/.test(out)) {
-    out += '\n\n🔒 报名信息仅用于本次活动签到核验与行前提醒，绝不跨活动复用。';
-  }
-  if (needAiTag && !/AI辅助生成|AI 辅助生成/.test(out)) {
-    out += '（本文案由AI辅助生成）';
-  }
-  return out;
-}
-
-/**
- * 异步优先走共享工作网关 POST /work/24（deepseek-flash）动态生成完整活动策划案与多渠道宣传文案；
- * 离线、超时或异常时平滑回退本地结构化引擎。
- */
 export async function generateActivityPlanAsync(input = {}, { env = process.env } = {}) {
-  const started = Date.now();
-  const localPlan = generateActivityPlan(input);
-
-  if (input.preferLocal || !isWorkAiAvailable(env)) {
-    return {
-      ...localPlan,
-      usedAi: false,
-      modelSource: 'local-plan-engine',
-      model_source: 'local-plan-engine',
-      fallbackReason: input.preferLocal ? 'prefer_local' : (env.SAIG_AI_OFFLINE === '1' ? 'offline_mode' : 'ai_unavailable'),
-      latencyMs: Math.max(1, Date.now() - started)
-    };
+  const started=Date.now();
+  const plan=generateActivityPlan(input);
+  const local=reason=>({...plan,fallbackReason:reason,latencyMs:Math.max(1,Date.now()-started)});
+  if (input.preferLocal || !isWorkAiAvailable(env))
+    return local(input.preferLocal?'prefer_local':env.SAIG_AI_OFFLINE==='1'?'offline_mode':'ai_unavailable');
+  const topics=[...new Set([plan.positioning.categoryLabel,...(String(input.title).match(creativeSignals)||[])])].slice(0,8);
+  const choices=plan.positioning.highlights.slice(0,3);
+  const result=await callWorkAI('24',{
+    action:'plan_and_copy',
+    input:{title:topics.join(' · '),capacity:Math.min(200,Math.max(1,Number(input.capacity)||24))},
+    context:{choices,rules:['只选活动主线和撰写包含主题词的短句。禁止填写史实、场次、主办方、人物、地点、日期、价格、名额、营销承诺及联系方式。']},
+    schema:planSchema,timeoutMs:11000,env
+  }).catch(()=>({ok:false}));
+  const d=result.data;
+  if (!result.ok || !d || typeof d!=='object') return local(result.reason||'ai_unavailable');
+  const line=(s,n)=>creativeLine(s,topics,n);
+  const subtitle=!input.subtitle && line(d.subtitle,24);
+  let used=Boolean(subtitle);
+  if (subtitle) plan.subtitle=subtitle;
+  if (Number.isInteger(d.focusIndex) && choices[d.focusIndex]) {
+    const highlights=plan.positioning.highlights;
+    highlights.unshift(...highlights.splice(d.focusIndex,1));
+    used=true;
   }
-
-  const safeTitle = cleanWorkText(input.title, 60);
-  const safeSubtitle = cleanWorkText(input.subtitle, 60);
-  const safeDate = cleanWorkText(input.dateText, 60);
-  const safeLocation = cleanWorkText(input.location, 80);
-  const safeHost = cleanWorkText(input.host || '江岸区墨以文化', 40) || '江岸区墨以文化';
-  const safeNotes = cleanWorkText(input.customNotes, 180);
-  const safeCap = Math.max(1, Math.min(200, Number(input.capacity) || 24));
-
-  const aiRes = await callWorkAI('24', {
-    action: 'plan_and_copy',
-    input: {
-      title: safeTitle,
-      subtitle: safeSubtitle,
-      dateText: safeDate,
-      location: safeLocation,
-      capacity: safeCap,
-      host: safeHost,
-      customNotes: safeNotes,
-      budget: cleanWorkText(input.budget, 40),
-      audience: cleanWorkText(input.audience, 80)
-    },
-    context: {
-      rules: [
-        '严格围绕用户输入的活动主题、时间、地点、人数与备注动态生成贴合该主题的完整方案与多渠道文案',
-        '仅写拟开展的活动，禁止添加史实、年代、人物主张、费用、合作单位或已完成事项',
-        '非摄影主题绝不能出现摄影、镜头、快门、机位、街拍等无关模板词',
-        '保留用户给定的真实时间、地点、名额上限和主办方，不得虚构未给出的费用、链接或报名人信息',
-        '小红书、微信朋友圈/社群、线下海报三个渠道文案必须各具风格差异，并包含仅用于本次活动的隐私声明'
-      ]
-    },
-    schema: PLAN_WORK_SCHEMA, timeoutMs:1250,
-    env
-  });
-
-  if (!aiRes.ok || !aiRes.data || typeof aiRes.data !== 'object' || !safeDraft(JSON.stringify(aiRes.data))) {
-    return {
-      ...localPlan,
-      usedAi: false,
-      modelSource: 'local-plan-engine',
-      model_source: 'local-plan-engine',
-      fallbackReason: aiRes.reason || 'ai_unavailable',
-      latencyMs: Math.max(1, Date.now() - started)
-    };
+  const tone=line(d.tone);
+  if(tone) {plan.positioning.tone=tone;used=true;}
+  const copy=d.copywriting;
+  for(const channel of ['moments','xiaohongshu']) {
+    const title=line(copy?.[channel]?.title,42), opening=line(copy?.[channel]?.opening,65);
+    const edition=plan.copywriting[channel];
+    if(title) {edition.title=title;used=true;}
+    if(opening) {edition.body=opening+'\n'+edition.body;used=true;}
   }
-
-  const d = aiRes.data;
-  const aiSubtitle = safeSubtitle || sanitizeOutputText(d.subtitle, 40) || localPlan.subtitle;
-  const aiCategoryLabel = sanitizeOutputText(d.categoryLabel, 24) || localPlan.positioning.categoryLabel;
-  const aiTone = sanitizeOutputText(d.tone, 28) || localPlan.positioning.tone;
-  const aiCoreValue = sanitizeOutputText(d.coreValue, 220) || localPlan.positioning.coreValue;
-  const aiAudience = sanitizeOutputText(d.targetAudience, 120) || localPlan.positioning.targetAudience;
-
-  const aiHighlights = Array.isArray(d.highlights)
-    ? d.highlights.map((h) => sanitizeOutputText(h, 90)).filter(Boolean).slice(0, 4)
-    : [];
-  const highlights = aiHighlights.length >= 2 ? aiHighlights : localPlan.positioning.highlights;
-
-  const aiMaterials = Array.isArray(d.materials)
-    ? d.materials
-        .filter((m) => m && typeof m === 'object')
-        .map((m) => ({
-          category: sanitizeOutputText(m.category, 16) || '现场物料',
-          item: sanitizeOutputText(m.item, 48),
-          quantity: sanitizeOutputText(m.quantity, 36) || `${safeCap} 份`,
-          owner: sanitizeOutputText(m.owner, 16) || '场务组',
-          note: sanitizeOutputText(m.note, 60) || '按报名人数核配'
-        }))
-        .filter((m) => m.item)
-        .slice(0, 6)
-    : [];
-  const materials = aiMaterials.length >= 3 ? aiMaterials : localPlan.materials;
-
-  const aiRoutes = Array.isArray(d.routeAndRoles)
-    ? d.routeAndRoles
-        .filter((r) => r && typeof r === 'object')
-        .map((r) => ({
-          zone: sanitizeOutputText(r.zone, 40),
-          flow: sanitizeOutputText(r.flow, 140),
-          staff: sanitizeOutputText(r.staff, 60) || '统筹与场务配合'
-        }))
-        .filter((r) => r.zone && r.flow)
-        .slice(0, 5)
-    : [];
-  const routeAndRoles = aiRoutes.length >= 2 ? aiRoutes : localPlan.routeAndRoles;
-
-  const aiRisks = Array.isArray(d.risks)
-    ? d.risks
-        .filter((r) => r && typeof r === 'object')
-        .map((r) => ({
-          risk: sanitizeOutputText(r.risk, 48),
-          level: ['高', '中', '低'].includes(r.level) ? r.level : '中',
-          trigger: sanitizeOutputText(r.trigger, 60) || '活动现场出现异常变化',
-          plan: sanitizeOutputText(r.plan, 160)
-        }))
-        .filter((r) => r.risk && r.plan)
-        .slice(0, 5)
-    : [];
-  const risks = aiRisks.length >= 2 ? aiRisks : localPlan.risks;
-
-  const cw = d.copywriting && typeof d.copywriting === 'object' ? d.copywriting : {};
-  const xhsTitle = sanitizeOutputText(cw.xiaohongshu?.title, 60) || localPlan.copywriting.xiaohongshu.title;
-  const xhsBodyRaw = sanitizeOutputText(cw.xiaohongshu?.body, 900);
-  const xhsBody = xhsBodyRaw.includes(safeDate) && xhsBodyRaw.includes(safeLocation) && xhsBodyRaw.includes(String(safeCap))
-    ? ensurePrivacyAndAiNote(xhsBodyRaw, { needAiTag: true })
-    : localPlan.copywriting.xiaohongshu.body;
-
-  const momTitle = sanitizeOutputText(cw.moments?.title, 48) || localPlan.copywriting.moments.title;
-  const momBodyRaw = sanitizeOutputText(cw.moments?.body, 600);
-  const momBody = momBodyRaw.includes(safeDate) && momBodyRaw.includes(safeLocation) && momBodyRaw.includes(String(safeCap))
-    ? ensurePrivacyAndAiNote(momBodyRaw, { needAiTag: true })
-    : localPlan.copywriting.moments.body;
-
-  const posterCallouts = Array.isArray(cw.poster?.callouts)
-    ? cw.poster.callouts.map((c) => sanitizeOutputText(c, 40)).filter(Boolean).slice(0, 3)
-    : [];
-  const posterCopy = {
-    headline: sanitizeOutputText(cw.poster?.headline, 36) || safeTitle,
-    subline: sanitizeOutputText(cw.poster?.subline, 48) || aiSubtitle,
-    callouts: posterCallouts.length >= 2 ? posterCallouts : highlights.slice(0, 3)
-  };
-
-  const reminderTemplates=localPlan.copywriting.reminderTemplates;
-
-  const modelName = aiRes.model || 'gpt-6.3-astra';
-  return {
-    ...localPlan,
-    subtitle: aiSubtitle,
-    positioning: {
-      ...localPlan.positioning,
-      categoryLabel: aiCategoryLabel,
-      tone: aiTone,
-      coreValue: aiCoreValue,
-      targetAudience: aiAudience,
-      highlights
-    },
-    materials,
-    routeAndRoles,
-    risks,
-    copywriting: {
-      xiaohongshu: { title: xhsTitle, body: xhsBody },
-      moments: { title: momTitle, body: momBody },
-      poster: posterCopy,
-      reminderTemplates
-    },
-    usedAi: true,
-    modelSource: modelName,
-    model_source: modelName,
-    latencyMs: Math.max(1, Date.now() - started)
-  };
+  for(const key of ['headline','subline']) {
+    const text=line(copy?.poster?.[key]);
+    if(text) {plan.copywriting.poster[key]=text;used=true;}
+  }
+  if(!used)return local('unverified_edits');
+  return {...plan,usedAi:true,model_source:result.model,modelSource:result.model,latencyMs:Math.max(1,Date.now()-started)};
 }

@@ -4,6 +4,8 @@ import { generateActivityPlan, generateActivityPlanAsync } from './plan.mjs';
 import { art, brief, makeProject } from './craft.mjs';
 import { qrSvg } from './qr.mjs';
 
+import {guideReference} from './editions.mjs';
+import {metadata} from './image.mjs';
 import {schedule} from './event-clock.mjs';
 
 export function validateSession(a, now=Date.now()){
@@ -30,6 +32,9 @@ function settings(db,b,prev) {
   const approvedAssetIds=keys(b.approvedAssetIds??prev?.approvedAssetIds??[],30);
   const assets=approvedAssetIds.map(key=>find(db.data.ledger,key));
   check(assets.every(a=>a.approvedForEvent),'物料尚未通过审批',422);
+  const previous=prev?.guideRef;
+  const requested=b.guideRef ?? (buildingIds.includes(previous?.buildingId)?previous:null);
+  const guideRef=requested?guideReference(sites.find(s=>s.id===requested.buildingId),requested):null;
   const capacity=Number(b.capacity??prev?.capacity??24);
   check(Number.isInteger(capacity)&&capacity>=1&&capacity<=200,'活动限额为 1 至 200 人');
   const title=publicText(b.title??b.theme??prev?.title,48,true);
@@ -40,7 +45,7 @@ function settings(db,b,prev) {
   if(prev&&db.registrations(prev.id).registrations.length){
     check(title===prev.title&&String(buildingIds)===String(prev.buildingIds),'已有报名，不可换成其他主题或路线',409);
   }
-  return {id:prev?.id??id('event'),title,dateText,location,capacity,audience,buildingIds,approvedAssetIds,
+  return {id:prev?.id??id('event'),title,dateText,location,capacity,audience,buildingIds,approvedAssetIds,guideRef,
     createdAt:prev?.createdAt??now(),updatedAt:now(),purpose,posterLabel:'AI辅助生成'};
 }
 function finish(db,config,plan,prev) {
@@ -65,9 +70,17 @@ function finish(db,config,plan,prev) {
   const copy={wechat:moments.body,xiaohongshu:xiaohongshu.body,
     board:`${title}\n${info}\n${plan.positioning.highlights.join(' / ')}\n扫码报名。${purpose}`};
   for(const k in copy)copy[k]+=(copy[k].includes('AI辅助生成')?'':'\nAI辅助生成');
-  plan.route=buildingIds.map(k=>{const b=find(db.buildings,k);return {name:b.name.zh,address:b.address.zh,observation:b.motif.name};});
-  plan.materials.push(...approvedAssetIds.map(k=>({category:'授权文创',item:find(db.data.ledger,k).meta.name,
-    quantity:capacity+' 份',owner:'物料组',note:'按批准文件打样',assetId:k})));
+  const materials=approvedAssetIds.map(k=>find(db.data.ledger,k));
+  plan.route=buildingIds.map(buildingId=>{
+    const b=find(db.buildings,buildingId);
+    const chosen=config.guideRef?.buildingId===buildingId?config.guideRef:null;
+    const fromArt=materials.find(r=>r.origin.buildingId===buildingId)?.origin.guideRef;
+    const ref=guideReference(b,chosen || (fromArt?.editionId===(b.edition?.id||null)?fromArt:null));
+    return {buildingId,name:b.name.zh,address:b.address.zh,observation:b.motif.name,guideRef:ref};
+  });
+  plan.materials.push(...materials.map(r=>({category:'授权文创',item:r.meta.name,
+    quantity:capacity+' 份',owner:'物料组',note:'按批准文件打样',assetId:r.id,sha256:r.sha256,
+    craftProjectId:r.origin.craftProjectId,guideRef:r.origin.guideRef})));
   const activity={...config,posterUrl:`api/events/activities/${key}/poster.svg`,
     registrationPath:`?role=visitor&activityId=${key}`,plan,copy,model_source:plan.model_source};
   db.save('activities',[activity,...db.data.activities.filter(a=>a!==prev)]);
@@ -167,7 +180,7 @@ export function dueReminders(db, clock=Date.now()) {
 export function summary(db,a) {
   const record=db.registrations(a.id),stats=counts(a,record);
   const attendanceRate=stats.registered?Number((stats.checkedIn/stats.registered).toFixed(4)):0;
-  const assets=a.approvedAssetIds.map(id=>{const r=find(db.data.ledger,id);return {id,name:r.meta.name,sha256:r.sha256,craftProjectId:r.origin.craftProjectId};});
+  const assets=a.approvedAssetIds.map(id=>{const r=find(db.data.ledger,id);return {id,name:r.meta.name,sha256:r.sha256,craftProjectId:r.origin.craftProjectId,guideRef:r.origin.guideRef};});
   return {activityId:a.id,title:a.title,dateText:a.dateText,location:a.location,...stats,attendanceRate,
     reminderCount:record.reminders.length,assets,route:a.plan.route,
     recap:`${a.title} · 限额 ${a.capacity} 人，报名 ${stats.registered} 人，核销 ${stats.checkedIn} 人。使用 ${assets.length} 件已登记活动授权的物料。`,
@@ -178,11 +191,15 @@ export function poster(db,a,url) {
   const site=a.buildingIds[0];
   const p=asset?find(db.data.projects,asset.origin.craftProjectId):makeProject(brief({buildingId:site,theme:site?undefined:'江波'},db.buildings));
   const [accent,,ink]=p.palette;
-  const panel=art(p,asset?.origin.variant,'postcard','svg',false,db).replace(/width="[^"]+" height="[^"]+"/,'x="52" y="308" width="736" height="506"');
+  // A later repaint must never replace what the curator actually approved.
+  const panel=asset
+    ? '<image x="52" y="308" width="736" height="506" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,'+db.vault(asset).toString('base64')+'"/>'
+    : art(p,undefined,'postcard','svg',false,db).replace(/width="[^"]+" height="[^"]+"/,'x="52" y="308" width="736" height="506"');
   const qr=qrSvg(url,{border:4}).replace('<svg ','<svg x="586" y="849" width="204" height="204" ');
   const text=(s,x,y,size,max,color=ink)=>`<text x="${x}" y="${y}" font-size="${Math.min(size,max/Array.from(s).length)}" fill="${color}">${xml(s)}</text>`;
   const lines=Array.from(a.title).join('').match(/.{1,24}/gu);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 1120" width="840" height="1120" font-family="serif">
+    <metadata id="aigc-mark">${xml(JSON.stringify(metadata("墨以文化",a.id)))}</metadata>
     <rect width="840" height="1120" fill="#fbf3df"/><path d="M52 94H788M52 840H788" stroke="${ink}" stroke-width="2"/>
     ${text('墨以文化   /   HANKOU    FIELD NOTES',52,68,23,670,accent)}
     ${lines.map((s,i)=>text(s,52,lines.length===2?166+i*60:199,60,728)).join('')}

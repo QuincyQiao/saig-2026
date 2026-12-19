@@ -1,3 +1,11 @@
+// 以用户选择的用途为准。被同时选作底图、或文件名已标明是图纸时，保留在本地分析。
+export function drawingReference(photo,plan) {
+  if (!photo) return false
+  const name=String(photo.name||'').normalize('NFKC')
+  return /图纸|工程图|设计图|施工图|平面图|布局图|布置图|结构图|点位图|底图|蓝图|blueprint|floor[ _-]*plan|site[ _-]*plan|(?:^|[^a-z])(?:cad|dwg|dxf)(?:[^a-z]|$)/i.test(name) ||
+    Boolean(plan && (photo===plan || name && photo.name===plan.name && photo.size===plan.size && photo.lastModified===plan.lastModified))
+}
+
 // 原图本地抽样，像素只能反映构图和清晰度，不能换算现场米数。
 export function observe(img,plan=false) {
   const c=document.createElement('canvas')

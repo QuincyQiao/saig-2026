@@ -1,5 +1,5 @@
 // AI 核对建议（本地判断引擎）：只说人话，给出可一键执行的调整动作
-import { bill, venuePreset, inspectProduction, trimPlan, describeActions, countType, cashShort, kinds, markedAisles } from './design.js'
+import { bill, venuePreset, inspectProduction, trimPlan, describeActions, countType, cashShort, kinds, markedAisles, lockedPoint } from './design.js'
 
 const yuanText = cents => cashShort(cents)
 
@@ -80,6 +80,8 @@ export function adviseScene(s) {
     `用电约 ${prod.powerKw} kW（${prod.needPower}）`
   ]
   const flags = []
+  const editable=type=>s.pt.filter(p=>p.type===type && !lockedPoint(s,p,{},true))
+  const canAdd=type=>!lockedPoint(s,{type}) && (!countType(s,type)||editable(type).length>0)
   let decision = 'LOOKS_GOOD', label, fix = null, action = '可以直接发给客户确认'
 
   const hasBack = s.pt.some(p => p.type === 'back')
@@ -94,28 +96,30 @@ export function adviseScene(s) {
     const plan = trimPlan(s, budgetCents / 100)
     decision = 'OVER_BUDGET'; flags.push('over_budget')
     const what = describeActions(plan.actions)
-    label = `超出预算 ${yuanText(total - budgetCents)}` + (what ? `，建议${what.replace(/、/g, '，')}` : '，建议删减部分物品')
+    label = `超出预算 ${yuanText(total - budgetCents)}` + (what ? `，建议${what.replace(/、/g, '，')}` : '，没有可自动减配的点位，请核对预算与保留项')
+    if (what && !plan.reached) label+='，减配后仍超出 '+yuanText(plan.overCents)
     if (plan.actions.length) fix = { actions: plan.actions, label: what, afterCents: plan.totalCents }
     action = plan.reached ? '一键调整到预算内' : '先减配，剩余差额需要和客户沟通'
   } else if (prod.aisle < 1.5) {
     decision = 'AISLE_NARROW'; flags.push('aisle_narrow')
-    const type = ['lounge','table','bench'].find(t=>countType(s,t)>0)
+    const type = ['lounge','table','bench'].find(t=>editable(t).length)
     label = `主通道约 ${prod.aisle} 米，请先调整两侧落位，再复核现场净宽`
     action = '复核通道'
     if(type){
       const item=`1 ${kinds[type][5]}${kinds[type][0]}`
       label+=`，可先试减 ${item}`
-      fix = { actions: [{ op: 'remove', type, qty: 1 }], label: `去掉 ${item}` }
+      const p=editable(type).at(-1)
+      fix = { actions: [{ op:'remove', type, qty:1, pointId:p.id, from:p.qty }], label: `去掉 ${item}` }
     }
   } else if (venuePreset(s.kind)===2 && prod.seats < Math.ceil(s.people * 0.85)) {
     const gap = Math.ceil(s.people * 0.96) - countType(s, 'seating')
     decision = 'SEATS_SHORT'; flags.push('seats_short')
     label = `座位 ${prod.seats} 个，比来宾少 ${s.people - prod.seats} 个，建议加 ${gap} 把椅子`
-    fix = { actions: [{ op: 'add', type: 'seating', qty: gap }], label: `加 ${gap} 把椅子` }
+    if (canAdd('seating') && gap<=500) fix = { actions: [{ op: 'add', type: 'seating', qty: gap }], label: `加 ${gap} 把椅子` }
   } else if (hasBack && lights === 0) {
     decision = 'NEEDS_LIGHT'; flags.push('backdrop_dark')
     label = '主视觉前面没有灯，拍照会偏暗，建议加 2 盏面光灯'
-    fix = { actions: [{ op: 'add', type: 'washlight', qty: 2 }], label: '加 2 盏面光灯' }
+    if (canAdd('washlight')) fix = { actions: [{ op: 'add', type: 'washlight', qty: 2 }], label: '加 2 盏面光灯' }
   } else if (prod.perPerson < 1) {
     decision = 'CROWDED'; flags.push('crowded')
     label = `人均不到 1 平米（${prod.perPerson}），建议分批入场或换更大的场地`

@@ -194,3 +194,8 @@ body:not(.saig-mode-simple) .saig-mode-bar{position:absolute!important;top:16px!
  #patterns-grid .pattern-info h3{font-size:12pt}
  #section-patterns .print-theatre .proof-caption{padding:10px}
 }
+
+.brief-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.brief-actions .btn{padding:6px 11px;min-height:34px;font-size:13px;white-space:normal}
+.brief-actions .btn[hidden],#themeReview[hidden]{display:none!important}
+#themeReview{font-size:14px;line-height:1.65;margin-top:6px;overflow-wrap:anywhere}

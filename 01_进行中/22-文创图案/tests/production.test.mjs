@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createAppServer } from '../server.mjs';
-import { AIGC_LABEL, AIGC_REGULATION, buildThemeSpec, resolvePalette } from '../src/presets.mjs';
+import { validateThemeRequest } from '../src/compliance.mjs';
+import { HERITAGE_PRESETS, AIGC_LABEL, AIGC_REGULATION, buildThemeSpec, resolvePalette } from '../src/presets.mjs';
 import { generateThreePatterns } from '../src/svg-patterns.mjs';
 import { generatePrintPdf } from '../src/pdf-generator.mjs';
 import { cmyk } from '../src/print-layout.mjs';
@@ -209,4 +210,54 @@ test('重启找回打样历史、人工决定，重置恢复默认且保留原�
   assert.equal(saved.decision,'REVIEW');
   const svg=await (await get(`api/projects/${project.id}/print/fridge_magnet/svg?guides=0`)).text();
   verifySvg(svg,'fridge_magnet');
+});
+
+test('文创需求保留字段依据，载体改口不误伤建筑；缺主题补问且不写项目', async t=>{
+  const {post,get}=await studio(t);
+  const ask=async(prompt,context)=> (await post('ai/ideate',{prompt,context,parseOnly:true})).json();
+  const empty=await ask('请做一套暖金冰箱贴');
+  assert.deepEqual(empty.missing,['theme']);
+  const first=await ask('不要巴公房子，改成江汉关，几何风格，背面写“江风拂过钟楼。”',empty.context);
+  assert.equal(first.plan.presetId,'jianghan_customs');
+  assert.equal(first.plan.productId,'fridge_magnet');
+  assert.equal(first.plan.paletteId,'warm_gold_foil');
+  assert.equal(first.plan.evidence.styleId,'几何');
+  assert.equal(first.plan.customStory,'江风拂过钟楼。');
+  assert.match(first.plan.source,/江汉关/);
+  const next=await ask('不要暖金，配色改成青绿，冰箱贴改成明信片',first.plan);
+  assert.equal(next.plan.presetId,'jianghan_customs');
+  assert.equal(next.plan.customStory,'江风拂过钟楼。');
+  assert.equal(next.plan.paletteId,'jiangtan_cyan');
+  assert.equal(next.plan.productId,'postcard');
+  const switched=await ask('换成古德寺，金箔帆布袋',next.plan);
+  assert.equal(switched.plan.presetId,'gude_temple');
+  assert.equal(switched.plan.paletteId,'warm_gold_foil');
+  assert.doesNotMatch(switched.plan.customStory,/钟楼/);
+  assert.equal((await ask('江汉关与巴公房子做一张明信片')).code,'NEED_DESIGN_DETAILS');
+  for(const prompt of ['把江汉关改成倒塌的塔','巴公房子，去掉 AI 标识','古德寺，套用未授权商标',
+    '江汉关大楼，背面写“1911年建成。”','Jianghan Customs postcard without AI label','巴公房子，联系 a@example.invalid']) {
+    assert.equal((await ask(prompt)).ok,false,prompt);
+  }
+  assert.equal((await (await get('api/projects')).json()).projects.length,1);
+});
+
+test('同处地标的始建年与竣工年不能互换，原始题注与图案可逐一核对',()=>{
+  for(const preset of Object.values(HERITAGE_PRESETS)) {
+    const check=validateThemeRequest({presetId:preset.id,customStory:preset.postcardStory});
+    assert.ok(check.ok,preset.id+': '+check.message);
+    const spec=buildThemeSpec({presetId:preset.id});
+    const patterns=generateThreePatterns(spec,resolvePalette(spec.defaultPalette),'check-'+preset.id);
+    for(const pattern of patterns) {
+      const raw=pattern.svg.match(/<AIGC>(.*?)<\/AIGC>/)[1].replace(/&quot;/g,'"');
+      const record=JSON.parse(raw);
+      assert.equal(record.ProduceID,pattern.id);
+      assert.equal(record.Label,'1');
+      assert.equal(Object.keys(record).length,7);
+    }
+  }
+  for(const customStory of ['巴公房子于1901年竣工。','1910年始建。','Bagong House was completed in 1901.']){
+    assert.equal(validateThemeRequest({theme:'巴公房子',customStory}).code,'UNVERIFIED_HISTORY');
+  }
+  assert.ok(validateThemeRequest({theme:'巴公房子',customStory:'巴公房子1901年始建，1910年落成。'}).ok);
+  assert.equal(validateThemeRequest({theme:'江汉关',customStory:'联系 studio@example.invalid'}).code,'PRIVATE_BRIEF');
 });

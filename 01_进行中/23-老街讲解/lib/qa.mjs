@@ -1,3 +1,4 @@
+import { describedSite, eventIntent, eventFact, isDate, previousFields, followContext, sourceKey } from './archive-facts.mjs';
 import { readFileSync } from 'node:fs';
 
 const archive = JSON.parse(readFileSync(new URL('../data/buildings.json', import.meta.url)));
@@ -31,15 +32,21 @@ function refusal(lang, guardReason = 'not_in_verified_archive') {
 const clean = s => s.normalize('NFKC').toLowerCase().replace(/[’‘]/g, "'")
   .replace(/[（()）“”《》]/g, '').replace(/[-·\s]+/g, ' ').trim()
   .replace(/\s+(?=[\u3400-\u9fff])|(?<=[\u3400-\u9fff])\s+/gu, '');
-const aliases = buildings.flatMap(b => b.aliases.map(name => [clean(name), b]))
-  .sort(([a],[b]) => b.length - a.length);
-const names = new Map(aliases);
-const pattern = new RegExp([...names.keys()].map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gu');
+function indexSites(sites) {
+  const aliases = sites.flatMap(b => b.aliases.map(name => [clean(name), b]))
+    .filter(([a])=>a).sort(([a],[b]) => b.length - a.length);
+  const names = new Map(aliases);
+  const pattern = new RegExp([...names.keys()].map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gu');
+  return {names,pattern};
+}
 
 function questionShape(text) {
   return clean(text).replace(/[?？!！。,，、；;.:：]+$/u,'')
     .replace(/^(?:你好[, ]*|麻烦(?:你)?|你能|可以帮我|请问(?:一下)?[, ]*|请(?:你)?|我想(?:问问|知道|了解)|能不能|能否|please |(?:can|could) you (?:please )?(?:tell me )?)+/,'')
-    .replace(/\s*([,、;。?!])\s*/g,'$1');
+    .replace(/\s*([,、;。?!])\s*/g,'$1')
+    .replace(/,?(?:可以告诉我吗|知道吗|能告诉我吗|能查到吗|查得到吗|可以吗|麻烦了|多谢|谢谢(?:你|您)?|please|thanks|thank you)$/,'')
+    .replace(/^(?:说错了|我说错了|不好意思|更正一下|纠正一下|改一下),?(?:其实)?(?:我问的是|我指的是|是|想问的?是?)?(?=.)/,'换成')
+    .replace(/^sorry,?(?:i mean|i meant) /,'i mean ');
 }
 
 const themes = [
@@ -183,37 +190,63 @@ function intent(clause, b) {
   return fieldIntent(s,b);
 }
 
-function parse(q, buildingId) {
+function parse(q, buildingId, sites, context) {
   for (const [re, ids, key] of themes) {
-    if (!re.test(q)) continue;
-    const selected = ids ? ids.map(i => buildings[i-1]) : buildings;
+    if (!re.test(q) || (buildingId && /^(介绍|历史|概览|这里)$/.test(q))) continue;
+    const selected = ids ? ids.map(i => sites[i-1]) : sites;
     if (key === 'free') return [selected.filter(b => b.price.raw?.startsWith('免费') && (!q.includes('museums') || ['red','museum'].includes(b.category))), ['price']];
     return [selected,[key]];
   }
   if (q.includes('@')) return;
   // A residence may be referred to by the occupant rather than its full name.
   if(/^(?:宋庆龄(?:何时|什么时候|哪几年)在(?:汉口|这里|汉口旧居|此地)(?:工作和?生活|居住|生活)|when did soong ching ling (?:live|live and work|stay) in (?:her (?:former )?residence in )?hankou)$/.test(q))
-    return [[buildings.find(x=>x.id==='songqingling-hankou')],['summary']];
+    return [[sites.find(x=>x.id==='songqingling-hankou')],['summary']];
+  const {names,pattern}=indexSites(sites);
   const found = [];
   let shape = q.replace(pattern, name => { found.push(names.get(name)); return '@'; });
+  // An explicit correction replaces only an identified prior site or field.
+  // Validate the entire prefix so that an unsupported claim cannot be dropped.
+  const last=previousFields(context);
+  if(found.length===2 && /^(?:不是|不是说|别讲|不问|不要|不要讲)@,?(?:而是|改成|换成|说的是|是|想问|我要问|问)@|^not (?:the )?@,? *(?:but |i mean |instead )?(?:the )?@/.test(shape)) {
+    found.shift();
+    shape=shape.slice(shape.lastIndexOf('@'));
+    if(shape==='@' && last.length)shape='那@呢';
+  }
+  if (shape==='@为什么叫@' && found[0]===found[1]) return parse('为什么叫',found[0].id,sites);
   if (found.length > 1) {
+    const shared=shape.match(/^@(?:(?:和|与|、|跟|及| and )@){1,3}(?:分别|各自|的)?(.+)$/);
+    const key=shared && eventIntent(shared[1],found[0]);
+    if (key) return [found,[key]];
     if (found.length === 2 && /^(?:(?:从)?@(?:和|离|到|跟|与)@(?:相距|距离|有|相隔)?(?:有)?多远|how far is @ from @)$/.test(shape)) {
       return [found,['distance']];
     }
     if (!/^@(?:(?:和|与|、|跟|及| and )@){1,3}(?:分别|的|各自)?(?:有什么不同|有什么区别|什么区别|区别|各有什么特点|比较|哪年建的|分别是哪年建的|在哪里|的历史|的建筑风格|的地址)$/.test(shape)) return;
     return [found, [shape.includes('地址') || shape.includes('哪里') ? 'address' : 'summary']];
   }
-  const b = found[0] || getBuildingById(buildingId);
+  if (!found.length) {
+    const clue=describedSite(q,sites);
+    if (clue) {
+      if (clue.matches.length!==1) return;
+      found.push(clue.matches[0]);
+      shape='@'+clue.rest;
+    }
+  }
+  const b = found[0] || sites.find(b=>b.id===buildingId);
   if (!b) return;
-  if (shape === '@') return [[b],['summary']];
+  if (/^(?:那|那么|换成|改成|换到|换作|再问|再看|改问|我说的是|我指的是|说的是|问的是|至于)?@(?:呢|哪|怎么样|也是吗|又如何|又是什么情况)?$|^(?:(?:and |how |what )?about |and |instead |i (?:mean|meant) |how about |what about )(?:the )?@(?: instead)?$/.test(shape) && shape!=='@')
+    return [[b],last.length?last:['summary']];
+  shape=shape.replace(/^(?:那(?:么)?|还有|请再问一下|再问一下|说到|改问|换成|改成|换到|我指的是|我说的是|说的是|问的是|想问|顺便问一下|接着说|再问|再说|再看|我想问的是|我想问|不过)(?:,)?(?=@|它|这|该|其|地铁|门票|地址|开放|谁|何时|哪|几点|建|竣|落|完|开)/,'')
+    .replace(/^(?:and |then |also |so,? |i (?:mean|meant) |what about |how about )(?=the |@|it|its |when |where |who |what |how )/,'')
+    .replace(/^(@?)(?:不是问|不是说|不是|不问|别讲|不要|不用说)(?:开馆|开放|建成|落成|竣工|始建|完工|开工|门票|地址|位置|票价|地铁)(?:时间|年份|年代)?,?(?:而是|是|改问|改成|我想问|我问的是|想知道|只问|只看|要|问)/,'$1');
+  if (/^(?:它|这里|这个|那|这栋楼)?(?:呢|也一样吗|也是吗)$/.test(shape) && last.length) return [[b],last];
+  if (shape==='@') return [[b],['summary']];
   // Check both the date and its role. A construction date cannot confirm
   // a claim about a museum opening, even if the same record contains both.
-  const date = shape.match(/^@(?:是|是不是)?(?:在|于)?(\d{4})年(建成|始建|落成|竣工|投用|停用)(?:的)?(?:吗|对吗|吧)?$/);
+  const date = shape.match(/^@(?:是|是不是)?(?:在|于)?(\d{4})年(建成|始建|落成|竣工|完工|投用|停用)(?:的)?(?:吗|对吗|吧)?$/);
   if (date) {
     const [,year,verb] = date;
-    const action = /落成|竣工/.test(verb) ? '建成' : verb;
-    const record = b.year.zh.replace('落成','建成').replace('公寓建成','建成');
-    return record.includes(year+'年'+action) ? [[b],['year']] : undefined;
+    const key = ({始建:'started',投用:'opened',停用:'closed'})[verb] || 'completed';
+    return eventFact(b,key,'zh')?.year===year ? [[b],[key]] : undefined;
   }
   if (found.length) {
     shape = shape.replace(/(?:武汉市?|汉口|江岸区?)?@(?:'s)?/,'@')
@@ -223,21 +256,24 @@ function parse(q, buildingId) {
   }
   shape = shape.replace(/^(?:帮我|给我)?(?:讲讲|说说|介绍一下)(?=以前|现在|原来|历史|建筑|前世今生|故事)/, '')
     .replace(/^打卡(?=有什么看点)/,'').replace(/^(?:想问一下|问一下)/,'')
-    .replace(/^关于/,'').replace(/^[,、:]/,'')
-    .replace(/^是什么时候建造完成的$/, '什么时候建成的');
+    .replace(/^关于/,'').replace(/^[,、:]/,'').trim()
+    .replace(/^(?:那(?:么)?|还有|接下来|再问)(?=它|这|该|其|地铁|门票|地址|开放|谁|何时|哪|几点|建|竣|落|完|开)/,'')
+    .replace(/^(?:也)?是(?:什么|啥)时候建造完成的$/, '什么时候建成的');
 
+  if (/^(?:何时|什么时候|哪一?年)?(?:开始修建|开工|始建)(?:和|与|、|到)(?:建成|完工|竣工|落成)(?:分别|各)?(?:是|于|在)?(?:何时|什么时候|哪一?年|的)?$|^when (?:was (?:it )?|did (?:its )?construction )(?:started|begun|start|begin) and (?:finish|end|finished|completed)$/.test(shape))
+    return [[b],['started','completed']];
   if (shape === '什么时候建成开放的' && b.order !== 11) return;
   // A difference of calendar years is computed from the two dated roles,
   // never from the current year, a guess, or unrelated numbers on the label.
   if(/^(?:大楼)?建成(?:和|与|到)(?:博物馆)?开放(?:相差|差了?|间隔)多少年(?:,分别是(?:哪一?年|何时))?$/.test(shape)&&
-      /(\d{4})年建成.+?(\d{4})年开放/.test(b.year?.zh||''))return [[b],['year','interval']];
+      /(\d{4})年建成.+?(\d{4})年开放/.test(b.year?.zh||''))return [[b],['completed','opened','interval']];
   if(/^(?:博物馆)?(?:何时|什么时候|哪一?年)(?:对外)?开放$|^(?:when|in what year) did (?:the )?museum open$/.test(shape)&&
-      (b.year?.zh||'').includes('博物馆')&&(b.year.zh.includes('开放')))return [[b],['year']];
-  const parts = shape.split(/[,;。?!、]+|以及|和(?=地址|门票|开放时间|预约|票价|建造年代|现在的用途)|\s+and\s+/);
+      (b.year?.zh||'').includes('博物馆')&&(b.year.zh.includes('开放')))return [[b],['opened']];
+  const parts = shape.split(/[,;。?!、]+|以及|(?:和|还有|跟|及|与)(?=地址|门票|开放时间|预约|票价|建造年代|现在的用途|谁|建筑师|设计师|始建|开工|竣工|建成|完工|落成|位置|地铁|开馆|博物馆)|\s+and\s+/);
   const keys = new Set();
   for (const clause of parts) {
-    if(keys.has('year')&&/^(?:when|in what year) did (?:the )?museum open$/.test(clause)&&
-      /博物馆.+开放/.test(b.year?.zh||''))continue;
+    const role=eventIntent(clause,b);
+    if (role) { keys.add(role); continue; }
     const normalized=phrasing(clause,b);
     if(/^(?:始建于哪年|when did construction start)$/.test(normalized)&&
        !/(?:始建|投资兴建)/.test(b.year?.zh||''))return;
@@ -250,6 +286,9 @@ function parse(q, buildingId) {
     else keys.add(key);
   }
   if (!keys.size) return;
+  if (b.custom) return [[b],[...keys]];
+  if (keys.has('year') && /建成|建好|修好|盖好/.test(q) && ![1,3,5,6,9,11].includes(b.order)) return;
+  if (keys.has('year') && /规划/.test(q) && !b.year?.zh.includes('投资兴建')) return;
   if ((keys.has('style') || keys.has('year')) && b.order === 12) return;
   if (keys.has('year') && /始建|开始建|construction (?:begin|start)/.test(q) && ![1,2,4,6,7,8,10].includes(b.order)) return;
   if (keys.has('year') && /(?:竣工|落成|completed|finished)/.test(q) && ![1,3,5,6,9,11].includes(b.order)) return;
@@ -273,10 +312,12 @@ function parse(q, buildingId) {
   return [[b],[...keys]];
 }
 
-function buildAnswer(selected, keys, lang) {
+function buildAnswer(selected, keys, lang, sites) {
   const en = lang === 'en';
   const lines = [];
   const sources = new Map();
+  const atoms = [];
+  let unsupported=false;
   function cite(b, refs) {
     return refs.map(s => {
       const code = s.id + (s.page ? (en ? ' p.' : ' 第') + s.page + (en ? '' : '页') : '');
@@ -286,6 +327,7 @@ function buildAnswer(selected, keys, lang) {
     }).join(' ');
   }
   if (keys.includes('distance')) {
+    if (selected.some(b=>b.custom)) return refusal(lang);
     const [a,b] = selected;
     const rad = Math.PI / 180;
     const dx = (a.lon-b.lon) * Math.cos((a.lat+b.lat)*rad/2);
@@ -295,23 +337,68 @@ function buildAnswer(selected, keys, lang) {
   }
   for (const b of selected) {
     if (keys.includes('distance')) continue;
+    if (b.custom) {
+      // 只引用策展人提交的文献摘录。未被摘录支持的结构化字段不用于回答。
+      const facts=[];
+      for (const key of keys) {
+        const field=key==='route'?'address':key;
+        const overview=field==='summary'||field==='list';
+        const value=b[field]?.[lang];
+        const refs=b.sources.filter(s=>{
+          const excerpt=en?s.factSummaryEn:s.factSummary;
+          return excerpt && (overview || (['address','year','hours','price'].includes(field) &&
+            b[field].raw!==null && value && excerpt.includes(value)));
+        });
+        if (!refs.length) return refusal(lang,'missing_field');
+        for (const ref of refs) facts.push((en?ref.factSummaryEn:ref.factSummary)+' '+cite(b,[ref]));
+      }
+      lines.push(b.name[lang]+' · '+[...new Set(facts)].join('\n'));
+      continue;
+    }
     const base = b.sources[0];
     const history = b.sources.filter(s => s.id !== 'G-14' && s.page !== 185);
     const name = b.name[lang];
     const facts = new Set();
-    const add = (text, refs = history) => facts.add(text+' '+cite(b,refs));
+    let field;
+    const add = (text, refs = history) => {
+      if (!text || !refs.length || refs.some(s=>!s?.id || !s.doc || !s.factSummary || !s.factSummaryEn || !b.sources.includes(s))) {
+        unsupported=true;
+        return;
+      }
+      atoms.push({buildingId:b.id,field,value:text,sourceIds:refs.map(s=>s.id),sourceKeys:refs.map(s=>sourceKey(b.id,s))});
+      facts.add(text+' '+cite(b,refs));
+    };
     for (const key of keys) {
+      field=key;
+      if (isDate(key)) {
+        const event=eventFact(b,key,lang);
+        if (!event) return refusal(lang,'missing_field');
+        add(event.text,event.refs);
+        continue;
+      }
       if(key==='interval'){
-        const [,built,opened]=b.year.zh.match(/(\d{4})年建成.+?(\d{4})年开放/);
-        add(en?`The recorded calendar years are ${opened-built} years apart.`:`按记载的年份计算，相隔${opened-built}年。`);
+        const dates=['completed','opened'].map(role=>eventFact(b,role,lang));
+        if (dates.some(d=>!d)) return refusal(lang,'missing_field');
+        const [built,opened]=dates.map(d=>Number(d.year));
+        add(en?`The recorded calendar years are ${opened-built} years apart.`:`按记载的年份计算，相隔${opened-built}年。`,[...new Set(dates.flatMap(d=>d.refs))]);
       } else if (['summary','style','use','photo','year'].includes(key)) {
-        if (key === 'year' && (keys.includes('summary') || keys.includes('style') || keys.includes('use'))) continue;
+        if (key === 'year' && !b.yearNum) return refusal(lang,'missing_field');
         if (key === 'photo') add(b.address[lang],[base]);
         if (key === 'year') {
-          const yearSources = {1:[1],2:[2],3:[3,13],4:[4],5:[],6:[6],7:[7,18],8:[8,9],9:[8],10:[10],11:[11,15]};
-          const refs = b.sources.filter(s => s.page ? [5,6].includes(b.order) : yearSources[b.order]?.includes(Number(s.id.slice(2))));
-          add(b.year[lang], refs);
-        } else add(b.summary[lang]);
+          // A general construction question may span two years. Keep both roles,
+          // without mixing in a reopening, tenancy or publication date.
+          const dates=['started','completed'].map(role=>eventFact(b,role,lang)).filter(Boolean);
+          if (dates.length) {
+            const text=dates.map(d=>d.text).join(en?', ':'，');
+            add(text,[...new Set(dates.flatMap(d=>d.refs))]);
+          } else if (b.year.zh.includes('投资兴建')) {
+            const years=b.year.zh.match(/\d{4}/g);
+            const refs=years.map(y=>history.find(s=>s.factSummary.includes(y+'年')&&s.factSummaryEn.includes(y)));
+            add(b.year[lang],refs);
+          } else return refusal(lang,'missing_field');
+        } else if (key==='summary' && b.edition?.sourceIndexes) {
+          add(b.summary[lang], b.edition.sourceIndexes.map(i=>b.sources[i]));
+        } else add((b.edition ? getBuildingById(b.id)?.summary : b.summary)?.[lang] || b.summary[lang]);
       } else if (key === 'list') add(b.year[lang]+' · '+b.address[lang]);
       else if (['route','address'].includes(key)) add(b.address[lang],[base]);
       else if (['price','booking','hours'].includes(key)) {
@@ -323,7 +410,7 @@ function buildAnswer(selected, keys, lang) {
         if (!b.duration) return refusal(lang);
         add(b.duration[lang],b.sources.filter(s => s.page === 185));
       } else if (key === 'near') {
-        const near = b.nearby.map(n => getBuildingById(n.id));
+        const near = b.nearby.map(n => sites.find(site=>site.id===n.id));
         const entries = near.map((a,i) => a.name[lang]+' ≈ '+b.nearby[i].distanceM+' m '+cite(a,[a.sources[0]]));
         add((en ? 'Straight-line estimates from mapped coordinates, not walking distances. ' : '按档案坐标估算直线距离，非步行里程。')+entries.join(' · '),[base]);
       } else {
@@ -339,16 +426,19 @@ function buildAnswer(selected, keys, lang) {
   if (keys.includes('route')) lines.unshift(en ? 'Suggested stops in order. Check actual walking directions locally.' : '建议依次打卡，实际步行路线请以现场导航为准。');
   if (keys.includes('list')) lines.unshift(en ? selected.length+' entries' : '共 '+selected.length+' 处');
   if (keys.some(k => ['price','booking','hours'].includes(k))) lines.push(en ? 'Check current venue notices before visiting.' : '参观前请以馆方最新公告为准。');
-  if (!sources.size) return refusal(lang);
-  return {lang, answer:lines.join('\n'), unverified:false, guardReason:null, sources:[...sources.values()],
+  if (unsupported || !sources.size) return refusal(lang,'missing_field');
+  return {lang, intents:keys, facts:atoms, answer:lines.join('\n'), unverified:false, guardReason:null, sources:[...sources.values()],
     matchedBuildings:selected.map(b => ({id:b.id,name:b.name.zh,nameEn:b.name.en,page:b.page})),
     followUps:selected.length === 1 ? selected[0].followUps[lang] : suggestions[lang], meta:archive.meta};
 }
 
-export function answerQuestion({question,lang:preferred,buildingId} = {}) {
+export function answerQuestion({question,lang:preferred,buildingId,context} = {}, sites=buildings) {
   const raw = typeof question === 'string' ? question.trim() : '';
   const lang = detectLang(raw, preferred);
   if (!raw || raw.length > 240 || /[\u200b-\u200f\u202a-\u202e]/u.test(raw)) return refusal(lang);
-  const parsed = parse(questionShape(raw), buildingId);
-  return parsed ? buildAnswer(...parsed,lang) : refusal(lang);
+  if (buildingId && !sites.some(s=>s.id===buildingId)) return refusal(lang);
+  const prior=sites.some(s=>s.id===context?.buildingId) && (!buildingId || context.buildingId===buildingId) ? context : null;
+  const parsed = parse(questionShape(raw), buildingId||prior?.buildingId, sites, prior);
+  const answer=parsed ? buildAnswer(...parsed,lang,sites) : refusal(lang);
+  return {...answer,context:followContext(answer)};
 }

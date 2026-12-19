@@ -85,7 +85,8 @@
         <button type="submit" class="btn primary" id="askBtn">立即更新</button>
       </form>
       <div class="chips" id="chips"></div>
-      <div class="said" id="said" hidden></div>
+      <div class="said" id="said" role="status" aria-live="polite" hidden></div>
+      <section class="trial" id="trial" aria-label="试算对比" hidden></section>
     </div>
     <aside class="side">
       <div class="total">
@@ -211,7 +212,7 @@
   </div>
   <div class="image-read" id="imageRead" hidden>
     <div id="imageNotes"></div>
-    <label class="check"><input type="checkbox" id="imageConsent">授权本次提交场地参考图，补充动线建议</label>
+    <label class="check"><input type="checkbox" id="imageConsent">本次仅授权分析场地实拍照，平面图只在本机分析</label>
     <button class="btn small" type="button" id="readVenue">分析参考图</button>
     <p id="imageAdvice" role="status"></p>
   </div>

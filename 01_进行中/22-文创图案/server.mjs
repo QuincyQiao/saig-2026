@@ -32,6 +32,7 @@ import { review } from './src/review.mjs';
 import { buildBundle } from './src/bundle.mjs';
 import { ProjectStore } from './src/store.mjs';
 import { qrSvg } from './src/qr.mjs';
+import { readDesignIntent, designTopics, safeDesignText } from './src/design-intent.mjs';
 import { generateAiPatternDesign, buildProceduralCustomDesign, COMPOSITION_LABELS } from './src/ai-pattern-engine.mjs';
 import { callWorkAI, isWorkAiAvailable } from './src/saig-work-ai.mjs';
 import { callImageAI, isImageAiAvailable } from './src/saig-image-ai.mjs';
@@ -428,78 +429,33 @@ export function createAppServer(options = {}) {
       // AI / Local theme ideation (prefers callWorkAI('22', ...) when online)
       if (method === 'POST' && pathname === '/api/ai/ideate') {
         const body = await readJsonBody(req);
-        const rawPrompt = String(body.prompt || '').trim().replace(/\s+/g,' ');
-        if (!rawPrompt) {
-          return sendJson(res, 400, { ok: false, message: '请输入文创设计需求。' });
+        const intent=readDesignIntent(body);
+        if (!intent.ok) return sendJson(res,intent.status,intent);
+        const {plan:fields,spec,evidence,customStory}=intent;
+        const dyn=buildProceduralCustomDesign({theme:fields.theme});
+        const plan={...fields,evidence,customStory:customStory || (spec.matched?spec.postcardStory:dyn.story),
+          explicitStory:customStory, sealText:spec.matched?spec.sealText:dyn.sealText,
+          composition:dyn.composition,compositionLabel:dyn.compositionLabel,motifName:dyn.motifName,
+          reason:spec.matched?spec.architecturalNote:dyn.compositionLabel,
+          source:spec.matched?spec.historicalSource:null,aiLabel:AIGC_LABEL};
+        // The chat will request the actual design once. Do not send a second
+        // design task for a preview or an already documented landmark.
+        const topics=designTopics(fields.theme);
+        if (!body.parseOnly && !spec.matched && topics) {
+          const ai=await callWorkAI('22',{action:'ideate_pattern',
+            input:{prompt:topics,productId:fields.productId,styleId:fields.styleId,paletteId:fields.paletteId},
+            context:{rule:'仅为给定母题选择构图和中文印章，不得生成史实或改动题材。'},
+            schema:{sealText:'四个中文字',composition:Object.keys(COMPOSITION_LABELS)},
+            env:options.env||process.env,timeoutMs:7800}).catch(()=>({ok:false}));
+          if (ai.ok && ai.data && safeDesignText(ai.data,spec) &&
+              Object.hasOwn(COMPOSITION_LABELS,ai.data.composition) && /^[\p{Script=Han}]{4}$/u.test(ai.data.sealText)) {
+            plan.sealText=ai.data.sealText;
+            plan.composition=ai.data.composition;
+            plan.compositionLabel=COMPOSITION_LABELS[plan.composition];
+            return sendJson(res,200,{ok:true,mode:'ai',model_source:ai.model||'deepseek-flash',plan});
+          }
         }
-        const redlineCheck = validateThemeRequest({ ...body, theme: rawPrompt });
-        if (!redlineCheck.ok) {
-          return sendJson(res, redlineCheck.status, redlineCheck);
-        }
-        const matched = buildThemeSpec({ theme: rawPrompt });
-        const productId = /帆布袋|布袋|托特/.test(rawPrompt) ? 'tote_bag'
-          : /冰箱贴|磁贴/.test(rawPrompt) ? 'fridge_magnet' : 'postcard';
-        const paletteId = /青绿|石青|江滩/.test(rawPrompt) ? 'jiangtan_cyan'
-          : /暖金|金箔|金色/.test(rawPrompt) ? 'warm_gold_foil'
-          : /红砖|复古/.test(rawPrompt) ? 'vintage_red_brick' : matched.defaultPalette;
-        const styleId = /扁平|几何|海报|平铺/.test(rawPrompt) ? 'flat_geometric'
-          : /印章|纹样|徽章/.test(rawPrompt) ? 'emblem_pattern' : 'woodcut_engraving';
-
-        const localDyn = buildProceduralCustomDesign({ theme: rawPrompt });
-        const localPlan = {
-          presetId: matched.matched ? matched.id : '',
-          theme: matched.name,
-          paletteId,
-          productId,
-          styleId,
-          sealText: matched.matched ? matched.sealText : localDyn.sealText,
-          composition: localDyn.composition,
-          compositionLabel: localDyn.compositionLabel,
-          motifName: localDyn.motifName,
-          customStory: matched.matched ? matched.postcardStory : localDyn.story,
-          reason: !matched.matched
-            ? `动态原创构思：${localDyn.motifName} · ${localDyn.compositionLabel}`
-            : `已匹配「${matched.shortName}」 · ${matched.architecturalNote}`
-        };
-
-        const aiRes = await callWorkAI('22', {
-          action: 'ideate_pattern',
-          input: { prompt: rawPrompt, matchedLandmark: matched.matched ? matched.shortName : null },
-          context: {
-            redlines: '严禁编造历史年份、严禁第三方品牌商标/明星肖像、严禁恶搞历史建筑、保留法定 SAIG-AIGC 标识'
-          },
-          schema: JSON.stringify({
-            themeName: '精炼中文主题名',
-            story: '20-48字原创感官短句',
-            sealText: '4字传统印章篆文',
-            composition: 'radial_medallion | diamond_lattice | arch_scroll | wave_tile',
-            motifName: '原创纹样母题名',
-            reason: '一句话设计构思说明'
-          })
-        });
-
-        if (aiRes.ok && aiRes.data && typeof aiRes.data === 'object') {
-          const d = aiRes.data;
-          const aiTheme = typeof d.themeName === 'string' && d.themeName.trim() ? d.themeName.trim().slice(0, 40) : localPlan.theme;
-          const aiStory = typeof d.story === 'string' && d.story.trim() ? d.story.trim().slice(0, 80) : localPlan.customStory;
-          const safe = validateThemeRequest({ theme: aiTheme, customStory: aiStory }).ok;
-          const comp = Object.hasOwn(COMPOSITION_LABELS, d.composition) ? d.composition : localPlan.composition;
-          const plan = {
-            ...localPlan,
-            theme: matched.matched ? localPlan.theme : (safe ? aiTheme : localPlan.theme),
-            customStory: matched.matched ? localPlan.customStory : (safe ? aiStory : localPlan.customStory),
-            sealText: typeof d.sealText === 'string' && Array.from(d.sealText.replace(/[^\u4e00-\u9fa5]/g, '')).length === 4
-              ? Array.from(d.sealText.replace(/[^\u4e00-\u9fa5]/g, '')).join('')
-              : localPlan.sealText,
-            composition: comp,
-            compositionLabel: COMPOSITION_LABELS[comp],
-            motifName: typeof d.motifName === 'string' && d.motifName.trim() ? d.motifName.trim().slice(0, 24) : localPlan.motifName,
-            reason: typeof d.reason === 'string' && d.reason.trim() ? d.reason.trim().slice(0, 100) : localPlan.reason
-          };
-          return sendJson(res, 200, { ok: true, mode: 'ai', model_source: aiRes.model || 'deepseek-flash', plan });
-        }
-
-        return sendJson(res, 200, { ok: true, mode: 'local', model_source: 'local-dynamic-pattern-engine', plan: localPlan });
+        return sendJson(res,200,{ok:true,mode:'local',model_source:'local-dynamic-pattern-engine',plan});
       }
 
       // Live compliance check

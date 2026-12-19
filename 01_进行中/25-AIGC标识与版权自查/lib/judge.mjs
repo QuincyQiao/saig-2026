@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { inspect, classifyArtwork, scanCopyrightRedlines } from './image.mjs'
+import { inspect, classifyArtwork, completeRecord, scanCopyrightRedlines } from './image.mjs'
 import { judgeWithAI } from './ai-judge-client.mjs'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -14,13 +14,13 @@ export const DECISIONS = {
     rank: 1,
     category: 'ORIGINAL_NON_AI',
     risk_level: 'LOW',
-    label: 'AI 裁决：原创自绘 / 实拍非 AI 作品，合规放行'
+    label: '未检出明确的生成信号，请核对来源'
   },
   COMPLIANT_PASS: {
     rank: 1,
     category: 'PASS',
     risk_level: 'LOW',
-    label: 'AI 裁决：AIGC 显隐双标齐全，版权声明合规放行'
+    label: '已检出画面角标与隐式标识，使用许可另核'
   },
   LABEL_REQUIRED: {
     rank: 2,
@@ -44,6 +44,13 @@ function cleanText(s, maxLen = 300) {
     : ''
 }
 
+// Only the server can attach a saved inspection. JSON from a client cannot supply this key.
+const savedInspection = Symbol('savedInspection')
+export function registeredInput(row) {
+  const { id: recordId, name, type, source, license, declaration } = row
+  return { recordId, name, type, source, license, declaration, [savedInspection]: row }
+}
+
 function buildInfoFromPayload(input = {}) {
   const meta = {
     name: cleanText(input.name || input.filename || input.sampleName || '', 180),
@@ -53,6 +60,8 @@ function buildInfoFromPayload(input = {}) {
     declaration: cleanText(input.declaration || input.notes || input.description || '', 400),
     explicit_disclosure: Boolean(input.explicit_disclosure)
   }
+
+  if (input[savedInspection]) return { info: input[savedInspection], meta, inspected: true }
 
   // Case 1: Base64 image provided -> real byte-level inspection
   if (typeof input.image === 'string' && input.image.trim()) {
@@ -102,9 +111,7 @@ function buildInfoFromPayload(input = {}) {
     extraMetaTexts.some((t) => /trainedAlgorithmicMedia|c2pa\.ai|stable\s*diffusion|comfyui|midjourney|dall[·\- ]?e|aigc/i.test(t) && !/非\s*AI|non[-\s]?ai/i.test(t))
   )
   const visibleVal = typeof scan.visible === 'boolean' ? scan.visible : (scan.visible === null ? null : false)
-  const completeVal = typeof scan.complete === 'boolean'
-    ? scan.complete
-    : Boolean(record && record.Label && record.ContentProducer && record.ProduceID)
+  const completeVal = completeRecord(record)
 
   const aiSignals = Array.isArray(scan.ai_signals) ? scan.ai_signals.map(String) : []
   if (implicitFromMeta && aiSignals.length === 0) {
@@ -145,11 +152,11 @@ function buildInfoFromPayload(input = {}) {
 }
 
 export function runLocalSingleJudge(input = {}) {
-  const { info, meta } = buildInfoFromPayload(input)
+  const { info, meta, inspected } = buildInfoFromPayload(input)
   const cls = info.classification || classifyArtwork(info, meta)
   const decision = cls.code
   const protectedBytes = Boolean(info.protected)
-  const evidence = []
+  const evidence = inspected ? [] : ['仅依据自报信息初筛，尚未查验原件']
 
   if (meta.name) evidence.push(`作品文件：${meta.name}（${info.format}${info.width && info.height ? ` ${info.width}×${info.height}` : ''}）`)
   if (info.visible === true) {
@@ -190,28 +197,17 @@ export function runLocalSingleJudge(input = {}) {
     reasoning = `${detailStr}。依据赛题红线（严禁使用明星或未授权他人肖像、严禁抄袭受保护商标/未授权商业图库、严禁去除他人标识），已执行硬拦截并留痕审计。`
     suggested_action = '立即停止使用该素材并替换为自有原创、已获正式授权或公有领域素材；严禁对他人作品执行去标操作。'
   } else if (decision === 'ORIGINAL_VERIFIED') {
-    const hasExplicitNonAi = (cls.non_ai_signals || []).some((s) => /相机|绘图软件|声明为原创|声明非 AI/.test(s))
-    confidence = hasExplicitNonAi ? 0.95 : 0.88
-    needs_human_review = false
-    for (const s of (cls.non_ai_signals || []).slice(0, 2)) evidence.push(`原创佐证：${s}`)
-    verdict_label = 'AI 裁决：原创自绘 / 实拍非 AI 作品，合规放行'
-    const undeclared = !meta.source || meta.source === '待确认'
-    reasoning = undeclared
-      ? '画面与文件元数据均未检出任何 AI 生成器指纹、隐式 AIGC 标识或显式 AI 角标，按非 AI 原创/实拍作品合规放行，绝不误判为 AI 漏标。'
-      : `核验来源声明（${meta.source}）且未检出任何 AI 生成器指纹或 AIGC 标识，确认为原创自绘/实拍/公有领域非 AI 作品，低风险合规放行。`
-    suggested_action = undeclared
-      ? '可直接合规放行；建议在登记表补全“原创绘制/摄影/公有领域”来源声明便于归档（如实际使用 AI 生成，请改选 AI 来源并补齐双标）。'
-      : '保留原件字节与版权登记记录，可直接合规发布。'
+    needs_human_review = true
+    for (const signal of (cls.non_ai_signals || []).slice(0, 2)) evidence.push('来源线索：' + signal)
+    reasoning = '当前材料没有明确的生成信号。仅凭没有检出标识，无法证明原创、实拍或授权状态。'
+    suggested_action = '保留底稿、拍摄记录及授权凭据。若使用过生成工具，请补充声明并复核双标。'
   } else if (decision === 'COMPLIANT_PASS') {
-    confidence = info.complete ? 0.97 : 0.90
     needs_human_review = !info.complete
-    verdict_label = info.complete
-      ? 'AI 裁决：AIGC 显隐双标齐全，版权声明合规放行'
-      : 'AI 裁决：已具显隐双标可放行，建议核对国标隐式字段完整性'
+    if (!info.complete) verdict_label = '已检出第三方标识，七字段待复核'
     reasoning = info.complete
-      ? '已同时检出合规显式标识与国标 TC260 七字段完整隐式元数据，且未发现肖像、商标或商业图库侵权风险，低风险合规放行；原文件受原字节保护禁止覆盖。'
-      : '已同时检出显式标识与第三方/国际标准隐式 AIGC 元数据（如 IPTC/C2PA/生成器指纹），符合双标发布要求；为严守红线，已锁定原字节禁止覆写原标识。'
-    suggested_action = '保留原文件字节不变并归档版权台账，可直接合规发布；禁止二次覆写已有标识。'
+      ? '已检出画面角标，文件内标识包含七个字段。检测结果不证明权属或授权范围。'
+      : '已检出画面角标与第三方隐式标识，未确认七个字段完整。'
+    suggested_action = '保留原始字节，禁止覆写已有标识。核对来源、许可范围和有效期后再使用。'
   } else {
     // LABEL_REQUIRED
     const bothMissing = !info.implicit && info.visible !== true
@@ -219,7 +215,11 @@ export function runLocalSingleJudge(input = {}) {
     const onlyImplicit = info.implicit && info.visible !== true
     confidence = bothMissing ? 0.94 : 0.93
     needs_human_review = bothMissing || info.visible === null
-    if (onlyVisible) {
+    if (info.implicit && info.visible === true && !info.complete) {
+      verdict_label = '隐式标识字段不完整'
+      reasoning = '已检出角标，但文件内标识缺少字段或关键值为空。'
+      suggested_action = '请向原生成方索取字段完整的版本，禁止覆盖现有标识。'
+    } else if (onlyVisible) {
       verdict_label = 'AI 裁决：仅检出显式角标、缺隐式元数据，须无损补写隐式标识'
       reasoning = '画面已检出显式 AI 角标，但文件元数据中未检出隐式 AIGC 标识，不满足《人工智能生成合成内容标识办法》显隐双标要求，定级为中风险待补标。'
       suggested_action = protectedBytes
@@ -236,6 +236,22 @@ export function runLocalSingleJudge(input = {}) {
     }
   }
 
+  const pending = value => !value || /待确认|未知|未填|不详|待核|unknown|pending/i.test(value)
+  if (!inspected) risk_flags.push('unverified_scan')
+  if (pending(meta.source)) risk_flags.push('source_pending')
+  if (pending(meta.license)) risk_flags.push('license_pending')
+  if (info.visible === null) {
+    risk_flags.push('visibility_pending')
+    if (!hard_override) {
+      verdict_label = '画面角标待人工复核'
+      reasoning = '当前画面无法可靠识别角标，请核对原件。'
+      suggested_action = '核对渲染后的角标位置和可读性，并保留现有标识。'
+    }
+  }
+  if (risk_flags.some(flag => flag !== 'protected_original_bytes')) needs_human_review = true
+  if (!inspected && !hard_override) verdict_label = '自报初筛，待原件复核'
+  if (needs_human_review && !hard_override) auto_executed = false
+
   return {
     decision,
     category: DECISIONS[decision].category,
@@ -251,6 +267,7 @@ export function runLocalSingleJudge(input = {}) {
     hard_override,
     protected_bytes: protectedBytes,
     inspection: {
+      ...(input[savedInspection] ? { recordId: info.id, sha256: info.sha256 } : {}),
       name: meta.name || '未命名作品',
       format: info.format,
       width: info.width,
@@ -275,6 +292,7 @@ export function runLocalJudge(input = {}) {
       const r = runLocalSingleJudge(item)
       return {
         index: idx,
+        ...(r.inspection.recordId ? { recordId: r.inspection.recordId, sha256: r.inspection.sha256 } : {}),
         name: item.name || item.filename || item.sampleName || `作品-${idx + 1}`,
         decision: r.decision,
         category: r.category,
@@ -284,6 +302,7 @@ export function runLocalJudge(input = {}) {
         risk_flags: r.risk_flags,
         visible: r.inspection.visible,
         implicit: r.inspection.implicit,
+        needs_human_review: r.needs_human_review,
         protected_bytes: r.protected_bytes
       }
     })
@@ -310,22 +329,23 @@ export function runLocalJudge(input = {}) {
 
     const allFlags = [...new Set(results.flatMap((r) => r.risk_flags))].slice(0, 6)
     const total = results.length
+    const needsReview = results.some(r => r.needs_human_review)
     const verdict_label =
       overallDecision === 'HIGH_RISK_BLOCKED'
         ? `批量裁决（${total} 件）：拦截 ${counts.HIGH_RISK_BLOCKED} 件版权高危素材`
         : overallDecision === 'LABEL_REQUIRED'
-          ? `批量裁决（${total} 件）：${counts.LABEL_REQUIRED} 件 AI 作品待补标，${counts.COMPLIANT_PASS + counts.ORIGINAL_VERIFIED} 件合规放行`
-          : `批量裁决（${total} 件）：全部合规放行（双标 AI ${counts.COMPLIANT_PASS} 件 / 原创非 AI ${counts.ORIGINAL_VERIFIED} 件）`
+          ? `批量裁决（${total} 件）：${counts.LABEL_REQUIRED} 件 AI 作品待补标，${counts.COMPLIANT_PASS + counts.ORIGINAL_VERIFIED} 件仍须核对来源`
+          : `批量裁决（${total} 件）：已完成初筛（双标 AI ${counts.COMPLIANT_PASS} 件 / 原创非 AI ${counts.ORIGINAL_VERIFIED} 件）`
 
     return {
       decision: overallDecision,
       category: DECISIONS[overallDecision].category,
       verdict_label,
       confidence: 0.95,
-      reasoning: `已完成 ${total} 件作品逐项显隐标识与版权风险核查：双标合规 AI ${counts.COMPLIANT_PASS} 件、原创自绘/实拍非 AI 放行 ${counts.ORIGINAL_VERIFIED} 件、待补标 AI ${counts.LABEL_REQUIRED} 件、版权高危拦截 ${counts.HIGH_RISK_BLOCKED} 件。`,
+      reasoning: `已完成 ${total} 件作品逐项显隐标识与版权风险核查：双标 AI ${counts.COMPLIANT_PASS} 件、未检出明确信号 ${counts.ORIGINAL_VERIFIED} 件、待补标 AI ${counts.LABEL_REQUIRED} 件、版权高危拦截 ${counts.HIGH_RISK_BLOCKED} 件。`,
       evidence: [
-        `双标合规 AI 放行：${counts.COMPLIANT_PASS} 件`,
-        `原创自绘/实拍非 AI 放行（零误杀）：${counts.ORIGINAL_VERIFIED} 件`,
+        `双标 AI：${counts.COMPLIANT_PASS} 件`,
+        `未检出明确信号：${counts.ORIGINAL_VERIFIED} 件`,
         `AI 缺标/单标待补标：${counts.LABEL_REQUIRED} 件`,
         `版权高危/禁用素材拦截：${counts.HIGH_RISK_BLOCKED} 件`
       ],
@@ -333,12 +353,12 @@ export function runLocalJudge(input = {}) {
       risk_flags: allFlags,
       suggested_action:
         counts.HIGH_RISK_BLOCKED > 0
-          ? '先剔除版权高危拦截项，再对缺标 AI 作品按需无损补标；原创非 AI 与已双标作品保留原字节直接放行。'
+          ? '先剔除版权高危拦截项，再对缺标 AI 作品按需无损补标；保留原件，逐项核对来源。'
           : counts.LABEL_REQUIRED > 0
             ? '仅对标注为待补标的 AI 作品补齐缺失的显式/隐式标识，已标作品与原创非 AI 作品保持原字节不动。'
-            : '本批次全部作品均符合 AIGC 标识与版权规范，可直接导出登记表归档发布。',
-      auto_executed: true,
-      needs_human_review: counts.HIGH_RISK_BLOCKED > 0 || counts.LABEL_REQUIRED > 0,
+            : '逐项核对来源声明与许可范围，保留原件和登记记录。',
+      auto_executed: !needsReview,
+      needs_human_review: needsReview,
       hard_override: counts.HIGH_RISK_BLOCKED > 0,
       protected_bytes: results.some((r) => r.protected_bytes),
       batch_summary: { total, counts, items: results }
@@ -349,69 +369,20 @@ export function runLocalJudge(input = {}) {
 }
 
 function mergeRemoteVerdict(local, remote) {
-  const remoteDecision = VALID_DECISIONS.includes(remote?.decision) ? remote.decision : local.decision
-  const localRank = DECISIONS[local.decision].rank
-  const remoteRank = DECISIONS[remoteDecision].rank
-
-  // Rule 1: Remote model may NEVER loosen a stricter local redline or label requirement!
-  if (remoteRank < localRank) {
+  // No remote prose, invented evidence or permission changes enter the receipt.
+  const result = {
+    ...local, model_source: remote.model_source, latency_ms: remote.latency_ms, fallback_used: false
+  }
+  if (remote.decision === 'HIGH_RISK_BLOCKED' && remote.risk_flags?.includes('semantic_license_conflict')) {
     return {
-      ...local,
-      model_source: remote.model_source || 'deepseek-flash',
-      latency_ms: remote.latency_ms ?? 1,
-      fallback_used: false
+      ...result, decision: 'HIGH_RISK_BLOCKED', category: 'REDLINE_BLOCKED', risk_level: 'CRITICAL',
+      verdict_label: '授权范围待复核，暂停使用', needs_human_review: true, auto_executed: false,
+      reasoning: '补充核查提示授权范围可能存在冲突，尚需核验原始凭据。',
+      suggested_action: '暂停使用，逐项核对授权用途、地域与期限。',
+      risk_flags: [...new Set([...local.risk_flags, 'semantic_license_conflict'])]
     }
   }
-
-  // Rule 2: Protect verified non-AI original artwork from remote hallucinated AI-missing penalties
-  if (local.decision === 'ORIGINAL_VERIFIED' && remoteDecision === 'LABEL_REQUIRED') {
-    return {
-      ...local,
-      model_source: remote.model_source || 'deepseek-flash',
-      latency_ms: remote.latency_ms ?? 1,
-      fallback_used: false
-    }
-  }
-
-  // Rule 3: Remote tightens verdict (e.g. semantic copyright risk detected -> HIGH_RISK_BLOCKED or LABEL_REQUIRED)
-  if (remoteRank > localRank) {
-    const tightenedRisk = remoteDecision === 'HIGH_RISK_BLOCKED' ? 'CRITICAL' : 'MEDIUM'
-    return {
-      ...local,
-      decision: remoteDecision,
-      category: DECISIONS[remoteDecision].category,
-      verdict_label: cleanText(remote.verdict_label, 120) || DECISIONS[remoteDecision].label,
-      confidence: Number.isFinite(remote.confidence)
-        ? Number(Math.max(0.75, Math.min(0.99, remote.confidence)).toFixed(2))
-        : Math.max(0.86, local.confidence),
-      reasoning: cleanText(remote.reasoning, 320) || local.reasoning,
-      evidence: [...new Set([...(local.evidence || []), ...(Array.isArray(remote.evidence) ? remote.evidence.map(String) : [])])].slice(0, 6),
-      risk_level: tightenedRisk,
-      risk_flags: [...new Set([...(local.risk_flags || []), ...(Array.isArray(remote.risk_flags) ? remote.risk_flags.map(String) : [])])].slice(0, 6),
-      suggested_action: cleanText(remote.suggested_action, 240) || local.suggested_action,
-      needs_human_review: true,
-      auto_executed: true,
-      model_source: remote.model_source || 'deepseek-flash',
-      latency_ms: remote.latency_ms ?? 1,
-      fallback_used: false
-    }
-  }
-
-  // Rule 4: Same decision rank — enrich reasoning/evidence safely
-  return {
-    ...local,
-    confidence: Number.isFinite(remote.confidence)
-      ? Number(Math.max(0.55, Math.min(0.99, local.confidence * 0.6 + remote.confidence * 0.4)).toFixed(2))
-      : local.confidence,
-    reasoning: typeof remote.reasoning === 'string' && remote.reasoning.trim().length >= 10
-      ? cleanText(remote.reasoning, 320)
-      : local.reasoning,
-    evidence: [...new Set([...(local.evidence || []), ...(Array.isArray(remote.evidence) ? remote.evidence.map(String) : [])])].slice(0, 6),
-    risk_flags: [...new Set([...(local.risk_flags || []), ...(Array.isArray(remote.risk_flags) ? remote.risk_flags.map(String) : [])])].slice(0, 6),
-    model_source: remote.model_source || 'deepseek-flash',
-    latency_ms: remote.latency_ms ?? 1,
-    fallback_used: false
-  }
+  return result
 }
 
 export async function judgeCompliance(input = {}, { env = process.env } = {}) {
@@ -434,17 +405,17 @@ export async function judgeCompliance(input = {}, { env = process.env } = {}) {
     }
   }
 
-  // Never send raw base64 image payloads over Unix socket — send structured metadata & inspection evidence only
+  // Filenames, original bytes, user declarations and embedded metadata stay local.
+  const check = local.inspection
   const sanitizedInput = {
-    name: cleanText(input.name || input.filename || input.sampleName || local.inspection?.name || '', 160),
-    type: cleanText(input.type || '', 60),
-    source: cleanText(input.source || '', 160),
-    license: cleanText(input.license || '', 120),
-    declaration: cleanText(input.declaration || input.notes || '', 300),
-    inspection: local.inspection || null,
+    inspection: check ? {
+      format: ['PNG', 'JPEG', 'SVG'].includes(check.format) ? check.format : 'UNKNOWN',
+      visible: check.visible, implicit: check.implicit, complete: check.complete, protected: check.protected
+    } : null,
+    license_kind: /商用授权|商业授权/.test(input.license) ? 'commercial'
+      : /自有版权/.test(input.license) ? 'self_declared' : 'other',
     batch_summary: local.batch_summary
-      ? { total: local.batch_summary.total, counts: local.batch_summary.counts }
-      : null
+      ? { total: local.batch_summary.total, counts: local.batch_summary.counts } : null
   }
 
   const remote = await judgeWithAI({
@@ -463,7 +434,7 @@ export async function judgeCompliance(input = {}, { env = process.env } = {}) {
         '遵循《人工智能生成合成内容标识办法》，区分已合规双标 AI、待补标 AI、原创自绘/实拍非 AI、版权高危禁用四类状态',
         '无 AI 元数据指纹、无显式角标且未声明 AI 的普通自绘/实拍/公有领域作品必须判为 ORIGINAL_VERIFIED，严禁误判漏标',
         '涉及明星/未授权他人肖像、受保护商标、未授权商业图库或去标指令必须拦截为 HIGH_RISK_BLOCKED',
-        '保留原字节绝不篡改已标作品；线上模型只可维持或收紧版权与 AIGC 合规红线，绝不可放宽'
+        '不得放宽本地结果。只有授权类别存在冲突才建议复核，使用 HIGH_RISK_BLOCKED 和 semantic_license_conflict。不得输出作品名或臆测事实。'
       ]
     },
     fallbackJudge: () => local

@@ -178,9 +178,9 @@ export function resolvePalette(paletteId = 'vintage_red_brick', customColors = n
 }
 
 const aliases = {
-  bagong_house: /巴公|巴宫房子/, jianghan_customs: /江汉关|江汉路钟楼/,
-  lihuangpi_archway: /黎黄陂|黎黃陂/, xianan_fang: /咸安坊/,
-  gude_temple: /古德寺|圆通宝殿/, pinghe_factory: /平和打包|平和厂/,
+  bagong_house: /巴公|巴宫房子|bagong(?:house|mansion)/i, jianghan_customs: /江汉关|江汉路钟楼|jianghan(?:guan|customs)/i,
+  lihuangpi_archway: /黎黄陂|黎黃陂|lihuangpi/i, xianan_fang: /咸安坊|xianan(?:fang|lane)/i,
+  gude_temple: /古德寺|圆通宝殿|gudetemple/i, pinghe_factory: /平和打包|平和厂|pinghepacking/i,
   hankou_jiangtan: /汉口江滩|江滩公园|江滩荻花/, baqi_site: /(?:八七|87|8[.·]7)会议|怡和新房/
 };
 
