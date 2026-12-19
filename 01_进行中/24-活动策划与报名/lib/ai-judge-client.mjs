@@ -6,7 +6,8 @@ function normalizeDecision(raw, fallback) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const fb = fallback && typeof fallback === 'object' ? fallback : {};
   const conf = src.confidence;
-  const scored=Number.isFinite(conf)&&conf>=0&&conf<=1&&src.confidence_available!==false;
+  // 旧网关可能为缺失的评分补默认值，仅接受明确标记的模型自评。
+  const scored=src.confidence_available===true&&Number.isFinite(conf)&&conf>=0&&conf<=1;
   return {
     decision: typeof src.decision === 'string' && src.decision.trim() ? src.decision.trim() : (fb.decision || 'AUTO_DECIDED'),
     verdict_label: typeof src.verdict_label === 'string' && src.verdict_label.trim() ? src.verdict_label.trim() : (fb.verdict_label || 'AI 已自动完成裁决'),
@@ -109,7 +110,7 @@ export async function judgeWithAI({
         ...local,
         ...normalized,
         ok: true,
-        model_source: remote.model || 'deepseek-flash',
+        model_source: remote.model || 'gateway',
         fallback_used: false,
         latency_ms: Date.now() - started
       };

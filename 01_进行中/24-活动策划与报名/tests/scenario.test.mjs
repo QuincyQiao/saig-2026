@@ -57,8 +57,11 @@ test('夜间亲子活动提示调整，报名名单外发在本地阻断',()=>{
 
 test('模型自评只取有效原值，不能代替本地冲突核查',()=>{
   const approved=local('改成18人，场地限容30人');
-  const remote=confidence=>({decision:'EVENT_APPROVED',model_source:'gateway',confidence});
+  const remote=confidence=>({decision:'EVENT_APPROVED',model_source:'gateway',confidence,confidence_available:true});
   assert.equal(approved.confidence_available,false);
+  const legacy={decision:'EVENT_APPROVED',model_source:'gateway',confidence:0.85};
+  assert.equal(mergeRemoteEventVerdict(approved,legacy).confidence_available,false);
+  assert.equal(mergeRemoteEventVerdict(approved,{...remote(.85),confidence_available:false}).confidence_available,false);
   for(const v of [0,0.17,1]) {
     const checked=mergeRemoteEventVerdict(approved,remote(v));
     assert.equal(checked.confidence_available,true);

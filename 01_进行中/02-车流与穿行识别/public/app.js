@@ -136,6 +136,10 @@ function renderZonePolygonsSvg(zones, interactive = false) {
   return out;
 }
 
+function observedConfidence(value) {
+  return Number.isFinite(value) && value >= 0 && value <= 1 ? Math.round(value * 100) + '%' : '未提供';
+}
+
 function renderDetectionsSvg(detections) {
   let out = '';
   for (const d of detections || []) {
@@ -145,8 +149,7 @@ function renderDetectionsSvg(detections) {
     const h = d.bbox.h * H;
     const isAlert = d.intrusionType === 'motor_intrusion' || d.intrusionType === 'non_motor_intrusion';
     const color = isAlert ? '#ef4444' : (CLS_COLOR[d.cls] || '#38bdf8');
-    const confPct = Math.round((d.confidence || 0.9) * 100);
-    const label = `${d.labelZh || CLS_LABEL[d.cls]} ${confPct}%${isAlert ? ' · 禁行侵入' : ''}`;
+    const label = `${d.labelZh || CLS_LABEL[d.cls]} ${observedConfidence(d.confidence)}${isAlert ? ' · 禁行侵入' : ''}`;
     const pillW = Math.max(76, label.length * 9.5 + 14);
     const pillY = Math.max(4, y - 20);
 
@@ -725,7 +728,7 @@ function renderZonesTab() {
               <span class="tag-pill tag-danger">${d.intrusionType === 'motor_intrusion' ? '机动车闯入' : '非机动车闯入'}</span>
             </div>
             <div class="alert-title">${esc(d.labelZh)} 进入当前绘制区域</div>
-            <div class="alert-meta">接地点 (${(d.footPoint[0] * 100).toFixed(1)}%, ${(d.footPoint[1] * 100).toFixed(1)}%) · 置信度 ${Math.round(d.confidence * 100)}%</div>
+            <div class="alert-meta">接地点 (${(d.footPoint[0] * 100).toFixed(1)}%, ${(d.footPoint[1] * 100).toFixed(1)}%) · 置信度 ${observedConfidence(d.confidence)}</div>
           </div>
         `)
         .join('')

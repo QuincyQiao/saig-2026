@@ -111,7 +111,7 @@ export function inspectPrivacyPayload(payload, strict = false) {
 export function privacyVerdict() {
   return {
     ok: true, blocked: true, decision: 'REDLINE_BLOCKED',
-    verdict_label: '隐私拦截 / Privacy block', confidence: 1,
+    verdict_label: '隐私拦截 / Privacy block', confidence: 0, confidence_available: false,
     reasoning: '此类信息仅限当面核验 / In-person verification only',
     evidence: ['证件、支付信息或附件 / Document, payment details or attachment'],
     risk_flags: ['privacy_redline'], suggested_action: PRIVACY_ALERT.actionZh + ' ' + PRIVACY_ALERT.actionEn,

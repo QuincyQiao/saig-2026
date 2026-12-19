@@ -895,11 +895,11 @@ export function mergeRemoteEventVerdict(local, remote) {
     return {...local,model_source:'local-reasoning-engine',fallback_used:true};
   }
   const remoteDecision = remote.decision;
-  const scored = Number.isFinite(remote.confidence) && remote.confidence>=0 && remote.confidence<=1 && remote.confidence_available!==false;
+  const scored = Number.isFinite(remote.confidence) && remote.confidence>=0 && remote.confidence<=1 && remote.confidence_available===true;
   const rating = {confidence:scored?remote.confidence:0, confidence_available:scored};
   const localRank = DECISIONS[local.decision]?.rank || 1;
   const remoteRank = DECISIONS[remoteDecision]?.rank || 1;
-  const modelSource = remote.model_source || 'deepseek-flash';
+  const modelSource = remote.model_source || 'gateway';
   const latencyMs = Math.max(1, Number(remote.latency_ms) || 1);
 
   // 线上模型企图放宽红线、场地安全或文案违规 -> 强制维持本地更严格裁决！

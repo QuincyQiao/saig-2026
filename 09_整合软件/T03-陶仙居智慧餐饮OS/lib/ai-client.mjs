@@ -160,10 +160,10 @@ export function createAI(env=process.env, post=transport) {
     }
     // 外部通道不能替代本地价格、授权、隐私或发布校验。
     if (!data.parsed?.usedHints && !data.usedHints && remote && remote.ok!==false && remote.decision===local.decision &&
-        Number.isFinite(remote.confidence) && remote.confidence>=0 && remote.confidence<=1 &&
         [remote.verdict_label,remote.reasoning,remote.suggested_action].every(t=>typeof t==='string'&&t.trim()&&t.length<=360&&!audit(t).length&&!/[a-z]{3,}|\d+\s*ms/i.test(t))) {
       // 仅采纳同向复核，不让自由文字覆盖可追溯的核价、授权、库存依据。
-      Object.assign(local,{confidence:remote.confidence,model_source:remote.model||'gateway'});
+      const scored=remote.confidence_available===true && Number.isFinite(remote.confidence) && remote.confidence>=0 && remote.confidence<=1;
+      Object.assign(local,{confidence:scored?remote.confidence:null,confidence_available:scored,model_source:remote.model||'gateway'});
       if (remote.needs_human_review===true) {local.needs_human_review=true;local.auto_executed=false;}
     }
     local.latency_ms=Date.now()-start;

@@ -483,7 +483,7 @@ async function judge(seq,override) {
     const last=d.overrides.at(-1);
     const current=last?.decision||d.decision;
     const next='REVIEW';
-    const pct=Math.round(100*d.confidence);
+    const pct=!last && d.confidence_available===true && Number.isFinite(d.confidence)?Math.round(100*d.confidence):null;
     const isProof=d.decision==='PROOF';
     const evidence=(d.evidence||[]).map(x=>`<span class="evidence-chip">${escapeHtml(window.MoyiDisplay.text(x))}</span>`).join('');
     const risks=(d.risk_flags||[]).map(x=>`<span class="evidence-chip is-risk">${escapeHtml(window.MoyiDisplay.text(x))}</span>`).join('');
@@ -493,11 +493,11 @@ async function judge(seq,override) {
         <h3>${ico('ai')}AI 工艺评审</h3>
         <span class="verdict ${isProof?'verdict-proof':'verdict-review'}">${ico(isProof?'check':'alert')}${escapeHtml(d.verdict_label)}</span>
       </div>
-      <div class="confidence" ${d.model_source==='local-reasoning-engine'?'hidden':''}><span>置信度</span><span class="confidence-track"><span class="confidence-fill" style="--v:${(pct/100).toFixed(2)}"></span></span><b>${pct}%</b></div>
+      ${pct==null?'':`<div class="confidence"><span>模型自评</span><span class="confidence-track"><span class="confidence-fill" style="--v:${(pct/100).toFixed(2)}"></span></span><b>${pct}%</b></div>`}
       <p class="judge-reason">${escapeHtml(window.MoyiDisplay.text(d.reasoning))}</p>
       ${evidence||risks?`<div class="evidence-chips">${risks}${evidence}</div>`:''}
       <div class="judge-foot">
-        <span class="judge-meta"><span class="ai-badge">${ico('shield')}AI 生成</span>已存档${last?` · 人工改判为${last.decision==='PROOF'?'打小样':'复核'}（${d.overrides.length} 次）`:''}</span>
+        <span class="judge-meta"><span class="ai-badge">${ico('shield')}${d.model_source==='local-reasoning-engine'?'本地核查':'AI 辅助核查'}</span>已存档${last?` · 人工改判为${last.decision==='PROOF'?'打小样':'复核'}（${d.overrides.length} 次）`:''}</span>
         <button type="button" class="btn btn-sm btn-outline judge-override">${ico('hand')}人工改为${next==='PROOF'?'打小样':'复核'}</button>
       </div>`;
     box.querySelector('.judge-override').hidden=current==='REVIEW';
