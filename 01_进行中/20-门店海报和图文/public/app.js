@@ -77,7 +77,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 // 相对路径：兼容根路径及子路径反代（/saig26/run/20/~room/ 下放行已有前缀，绝不重复拼 ./saig26/ 导致裂图）
 const rel = (u) => {
   const s = String(u ?? '');
-  if (!s || s.startsWith('/saig26/') || /^(?:https?:|data:|blob:)/i.test(s)) return s;
+  if (!s || s.startsWith('/saig26/') || (scope !== '/' && s.startsWith(scope)) || /^(?:https?:|data:|blob:)/i.test(s)) return s;
   return './' + s.replace(/^\.?\/+/, '');
 };
 const ic = (n, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
