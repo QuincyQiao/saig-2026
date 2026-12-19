@@ -450,7 +450,7 @@ function profile(e) {
   return `<div class="stack">${avatar(e)}<p>${e.preference} · ${ready(e)?'培训已完成':'待完成培训'}</p>
     ${e.windows.map(w=>`<p>${state.periods[w.period]}　${range(w)}<br>每周${w.days.map(i=>dayNames[i]).join('、')}</p>`).join('')}
     <p>技能认证　${e.skills.map(i=>state.robots[i]).join('、')}</p>
-    ${e.note?'<p>备注　'+e.note+'</p>':''}</div>`
+    ${e.note?'<p>备注　'+esc(e.note)+'</p>':''}</div>`
 }
 function staff(){
   return `<div class="spread heading"><h1>员工档案</h1><strong>${state.employees.length} 位虚拟演示员工</strong></div>
@@ -534,9 +534,10 @@ function edit(kind,id){
   const url={note:'employees/'+id+'/note',lesson:'lessons/'+id,announcement:'announcement'}[kind]
   const title={note:'员工备注',lesson:'培训提示',announcement:'排班公告'}[kind]
   const original=kind==='note'?employee(id).note:kind==='lesson'?state.tips[id]:state.announcement
-  dialog(title,`<form id="copy" data-url="${url}" class="stack"><p>请选择或输入下列短句，最多三句，用句号分隔。请勿填写个人信息。</p>
+  const example={announcement:'可自填班次和时间，如“明天09:30吧台递送号设备维护”或“午班请提前10分钟检查网络”。',note:'可自填可用时段，如“周五14:00至16:00可替班”或“周一早班希望调班”。',lesson:'请选择培训提示。'}[kind]
+  dialog(title,`<form id="copy" data-url="${url}" class="stack"><p>${example}最多三句，用句号分隔。请勿填写个人信息。</p>
   <div class="row">${state.approved[kind].map(p=>btn('phrase',p,'soft','', 'type="button"')).join('')}</div>
-  <label>${title}<textarea rows="3" maxlength="120" required>${original}</textarea></label><button class="primary">保存</button></form>`)
+  <label>${title}<textarea rows="3" maxlength="120" required>${esc(original)}</textarea></label><button class="primary">保存</button></form>`)
 }
 function showAdd(){
   dialog('添加班次',`<form id="add" class="stack">

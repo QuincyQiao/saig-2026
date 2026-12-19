@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync, rmSync, readFileSync} from 'node:fs'
@@ -132,7 +133,7 @@ test('POST /api/ai/judge 隐私红线与不尊重称谓硬拦截且绝不落盘�
   assert.equal(r2.data.decision, 'REDLINE_BLOCKED')
   assert.ok(r2.data.risk_flags.includes('NON_HONORIFIC_TERM'))
 
-  const rawDisk = readFileSync(join(dir, 'cafe.json'), 'utf8')
+  const rawDisk = JSON.stringify(new SqlState(join(dir, 'cafe.json')).read())
   assert.equal(rawDisk.includes(secretPhone), false)
   assert.equal(rawDisk.includes(badTerm), false)
 })

@@ -17,13 +17,24 @@ export const approved = {
   announcement:['本周排班已更新','请确认今日班次','请提前检查网络','请按时休息','欢迎残疾人同胞参加培训','如需调班请联系值班伙伴','今日营业时间有调整','感谢大家的配合'],
   lesson:['请先确认网络连接','请先检查设备','请低速试行','请保持安全距离','遇到异常请立即急停','请联系现场伙伴','请耐心倾听','请尊重每个人的选择']
 }
-// Closed vocabulary prevents storing identifiers or unreviewed prose, even in mixed scripts.
+// Allow practical handover messages. Times, shifts and posts can vary, but the
+// accepted text has no free-form slot for a name, address, phone or medical detail.
+function shiftMessage(kind,text) {
+  const parts=text.match(/^(今天|今日|明天|明日|本周[一二三四五六日]|下周[一二三四五六日]|周[一二三四五六日])?(早班|午班|晚班)?(?:(\d{1,2}):([0-5]\d)(?:[-至](\d{1,2}):([0-5]\d))?)?(迎宾接待号|吧台递送号|巡场导览号)?(.+)$/u)
+  if(!parts)return false
+  const [,day,period,h,m,end,mm,post,task]=parts
+  if(h&&(Number(h)>23||end&&(Number(end)>23||Number(h)*60+Number(m)>=Number(end)*60+Number(mm))))return false
+  if(kind==='note')return Boolean(day||period||h||post)&&/^(?:有空|可以上岗|可上岗|仅可上岗|可替班|可协助交接|希望调班|需要休息|可参加培训|可使用文字沟通)$/u.test(task)
+  if(kind!=='announcement')return false
+  return /^(?:需要替班|暂停使用|恢复使用|设备维护|安排培训|开始交接|开放补班|排班已更新|营业时间有调整|请确认班次|请按时休息)$/u.test(task)||
+    /^请(?:提前(?:[1-9]|[1-5]\d|60)分钟)?(?:检查网络|检查设备|登录|参加培训|完成交接|确认班次)$/u.test(task)
+}
 export function review(kind, input) {
-  check(typeof input === 'string' && input.length <= 120, '请使用提供的演示短句')
+  check(typeof input === 'string' && input.length <= 120, '请填写 120 字以内的排班内容')
   const value = input.normalize('NFKC').replace(/[\p{Z}\p{Cf}\s]/gu,'')
   check(!/\u6b8b\u5e9f|\u7638\u5b50|\u53ef\u601c|\u65bd\u820d|\u7d2f\u8d58|\u5e9f\u7269|\u5f31\u8005|\u6b8b疾人(?!同胞)/u.test(value.replace(/\p{P}/gu,'')), '请使用尊重每一位残疾人同胞的表达')
   const parts = value.replace(/。$/,'').split(/[。,]/)
-  check(parts.length <= 3 && parts.every(p=>approved[kind].includes(p)), '仅可使用列表内的尊重用语，请勿输入个人信息')
+  check(parts.length <= 3 && parts.every(p=>approved[kind].includes(p)||shiftMessage(kind,p)), '请按示例填写班次、时间或岗位，勿含个人信息')
   return parts.join('。')+'。'
 }
 

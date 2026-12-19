@@ -1,3 +1,4 @@
+import { stateFiles, writeTogether } from '../sqlite-store.mjs';
 /**
  * Persistent file-backed capsule store & privacy red-line enforcer.
  * - Zero external dependencies (uses Node.js built-in fs, path, crypto).
@@ -5,7 +6,6 @@
  * - Red line #2: ownerConfirmed === true required before persisting to capsules.json or creating NFC records.
  */
 
-import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { inspectRedLines } from './aiJudge.mjs';
@@ -59,20 +59,6 @@ function generateOwnerToken() {
   return `mk_${crypto.randomBytes(18).toString('base64url')}`;
 }
 
-function readRecords(filePath) {
-  // Never overwrite an unreadable store with an empty list.
-  const records = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-  if (!Array.isArray(records)) throw new Error('胶囊数据格式错误');
-  return records;
-}
-
-function atomicJsonWrite(filePath, data) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 });
-  fs.renameSync(tmp, filePath);
-}
-
 // Campaign dates are calendar days in China, independent of the Docker host's TZ.
 function campaignUnlockAt(date) {
   return new Date(date + 'T00:00:00+08:00');
@@ -87,21 +73,26 @@ export function createCapsuleStore(dataDir, options = {}) {
   const auditFile = path.join(dataDir, 'audit.json');
   const campaignsFile = path.join(dataDir, 'campaigns.json');
 
-  fs.mkdirSync(dataDir, { recursive: true });
+  const table=stateFiles();
+  function readRecords(filePath) {
+    const records=table(filePath).read();
+    if(!Array.isArray(records)) throw Error('胶囊数据格式错误');
+    return records;
+  }
 
   function loadCapsules() {
     return readRecords(capsulesFile);
   }
 
   function saveCapsules(list) {
-    atomicJsonWrite(capsulesFile, list);
+    table(capsulesFile).write(list);
   }
 
   function loadAudit() {
     return readRecords(auditFile);
   }
 
-  function appendAudit(entry) {
+  function appendAudit(entry, changedCapsules) {
     const logs = loadAudit();
     const record = {
       id: `aud-${crypto.randomBytes(4).toString('hex')}`,
@@ -111,7 +102,9 @@ export function createCapsuleStore(dataDir, options = {}) {
     logs.unshift(record);
     // Keep latest 500 records
     if (logs.length > 500) logs.length = 500;
-    atomicJsonWrite(auditFile, logs);
+    const changes=[[table(auditFile),logs]];
+    if(changedCapsules)changes.push([table(capsulesFile),changedCapsules]);
+    writeTogether(changes);
     return record;
   }
 
@@ -162,11 +155,11 @@ export function createCapsuleStore(dataDir, options = {}) {
   }
 
   function ensureInitialized() {
-    if (!fs.existsSync(campaignsFile)) atomicJsonWrite(campaignsFile, []);
-    if (!fs.existsSync(auditFile)) {
-      atomicJsonWrite(auditFile, []);
+    for (const file of [campaignsFile,auditFile]){
+      const db=table(file);
+      if(db.read()===undefined)db.write([]);
     }
-    if (!fs.existsSync(capsulesFile)) {
+    if (table(capsulesFile).read()===undefined) {
       if (seedDemo) {
         const publicDemo = buildDemoCapsule(VIRTUAL_SAMPLE_SCRIPTS[0], {
           id: 'cap-demo-public',
@@ -186,14 +179,13 @@ export function createCapsuleStore(dataDir, options = {}) {
           elapsedSeconds: 132,
           demoHint: '虚拟示例（默认私密，演示口令：2036zhou）',
         });
-        saveCapsules([publicDemo, privateDemo]);
         appendAudit({
           action: 'SYSTEM_SEED_DEMO',
           capsuleId: 'system',
           statusCode: 200,
           allowed: true,
           reason: '初始化 2 个虚拟人物演示胶囊（1 条已同意公开，1 条默认私密受红线保护）',
-        });
+        }, [publicDemo, privateDemo]);
       } else {
         saveCapsules([]);
       }
@@ -217,7 +209,7 @@ export function createCapsuleStore(dataDir, options = {}) {
       throw new RedLineError(400, 'INVALID_QUOTA', '活动名额须为正整数');
     }
     const campaign = { id: 'cmp-' + crypto.randomBytes(12).toString('hex'), title: title.trim(), unlockDate, quota };
-    atomicJsonWrite(campaignsFile, [campaign, ...readRecords(campaignsFile)]);
+    table(campaignsFile).write([campaign, ...readRecords(campaignsFile)]);
     return { ...campaign, sealedCount: 0, remaining: quota };
   }
 
@@ -482,8 +474,6 @@ export function createCapsuleStore(dataDir, options = {}) {
     };
 
     capsules.unshift(protectLetter(capsule, passphrase, ownerToken));
-    saveCapsules(capsules);
-
     appendAudit({
       action: 'CAPSULE_SEALED_PRIVATE',
       capsuleId: id,
@@ -492,7 +482,7 @@ export function createCapsuleStore(dataDir, options = {}) {
       ip: requestMeta.ip || 'local',
       path: requestMeta.path || '/api/capsules',
       reason: '本人已确认并封存时间胶囊，默认设为私密（visibility: private, publicConsent: false）',
-    });
+    },capsules);
 
     return {
       capsule: toReadableCapsule(capsule, 'owner'),
@@ -664,6 +654,7 @@ export function createCapsuleStore(dataDir, options = {}) {
     if (payload.visibility === 'public' && (!allowExhibit() || capsule.ownerOnly)) {
       throw new RedLineError(403, 'OWNER_ONLY', '这封信只允许本人开启，不能公开。');
     }
+    let visibilityAudit;
     const nextVisibility = payload.visibility === 'public' ? 'public' : 'private';
     if (nextVisibility === 'public') {
       if (payload.publicConsent !== true) {
@@ -688,7 +679,7 @@ export function createCapsuleStore(dataDir, options = {}) {
       capsule.publicConsentStatement =
         String(payload.consentStatement || '本人明确同意将此封时间胶囊公开展示于 Mark印时光广场，并知晓随时可撤回公开授权。').trim();
 
-      appendAudit({
+      visibilityAudit={
         action: 'PUBLIC_CONSENT_GRANTED',
         capsuleId: id,
         statusCode: 200,
@@ -696,14 +687,14 @@ export function createCapsuleStore(dataDir, options = {}) {
         ip: requestMeta.ip || 'local',
         path: requestMeta.path || `/api/capsules/${id}/visibility`,
         reason: '本人已验密并明确签署公开同意授权，胶囊现可在公开广场展示',
-      });
+      };
     } else {
       capsule.visibility = 'private';
       capsule.publicConsent = false;
       capsule.publicConsentAt = null;
       capsule.publicConsentStatement = null;
 
-      appendAudit({
+      visibilityAudit={
         action: 'PUBLIC_CONSENT_REVOKED',
         capsuleId: id,
         statusCode: 200,
@@ -711,12 +702,12 @@ export function createCapsuleStore(dataDir, options = {}) {
         ip: requestMeta.ip || 'local',
         path: requestMeta.path || `/api/capsules/${id}/visibility`,
         reason: '本人已撤回公开授权，胶囊恢复为严格私密（visibility: private）',
-      });
+      };
     }
 
     setLegacyExcerpt(capsule, nextVisibility === 'public' ? readable : null);
     capsules[idx] = capsule;
-    saveCapsules(capsules);
+    appendAudit(visibilityAudit,capsules);
     return toReadableCapsule(readAuthenticated(capsule, auth), 'owner');
   }
 

@@ -219,7 +219,7 @@ export function createAppServer({ dataDir = process.env.DATA_DIR || path.join(__
       if (pathname === '/api/health' && method === 'GET') {
         return sendJson(res, 200, {
           ok: true,
-          service: 'saig31-enterprise-diagnosis',
+          storage:'sqlite', service: 'saig31-enterprise-diagnosis',
           mode: 'node',
           port: activePort,
           lan,

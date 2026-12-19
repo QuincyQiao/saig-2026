@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync,readFileSync,writeFileSync} from 'node:fs';
@@ -24,7 +25,7 @@ async function start(t){
     assert.equal(r.status,code,path);return r.headers.get('content-type').includes('json')?r.json():r.text();
   }
   const file=join(dataDir,'capsules.json');
-  return {api,file,records:()=>JSON.parse(readFileSync(file)),restart};
+  return {api,file,records:()=>new SqlState(file).read(),restart};
 }
 test('本人明确确认才封存，拒绝夹带敏感内容或借本人令牌放开私信',async t=>{
   const {api,file,records}=await start(t);
@@ -39,7 +40,7 @@ test('本人明确确认才封存，拒绝夹带敏感内容或借本人令牌�
   assert.equal(capsule.sealHash,capsule.sealDigest.slice(0,16));
   await api(path+'/visibility',{ownerToken,visibility:'public',publicConsent:true},403);
   await api(path,null,403);
-  const log=[readFileSync(file,'utf8')];
+  const log=[JSON.stringify(new SqlState(file).read())];
   for (const endpoint of ['/api/admin/ledger','/api/audit','/api/public/capsules','/capsule/'+capsule.id,path+'/svg',path+'/nfc']){
     log.push(JSON.stringify(await api(endpoint)));
   }
@@ -62,7 +63,7 @@ test('并发重试与重启后同一凭据只封存一次，内容改变须重�
   assert.equal((await api(path,{passphrase:credential})).capsule.answers.step1_moment,draft.answers.step1_moment);
   const rows=records();
   rows[0].envelope.content=Buffer.from('damaged').toString('base64');
-  writeFileSync(file, JSON.stringify(rows));
+  const doc=new SqlState(file);doc.read();doc.write(rows);
   const r=await api(path,{passphrase:credential},409);
   assert.ok(!JSON.stringify(r).includes(nonpublic));
 });

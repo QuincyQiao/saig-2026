@@ -1,5 +1,6 @@
+import { SqlState } from './sqlite-store.mjs';
 import {createServer} from 'node:http'
-import {readFileSync,writeFileSync,renameSync,existsSync,mkdirSync,realpathSync,mkdtempSync,rmSync} from 'node:fs'
+import {readFileSync,existsSync,mkdirSync,realpathSync,mkdtempSync,rmSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 import {networkInterfaces,tmpdir} from 'node:os'
@@ -12,12 +13,9 @@ import {createEnterpriseKit} from './lib/enterprise-kit.mjs'
 
 export function persistent(dir=process.env.DATA_DIR||fileURLToPath(new URL('./data/',import.meta.url)),clock=Date.now) {
   mkdirSync(dir,{recursive:true})
-  const file=join(dir,'cafe.json')
-  const initial=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):undefined
-  const service=createService({initial,clock,storage:'data/cafe.json',save(db){
-    writeFileSync(file+'.tmp',JSON.stringify(db))
-    renameSync(file+'.tmp',file)
-  }})
+  const data=new SqlState(join(dir,'cafe.json'))
+  const service=createService({initial:data.read(),clock,storage:'sqlite',
+    save:state=>data.write(state),reload:()=>data.read()})
   service.dataDir=dir
   return service
 }
@@ -201,6 +199,7 @@ export function handler(service,{env=process.env,dataDir=service.dataDir||env.DA
       }
       res.end(JSON.stringify(data))
     } catch(error) {
+      if(error.code==='STORE_CONFLICT')error=new Problem(409,error.message)
       res.statusCode=error instanceof Problem?error.status:error instanceof SyntaxError?400:500
       res.end(JSON.stringify({error:error instanceof Problem?error.message:res.statusCode===400?'JSON 格式错误':'本地读写失败'}))
     }

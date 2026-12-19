@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -239,8 +240,8 @@ test('敏感隐私凭据与高危词触发 REDLINE_BLOCKED，且共享审计日�
     }
 
     // Verify disk judge-audit.json, audit.json, and GET APIs leak ZERO secrets or raw letter text
-    const judgeDisk = fs.readFileSync(auditFile, 'utf8');
-    const privacyDisk = fs.readFileSync(path.join(dir, 'audit.json'), 'utf8');
+    const judgeDisk = JSON.stringify(new SqlState(auditFile).read());
+    const privacyDisk = JSON.stringify(new SqlState(path.join(dir, 'audit.json')).read());
     const judgementsApi = await (await fetch(`${baseUrl}/api/ai/judgements`)).text();
     const auditApi = await (await fetch(`${baseUrl}/api/audit`)).text();
 

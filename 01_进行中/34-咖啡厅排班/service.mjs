@@ -213,7 +213,7 @@ function approveLeave(db,item,now) {
   item.assignments=shifts.map(s=>({shiftId:s.id,employeeId:s.employeeId}))
 }
 
-export function createService({initial,save=()=>{},clock=Date.now,storage='memory'}={}) {
+export function createService({initial,save=()=>{},reload,clock=Date.now,storage='memory'}={}) {
   let db=initial??seed(clock())
   db.judgements??=[]
   db.judgeSeq??=0
@@ -223,9 +223,10 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
   db.leaveRequests??=[]
   for(const t of db.sessions) if(t.endedAt && t.amountCents==null)
     Object.assign(t,{hourlyCents,amountCents:centsFor(t.effectiveMs)})
+  if(!initial&&reload)save(db)
   function commit(next) {
     next.revision=(next.revision??db.revision??0)+1
-    save(next)
+    try{save(next)}catch(e){if(reload)db=reload();throw e}
     db=next
   }
   // 幂等凭证与本次业务结果一并落盘，重复请求不再触发审批或通知。

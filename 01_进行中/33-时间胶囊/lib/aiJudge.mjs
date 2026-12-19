@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 /**
  * Time Capsule Pre-Seal AI Judgement Engine & Sanitized Audit Store (SAIG 2026 #33).
  *
@@ -9,7 +10,6 @@
  *    content are blocked locally (REDLINE_BLOCKED) and NEVER sent to remote models or persisted.
  */
 
-import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { evaluateFidelity } from './letterComposer.mjs';
@@ -692,39 +692,15 @@ export async function judgeTimeCapsuleLetter(payload = {}, options = {}) {
   };
 }
 
-function atomicJsonWrite(filePath, data) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmp = `${filePath}.${process.pid}.${Date.now()}.${crypto.randomBytes(3).toString('hex')}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 });
-  fs.renameSync(tmp, filePath);
-}
-
-/**
- * Atomic persistent store for sanitized AI judgements & human overrides (data/judge-audit.json).
- * NEVER stores raw letter text, answers, passphrases, or sensitive PII values.
- */
+// The audit trail retains sanitized verdicts only, never letter content or secrets.
 export function createJudgeStore(auditFile) {
-  let records = [];
-
-  function loadFromDisk() {
-    if (!auditFile) return [];
-    if (!fs.existsSync(auditFile)) {
-      atomicJsonWrite(auditFile, []);
-      return [];
-    }
-    const parsed = JSON.parse(fs.readFileSync(auditFile, 'utf8'));
-    if (!Array.isArray(parsed)) {
-      throw new Error('AI 裁决审计文件格式错误');
-    }
-    return parsed;
+  const db=auditFile?new SqlState(auditFile):null;
+  let records=db?db.read([]):[];
+  if (!Array.isArray(records)) throw Error('AI 裁决审计文件格式错误');
+  function saveToDisk(){
+    try {db?.write(records);}
+    catch(e) {records=db.read([]);throw e;}
   }
-
-  function saveToDisk() {
-    if (!auditFile) return;
-    atomicJsonWrite(auditFile, records);
-  }
-
-  records = loadFromDisk();
 
   function recordJudgement(verdict, meta = {}) {
     const id = `jdg-${crypto.randomBytes(6).toString('hex')}`;

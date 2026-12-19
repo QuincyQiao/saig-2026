@@ -1,4 +1,4 @@
-import fs from 'node:fs';
+import { SqlState } from '../sqlite-store.mjs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import engine from '../public/assets/engine.js';
@@ -37,21 +37,14 @@ function field(value, max, required = true) {
 export class ClientArchive {
   constructor(dataDir) {
     this.file = path.join(dataDir, 'clients-archive.json');
-    this.state = fs.existsSync(this.file)
-      ? JSON.parse(fs.readFileSync(this.file, 'utf8'))
-      : { weights: defaultWeights, clients: [] };
+    this.db = new SqlState(this.file);
+    this.state = this.db.read({ weights: defaultWeights, clients: [] });
   }
 
   save(patch) {
     const next = { ...this.state, ...patch };
-    const tmp = this.file + '.' + randomUUID() + '.tmp';
-    try {
-      fs.writeFileSync(tmp, JSON.stringify(next), { mode: 0o600, flag: 'wx', flush: true });
-      fs.renameSync(tmp, this.file);
-      this.state = next;
-    } finally {
-      fs.rmSync(tmp, { force: true });
-    }
+    try { this.state=this.db.write(next); }
+    catch(e) { this.state=this.db.read({weights:defaultWeights, clients:[]});throw e; }
   }
 
   setWeights(input) {

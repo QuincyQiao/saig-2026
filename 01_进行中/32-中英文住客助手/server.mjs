@@ -1,3 +1,4 @@
+import { SqlState } from './sqlite-store.mjs';
 import { polish } from './lib/polish.mjs';
 import { judgeWithAI } from './lib/ai-judge-client.mjs';
 import { isWorkAiAvailable } from './lib/saig-work-ai.mjs';
@@ -136,12 +137,6 @@ const departments = {
 const csvFields = ['id', 'createdAt', 'status', 'ticket_priority', 'category', 'department',
   'room', 'guestNote', 'acceptedAt', 'resolvedAt', 'note', 'updatedAt'];
 
-function saveJson(file, value) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file + '.tmp', JSON.stringify(value), { mode: 0o600, flush: true });
-  fs.renameSync(file + '.tmp', file);
-}
-
 function kbItem(body, old) {
   if (!Object.keys(body).some(key => /^(category|(title|question|answer|keywords|source)(Zh|En))$/.test(key))) return null;
   const item = { id: old?.id ?? 'kb-' + randomUUID(), sourceType: 'desk',
@@ -230,16 +225,19 @@ export function createAppServer({ env = process.env, request = fetch, dataDir = 
 
   const seed = loadKnowledgeBase();
   const kbFile = path.join(dataDir, 'custom-kb.json');
-  let items = fs.existsSync(kbFile) ? JSON.parse(fs.readFileSync(kbFile, 'utf8')) : [];
+  const records=new SqlState(kbFile);
+  let items=records.read([]);
   const catalog = () => ({ ...seed, entries: [...items, ...seed.entries] });
   let kb = catalog();
   const file = path.join(dataDir, 'tickets.json');
-  let state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { seq: 0, tickets: [], audit: [] };
-  // Single server per room. Publish a new snapshot only after the atomic rename succeeds.
+  const ticketsDb=new SqlState(file);
+  const initial={ seq: 0, tickets: [], audit: [] };
+  let state=ticketsDb.read(initial);
   function commit(change) {
     const next = structuredClone(state);
     const value = change(next);
-    saveJson(file, next);
+    try { ticketsDb.write(next); }
+    catch(e) { state=ticketsDb.read(initial);throw e; }
     state = next;
     return value;
   }
@@ -279,7 +277,7 @@ export function createAppServer({ env = process.env, request = fetch, dataDir = 
         const { tickets } = state;
         return sendJson(res, 200, {
           ok: true,
-          service: 'bagong-house-bilingual-concierge',
+          storage:'sqlite', service: 'bagong-house-bilingual-concierge',
           orderId: '#32',
           aiSocket: Boolean(process.env.SAIG_AI_SOCKET),
           workAiAvailable: isWorkAiAvailable(env),
@@ -442,7 +440,8 @@ export function createAppServer({ env = process.env, request = fetch, dataDir = 
             if (index < 0) next.unshift(item);
             else next[index] = item;
           }
-          saveJson(kbFile, next);
+          try { records.write(next); }
+          catch(e) { items=records.read([]);kb=catalog();throw e; }
           items = next;
           kb = catalog();
           return sendJson(res, method === 'POST' ? 201 : 200, { ok: true, item, id: item?.id ?? kbId });
