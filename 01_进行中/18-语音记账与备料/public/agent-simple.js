@@ -194,6 +194,7 @@
 
   function setMode(mode) {
     const isSimple = mode === 'simple';
+    if (!isSimple) endShopCall();
     document.body.classList.toggle('saig-mode-simple', isSimple);
     if (simpleBtnEl && proBtnEl) {
       simpleBtnEl.classList.toggle('is-active', isSimple);
@@ -225,6 +226,7 @@
   }
 
   function updateAuthVisibility(account) {
+    if (!account || (call && (account.accountId !== call.accountId || call.token !== getStoredToken()))) endShopCall();
     currentAccount = account || null;
     const unlocked = Boolean(currentAccount);
     if (authCardEl) authCardEl.hidden = unlocked;
@@ -430,9 +432,13 @@
   }
 
   let retryReceipt = null;
+  function newReceiptId() {
+    return Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join('');
+  }
+
   function receiptFor(token, text, date) {
     if (!retryReceipt || retryReceipt.token!==token || retryReceipt.text!==text || retryReceipt.date!==date) {
-      retryReceipt={token,text,date,id:Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join('')};
+      retryReceipt={token,text,date,id:newReceiptId()};
     }
     return retryReceipt.id;
   }
@@ -761,6 +767,176 @@
     card.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth', block: 'nearest' });
   }
 
+  const readReport = (date, weekly, signal) => apiJson(weekly
+    ? `/api/reports/weekly?endDate=${encodeURIComponent(date)}`
+    : `/api/reports/daily?date=${encodeURIComponent(date)}`, {signal});
+  const readPrep = (weather, date, signal) => apiJson(
+    `/api/prep-advice?weather=${encodeURIComponent(weather)}&targetDate=${encodeURIComponent(date)}`, {signal});
+
+  function openLedgerCheck(id, text, date, accountId, parsed, check) {
+    const message = parsed.warnings?.join(' ') || (parsed.scan?.verified
+      ? `已扣本日扫码 ${parsed.scan.deductedQty} 份、${fmtYuan(parsed.scan.deductedCents/100)}，请核对差额。` : '');
+    setMode('pro');
+    window.dispatchEvent(new CustomEvent('ledger-check', {detail: {
+      id, text: parsed.correctedTranscript || parsed.sourceTranscript || text,
+      message, items: parsed.items, date, check, accountId
+    }}));
+  }
+
+  // 同一次通话共用草稿。语音打断只停播报，挂断、切换门店或日期才清除草稿。
+  // 通话不读写输入框、附件或工作台草稿。只有点击确定才核验并交给原记账台复核。
+  let call = null;
+  function discardCall() {
+    call?.signal.removeEventListener('abort', discardCall);
+    call?.card.remove();
+    call = null;
+  }
+
+  function endShopCall() {
+    const pro = call?.field;
+    discardCall();
+    if (pro) window.saigAiChat?.closeCall?.();
+    if (window.ShopTalk?.active?.('shop')) window.ShopTalk.close('shop');
+  }
+
+  function callCurrent(c) {
+    if (call !== c) return false;
+    if (!c.signal.aborted && c.token === getStoredToken() &&
+        c.accountId === currentAccount?.accountId && c.date === callDate(c.field) && (!c.field || c.field.isConnected)) return true;
+    discardCall();
+    return false;
+  }
+
+  async function reviewCall(c) {
+    if (!callCurrent(c) || c.busy || isBusy) return;
+    c.busy = true;
+    c.confirm.disabled = true;
+    try {
+      if (c.field?.value.trim() && !window.confirm('将这份口述送到记账台复核，会替换输入框里的内容。继续吗？')) return;
+      const {text, date, accountId, signal} = c;
+      const result = await apiJson('/api/ai/judge', {
+        method: 'POST', signal, body: JSON.stringify({transcript: text, date,
+          weather: detectWeatherScenario(text), targetDate: detectTargetDate(text)})
+      });
+      if (!callCurrent(c)) return;
+      const check = result.data;
+      if (!result.ok || !check.ok || check.account_scope !== accountId || !check.decision || check.decision === 'REDLINE_BLOCKED') {
+        discardCall();
+        showNotice('未通过记账核验，本次明细已丢弃，未入账。');
+        return;
+      }
+      openLedgerCheck(newReceiptId(), text, date, accountId, c.parsed, check);
+    } catch {
+      if (callCurrent(c)) showNotice('核验未完成，尚未入账，请重试。');
+    } finally {
+      c.busy = false;
+      c.confirm.disabled = false;
+    }
+  }
+
+  function showCallDraft(c) {
+    const {items, summary} = c.parsed;
+    const lines = items.map(item => {
+      const expense = item.type === 'expense';
+      // 只报采购总额时解析器会填默认数量 1，不把它说成实购重量。
+      const qty = expense && item.quantity === 1 && !item.rawClause?.includes(item.unit) ? '（数量待核）' : item.quantity + item.unit;
+      return `${item.itemName}${qty}，${expense ? '支出' : '收入'}${item.amount}元`;
+    });
+    c.card.className = 'saig-result-card';
+    c.card.innerHTML = `
+      <strong class="saig-result-title">通话待确认 · ${items.length} 笔 · 尚未入账</strong>
+      <div class="saig-ledger-list">${lines.map(line => `<div class="saig-ledger-row">${escapeHtml(line)}</div>`).join('')}</div>
+      <span>收入 ${fmtYuan(summary.revenueTotal)} · 支出 ${fmtYuan(summary.expenseTotal)}</span>
+      <div class="saig-footer-links">
+        <button type="button" class="saig-btn" data-call-cancel>取消</button>
+        <button type="button" class="saig-btn saig-btn-primary" data-call-confirm>确定，去记账台核对</button>
+      </div>`;
+    c.confirm = c.card.querySelector('[data-call-confirm]');
+    const confirm = c.confirm;
+    confirm.addEventListener('click', () => confirm === c.confirm && reviewCall(c));
+    c.card.querySelector('[data-call-cancel]').addEventListener('click', () => {
+      if (call === c && confirm === c.confirm) endShopCall();
+    });
+    if (c.field) {
+      const box=c.field.closest('.saig-field');
+      if (box) box.after(c.card);
+    } else chatFeedEl.appendChild(c.card);
+    c.card.scrollIntoView({block: 'nearest'});
+    return `待确认${items.length}笔。${lines.slice(-4).join('。')}。尚未入账，请点确定核对，挂断会丢弃。`;
+  }
+
+  function callDate(field) {
+    return (field && document.getElementById('voiceDateInput')?.value) || localTodayStr();
+  }
+  async function onCallText(words, signal, field) {
+    if (!signal || signal.aborted) return '';
+    const text = String(words || '').trim().replace(/[。！!，,]+$/, '');
+    if (/取消|撤销|作废|算了|别记|不要记|不记了|不入账/.test(text)) {
+      discardCall();
+      return '已取消本次待确认明细，未入账。';
+    }
+    if (call && !callCurrent(call)) return '门店或记账日期已切换，刚才的明细已清除。';
+    // “碗”常被听成“万”。不要把模糊单位自动认成单价、数量或收入。
+    if (/[0-9一二两三四五六七八九十百千万]万(?!元|块|人民币)/u.test(text))
+      return '没听清是数量还是金额。本句未采用，请用“份”说明数量，或用“元”说明金额。';
+    const token = getStoredToken(), accountId = currentAccount?.accountId;
+    if (!token || !accountId) return '请先解锁门店账本。';
+    const c = call ||= {token, accountId, field, date: callDate(field), card: document.createElement('article')};
+    c.signal?.removeEventListener('abort', discardCall);
+    c.signal = signal;
+    signal.addEventListener('abort', discardCall, {once: true});
+    if (isBusy || c.busy) return '请稍等，正在核对。';
+    if (!text) return '请说出品名、数量或实付金额。';
+    if (/^(?:确认|确定|提交|入账|记账|保存)(?:记账|入账|提交|保存|吧)?$/.test(text)) {
+      return c.parsed ? '请点击明细上的确定，再到记账台核对。' : '还没有待确认明细。';
+    }
+    c.busy = true;
+    if (c.confirm) c.confirm.disabled = true;
+    try {
+      const me = await apiJson('/api/auth/me', {signal});
+      if (!callCurrent(c)) return '';
+      if (!me.ok || me.data.account?.accountId !== accountId) {
+        discardCall();
+        return '请重新解锁门店账本。';
+      }
+      const {isReportAsk, isPrepAsk, preferWeekly} = detectIntent(text);
+      if (isReportAsk || isPrepAsk) {
+        const {ok, data} = await (isPrepAsk
+          ? readPrep(detectWeatherScenario(text), detectTargetDate(text), signal)
+          : readReport(c.date, preferWeekly, signal));
+        if (!callCurrent(c)) return '';
+        if (!ok || data.accountId !== accountId) {
+          discardCall();
+          return '暂时无法读取本店数据。';
+        }
+        const sum = data.summary;
+        const prep = data.recommendations?.some(r => r.manualQty != null) ? '已有店主指定的备料量，请以备料单为准。' : data.headline;
+        return (isPrepAsk ? prep : `${preferWeekly ? '近七日' : '今日'}收入${sum.revenue}元，支出${sum.expense}元，结余${sum.netProfit}元。`) +
+          (c.parsed ? '未计入通话待确认明细。' : '');
+      }
+      // 用原话合并重算，保留改口和扫码扣减依据，不能逐轮累加金额。
+      const transcript = c.text ? c.text + '，' + text : text;
+      if (transcript.length > 600) return '口述太长，请先核对当前明细，再分次记账。';
+      const {ok, data, status} = await apiJson('/api/voice/parse', {
+        method: 'POST', signal, body: JSON.stringify({transcript, date: c.date, previewLocal: true})
+      });
+      if (!callCurrent(c)) return '';
+      if (status === 401 || status === 403) {
+        discardCall();
+        return '请重新解锁门店账本。';
+      }
+      if (!ok || !data.ok || !data.items?.length) return '这句未采用，请核实品名、数量或金额后重说。尚未入账。';
+      c.text = transcript;
+      c.parsed = data;
+      return showCallDraft(c);
+    } catch {
+      return callCurrent(c) ? '本次处理未完成，请重试。尚未入账。' : '';
+    } finally {
+      c.busy = false;
+      if (c.confirm) c.confirm.disabled = false;
+    }
+  }
+
   async function handleBossSubmit(rawText, fileObj) {
     if (isBusy) return;
     const text = String(rawText || '').trim();
@@ -770,6 +946,7 @@
       return;
     }
 
+    endShopCall();
     isBusy = true;
     sendBtnEl.disabled = true;
     showNotice('');
@@ -872,9 +1049,7 @@
         if (aiJudgement.decision==='ANOMALY_ALERT' || parseRes.data.requiresConfirmation || document.getElementById('ledgerApproval')?.checked) {
           setStep(2,'done','请在记账台核实明细，确认后入账');
           setOverallStatus('待确认');
-          setMode('pro');
-          window.dispatchEvent(new CustomEvent('ledger-check',{detail:{id,text:parseRes.data.correctedTranscript||parseRes.data.sourceTranscript||combinedTranscript,
-            message:parseRes.data.warnings?.join(' ')||(parseRes.data.scan?.verified?`已扣本日扫码 ${parseRes.data.scan.deductedQty} 份、${fmtYuan(parseRes.data.scan.deductedCents/100)}，请核对差额。`:''),items:parsedItems,date:today,check:aiJudgement,accountId:account.accountId}}));
+          openLedgerCheck(id, combinedTranscript, today, account.accountId, parseRes.data, aiJudgement);
           retryReceipt=null;
           return;
         }
@@ -888,9 +1063,9 @@
       }
 
       const [dailyRes, weeklyRes, prepRes, ledgerRes] = await Promise.all([
-        apiJson(`/api/reports/daily?date=${encodeURIComponent(today)}`),
-        apiJson(`/api/reports/weekly?endDate=${encodeURIComponent(today)}`),
-        apiJson(`/api/prep-advice?weather=${encodeURIComponent(targetWeather)}&targetDate=${encodeURIComponent(targetDate)}`),
+        readReport(today, false),
+        readReport(today, true),
+        readPrep(targetWeather, targetDate),
         apiJson('/api/ledger?limit=8')
       ]);
 
@@ -1204,12 +1379,19 @@
 
 
     clearBtnEl.addEventListener('click', () => {
+      endShopCall();
       chatFeedEl.innerHTML = '';
       clearAttachment();
       showNotice('');
     });
 
     const submitNow = () => {
+      // 旧版通话会直接触发 send，不能让它走普通文字的自动入账路径。
+      if (window.ShopTalk.active?.('shop')) {
+        endShopCall();
+        showNotice('通话已结束，未入账。请核对输入内容后再发送。');
+        return;
+      }
       const val = textareaEl.value;
       if (!val.trim() && !attachedFile) {
         showNotice('请输入经营口述，或点击上方快捷场景芯片 / 拖入 .txt 流水文件。');
@@ -1220,7 +1402,7 @@
     };
 
     sendBtnEl.addEventListener('click', submitNow);
-    window.ShopTalk.mount('shop',{field:textareaEl,host:composerCardEl,mic:voiceBtnEl,send:submitNow,busy:()=>isBusy});
+    window.ShopTalk.mount('shop',{field:textareaEl,host:composerCardEl,mic:voiceBtnEl,send:submitNow,busy:()=>isBusy,onCallText});
     textareaEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
@@ -1313,6 +1495,13 @@
       return;
     }
     buildUI();
+    const voiceField=document.getElementById('voiceInput');
+    document.getElementById('voiceDateInput')?.addEventListener('change',()=>{if(call?.field)endShopCall()});
+    if(voiceField)voiceField.saigCallAnswer=async (words,signal)=>{
+      if(!call && !await syncAuthState())return '请先解锁要核对的演示账本。';
+      if(signal.aborted||document.getElementById('appShell')?.hidden)return '';
+      return onCallText(words,signal,voiceField);
+    };
     if (hasSimpleExplicitParam() && !hasProOverrideParam() && !isDemoActiveNow()) {
       setMode('simple');
     } else {
