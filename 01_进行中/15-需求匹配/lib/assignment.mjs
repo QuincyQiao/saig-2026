@@ -102,6 +102,8 @@ export function assignment(engine,broadcast,room){
     }
     const text=String(input.text||'').trim(),local=parseRequestText(text);
     if(!text||text.length>200||!guardRequestText(text).ok)throw new HttpError(400,'仅限虚构校园互助，请移除联系方式、门牌和真实支付内容。');
+    if(local.conflict)throw new HttpError(400,local.conflict)
+    if(body.end&&local.window.source.includes('截止')&&toMin(body.end)>toMin(local.window.end))throw new HttpError(400,'手填结束时间晚于原话中的截止时间，请先核对。')
     if(local.points!=null&&body.points!=null&&Number(body.points)!==local.points)throw new HttpError(400,'文字和填写的积分不一致，请先核对。');
     input.points=Number(body.points??local.points??10);
     if(!Number.isInteger(input.points)||input.points<1||input.points>50)throw new HttpError(400,'限 1 至 50 个虚拟积分。');

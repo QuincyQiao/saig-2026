@@ -90,7 +90,8 @@
           <form id="createForm" data-web-ai-button="private" autocomplete="off">
             <label id="crRequesterLabel">发起人<select id="crRequester" required></select></label>
             <label>互助内容<input id="crTitle" maxlength="40" required placeholder="例如，帮带二食堂热干面"></label>
-            <label>感谢积分<input id="crAmount" inputmode="decimal" value="12.50" required></label>
+            <label>感谢积分<input id="crAmount" inputmode="decimal" placeholder="请填写本次积分" required></label>
+            <div id="crOffer" class="msg" role="status" hidden></div>
             <div class="row">
               <label class="simple-toggle">允许自动接单<input type="checkbox" role="switch" id="autoOffer" checked></label>
               <button type="submit" class="btn primary">发布并冻结积分</button>

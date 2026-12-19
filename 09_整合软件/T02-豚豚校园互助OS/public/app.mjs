@@ -114,9 +114,9 @@ const STEW = { role: 'steward', actor: 'steward' };
 // 响应不明时只保留本次发单的随机键，原话与交接点不进浏览器存储。
 // 重试或刷新后沿用原键。若改了内容，服务端会拒绝复用旧键，让本人先核对。
 const unresolved=new Map();
-async function api(path, who, method = 'GET', body) {
+async function api(path, who, method = 'GET', body,signal) {
   const q = new URLSearchParams({ role: who.role, actor: who.actor });
-  const init = { method, headers: access() };
+  const init = { method, headers: access(),signal };
   const slot=path==='orders'&&method==='POST'?'pending:'+who.actor:null;
   if (method !== 'GET') {
     const key=slot&&(unresolved.get(slot)||readKey(slot))||nonce();
@@ -130,7 +130,7 @@ async function api(path, who, method = 'GET', body) {
   let res,data;
   try{
     try{res=await fetch(url,init);}catch(e){
-      if(method==='GET'||path.startsWith('relay/')||path.startsWith('enterprise/'))throw e;
+      if(signal?.aborted||method==='GET'||path==='orders/preview'||path.startsWith('relay/')||path.startsWith('enterprise/'))throw e;
       res=await fetch(url,init);
     }
     const type=res.headers.get('content-type')||'';
@@ -366,6 +366,57 @@ function placeOptions(){
   return [...new Set([...meetingPlaces,place,selected].filter(Boolean))].map(p=>
     `<option value="${esc(p)}" ${selected===p?'selected':''}>${esc(p)}</option>`).join('');
 }
+let previewSeq=0,fit=null,approvedCategory=null
+const fitStamp=()=>JSON.stringify([ui.reqActor,F.text,F.mode,F.deadline,F.budget,F.handoff])
+function categoryOfDraft(){return approvedCategory?.text===F.text&&approvedCategory.actor===ui.reqActor?approvedCategory.category:undefined}
+function composeFit(){
+  const item=fit?.stamp===fitStamp()?fit:null
+  const choice=categoryOfDraft()
+  return '<div class="fit-info"><button type="button" class="fit-check" data-act="previewFit"'+(item?.working?' disabled':'')+'>'+
+    (item?.working?'正在核对…':'试试匹配')+'</button><span>'+(choice?'已选'+esc(choice):'先看时间和预算是否合适')+'</span></div>'+
+    (item?'<div class="fit-result" role="status">'+esc(item.line)+
+      (item.choices?'<div><label>需求分类<select id="fit-category" aria-label="需求分类">'+item.choices.map(c=>'<option '+(item.category===c?'selected':'')+' value="'+esc(c)+'">'+esc(c)+'</option>').join('')+'</select></label>'+
+      '<button type="button" class="btn sm" data-act="acceptFit">按这份需求填表</button></div>':'')+'</div>':'')
+}
+function updateFit(){
+  const target=$('#fitBox')
+  if(target){
+    target.innerHTML=composeFit()
+    target.classList.toggle('reviewing',Boolean(fit?.stamp===fitStamp()&&fit.choices))
+  }
+}
+async function checkFit(words,signal){
+  const text=String(words||'').trim(),stamp=fitStamp(),ticket=++previewSeq
+  const status=line=>{
+    if(!signal?.aborted&&ticket===previewSeq&&stamp===fitStamp()){fit={stamp,line};updateFit()}
+    return line
+  }
+  if(!text)return status('先说说需要什么帮助。')
+  if(text.length>300)return status('请把需求控制在 300 字内。')
+  const terms=readTerms(text),spot=handoffIn(text),place=spot.place||F.handoff||meetingPlaces[0]
+  if(terms.error)return status(terms.error)
+  if(spot.ambiguous)return status('有多个交接点，请确认在哪一处交接。')
+  if(terms.allValues.some(v=>!Number.isSafeInteger(v)||v<1||v>S.requester.limits.singleLimit))return status('请核对预算，使用限额内的虚拟积分。')
+  const deadline=terms.deadline||F.deadline,budget=terms.budget??Number(F.budget),mode=terms.mode||F.mode
+  if(!clock.test(deadline))return status('请确认几点前交接。')
+  fit={stamp,working:true,line:'仅预览，不会发单或冻结积分。'};updateFit()
+  const details={text,deadline,budget,mode,pilot:true,interpret:true,deliveryDay:plannedDay(deadline,terms.tomorrow,serverNow())}
+  if(!spot.sensitive)details.destination=place
+  let r
+  try{r=await api('orders/preview',reqWho(),'POST',details,signal)}
+  catch(e){return status(e.message)}
+  if(signal?.aborted||ticket!==previewSeq||stamp!==fitStamp())return ''
+  const t=r.task,v=r.fit
+  const line=(t.uncertain?'还需确认需求分类，暂按':t.parser==='work/15'?'建议归类为':'识别为')+t.category+'。'+
+    (spot.sensitive?'楼栋信息须另外授权。':place+'，')+scheduleLabel(t)+' 前，'+(mode==='fixed'?'一口价':'最多')+budget+' 积分。'+
+    ((!terms.deadline||!terms.budget||!spot.place)?'没说到的条件沿用表单。':'')+
+    (v.question||'当前首轮有 '+v.eligible+' 位候选符合条件，尚未发送邀请。')+
+    (v.manual?'成交前需按你的委托条件核对。':'')+'未冻结积分。'
+  fit={stamp,line,choices:v.skills,category:t.category,patch:{text,deadline:String(t.deadline),budget,mode,handoff:spot.sensitive?'':place}}
+  updateFit()
+  return line
+}
+
 function compose(me,limit,student){
   return `<section class="card compose">
     <div class="compose-head"><h3>${student?'说说你需要的帮助':'发起求助'}</h3>
@@ -373,6 +424,7 @@ function compose(me,limit,student){
     <textarea id="f-text" aria-label="互助需求" data-bind="text" rows="2" maxlength="300" placeholder="比如，带份热干面到桂园公共区">${esc(F.text)}</textarea>
     <div class="chips ex">${EXAMPLES.map(([t],i)=>`<button type="button" class="chip pick" data-act="example" data-i="${i}">${icon(['spark','box','diary'][i],15)}${['帮带饭','取快递','还本书'][i]}</button>`).join('')}</div>
     <div id="textTerms" role="status" hidden></div>
+    <div id="fitBox">${composeFit()}</div>
     <div class="trip">
       <label class="trip-place"><span>${icon('pin',16)}公共交接点</span>
         <select id="f-handoff" data-bind="handoff" aria-label="公共交接点">${placeOptions()}</select></label>
@@ -456,9 +508,11 @@ function timeDay(t) {
 function fromWords(){
   const terms=readTerms(F.text);
   const patch={},labels=[];
+  if(terms.error)return {error:terms.error};
+  if(handoffIn(F.text).ambiguous)return {error:'请只保留一个公共交接点'};
   if(new Set(terms.values).size>1)return {error:'请只保留一个预算金额'};
   const limit=S.requester?.limits?.singleLimit??50;
-  if(terms.values.some(n=>!Number.isInteger(n)||n<1||n>limit))return {error:'预算限 1 至 '+limit+' 个虚拟积分'};
+  if(terms.allValues.some(n=>!Number.isInteger(n)||n<1||n>limit))return {error:'预算限 1 至 '+limit+' 个虚拟积分'};
   if(terms.deadline&&!clock.test(terms.deadline))return {error:'请核对需求中的截止时间'};
   if(terms.budget&&terms.budget!==Number(F.budget)){
     patch.budget=terms.budget;labels.push(terms.budget+' 积分');
@@ -474,6 +528,12 @@ function fromWords(){
   return {terms,patch,labels};
 }
 function updateWords(){
+  const field=$('#f-text')
+  if(field){
+    field.saigAnswer=(words,signal)=>checkFit(words,signal)
+    field.rows=F.text.length>32?Math.min(5,Math.ceil(F.text.length/16)+1):2
+  }
+  updateFit()
   const el=$('#textTerms');if(!el)return;
   const {error,labels,terms}=fromWords();
   el.hidden=!error&&!labels.length;
@@ -557,7 +617,6 @@ async function csvText(){
 function verdictCard(j, title = 'AI 裁决') {
   if (!j) return '';
   const tone = toneOf(j.decision);
-  const pct = Math.round((Number(j.confidence) || 0) * 100);
 
   const ovs = (S.steward?.overrides || []).filter(v => v.judgmentId === j.id);
   const codes = (OVERRIDE_CODES[j.orderId] || [j.decision]).filter(Boolean);
@@ -579,7 +638,7 @@ function verdictCard(j, title = 'AI 裁决') {
       <div class="v-title"><small>${esc(title)}</small><b>${human(j.verdict_label || j.decision)}</b></div>
       <code class="v-code">${j.auto_executed?'已处理':j.needs_human_review?'待复核':'建议'}</code>
     </header>
-    <div class="conf"><span>置信度</span><div class="bar"><i style="width:${pct}%"></i></div><b class="num">${pct}%</b></div>
+    <p class="why">${j.model_source&&!/^local/.test(j.model_source)&&!j.fallback_used?'智能辅助判断':'本地规则核对'} · ${(j.evidence||[]).length} 项依据</p>
     ${j.reasoning ? `<p class="why">${human(j.reasoning)}</p>` : ''}
     ${(j.evidence || []).length ? `<div class="chips">${j.evidence.map(e => `<span class="chip ev">${human(e)}</span>`).join('')}</div>` : ''}
     ${(j.risk_flags || []).length ? `<div class="chips">${j.risk_flags.map(e => `<span class="chip flag">${icon('flag', 12)}${human(e)}</span>`).join('')}</div>` : ''}
@@ -1369,6 +1428,14 @@ const ACT = {
   round({ r }) { ui.round = Number(r); render(); },
   example({ i }) { const [, t, p, deadline, handoff] = EXAMPLES[i]; F.text = t; F.budget = p; F.deadline=deadline;F.handoff=handoff; render(); $('#f-text')?.focus(); },
   mode({ m }) { F.mode = m; render(); },
+  async previewFit(){await checkFit(F.text)},
+  acceptFit(){
+    if(!fit||fit.stamp!==fitStamp()||!fit.patch)throw Error('需求有改动，请重新试试匹配')
+    const category=$('#fit-category')?.value
+    if(!fit.choices.includes(category))throw Error('请选择一种需求分类')
+    approvedCategory={text:fit.patch.text,category,actor:ui.reqActor}
+    Object.assign(F,fit.patch);fit=null;previewSeq++;render()
+  },
   useWords(){
     const {error,patch}=fromWords();
     if(error)throw Error(error);
@@ -1392,9 +1459,11 @@ const ACT = {
     if(Number(F.ceiling)!==me.autoBudget){ui.open.add('auto-requester');throw Error('请先保存调整过的议价上限');}
     const payload={text,mode:F.mode,budget,deadline:String(F.deadline).trim().padStart(5,'0'),pilot:true,
       freezeConfirmed:true,deliveryDay,autoBudget:me.autoBudget,requireManual:me.requireManual};
+    if(categoryOfDraft())payload.category=categoryOfDraft()
     if(!sensitive)payload.publicHandoff=selected;
     if(!handset&&!staff&&ui.previewHelper&&ui.previewHelper!==ui.reqActor&&!X.qr)payload.previewHelper=ui.previewHelper;
     const r=await api('orders',reqWho(),'POST',payload);
+    fit=null;approvedCategory=null;previewSeq++;
     ui.welcome=false;ui.composing=false;ui.orderId=r.order.id;ui.lastKey=null;F.text='';F.handoff='';
     ui.helperPin=null;ui.autoPinned=false;
     if(studentView())syncUrl();
@@ -1668,6 +1737,7 @@ document.addEventListener('click', async e => {
   finally { inflight.delete(mark); if (isBtn && el.isConnected) { el.disabled = false; el.classList.remove('busy'); } schedule(); }
 });
 function updateRequestText(value){
+  fit=null;approvedCategory=null;previewSeq++;
   F.text=value;
   if(!value.trim())F.handoff='';
   ui.composing=Boolean(value);updateWords();
@@ -1871,3 +1941,15 @@ ACT.reload=()=>location.reload();
   if (window.SaigEnterprise) bootEnt();
   else window.addEventListener('DOMContentLoaded', bootEnt, { once: true });
 })();
+
+// 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
+if (typeof window !== 'undefined' && window.self === window.top &&
+    window.location?.pathname?.startsWith('/saig26/') &&
+    new URLSearchParams(window.location.search).get('embed') !== '1') {
+  const mountExhibitGuide = () => {
+    if (window.__SAIG_AI_CHAT_MOUNTED__ || window.SAIG_CHAT_PROFILES) return;
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
+  else mountExhibitGuide();
+}

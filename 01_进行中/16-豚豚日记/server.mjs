@@ -89,6 +89,7 @@ function mergeRemote(local,merged){
   out.needs_human_review=true
  }
  out.verdict_label='AI 裁决：'+verdicts[out.decision]
+ if(local.needs_human_review)out.needs_human_review=true
  out.auto_executed=!out.needs_human_review
  return out
 }
@@ -126,7 +127,7 @@ export async function aiJudge(store,book,input,now=Date.now()){
   evidence:merged.evidence.map(maskPrivate),turning_points:local.turning_points.map(row=>({...row,label:maskPrivate(row.label)})),risk_flags:merged.risk_flags,risk_details:local.risk_details.map(row=>({...row,hits:row.hits.map(maskPrivate)})),
   suggested_action:merged.suggested_action,auto_executed:merged.auto_executed,needs_human_review:merged.needs_human_review,
   model_source:merged.model_source,fallback_used:Boolean(result.fallback_used),latency_ms:result.latency_ms,
-  record_status:local.record_status,record_status_label:local.record_status_label,coverage:local.coverage,
+  record_status:local.record_status,record_status_label:local.record_status_label,coverage:local.coverage,facts:local.facts.map(f=>({...f,label:maskPrivate(f.label)})),
   final_decision:merged.decision,final_label:merged.verdict_label,overridden:false,overrides:[]}
  if(input.override)rec=applyOverride(rec,input.override,now)
  if(snapshot){

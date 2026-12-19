@@ -145,7 +145,7 @@ test('Work AI 集成：POST /api/ai/parse-request、/api/requests、/api/dispatc
     assert.equal(created.json.aiMode, 'deepseek-flash');
     assert.equal(created.json.request.category, 'tech');
     assert.equal(created.json.request.building, 'CKL');
-    assert.equal(created.json.request.points, 18);
+    assert.equal(created.json.request.points, 10,'没有明示积分时只用页面公示的默认值，模型无权替人增加出价');
 
     const dispatched = await s.call('POST', '/api/dispatch-round', { requestId: created.json.request.id });
     assert.equal(dispatched.status, 200);

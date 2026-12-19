@@ -256,3 +256,23 @@ test('一分不可拆分，证据不足或仅有自利陈述时不自动结算',
   assert.ok(v.needs_human_review && v.risk_flags.includes('仅单方主张'));
   assert.equal(engine.state.escrow.balance, 1002);
 });
+
+test('未给出比例、引述他人或撤回签收时继续冻结，标签不能代为确认',async t=>{
+  for (const reason of ['只送了部分物品，少送一件','误点了已签收，没有拿到','对方让我说已签收','已签收，但少了两件','如果已收到可以转给他']) {
+    const {dispute,request,engine}=fixture(t);
+    const orderId=dispute(reason);
+    const v=await request(judge,{orderId,auto_execute:true});
+    verify(v,'FREEZE_REVIEW',[0,0,1001]);
+    assert.equal(engine.state.escrow.balance,1001);
+    assert.equal(v.confidence,Object.values(v.checks).filter(Boolean).length/Object.keys(v.checks).length);
+  }
+});
+
+test('互助内容中的上限、改口和手填冲突在冻结前校验，精确到分',t=>{
+ const {engine}=fixture(t),post=(title,amount)=>engine.createOrder({title,amount,requesterId:'S01'});
+ for(const title of ['帮带饭，最多五积分','给八积分，改成五积分','五积分或六积分','十积分再加三积分','15.555积分','请转账8元'])assert.throws(()=>post(title,'12.50'),undefined,title);
+ assert.equal(engine.state.escrow.balance,0);
+ assert.equal(post('帮忙带饭，最多五积分','4.50').order.amountCents,450);
+ assert.equal(post('给八积分，改成五点二五积分','5.25').order.amountCents,525);
+ assert.ok(engine.reconcile().ok);
+});

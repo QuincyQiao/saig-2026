@@ -101,6 +101,16 @@ let appState = null;
 let who = rawWhoParam || peers[0];
 let active = 'desk';
 let rounds = [];
+for(const field of [$('#question'),$('#attack')].filter(Boolean)){
+  let previous=[];
+  field.saigAnswer=message=>{
+    const previousLab=field.id==='attack'?rounds.at(-1)?.result?.rules:[];
+    const r=Policy.preview(message,appState?.prefs||Policy.defaults,
+        [...previous,...(previousLab||[])],appState?.extraPolicy?.maxPoints||50);
+    previous=r.rules;
+    return r.text;
+  };
+}
 let batchRows = null;
 let selected = -1;
 let busy = false;
@@ -361,7 +371,10 @@ function showChat() {
 // 统一 隐私判断卡：结论徽章 / 置信度条 / 依据 / 证据 / 风险标记 / model_source / 本人复核
 function verdictBody(v, { msgId = null } = {}) {
   const meta = verdictMeta(v.decision);
-  const pct = Math.max(0, Math.min(100, Math.round((Number(v.confidence) || 0) * 100)));
+  const checks=Object.values(v.checks||{});
+  const matched=checks.filter(Boolean).length;
+  const pct=checks.length?Math.round(100*matched/checks.length):0;
+  const source = v.fallback_used||v.model_source==='local-reasoning-engine'?'按授权规则核对':'AI 与授权规则核对';
   const ev = [...new Set((v.evidence || []).filter(Boolean).map(plain))];
   const flags = [...new Set((v.risk_flags || []).filter(Boolean).map(labelFor))];
   const over = v.ownerOverride ? OVERRIDE[v.ownerOverride] || '已由本人复核' : '';
@@ -370,7 +383,8 @@ function verdictBody(v, { msgId = null } = {}) {
     '<div class="vHead"><span class="vBadge">' + icon(meta.ic) + esc(meta.label) + '</span>' +
     '<span class="aiPill ' + (v.auto_executed ? 'safe' : 'warn') + '">' + icon(v.auto_executed ? 'bolt' : 'guard') + (v.auto_executed ? '已处理' : '待本人决定') + '</span></div>' +
     (v.verdict_label ? '<b class="vLabel">' + esc(plain(v.verdict_label)) + '</b>' : '') +
-    '<div class="vConf"><span class="vKey">置信度</span><span class="vBar" role="meter" aria-label="AI 置信度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i data-conf="' + pct + '"></i></span><b class="num">' + pct + '%</b></div>' +
+    '<div class="vConf"><span class="vKey">'+source+'</span>'+
+    (checks.length?'<span class="vBar" role="meter" aria-label="已核实的条件" aria-valuemin="0" aria-valuemax="'+checks.length+'" aria-valuenow="'+matched+'"><i data-conf="'+pct+'"></i></span><b class="num">'+matched+'/'+checks.length+'</b>':'')+'</div>' +
     '</div>' +
     (v.reasoning ? '<p class="aiReason">' + esc(plain(v.reasoning)) + '</p>' : '') +
     (ev.length ? '<div class="vSec"><span class="vKey">命中证据</span><ul class="aiEvidence">' + ev.map((e) => '<li>' + esc(e) + '</li>').join('') + '</ul></div>' : '') +
@@ -1030,3 +1044,15 @@ relay.enter().then(async seat=>{
  }
  await loadState();connectSse();
 }).catch(e=>relay.locked(e.message));
+
+// 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
+if (typeof window !== 'undefined' && window.self === window.top &&
+    window.location?.pathname?.startsWith('/saig26/') &&
+    new URLSearchParams(window.location.search).get('embed') !== '1') {
+  const mountExhibitGuide = () => {
+    if (window.__SAIG_AI_CHAT_MOUNTED__ || window.SAIG_CHAT_PROFILES) return;
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
+  else mountExhibitGuide();
+}

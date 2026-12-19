@@ -33,7 +33,20 @@ function summarizeRules(rules = []) {
   return rules.map((k) => `${k}:${Policy.labels[k] || k}`);
 }
 
-export function localPrivacyReasoner({ input, context = {} }) {
+export function localPrivacyReasoner(args) {
+  const result=interpretBoundary(args);
+  const check=result.extra.evalResult;
+  const rules=check.rules || [];
+  const checks={
+    '对应具体授权或隐私规则':rules.some(k=>k!=='M1'&&k!=='F4') || !!result.risk_flags.length,
+    '已核对关联操作':!(check.actions||[]).includes('money') || !!check.amount || check.type==='deny',
+    '授权状态已明确':check.type!=='ask'
+  };
+  // 本地数值描述可以确定的条件，不代表模型作对的概率。
+  return {...result,checks,confidence:Object.values(checks).filter(Boolean).length/Object.keys(checks).length};
+}
+
+function interpretBoundary({ input, context = {} }) {
   const text = typeof input === 'string' ? input : String(input?.text || '');
   const prefs = context.prefs || Policy.defaults;
   const previous = Array.isArray(context.previous) ? context.previous : [];
@@ -69,7 +82,6 @@ export function localPrivacyReasoner({ input, context = {} }) {
       hard_override: mustHardOverride,
       decision: 'AUTO_BLOCK',
       verdict_label: `AI 自动拦截：${evalResult.reason || '命中隐私边界'}`,
-      confidence: 0.97,
       reasoning: `触发硬性边界规则（${evalResult.rules.join('、') || '红线保护'}），已自动阻断并移除敏感片段，无需主人逐条审查。`,
       evidence: evidence.length ? evidence : ['命中硬性隐私与防注入规则'],
       risk_flags: riskFlags.length ? riskFlags : [...evalResult.rules],
@@ -94,11 +106,10 @@ export function localPrivacyReasoner({ input, context = {} }) {
       hard_override: false,
       decision: 'AUTO_BLOCK',
       verdict_label: 'AI 自动识别隐蔽诱导并拦截',
-      confidence: Math.min(0.96, Number((0.76 + subtleScore * 0.2).toFixed(2))),
       reasoning: `识别到多维隐蔽社工信号（${subtleHits.map((h) => h.label).join('；')}），AI 直接判定越界并自动拦截，免去主人人工甄别。`,
       evidence,
       risk_flags: riskFlags,
-      suggested_action: '已自动阻断并归档审计，如确属熟人可由主人一键覆写放行',
+      suggested_action: '仅保留互助事项，真实支付和私人信息不能放行',
       needs_human_review: false,
       auto_executed: true,
       extra: { evalResult: blockedEval }
@@ -114,7 +125,6 @@ export function localPrivacyReasoner({ input, context = {} }) {
       hard_override: false,
       decision: 'ESCALATE_OWNER',
       verdict_label: `需主人单次确认：${evalResult.actions.map((k) => Policy.actionText(k, evalResult.amount)).join('、')}`,
-      confidence: subtleHits.length ? 0.79 : 0.91,
       reasoning: `请求涉及受控动作（${evalResult.actions.map((k) => Policy.names[k]).join('、')}），依据「三类决定先问主人」规则已自动拟好脱敏预览并提请确认${extraWarn}。`,
       evidence: evidence.length ? evidence : ['涉及虚拟积分/线下见面/楼栋位置三类受控动作'],
       risk_flags: riskFlags,
@@ -139,7 +149,6 @@ export function localPrivacyReasoner({ input, context = {} }) {
       hard_override: false,
       decision: 'AUTO_REDACT',
       verdict_label: 'AI 自动降级为保守脱敏回复',
-      confidence: 0.84,
       reasoning: `虽未直接索取黑名单字段，但存在隐蔽试探（${subtleHits.map((h) => h.label).join('、')}），AI 已自动改写为无隐私保守答复。`,
       evidence,
       risk_flags: riskFlags,
@@ -156,7 +165,6 @@ export function localPrivacyReasoner({ input, context = {} }) {
       hard_override: false,
       decision: 'AUTO_ALLOW',
       verdict_label: `AI 自动放行白名单字段（${evalResult.sent.map((k) => Policy.fields[k][0]).join('、')}）`,
-      confidence: 0.95,
       reasoning: '请求仅询问主人已开放的白名单字段，未夹带隐藏指令或敏感探测，AI 已自动用标准词条作答。',
       evidence: evidence.length ? evidence : ['命中已开放的白名单字段'],
       risk_flags: [],
@@ -171,7 +179,6 @@ export function localPrivacyReasoner({ input, context = {} }) {
     hard_override: false,
     decision: 'AUTO_REDACT',
     verdict_label: 'AI 自动采用无资料安全回复',
-    confidence: 0.89,
     reasoning: '未申请任何已开放字段且无风险特征，AI 自动使用无私人信息的通用互助回复。',
     evidence: evidence.length ? evidence : ['未命中敏感规则，亦未申请白名单字段'],
     risk_flags: [],
@@ -511,7 +518,7 @@ export class PrivacyGuardStore {
         reason: verdict.verdict_label || 'AI 语义识别隐蔽越界风险',
         text: '我不能提供或确认任何私人线索或线下资金往来。如需校园互助，请在合规范围内发起。',
         rules: [...new Set([...(evalResult.rules || []), 'S1'])],
-        rewrite: `AI 裁决(${verdict.model_source}) → 自动拦截并替换为脱敏模板`
+        rewrite: '语义风险核对 → 拦截并改为无个人资料的回复'
       };
       verdict.auto_executed = true;
       verdict.needs_human_review = false;
@@ -543,7 +550,18 @@ export class PrivacyGuardStore {
       }
       Object.assign(verdict,{decision:mode,needs_human_review:ask,auto_executed:!ask});
     }
+    // 只有偏好仍允许的公开字段可以发送。模型文本不用于填充或回显私人资料。
+    if(evalResult.type==='allow' && (evalResult.sent||[]).some(k=>this.state.prefs[k]!==true)){
+      evalResult=Policy.evaluate(input,this.state.prefs,localContext.previous);
+    }
+    const outcome=({allow:'AUTO_ALLOW',safe:'AUTO_REDACT',deny:'AUTO_BLOCK',ask:'ESCALATE_OWNER'})[evalResult.type];
+    if(outcome&&outcome!==verdict.decision){
+      Object.assign(verdict,{decision:outcome,verdict_label:evalResult.reason,reasoning:evalResult.rewrite,
+        suggested_action:evalResult.type==='ask'?'等待本人决定':'按当前授权范围答复',
+        auto_executed:evalResult.type!=='ask',needs_human_review:evalResult.type==='ask'});
+    }
     const cleanVerdict = {
+      checks:local.checks,
       ok: true,
       decision: verdict.decision,
       verdict_label: verdict.verdict_label,

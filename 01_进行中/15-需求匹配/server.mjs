@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Engine, HttpError } from './lib/engine.mjs';
+import {parseRequestText} from './lib/parse.mjs';
 import { BUILDINGS, CAMPUS_NAME } from './lib/campus.mjs';
 import { CATEGORIES, WEIGHTS, WEIGHT_LABELS, WEIGHT_KEYS, LEVELS, MAX_CANDIDATES_PER_ROUND, MAX_POINTS_PER_REQUEST, MAX_ROUNDS, COOLDOWN_LIMIT } from './lib/domain.mjs';
 import { exportReport } from './lib/report.mjs';
@@ -256,8 +257,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
         });
         if (ai.usedAI) {
           if (!payload.category && ai.parsed.category) payload.category = ai.parsed.category;
-          if (!payload.building && ai.parsed.building) payload.building = ai.parsed.building;
-          if (!payload.start && ai.parsed.window?.source === 'AI语义解析') {
+          if (!payload.pilot && !payload.building && ai.parsed.building) payload.building = ai.parsed.building;
+          if (!payload.pilot && !payload.start && ai.parsed.window?.source === 'AI语义解析') {
             payload.start = ai.parsed.window.start;
             if (!payload.end && ai.parsed.window.end) payload.end = ai.parsed.window.end;
           }
@@ -391,6 +392,15 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
     },
     'GET /api/ai/judge-log': () => ({ log: engine.state.judgeLog.slice(0, 50) }),
     'POST /api/guard-check': (b) => guardRequestText(String(b.text || '')),
+    'POST /api/terms': async b=>{
+      const text=String(b.text||'').trim();
+      if(!text||text.length>200||!guardRequestText(text).ok)throw new HttpError(400,'请只写虚拟校园需求，不含身份、联系或支付信息。');
+      const local=parseRequestText(text)
+      if(local.conflict)throw new HttpError(400,local.conflict)
+      const {parsed}=await parseRequestWithWorkAI({text,includeCandidates:false})
+      const {category,building,categoryName,buildingName,window,points}=parsed
+      return {ok:true,parsed:{category,building,categoryName,buildingName,window,points}}
+    },
     'POST /api/ai/parse-request': async (b) => {
       const raw = String(b.text || '').trim();
       const g = guardRequestText(raw);
@@ -442,7 +452,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
               (req.headers['x-actor-id']&&engine.resolveStudentId(req.headers['x-actor-id'])!==studentId))deny();
             req.headers['x-actor-role']='candidate';req.headers['x-actor-id']=studentId;
           }
-          if(isReq&&(req.headers['x-actor-id']||(!['/api/meta','/api/requests','/api/guard-check','/api/events','/api/pause'].includes(p)&&!/^\/api\/requests\/[\w-]+(?:\/cancel)?$/.test(p))))deny();
+          if(isReq&&(req.headers['x-actor-id']||(!['/api/meta','/api/requests','/api/guard-check','/api/terms','/api/events','/api/pause'].includes(p)&&!/^\/api\/requests\/[\w-]+(?:\/cancel)?$/.test(p))))deny();
           if(['/api/reset','/api/simulate-round','/api/auto-match','/api/students'].includes(p)&&req.method==='POST')deny();
           if(req.method==='POST'&&seat.role==='desk'&&seat.linked.includes('requester')&&p==='/api/requests')deny();
         }

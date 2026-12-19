@@ -1182,3 +1182,14 @@ body #saig-ai-hub .saig-ai-input{min-width:0}
 @media screen{
  html[data-saig-id="T02"] body .saig-field.saig-secondary:not([data-mode]):has(> :is(textarea,input)) > .saig-tools:not([hidden]){display:flex}
 }
+
+.fit-info,.fit-result>div{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.fit-info{font-size:12px;color:var(--muted,#50665f);padding:6px 0}
+.fit-check{background:#e4f4ed;color:#115946;border:1px solid #b0d6c2;padding:6px 12px;border-radius:30px;font:inherit;font-weight:700;min-height:36px}
+.fit-result{font-size:14px;line-height:1.65;padding:12px;margin:2px 0 10px;border-radius:14px;background:#eef8f4;color:#20483d;overflow-wrap:anywhere}
+.fit-result>div{margin-top:8px}
+.fit-result select{margin-left:6px;padding:6px 8px;border:1px solid #a6cbba;border-radius:8px;font:inherit;max-width:100%}
+.fit-result .btn{color:white;background:#16634e}
+
+.compose:has(#fitBox.reviewing) #textTerms{display:none!important}
+.student .compose #f-text[rows="4"],.student .compose #f-text[rows="5"]{height:auto;min-height:105px;max-height:148px}

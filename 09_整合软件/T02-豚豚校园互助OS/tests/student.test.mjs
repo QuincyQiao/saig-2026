@@ -181,3 +181,64 @@ test('一口价与不议价不降价，取件地不代替交接点',async t=>{
   assert.equal(saved.pilot.publicTerms.mode,'fixed');
   assert.equal(saved.pilot.approvalIds.length,0);
 });
+
+test('改口逐字段消歧，时间、件数、预算、交接点不混用',()=>{
+  for(const [words,budget,time] of [
+    ['帮我带杯咖啡到图书馆东门，下午五点前，最多5积分',5,'17:00'],
+    ['今天12点半，不，改成下午两点，最多8分，算了5分封顶',5,'14:00'],
+    ['不是下午三点，是五点前，最多5积分',5,'17:00'],
+    ['十一点前最多三杯茶，最多八积分',8,'11:00'],
+    ['预算从8积分改到5积分，下午五点半',5,'17:30'],
+    ['下午五点一刻，最多五积分，不是八积分',5,'17:15'],
+    ['从四点改到下午五点，5积分',5,'17:00']
+  ]){
+    const v=readTerms(words)
+    assert.equal(v.error,'',words)
+    assert.equal(v.budget,budget,words)
+    assert.equal(v.deadline,time,words)
+  }
+  assert.ok(readTerms('出8分或5分都行').error)
+  assert.ok(readTerms('下午一点或下午三点').error)
+  assert.equal(handoffIn('从食堂拿餐送到图书馆东门').place,'图书馆东门')
+  assert.equal(handoffIn('去桂园，不，改到梅园公共区').place,'梅园公共区')
+  assert.equal(handoffIn('图书馆东门或者食堂门口').ambiguous,true)
+  assert.equal(handoffIn('梅园5栋，改在图书馆东门见').sensitive,true)
+})
+
+test('先试匹配后发单，按确认的 5 积分冻结，预览不产生消息或写盘',async t=>{
+  const {api,load,order}=await setup(t)
+  const before=load()
+  const text='帮我带杯咖啡到图书馆东门，明天下午三点，不，改成五点前，最多8积分，改成5积分'
+  const info={text,pilot:true,mode:'max',budget:5,deadline:'17:00',deliveryDay:plannedDay('17:00',true)}
+  const view=await api('orders/preview',info)
+  assert.deepEqual([view.task.deadline,view.task.budget,view.task.destination,view.task.item],['17:00',5,'图书馆东门','咖啡'])
+  assert.ok(view.fit.total<=3&&view.fit.eligible<=view.fit.total)
+  assert.doesNotMatch(JSON.stringify(view.fit),/nick|p0\d|building|phone|threshold|credit/i)
+  await api('orders/preview',info,'helper:p04',403)
+  await api('orders/preview',{...info,text:'今天下午五点，最多五十一积分，改为五积分'},requester,422)
+  await api('orders/preview',{...info,budget:8},requester,422)
+  assert.deepEqual(load(),before)
+  const {order:o}=await api('orders',{...info,category:'带饭',freezeConfirmed:true,publicHandoff:'图书馆东门'})
+  const row=order(o.id)
+  assert.equal(row.escrow.frozen,5)
+  assert.equal(row.task.deadline,'17:00')
+  assert.equal(row.task.destination,'图书馆东门')
+  assert.ok(!JSON.stringify(row).includes('改成5积分'))
+})
+
+test('按需语义归类，校验原文片段、类别和隐私，拒绝夹带金额或动作',async()=>{
+  const {interpretCategory}=await import('../lib/matcher.mjs')
+  const env={SAIG_AI_WORK_URL:'test'}
+  const raw='明天下午五点，帮我把幻灯片装订成册，送到图书馆东门，最多5积分'
+  let calls=0
+  const pick=(text,changes={})=>interpretCategory(text,{env,work:async(id,r)=>{
+    calls++
+    assert.equal(id,'15')
+    assert.doesNotMatch(JSON.stringify(r.input),/东门|图书馆|5|明天|下午/)
+    return {ok:true,data:{category:'打印',evidence:'装订成册',...changes}}
+  }})
+  assert.equal(await pick(raw),'打印')
+  for(const patch of [{budget:0},{evidence:'订书机'},{category:'发单'},{execute:true}])assert.equal(await pick(raw,patch),undefined)
+  for(const text of ['宿舍楼下取资料','桂园1栋，帮我取件','带饭，联系电话不要记录','我叫小林，帮我打印'])assert.equal(await pick(text),undefined)
+  assert.equal(calls,5)
+})

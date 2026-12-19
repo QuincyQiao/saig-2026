@@ -157,6 +157,16 @@ export function createServer({dataDir=defaultDataDir(),requireDevice=false}={}) 
         auth.receivedAt=receivedAt;
         return auth;
       }
+      if(route==='POST orders/preview'){
+        // 语义预览不占用写队列，返回前重新核对手机绑定和当前会话。
+        const view=structuredClone(store.read()),auth=authorize(view);
+        if(!auth)return;
+        const result=await mutate(view,auth,route,b);
+        const current=authorize(store.read());
+        if(!current)return;
+        permit(auth.actor===current.actor&&auth.role===current.role);
+        return send(res,200,{ok:true,...result});
+      }
       if (write) {
         let event;
         const output=await store.write(async s=>{
@@ -169,7 +179,6 @@ export function createServer({dataDir=defaultDataDir(),requireDevice=false}={}) 
             return {[replayed]:{...result,...(order?{order:orderView(order,auth)}:{})}};
           }
           const result=await (admin?adminWrite(s,auth,route,b):mutate(s,auth,route,b));
-          if (route==='POST orders/preview')return {[replayed]:result};
           receipt?.save(result);
           const id=result.override?.judgmentId ?? result.judgment?.id;
           event=result.dispute ?? (id && s.disputes.find(d=>d.id===id));

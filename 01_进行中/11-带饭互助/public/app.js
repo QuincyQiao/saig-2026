@@ -72,7 +72,47 @@ function mealForm(t){
  ${btn('authorize','发布带饭求助 '+icon('arrow'))}
  <small>成交后只向接单人分享取餐点与楼外交接点，冻结约定积分。收到餐后由你确认放款。</small>`
 }
+let proposedMeal
+const readyLine=t=>`${t.pickup}取${t.meal}，${t.deadline}前送到${t.destination}楼外，${t.budget}积分${t.remarks.length?'，'+t.remarks.join('、'):''}。核对后再发布。`
+async function previewSpeech(message,signal){
+ const raw=message.trim()
+ if(!raw || raw.length>140)return '请用 140 字以内的虚拟带饭需求。'
+ if(/[A-Za-z@<>]|[0-9零〇一二两三四五六七八九幺]{4}|学号|姓名|手机|电话|联系|宿舍号|寝室|房间|室|我叫|我是|身份证|邮箱|收件人|私信|微信|支付宝|现金|转账|扫码|支付|红包|人民币|[¥￥元块$]/.test(raw.normalize('NFKC').replace(/\s/g,'')))return '只用虚拟菜单、楼外交接点和积分，请去掉身份、支付与联系信息。'
+ const input=$('#text'),box=$('#meal-offer'),original=draft.trim(),stamp=++previewSeq
+ if(!box||!input||busy)return '请先回到发单页。'
+ clearTimeout(previewTimer)
+ const stale=()=>signal?.aborted||stamp!==previewSeq||!box.isConnected||original!==draft.trim()
+ let line=raw,task
+ // 追加纠正时仅沿用当前已确认草稿，不从示例或其他设备取值。
+ if(/^(?:不对|时间|积分|预算|楼栋|改|换|还是要|再加|另外)/.test(raw)&&original&&!examples.includes(original)&&raw!==original)line=original+'，'+raw
+ try{task=await api('preview',{text:line})}
+ catch(local){
+  if(stale())return ''
+  if(!aiOnline())return local.message
+  try{
+   const out=await askMeal('带饭判断',line)
+   if(stale())return ''
+   if(out.cancelled)return '没有发送，原话已保留。'
+   if(out.needs?.length)return '还需确认'+out.needs.join('、')+'，原话已保留。'
+   if(!out.result)throw Error()
+   line=out.result
+   task=await api('preview',{text:line})
+  }catch{return local.message}
+ }
+ if(stale())return ''
+ const answer=readyLine(task)
+ if(line===original){
+  preview={task,text:original,revision:s.revision,id:requestKey()}
+  box.innerHTML=mealForm(task)
+ }else{
+  proposedMeal={line,original,stamp}
+  preview=null
+  box.innerHTML='<p>'+esc(answer)+'</p>'+btn('useMeal','按这份整理结果填写')+btn('denyMeal','保留原话','link')
+ }
+ return answer
+}
 function checkDraft(delay=200){
+ proposedMeal=null
  clearTimeout(previewTimer)
  const n=++previewSeq,box=$('#meal-offer'),text=draft.trim(),revision=s.revision
  preview=null
@@ -92,7 +132,7 @@ function checkDraft(delay=200){
   }catch(e){
    if(n!==previewSeq||!box.isConnected)return
    tip.textContent=e.message;tip.hidden=false
-   box.innerHTML=btn('parse','重新检查','outline','review')
+   box.innerHTML=aiOnline()?btn('assistMeal','用 AI 整理虚拟需求','outline')+ '<small>只解析虚拟菜单、园区、时间和积分，整理后由你核对。</small>':btn('parse','重新检查','outline','review')
   }
  },delay)
 }
@@ -549,6 +589,7 @@ function render(){
  $('#runner').innerHTML=current==='requester'?'':runner()
  if($('#text')){
   $('#text').value=draft
+  $('#text').saigAnswer=previewSpeech
   checkDraft(0)
   if(focused){$('#text').focus();$('#text').setSelectionRange(caret,caret)}
  }
@@ -670,7 +711,7 @@ document.addEventListener('change',e=>{
 })
 async function askMeal(mode,input){
  const res=await fetch('/saig26/ai/11',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({text:mode+'\n'+input,consent:true}),signal:AbortSignal.timeout(1350)})
+   body:JSON.stringify({text:mode+'\n'+input,consent:true}),signal:AbortSignal.timeout(12000)})
  if(res.status===422)throw Object.assign(new Error('请只用虚拟菜单、园区和积分，去掉私人信息或菜单外的内容。'),{invalid:true})
  if(!res.ok)throw Error('助手暂时未连接')
  const data=await res.json()
@@ -812,7 +853,23 @@ document.addEventListener('click',async e=>{
    }
    hint='';$('#people').open=false
    endpoint='reset';body=action==='resetConfirm'&&$('#clearHistory')?.checked?{clearHistory:true}:{};tab='all';break
-  case 'parse':return value==='review'?checkDraft(0):arrange()
+  case 'assistMeal':{
+   button.disabled=true
+   button.textContent='正在整理…'
+   const text=draft,answer=await previewSpeech(draft)
+   if(text===draft&&button.isConnected){
+    button.disabled=false;button.textContent='用 AI 整理虚拟需求'
+    $('#meal-hint').hidden=false;$('#meal-hint').textContent=answer
+   }else if(proposedMeal&&$('#meal-hint'))$('#meal-hint').hidden=true
+   return
+  }
+  case 'denyMeal':return checkDraft(0)
+  case 'useMeal':{
+   if(!proposedMeal||proposedMeal.stamp!==previewSeq||proposedMeal.original!==draft.trim())return checkDraft(0)
+   const field=$('#text');field.value=proposedMeal.line
+   field.dispatchEvent(new Event('input',{bubbles:true}));return
+  }
+  case 'parse':return value==='review'||s.live||s.role?checkDraft(0):arrange()
   case 'toggleBuyer':{
    buyer.manual=!buyer.manual
    remember('manual',buyer.manual)
@@ -903,3 +960,15 @@ async function init(){
  pollSoon()
 }
 init().catch(e=>error(e.message))
+
+// 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
+if (typeof window !== 'undefined' && window.self === window.top &&
+    window.location?.pathname?.startsWith('/saig26/') &&
+    new URLSearchParams(window.location.search).get('embed') !== '1') {
+  const mountExhibitGuide = () => {
+    if (window.__SAIG_AI_CHAT_MOUNTED__ || window.SAIG_CHAT_PROFILES) return;
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
+  else mountExhibitGuide();
+}

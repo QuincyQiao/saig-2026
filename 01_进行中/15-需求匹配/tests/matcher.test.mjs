@@ -83,7 +83,8 @@ test('求助文本解析：类别/地点/时段/积分', () => {
   const p2 = parseRequestText('今晚9点前去图书馆借书，给15分');
   assert.equal(p2.category, 'lend');
   assert.equal(p2.building, 'LIB');
-  assert.equal(p2.window.start, '21:00');
+  assert.equal(p2.window.end, '21:00');
+  assert.equal(p2.window.start, '20:00');
   assert.equal(p2.points, 15);
   assert.equal(parseRequestText('帮买杯瑞幸生椰拿铁送到东区宿舍，十积分').category, 'food');
   assert.equal(parseRequestText('帮买杯瑞幸生椰拿铁送到东区宿舍，十积分').building, 'QY2');
@@ -95,3 +96,10 @@ test('求助文本解析：类别/地点/时段/积分', () => {
   assert.equal(p3.points, 25);
   assert.equal(parseRequestText('下午两点半帮我到薄荷食堂买份热干面').window.start, '14:30');
 });
+
+test('截止时间向前匹配；改口和积分冲突单独核对',()=>{
+  const a=parseRequestText('不是下午三点，改成五点前送到图书馆，预算8积分，改成5积分')
+  assert.deepEqual([a.window.start,a.window.end,a.points],['16:00','17:00',5])
+  assert.ok(parseRequestText('帮我带杯咖啡，三积分或者五积分').conflict)
+  assert.ok(parseRequestText('帮我拿资料，51积分，改成5积分').conflict)
+})

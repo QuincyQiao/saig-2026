@@ -1,3 +1,4 @@
+import {offerFromTitle,validateOffer} from '../public/offer.mjs';
 // SAIG 2026 · 订单 #13 互助单担保结算（沙盒）核心引擎
 // 仅虚拟校园互助积分沙盒 · 不接真实支付。全部金额以整数「分」计（1.00 积分 = 100 分）。
 // 纯确定性代码：状态机 + 复式记账 + 幂等防重放 + 单笔/每日限额，零外部依赖。
@@ -562,6 +563,8 @@ export class EscrowEngine {
       const acc = this._mustStudent(requesterId, '发起人');
       const cents = toCents(amount, '跑腿费');
       const t = cleanText(title, '互助单标题', { max: 40 }) || '帮带饭（虚拟示例）';
+      const conflict=validateOffer(offerFromTitle(t),cents);
+      if(conflict)throw new EscrowError('INVALID_AMOUNT',conflict,422);
       const today = cnDate(this.now());
       if (acc.dailyDate !== today) {
         acc.dailyDate = today;

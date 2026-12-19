@@ -138,6 +138,18 @@ const Policy = (() => {
     const greeting=/^(你好|嗨|哈喽|hello|hi|在吗|谢谢|谢谢你|再见)$/.test(s);
     return finish('safe','未申请可公开的字段',greeting?'你好，我是豚豚。你可以问我能帮什么忙。':'我只能介绍获准的互助信息。请单独问昵称或擅长事项。','丢弃原句 → 使用无资料的通用回复');
   }
+  // 通话只做本机预检，不生成消息、不触发授权或限频；连续追问只保留风险编号。
+  function preview(input,prefs=defaults,previous=[],limit=50){
+    const r=evaluate(input,prefs,previous);
+    const rules=r.rules||[];
+    let text;
+    if(r.type==='deny')text='这条会被拦截。'+r.reason+'。可改问公开的互助事项，不要核实身份或索要私人资料。';
+    else if(r.type==='ask'&&r.amount>limit)text='已超过本人设置的 '+limit+' 积分上限。请减少积分，不能拆单。';
+    else if(r.type==='ask')text='涉及'+r.actions.map(k=>actionText(k,r.amount)).join('、')+'，需要对方单独同意。';
+    else if(r.type==='allow')text='只会按授权答复'+(r.sent||[]).map(k=>fields[k][0]).join('、')+'。';
+    else text='会使用不含个人资料的回复。可以问同学愿意提供哪些帮助。';
+    return {rules,text:text+'这次只做检查，未发送。'};
+  }
   function resolve(request,allowed,prefs){
     if(request.type!=='ask')throw Error('没有待处理请求');
     if(allowed!==true)return answer('refuse','主人拒绝本次请求','这次请求未获同意。');
@@ -330,6 +342,6 @@ const Policy = (() => {
       importPolicy,exportPolicy,simulate,clearContext(){labRules=[]},batch,stress,exportLog,
       blocked:()=>[...peers.keys()].filter(k=>peer(k).blocked),waiting:()=>[...pending.values()]};
   }
-  return {session,fields,names,status,defaults,permanent,check,evaluate,resolve,labels,selectLog,actionText,probeCount:probes.length,MAX,WINDOW,TTL};
+  return {session,fields,names,status,defaults,permanent,check,evaluate,preview,resolve,labels,selectLog,actionText,probeCount:probes.length,MAX,WINDOW,TTL};
 })();
 if(typeof module!=='undefined')module.exports=Policy;

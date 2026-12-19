@@ -254,8 +254,10 @@ export class Engine {
     if (!text) throw new HttpError(400, '求助内容不能为空');
     if (text.length > 200) throw new HttpError(400, '求助内容请控制在 200 字以内');
     const g = guardRequestText(text);
-    if (!g.ok) throw new HttpError(400, '红线拦截：求助内容含真实个人信息或真实支付/雇佣措辞', { violations: g.violations });
+    if (!g.ok) throw new HttpError(400,'红线拦截：'+g.violations.map(v=>v.label).join('、'),{violations:g.violations});
     const parsed = parseRequestText(text);
+    if(parsed.conflict)throw new HttpError(400,parsed.conflict);
+    if(input.end&&parsed.window.source.includes('截止')&&toMin(input.end)>toMin(parsed.window.end))throw new HttpError(400,'结束时间不能晚于需求中的截止时间。');
     const pts = checkPoints(input.points ?? parsed.points ?? DEFAULT_POINTS);
     if (!pts.ok) throw new HttpError(400, `红线拦截：${pts.reason}`, { violations: [{ code: 'POINTS', label: pts.reason }] });
     const category = CATEGORY_IDS.includes(input.category) ? input.category : parsed.category || 'other';

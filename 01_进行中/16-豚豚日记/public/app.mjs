@@ -394,7 +394,7 @@ function renderPeer(d){
 function peerJudgeSummary(j){
  if(!j)return `<span class="verdict">${icon('shield',14)}核验中</span><small>正在对照原始事件…</small>`
  const final=j.final_decision??j.decision
- return `<span class="verdict v-${tone[final]}">${icon(tone[final]==='ok'?'check':'alert',14)}${esc(verdicts[final])}</span><small>置信度 <b class="num">${Math.round(j.confidence*100)}%</b> · ${reader(j.reasoning)}</small>`
+ return `<span class="verdict v-${tone[final]}">${icon(tone[final]==='ok'?'check':'alert',14)}${esc(verdicts[final])}</span><small>${j.facts?.length?`已核对 ${j.facts.filter(f=>f.match).length}/${j.facts.length} 项 · `:''}${reader(j.reasoning)}</small>`
 }
 
 function render(){
@@ -474,7 +474,7 @@ function judgeInner(j,error,{tools:withTools=true}={}){
  const head=(sub,badge='')=>`<header class="jhead"><span class="jicon">${icon('shield',18)}</span><div class="jtitle"><h3>日记与原文核对</h3><small>${sub}</small></div>${badge}</header>`
  const tools=withTools&&!joined()&&!linked.length?`<div class="jbtns"><button type="button" data-judge="run">${icon('refresh',14)}重新核验</button><button type="button" data-judge="custom">${icon('pen',14)}试核一段草稿</button></div>`:''
  if(!j)return head(error?'暂未完成核验':'正在对照协商记录')+(error?`<p class="reason">${esc(error)}</p>`:'<div class="j-skeleton" aria-busy="true"><i></i><i></i><i></i></div>')+`<footer class="jfoot"><small></small>${tools}</footer>`
- const final=j.final_decision??j.decision,pct=Math.round(j.confidence*100)
+ const final=j.final_decision??j.decision
  const cov=typeof j.coverage==='number'?Math.round(j.coverage*100):null
  const overrides=j.overrides??[],[gTone,gTitle,gText]=guard(j)
  const src=String(j.model_source||'local-reasoning-engine')
@@ -484,9 +484,9 @@ function judgeInner(j,error,{tools:withTools=true}={}){
  <div class="verdict-row"><span class="verdict v-${tone[final]}">${icon(tone[final]==='ok'?'check':tone[final]==='warn'?'clock':'stop',15)}${esc(verdicts[final])}${j.overridden?' · 人工覆写':''}</span>
  <span class="review" data-review="${Boolean(j.needs_human_review)}">${j.needs_human_review?'建议人工复核':'核验完成'}</span></div>
  <div class="guard" data-tone="${gTone}">${icon(gTone==='ok'?'shield':'alert',16)}<div><b>${gTitle}</b><span>${esc(gText)}</span></div></div>
- <div class="meters"><div class="meter"><span>置信度</span><b class="num">${pct}%</b><i><i style="width:${pct}%"></i></i></div>
- ${cov===null?'':`<div class="meter"><span>事实覆盖</span><b class="num">${cov}%</b><i><i style="width:${cov}%"></i></i></div>`}</div>
- ${j.overridden?`<p class="trail">原 AI 结论：${esc(verdicts[j.decision])}（<span class="num">${Math.round(j.confidence*100)}%</span>）</p>`:''}
+ ${cov===null?'':`<div class="meters"><div class="meter"><span>原文覆盖</span><b class="num">${j.facts?.length?j.facts.filter(f=>f.match).length+'/'+j.facts.length:cov+'%'}</b><i><i style="width:${cov}%"></i></i></div></div>`}
+ ${j.facts?.length?`<ul class="chips">${j.facts.map(f=>`<li>${f.match?'已对应':'待核对'} · ${reader(f.label)}</li>`).join('')}</ul>`:''}
+ ${j.overridden?`<p class="trail">原核验结果为${esc(verdicts[j.decision])}</p>`:''}
  <p class="reason">${esc(j.reasoning)}</p>
  ${(j.turning_points||[]).length?`<ol class="turns">${j.turning_points.map(t=>`<li><time class="num">${esc(t.time||'—')}</time><span class="tdot t-${esc(t.type)}" aria-hidden="true"></span><div><em class="t-${esc(t.type)}">${esc(t.type_label)}</em><b>${reader(t.label)}</b>${t.detail?`<small>${reader(t.detail)}</small>`:''}</div></li>`).join('')}</ol>`:''}
  <div class="jcols"><div><b class="jk">命中证据</b><ul class="chips">${(j.evidence||[]).map(e=>`<li>${reader(e)}</li>`).join('')||'<li>—</li>'}</ul></div>
@@ -1001,4 +1001,16 @@ try{
 }catch(err){
  const message=/邀请|绑定|权限|接力/.test(err.message)?err.message:'日记暂时无法载入，请检查连接后刷新。'
  relay.locked(message)
+}
+
+// 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
+if (typeof window !== 'undefined' && window.self === window.top &&
+    window.location?.pathname?.startsWith('/saig26/') &&
+    new URLSearchParams(window.location.search).get('embed') !== '1') {
+  const mountExhibitGuide = () => {
+    if (window.__SAIG_AI_CHAT_MOUNTED__ || window.SAIG_CHAT_PROFILES) return;
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
+  else mountExhibitGuide();
 }

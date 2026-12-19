@@ -1,7 +1,7 @@
 import { check, permit, student, findOrder, participant, safe, unsafe, string } from './common.mjs';
 import { publicProfile, setPersona } from './students.mjs';
 import { orderView, create, command } from './orders.mjs';
-import { parseOrder, benchmark } from './matcher.mjs';
+import { parseOrder, benchmark, previewFit } from './matcher.mjs';
 import { ledger, limits } from './escrow.mjs';
 import { overview, records, scope, formula } from './credit.mjs';
 import { audit15, policy, block, probe, resolve, classify } from './privacy.mjs';
@@ -143,7 +143,8 @@ export async function mutate(s,auth,route,b) {
   if (route==='PUT preferences') return preferences(s,auth,b);
   if (route==='POST orders/preview') {
     permit(role==='requester');
-    return {task:await parseOrder(b,s.limits.singleLimit)};
+    const task=await parseOrder(b,s.limits.singleLimit,true);
+    return {task,fit:previewFit(s,actor,task)};
   }
   if (route==='POST orders') {
     permit(role==='requester' && (!b.requesterId || b.requesterId===actor));

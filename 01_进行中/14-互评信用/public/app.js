@@ -775,8 +775,9 @@ if(typeof document!=='undefined'&&typeof window!=='undefined'&&document.addEvent
   function aiCard(c) {
     const v=aiVerdicts[c.key];
     const [label,kind]=v?(aiTones[v.decision]||['待核查','hold']):['待核查','idle'];
-    const conf=v?Math.max(0,Math.min(1,Number(v.confidence)||0)):0;
-    const pct=Math.round(conf*100);
+    const checks=Object.entries(v?.checks||{});
+    const ok=checks.filter(([,pass])=>pass).length;
+    const conf=checks.length?ok/checks.length:0;
     const applied=v?.appliedDecision?Q.verdicts[v.appliedDecision]||v.appliedDecision:'';
     const ms=Date.parse(v?.adjudicatedAt||''), stamp=Number.isFinite(ms)?time(Math.floor(ms/60000)+480):'';
     const caseAppeals = appeals.filter(a=>a.key===c.key).slice().reverse();
@@ -787,11 +788,11 @@ if(typeof document!=='undefined'&&typeof window!=='undefined'&&document.addEvent
       </div>
       ${v?`
         <p class="ai-judge-reason"><b>${escapeText(label)}</b>${escapeText(adviceText(v.reasoning))}</p>
-        <div class="ai-conf" aria-label="置信度 ${pct}%">
-          <span>置信度</span>
+        ${checks.length?`<div class="ai-conf" aria-label="核对条件 ${ok} 项，共 ${checks.length} 项">
+          <span>核对条件</span>
           <div class="ai-conf-bar"><span style="transform:scaleX(${conf})"></span></div>
-          <b>${pct}%</b>
-        </div>
+          <b>${ok}/${checks.length}</b>
+        </div>`:''}
         ${(v.evidence||[]).length?`<ul class="ai-judge-ev">${v.evidence.map(item=>`<li>${escapeText(adviceText(item))}</li>`).join('')}</ul>`:''}
         <div class="ai-judge-meta">
           <span class="ai-chip muted">${icon('spark',12)}仅供人工复核</span>
@@ -1412,3 +1413,15 @@ if(typeof document!=='undefined'&&typeof window!=='undefined'&&document.addEvent
   await syncFromServer();
   if(!isPhoneRole||ownScore!=='')route();
 })();
+
+// 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
+if (typeof window !== 'undefined' && window.self === window.top &&
+    window.location?.pathname?.startsWith('/saig26/') &&
+    new URLSearchParams(window.location.search).get('embed') !== '1') {
+  const mountExhibitGuide = () => {
+    if (window.__SAIG_AI_CHAT_MOUNTED__ || window.SAIG_CHAT_PROFILES) return;
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
+  else mountExhibitGuide();
+}

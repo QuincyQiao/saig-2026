@@ -1,3 +1,4 @@
+import {offerFromTitle,validateOffer} from './offer.mjs';
 // 豚豚互助 · 互助单担保结算（沙盒）双机协同前端 —— 纯本地，无任何外部依赖与外部请求
 // 仅虚拟校园互助积分沙盒 · 不接真实支付
 
@@ -322,14 +323,36 @@ function renderRunners() {
   sel.disabled = activeRole === 'runner';
 }
 
+function draftOffer(message=$('#crTitle').value){
+  const qty=$('#crAmount'), raw=qty.value.trim();
+  const offer=offerFromTitle(message);
+  const budget=Number(raw)*100;
+  const conflict=raw?validateOffer(offer,Math.round(budget)):offer.error;
+  const quota=S&&student($('#crRequester').value || reqStudentId)?.maxAllowedNow;
+  const cap=Number.isInteger(quota)?quota:S?.config?.singleLimitCents;
+  const note=offer.cents?'原话'+(offer.ceiling?'最多':'为')+fmt(offer.cents)+' 积分。':'';
+  const limit=Number.isInteger(cap)?'本次最多可用 '+fmt(cap)+' 积分。':'';
+  const box=$('#crOffer');
+  box.hidden=!message.trim()&&!raw;
+  const over=Number.isInteger(cap)&&raw&&budget>cap+0.001;
+  box.textContent=note+(conflict||'')+(over?'请减少本次积分。':'')+limit;
+  if(offer.cents&&(!raw||Math.abs(budget-offer.cents)>.001)&&(!Number.isInteger(cap)||cap>=offer.cents)){
+    const button=document.createElement('button');button.type='button';button.className='btn ghost';
+    button.textContent=(raw?'改为 ':'填入 ')+fmt(offer.cents)+' 积分';
+    button.onclick=()=>{qty.value=(offer.cents/100).toFixed(2);qty.dispatchEvent(new Event('input',{bubbles:true}));};
+    box.append(button);
+  }
+  return note+(conflict||'')+limit+'核对后再发布，尚未冻结积分。';
+}
 function renderQuota() {
   const a = student($('#crRequester').value || reqStudentId);
   if (!a) return;
   reqStudentId = a.id;
+  draftOffer();
   const reqBadge = $('#reqHeaderBadge');
   if (reqBadge) reqBadge.textContent = a.name;
   const used = Math.min(100, Math.max(0, (a.dailyUsedToday / (S.config.dailyLimitCents || 1)) * 100));
-  $('[data-quick="50.00"]').textContent='填入上限 '+S.config.singleLimit;
+  $('[data-quick="50.00"]').textContent='填入上限 '+fmt(a.maxAllowedNow);
   $('#crQuota').innerHTML = `
     <div class="q-grid">
       <span><i>单笔上限</i><b>${esc(S.config.singleLimit)}</b></span>
@@ -1171,7 +1194,9 @@ function bind() {
     renderQuota();
     renderRequesterPhone();
   });
+  $('#crTitle').saigAnswer=text=>draftOffer(text);
   $('#createForm').addEventListener('input', () => {
+    draftOffer();
     const msg=$('#crMsg');
     delete msg.dataset.order;
     msg.textContent='';
@@ -1180,6 +1205,8 @@ function bind() {
     e.preventDefault();
     const msg = $('#crMsg');
     if (e.currentTarget.dataset.pending) return;
+    const conflict=validateOffer(offerFromTitle($('#crTitle').value),Math.round(Number($('#crAmount').value)*100));
+    if(conflict){draftOffer();$('#crAmount').focus();return;}
     e.currentTarget.dataset.pending = '1';
     const draft={automatic:$('#autoOffer').checked,requesterId:$('#crRequester').value,amount:$('#crAmount').value.trim(),title:$('#crTitle').value.trim()};
     const storage='escrow-post:'+location.pathname+draft.requesterId;
@@ -1192,7 +1219,7 @@ function bind() {
     delete $('#createForm').dataset.pending;
     if (r.data.ok) {
       if(!handheld())$('#clearFilters').click();
-      $('#crTitle').value='';
+      $('#crTitle').value='';$('#crAmount').value='';draftOffer();
       msg.className = 'msg ok';
       msg.dataset.order=r.data.order.id;
       msg.textContent = `下单成功 ${r.data.order.id}：已冻结 ${r.data.order.amount} 积分至托管账户，等待接单。`;
@@ -1207,7 +1234,9 @@ function bind() {
   });
   document.querySelectorAll('[data-quick]').forEach((b) => b.addEventListener('click', () => {
     
-    $('#crAmount').value=S.config.singleLimit;$('#crAmount').focus();
+    const quota=student($('#crRequester').value || reqStudentId)?.maxAllowedNow;
+    $('#crAmount').value=Number.isInteger(quota)?(quota/100).toFixed(2):S.config.singleLimit;
+    $('#crAmount').dispatchEvent(new Event('input',{bubbles:true}));$('#crAmount').focus();
   }));
   $('#configForm').addEventListener('input', e => { e.currentTarget.dataset.edited = '1'; });
   $('#configForm').addEventListener('submit', async (e) => {
@@ -1266,12 +1295,17 @@ function renderJudgment(o, result = o?.aiJudgment) {
     return;
   }
   const s = result.recommended_split;
+  const rules = Object.entries(result.checks||{});
+  const found = rules.filter(([,ok])=>ok).length;
+  const pending = rules.filter(([,ok])=>!ok).map(([label])=>label);
+  const source = result.model_source === 'local-reasoning-engine'?'按材料核验':'AI 建议 · 已核对结算条件';
   const state = o.arbitration?.overrides ? '人工已覆写 · 原建议' : result.auto_executed ? '已记账结算' :
     result.needs_human_review ? '需人工复核' : '待采纳';
   box.innerHTML = `
     <div class="row ai-verdict"><strong>${esc(result.verdict_label)}</strong>
       <span class="tag${result.needs_human_review ? ' tag-amber' : ''}">${state}</span>
-      <span class="ai-conf-tag">置信度 ${Math.round(result.confidence * 100)}%</span></div>
+      <span class="ai-conf-tag">${source}</span></div>
+    ${rules.length?`<p><meter min="0" max="${rules.length}" value="${found}" aria-label="结算条件已满足"></meter> 结算条件 ${found}/${rules.length}${pending.length?' · 需核对 '+esc(pending.join('、')):''}</p>`:''}
     <div class="ai-split">${[['接单人', s.helper_cents], ['退回发起人', s.requester_cents], ['继续冻结', s.held_cents]]
       .map(([label, cents]) => `<div>${label}<b>${fmt(cents)}</b>积分</div>`).join('')}</div>
     <p>${esc(readable(result.reasoning))}</p>
@@ -1310,4 +1344,16 @@ async function requestJudgment(adopt) {
     renderJudgment(current);
 
   }
+}
+
+// 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
+if (typeof window !== 'undefined' && window.self === window.top &&
+    window.location?.pathname?.startsWith('/saig26/') &&
+    new URLSearchParams(window.location.search).get('embed') !== '1') {
+  const mountExhibitGuide = () => {
+    if (window.__SAIG_AI_CHAT_MOUNTED__ || window.SAIG_CHAT_PROFILES) return;
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
+  else mountExhibitGuide();
 }

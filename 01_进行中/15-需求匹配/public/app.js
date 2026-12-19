@@ -446,6 +446,48 @@ function guardLive() {
   }, 200);
 }
 
+function previewBinding(){
+  const ask=$('#reqText'), go=$('#previewTerms'), info=$('#suggestTerms'), use=$('#fillTerms')
+  const names=['reqCat','reqBld','reqStart','reqEnd','reqPts']
+  const snapshot=()=>JSON.stringify([ask.value,...names.map(id=>$('#'+id).value)])
+  let pending=null,seq=0
+  const clear=()=>{pending=null;seq++;go.disabled=false;info.hidden=true;use.hidden=true}
+  async function check(words,signal){
+    clear()
+    const text=String(words||'').trim(),initial=snapshot(),id=seq
+    if(!text){ask.focus();return '请先说说要做什么。'}
+    go.disabled=true;info.hidden=false;info.textContent='正在识别，未发出邀请。'
+    try{
+      const r=await api('api/terms',{text})
+      if(signal?.aborted||id!==seq)return ''
+      if(snapshot()!==initial)throw Error('表单已修改，请重新核对。')
+      const v=r.parsed,w=v.window
+      const fields=[v.category,v.building,w.start,w.end,v.points]
+      const parts=[v.categoryName||'请选类别',v.buildingName||'请确认交接地点',w.start+' 至 '+w.end,
+        w.source.includes('截止')?'按截止时间向前匹配':w.source.startsWith('默认')?'沿用当前时段建议':'',
+        v.points==null?'请确认积分':v.points+' 积分']
+      const differ=names.some((key,i)=>fields[i]!=null&&$('#'+key).value&&$('#'+key).value!==String(fields[i]))
+      const msg=parts.filter(Boolean).join(' · ')+'。'+(differ?'采用会替换有差异的字段。':'')+'未发送邀请。'
+      info.textContent=msg
+      pending={initial,text,fields};use.hidden=false
+      return msg
+    }catch(e){if(id===seq)info.textContent=e.message;return e.message}
+    finally{if(id===seq)go.disabled=false}
+  }
+  ask.saigAnswer=check
+  go.onclick=()=>check(ask.value)
+  use.onclick=()=>{
+    if(!pending)return
+    if(snapshot()!==pending.initial){clear();info.hidden=false;info.textContent='表单已修改，请重新识别。';return}
+    const {fields,text}=pending
+    names.forEach((key,i)=>{if(fields[i]!=null)$('#'+key).value=String(fields[i])})
+    ask.value=text;clear();guardLive()
+    $('.edit-fields').open=true
+  }
+  ask.addEventListener('input',clear)
+  $('#fillDemoBtn').addEventListener('click',clear)
+}
+
 async function createReq() {
   const button=$('#createBtn');
   if(button.disabled)return;
@@ -473,6 +515,7 @@ async function createReq() {
     const { request } = await api('api/requests', body);
     sessionStorage.removeItem(slot);
     $('#reqText').value = '';
+    $('#reqText').dispatchEvent(new Event('input'));
     $('#guardHint').textContent = '';
     $('#histStatus').value = 'all';
     $('#histQ').value = '';
@@ -977,6 +1020,7 @@ function bind() {
   $('#reqAuto').onclick=()=>{manual.checked=!manual.checked;changeMode()};
   manual.addEventListener('change',changeMode);
   syncMode();
+  previewBinding();
   $('#reqText').addEventListener('input', guardLive);
   $('#createBtn').addEventListener('click', createReq);
   $('#reqText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) createReq(); });
@@ -1047,3 +1091,15 @@ function bind() {
 }
 
 init().catch(e=>relay.locked(sanitize(e.message)));
+
+// 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
+if (typeof window !== 'undefined' && window.self === window.top &&
+    window.location?.pathname?.startsWith('/saig26/') &&
+    new URLSearchParams(window.location.search).get('embed') !== '1') {
+  const mountExhibitGuide = () => {
+    if (window.__SAIG_AI_CHAT_MOUNTED__ || window.SAIG_CHAT_PROFILES) return;
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
+  else mountExhibitGuide();
+}

@@ -97,6 +97,8 @@ export async function parseRequestWithWorkAI({
       normalizedText: '整理后的规范校园互助求助一句话（不超过70字，忠实原意，不补未提字段，严禁真实姓名/电话/现金）',
       category: '从 categories.id 选最匹配一项(food/parcel/print/study/tech/move/sport/lend)；打印机故障/卡纸/驱动归tech，搬运/扛箱归move，带资料/送讲义/打印归print',
       skills: ['所需技能标签，1到4个短词'],
+      placeEvidence:'若填写地点，逐字摘录相应地点原文',
+      timeEvidence:'若填写时间，逐字摘录时段原文',
       building: '从 buildings.id 选一项；若原文未提及任何楼栋/区域必须填 null，不要臆造',
       start: '24小时制HH:MM；若原文未提及时间必须填 null',
       end: '24小时制HH:MM；若原文未提及结束时间可填 null',
@@ -114,7 +116,7 @@ export async function parseRequestWithWorkAI({
         candidatePool: includeCandidates ? summarizePool(students) : []
       },
       schema,
-      timeoutMs: Number(env.SAIG_AI_WORK_TIMEOUT_MS || 18000),
+      timeoutMs: Number(env.SAIG_AI_WORK_TIMEOUT_MS || 7300),
       env
     });
 
@@ -133,14 +135,14 @@ export async function parseRequestWithWorkAI({
       const cat = typeof d.category === 'string' && CATEGORY_IDS.includes(d.category.trim())
         ? d.category.trim()
         : local.category;
-      const bld = typeof d.building === 'string' && getBuilding(d.building.trim())
+      const bld = !local.building && typeof d.building === 'string' && getBuilding(d.building.trim()) && typeof d.placeEvidence==='string'&&d.placeEvidence.length>=2&&raw.includes(d.placeEvidence)
         ? d.building.trim()
         : (d.building === null ? local.building : local.building);
 
       let win = local.window;
       const aiStart = cleanHHMM(d.start);
       const aiEnd = cleanHHMM(d.end);
-      if (aiStart) {
+      if (aiStart && !local.window.source.startsWith('文本') && typeof d.timeEvidence==='string' && d.timeEvidence.length>=2 && raw.includes(d.timeEvidence)) {
         let endVal = aiEnd;
         if (!endVal || toMin(endVal) <= toMin(aiStart)) {
           endVal = toHHMM(toMin(aiStart) + 60);
@@ -148,11 +150,8 @@ export async function parseRequestWithWorkAI({
         win = { start: aiStart, end: endVal, source: 'AI语义解析' };
       }
 
-      let pts = local.points;
-      if (d.points !== null && d.points !== undefined && d.points !== '') {
-        const chk = checkPoints(d.points);
-        if (chk.ok && chk.points !== null) pts = chk.points;
-      }
+      // 模型无权发明积分或提高授权上限。
+      const pts=local.points;
 
       const skills = sanitizeSkills(d.skills);
       const urgency = ['low', 'normal', 'high'].includes(d.urgency) ? d.urgency : 'normal';
@@ -179,8 +178,8 @@ export async function parseRequestWithWorkAI({
   let candidates = [];
   if (includeCandidates && students.length) {
     const previewReq = {
-      category: parsed.category || 'food',
-      building: parsed.building || 'MH4',
+      category: parsed.category || 'other',
+      building: parsed.building || 'CENTRE',
       window: parsed.window,
       points: parsed.points ?? DEFAULT_POINTS
     };

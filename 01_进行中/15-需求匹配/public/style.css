@@ -639,3 +639,8 @@ body #ownRequest .controls:empty{display:none}
 @media screen{
  html[data-saig-id="15"] body .saig-field.saig-secondary:not([data-mode]):has(> :is(textarea,input)) > .saig-tools:not([hidden]){display:flex}
 }
+
+.request-preview{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.request-preview [hidden]{display:none!important}
+.request-preview button{font:inherit;font-size:14px;font-weight:650;color:#14574b;padding:8px 13px;background:#e7f6ef;border:1px solid #b3d5c9;border-radius:15px}
+.request-preview p{font-size:14px;line-height:1.65;width:100%;margin:0;overflow-wrap:anywhere}

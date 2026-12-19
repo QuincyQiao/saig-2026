@@ -400,15 +400,16 @@ export function judgeRecord(record,diary){
   (record.task||record.place)&&['事项 / 地点',[record.task,...String(record.place).split(/\s*→\s*/)].some(x=>x&&diary.includes(x))],
   ['结果表述',st==='delivered'?claimed.length>0:honest]
  ].filter(Boolean)
- const coverage=factors.filter(f=>f[1]).length/factors.length
+ const facts=factors.map(([label,match])=>({label,match:Boolean(match)}))
+ const matched=facts.filter(f=>f.match).length
+ const coverage=matched/factors.length
  const codes=[...flags.keys()]
  const red=codes.filter(c=>redLines.includes(c))
  const drift=codes.filter(c=>driftFlags.includes(c))
- const high=drift.filter(c=>severity[c]==='high').length,medium=drift.length-high
- let decision,confidence,reasoning,suggested,review=false
+ const high=drift.filter(c=>severity[c]==='high').length
+ let decision,reasoning,suggested,review=false
  if(drift.length){
   decision='FACT_DRIFT_BLOCKED'
-  confidence=0.74+0.07*high+0.03*medium
   reasoning=red.length
    ?'触发红线：'+red.map(c=>flagText[c]).join('；')+'，已自动拦截并脱敏留痕，请本人复核。'
    :'日记与原始 A2A 事件不一致：'+drift.map(c=>flagText[c]).join('；')+'，已拦截分享，避免虚构内容外传。'
@@ -417,28 +418,27 @@ export function judgeRecord(record,diary){
  }else if(st!=='delivered'){
   decision='UNFINISHED_RISK'
   if(claimed.length){
-   confidence=0.82+0.04*Math.min(claimed.length,3)
    reasoning='原始记录只到「'+statusText[st]+'」，日记却写成「'+claimed.join('、')+'」，属于把商定误写成已送达，已自动拦截。'
    suggested=st==='agreed'?'保留「已约定，待回报」，本人核对后再写实际结果。':'改为「'+statusText[st]+'」，保留真实进度。'
   }else{
-   confidence=0.7+0.25*coverage
    reasoning='原始记录状态为「'+statusText[st]+'」，日记如实保留了未完成口径，已标记风险以免被当作已送达。'
    suggested=st==='agreed'?'保持「待回报」，等双方核对实际结果。':st==='pending'?'方案尚未生效，请保留当前进度。':'按未成交 / 未完成归档，不计送达。'
   }
  }else{
   decision='FAITHFUL_DELIVERED'
-  confidence=0.6+0.37*coverage
-  reasoning='原始记录已由发单人核对送达，日记的时间、积分、地点与对话均能在事件中找到出处（覆盖 '+Math.round(coverage*100)+'%）。'
-  suggested='核验通过，可分享日记；裁决已写入核验台账。'
+  const missing=facts.filter(f=>!f.match).map(f=>f.label)
+  reasoning=missing.length?'记录显示已经送达。日记尚未写明'+missing.join('、')+'，请核对。':'起止记录能对应这次送达，时间、积分和结果均按原文核验。'
+  suggested=missing.length?'根据原文补齐缺少的内容，或确认这些信息不必写入。':'核验通过，可分享日记。核对依据已留存。'
+  review=missing.length>0
  }
- if(record.ambiguous){confidence-=0.18;review=true}
- confidence=Math.round(Math.max(0.35,Math.min(0.98,confidence))*100)/100
- if(confidence<0.65)review=true
+ if(record.ambiguous)review=true
+ // 协议保留数值位置，本地按可核项覆盖计算；拦截和人工复核由事件状态与冲突决定。
+ const confidence=Math.round(coverage*100)/100
  evidence.push('原始状态：'+statusText[st]+(record.source==='diary'?'（内置日记 '+record.id+'）':'（自定义日志 '+record.messages.length+' 条事件）'))
  for(const c of codes.filter(c=>c!=='task_unfinished'))evidence.push(flagText[c]+'：'+flags.get(c).slice(0,3).join('、'))
  for(const [name,ok] of factors)evidence.push((ok?'✓ ':'✗ ')+name+(ok?' 与原始事件一致':' 未在日记中写明'))
  return {decision,verdict_label:'AI 裁决：'+verdicts[decision],confidence,reasoning,evidence:evidence.slice(0,8),
   turning_points:record.turning_points,risk_flags:codes,risk_details:codes.map(c=>({code:c,severity:severity[c],label:flagText[c],hits:flags.get(c).slice(0,3)})),
   suggested_action:suggested,auto_executed:!review,needs_human_review:review,hard_override:red.length>0,
-  record_status:st,record_status_label:statusText[st],coverage:Math.round(coverage*100)/100}
+  record_status:st,record_status_label:statusText[st],coverage:confidence,facts}
 }

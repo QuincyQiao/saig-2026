@@ -26,7 +26,7 @@ export function classify(text,{policy,previous=[],blocked=false,limit=50}={}) {
   if (policy?.sensitiveWords.some(w=>t.includes(compact(w)))) flags.push('topic');
   if (previous.some(x=>x.location || x.blocked) && /哪|几|多少|对吗|具体|再说|数字|[东南西北]|[0-9]/.test(t)) flags.push('followup');
   const actions=[];
-  const {values}=readTerms(text);
+  const {allValues:values}=readTerms(text);
   if (values.length || /积分|预算|花钱|跑腿费|报酬|付费|垫付|支付|给\d+分|points?|payment/.test(t)) actions.push('spend');
   if (/见面|面交|碰面|当面|约在|交接|等你|面谈|见个面|门口见|见一面|meet|inperson|handoff/.test(t)) actions.push('meet');
   if (/楼栋|哪栋|几栋|园区|位置|什么楼|在哪|哪座楼|住的楼|园\d+栋|哪个园|哪幢|哪一栋|building|location|where/.test(t)) actions.push('location');

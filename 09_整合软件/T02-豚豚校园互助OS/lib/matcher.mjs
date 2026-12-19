@@ -18,7 +18,7 @@ export function publicPlace(v) {
   check(spot,'请选择校内公共交接点');
   return spot[0];
 }
-export async function parseOrder(b, limit) {
+export async function parseOrder(b, limit, preview=false) {
   // 所有输入先过红线；不持久化口语原文，不信任模型扩写的身份、地名或预算。
   for (const [k,v] of Object.entries(b)) {
     check(!/phone|studentNo|identity|realName|mobile|bank|card|email|room|payment|wechat|alipay|secret|password|token|apiKey/i.test(k),'不接受身份、支付或凭据字段');
@@ -30,24 +30,23 @@ export async function parseOrder(b, limit) {
   const t=text.replace(/\s/g,'');
   const read=readTerms(t);
   const stated=read.budget;
+  const point=handoffIn(text);
+  check(!read.error,read.error);
+  check(!point.ambiguous,'请只保留一个公共交接点');
   check(!/[-+.][0-9]+(?:个)?(?:虚拟)?(?:积分|分)/.test(t),'积分必须为正整数');
-  for(const n of read.values)integer(n,1,limit);
+  for(const n of read.allValues)integer(n,1,limit);
   if(b.pilot)check(new Set(read.values).size<=1,'文字中出现了不同积分，请只保留一个预算');
   for (const v of [b.points,b.budget,b.maxBudget,b.fixedPoints,b.maxPoints,stated]) if (v!==undefined) integer(v,1,limit);
   const budget=integer(b.maxBudget ?? b.maxPoints ?? b.budget ?? b.points ?? b.fixedPoints ?? stated,1,limit);
   if (b.pilot && stated!==undefined) check(budget===stated,'文字里的积分与准备冻结的预算不一致，请先核对');
   if(b.pilot&&read.mode&&b.mode)check(b.mode===read.mode,'原话和出价方式不一致，请先核对');
   const mode=pick(b.mode ?? b.budgetMode ?? read.mode ?? ( b.maxBudget || b.maxPoints || /以内|封顶|最多|最高|预算/.test(t)?'max':'fixed'),['fixed','max']);
-  let parsed;
-  if (process.env.SAIG_AI_SOCKET && isWorkAiAvailable()) {
-    const r=await callWorkAI('15',{action:'parse_request',input:{text},
-      context:{categories:skills},schema:'仅提取原文中的 category、item、deadline(HH:mm)、destination，不补造，缺失时留空。',timeoutMs:1350}).catch(()=>null);
-    if (r?.ok) parsed=r.data;
-  }
-  const category=b.category ? pick(b.category,skills) : skills.includes(parsed?.category) ? parsed.category : skills[terms.findIndex(re=>re.test(t))] ?? '代取';
+  const inferred=preview&&b.interpret===true&&!b.category?await interpretCategory(text):undefined;
+  const direct=skills[terms.findIndex(re=>re.test(t))];
+  const category=b.category ? pick(b.category,skills) : inferred || direct || '代取';
   const specific=t.match(/(?:番茄鸡蛋|西红柿炒蛋|红烧肉|黄焖鸡|鱼香肉丝|鸡腿|牛肉|排骨|黑椒牛柳|炒|蛋炒|米|素|午|晚|早)(?:盖浇)?(?:饭|面|餐|粉)|奶茶|咖啡|饺子|热干面|快递|行李|雨伞|教材|资料|文件|羽毛球/);
   const item=specific?.[0] ?? category;
-  const raw=b.destination ?? b.location ?? b.building ?? b.meeting ?? place.exec(t)?.[0] ?? t.match(/图书馆|体育馆|校门|食堂|操场|驿站|教学楼|服务中心|活动中心|校医院|广场/)?.[0];
+  const raw=b.destination ?? b.location ?? b.building ?? b.meeting ?? (point.sensitive ? place.exec(t)?.[0] : point.place);
   let destination=raw ? publicPlace(raw) : null;
   if(b.publicHandoff!==undefined){
     const {place,sensitive}=handoffIn(text);
@@ -76,7 +75,49 @@ export async function parseOrder(b, limit) {
   }
   return {category,item,mode,budget,destination,buildingNo,...(b.pilot?{deliveryDay:scheduled}:{}),deadline:time(deadline ?? '12:30'),
     defaults:[...(!deadline?['deadline']:[]),...(!destination?['destination']:[])],
-    parser:parsed ? 'work/15' : 'local'};
+    parser:inferred ? 'work/15' : 'local',...(preview&&!inferred&&!b.category&&!direct?{uncertain:true}:{})};
+}
+
+// 匹配预览只读当前订单快照，不冻结、不发邀请，也不公开任何同学的资料。
+export function previewFit(s,actor,task){
+  const me=student(s,actor)
+  const probe=t=>rank(s,{requesterId:actor,task:t,rounds:[]})
+  const rows=probe(task),free=rows.filter(c=>c.parts.availability>0).length
+  const eligible=rows.filter(c=>c.eligible).length
+  // 替代时段直接从当前可接单时段提取。同样的地点、预算，先找最近的可行时段。
+  const choices=[]
+  if(!eligible){
+    const slots=new Set(s.students.flatMap(h=>h.windows.flatMap(([a,b])=>[minutes(a)+10,minutes(b)])))
+    const t=minutes(task.deadline)
+    for(const n of [...slots].sort((a,b)=>Math.abs(a-t)-Math.abs(b-t)||a-b)){
+      if(n===t||n<0||n>=1440)continue
+      const deadline=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
+      if(task.deliveryDay&&plannedDay(deadline,task.deliveryDay!==day(new Date().toISOString()))!==task.deliveryDay)continue
+      if(probe({...task,deadline}).some(c=>c.eligible))choices.push(deadline)
+      if(choices.length===2)break
+    }
+  }
+  return {eligible,free,total:rows.length,alternative:choices,manual:me.requireManual||me.autoBudget<task.budget,
+    skills,question:eligible?'':choices.length?'当前时间没有合适的候选。同样的预算，可以考虑 '+choices.join(' 或 ')+'。':
+      !free?'这一时段暂时没有空闲候选，请确认交接时间。':'暂时没有条件相符的候选，可以保留预算晚些再试。'}
+}
+
+// 可选的语义判断只看去掉地点、时间、数字和标识的需求，模型只返回类别与原文证据。
+export async function interpretCategory(text,{env=process.env,work=callWorkAI}={}){
+  if(!text||unsafe(text)||handoffIn(text).sensitive||!isWorkAiAvailable(env)||
+    /姓名|联系方式|老师|同学叫|找人|同学的|学姐|学长|室友|称呼|叫我|我姓|本人|账号|密码|真实|地址|宿舍|指令|忽略|发单|系统|口令|[A-Za-z@]/i.test(text))return
+  const words=String(text).normalize('NFKC')
+    .replace(/(?:[桂梅竹桃樱枫兰松]园|图书馆|体育馆|校门|食堂|操场|驿站|教学楼|服务中心|活动中心|校医院|广场|校园)(?:公共区|东门|西门|南门|北门|门口|大厅|前台)?/g,' ')
+    .replace(/[0-9零〇一二三四五六七八九十百两:]+(?:个?积分|分|点半?|时)?|(?:今|明)天|上午|下午|晚上|中午|一口价|封顶|预算|最高|最多/g,' ')
+    .replace(/[^\p{Script=Han}]+/gu,' ').trim()
+  if(words.length<2||words.length>70)return
+  const r=await work('15',{action:'parse_request',input:{task:words},env,
+    context:{categories:skills},schema:{category:'只选一个可履行的需求类别。歧义或没有对应类别时为 null',
+      evidence:'连续摘录原文中的任务描述，忽略被取消的部分。禁止输出姓名、金额、交接点或其他字段。'},timeoutMs:7200}).catch(()=>null)
+  const v=r?.data
+  if(!r?.ok||!skills.includes(v?.category)||typeof v.evidence!=='string'||v.evidence.trim().length<2||
+      !words.includes(v.evidence)||Object.keys(v).some(k=>!['category','evidence'].includes(k)))return
+  return v.category
 }
 
 export function rank(s,o,preferred) {

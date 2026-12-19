@@ -291,14 +291,18 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
           fallbackJudge:()=>({
             decision:task?'READY_TO_CONFIRM':'NEED_DETAILS',
             verdict_label:task?'信息完整，待确认':'请补齐互助信息',
-            confidence:0.95,reasoning:task?'餐食、取送地点、时限和虚拟积分均符合规则。':'还缺 '+missing.length+' 项必要信息。',
+            confidence:(5-missing.length)/5,reasoning:task?'餐食、取送地点、时限和虚拟积分均符合规则。':'还缺 '+missing.length+' 项必要信息。',
             evidence:task?[task.meal,task.pickup,task.destination,task.deadline,task.budget+' 虚拟积分']:missing,
             risk_flags:task?[]:['incomplete_task'],suggested_action:task?'请确认后再发起互助。':'请补充餐食、食堂、楼栋、时间及虚拟积分。',
             needs_human_review:true,auto_executed:false
           })
         })
         if(verdict.fallback_reason)verdict.fallback_reason='判研服务不可用，已转本地研判'
-        return send(200,{...verdict,auto_executed:false,needs_human_review:true})
+        const fieldsFound=task?5:5-missing.length
+        // 检查结果由本地可验证字段决定，模型只提供建议。
+        return send(200,{...verdict,decision:task?'READY_TO_CONFIRM':'NEED_DETAILS',
+          verdict_label:task?'信息完整，待确认':'请补齐互助信息',coverage:{found:fieldsFound,total:5},
+          missing,auto_executed:false,needs_human_review:true})
       }
       if(livePath==='delivery'){
         check(channel&&body&&typeof body==='object')

@@ -62,6 +62,11 @@
         </div>
         <textarea id="reqText" rows="3" maxlength="200" placeholder="中午12:00-13:00帮我从薄荷食堂带份饭到薄荷苑4栋，10积分"></textarea>
         <div class="guard" id="guardHint"></div>
+        <div class="request-preview">
+          <button type="button" id="previewTerms">先核对需求</button>
+          <button type="button" id="fillTerms" hidden>按建议填写</button>
+          <p id="suggestTerms" role="status" hidden></p>
+        </div>
         <details class="edit-fields"><summary>时间、地点和积分<span>从描述中提取</span></summary>
         <div class="row">
           <label>类别<select id="reqCat"><option value="">自动识别</option></select></label>

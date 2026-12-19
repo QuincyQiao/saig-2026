@@ -1,4 +1,5 @@
 // 红线硬拦截：① 禁止真实学生信息 ② 只用虚拟积分、不涉真实支付/雇佣措辞 ③ 积分单笔上限
+import { readTerms } from './terms.mjs';
 import { MAX_POINTS_PER_REQUEST } from './domain.mjs';
 
 // 常见姓氏（剔除「计、成、文、国、高、明、方、安」等易与普通词混淆的字，降低误杀）
@@ -80,6 +81,9 @@ export function checkPoints(points) {
 // 求助文本统一体检：隐私 + 支付措辞
 export function guardRequestText(text) {
   const violations = [...scanPrivacy(text), ...scanPayment(text)];
+  const points=readTerms(text).allValues;
+  if(points.some(n=>!Number.isSafeInteger(n)||n<1||n>MAX_POINTS_PER_REQUEST))
+    violations.push({code:'POINTS',label:'虚拟积分限 1 至 '+MAX_POINTS_PER_REQUEST+' 的整数'});
   return { ok: violations.length === 0, violations };
 }
 
