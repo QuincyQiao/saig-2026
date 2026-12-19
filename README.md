@@ -22,7 +22,7 @@ SAIG_AI_OFFLINE=1 node server.mjs
 
 ## 运行业务范例
 
-`_总控台/static/examples.mjs` 定义了 30 个范例。以下命令在仓库根目录运行一次平安街区高峰客流核对，结果中的 `ok` 表示各个检查步骤是否通过。测试只用临时数据和本机回环地址。
+本分支的范例见 `_总控台/static/examples.mjs`。以下命令在仓库根目录运行一次平安街区高峰客流核对，结果中的 `ok` 表示各个检查步骤是否通过。测试只用临时数据和本机回环地址。
 
 ```sh
 printf '%s' '{"id":"crowd","value":38}' | node _总控台/lab.mjs
