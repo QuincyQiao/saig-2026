@@ -12,7 +12,7 @@ export const DEFAULT_JUDGE_AUDIT_PATH = path.resolve(__dirname, '../data/judge-a
 export const DECISIONS = {
   EVENT_APPROVED: {
     rank: 1,
-    label: 'AI 裁决：活动人群/场地、宣传文案与报名隐私边界核查通过',
+    label: '本次所查条件未发现冲突',
     short: '合规通过'
   },
   COPY_FIX_REQUIRED: {
@@ -92,7 +92,7 @@ function stripComplianceNegations(text) {
     .replace(/(?:不含|无|没有|去掉|移除|杜绝)(?:任何)?(?:极限词|夸大词|违禁词|虚假保票|二次营销|跨活动)/g, ' ');
 }
 
-// ---------- 江岸区老街展馆与户外场地安全承载知识库 ----------
+// ---------- 江岸区老街展馆与户外场地策划参考值，仅用于筛查，必须以场地方核实结果为准 ----------
 const VENUE_PROFILES = [
   {
     id: 'museum-hall',
@@ -135,12 +135,12 @@ function resolveVenueProfile(location, text, explicitMax) {
   const combined = `${location || ''} ${text || ''}`;
   let profile = {
     id: 'default-venue',
-    label: location ? String(location).slice(0, 20) : '小型文化活动场地',
-    safeCapacity: /室内|展馆|展厅|书店|咖啡馆|教室|会议室/.test(combined) ? 35 : 50,
+    label: location ? scrubSensitiveText(location, 20) : '小型文化活动场地',
+    safeCapacity: null,
     isOutdoor: /户外|室外|露天|露营|街拍|漫步|步行|广场|江滩|公园|市集|街头|老街|里份外/.test(combined)
   };
   for (const vp of VENUE_PROFILES) {
-    if (vp.re.test(combined)) {
+    if (vp.re.test(location || combined)) {
       profile = { ...vp };
       break;
     }
@@ -151,9 +151,11 @@ function resolveVenueProfile(location, text, explicitMax) {
   } else if (/纯室内|室内展厅|室内空间/.test(combined) && !/户外|广场|江滩|街区/.test(combined)) {
     profile.isOutdoor = false;
   }
-  const explicitCapMatch = combined.match(/(?:场地(?:安全)?(?:承载|上限|核定|限容)|安全上限|最多容纳)\s*[：:为]?\s*(\d{1,3})\s*人?/);
+  const explicitCapMatch = combined.match(/(?:场地(?:安全)?(?:承载|上限|核定|限容)|安全上限|最多容纳)\s*[：:为]?\s*(\d+)(?![.\d])\s*人?/);
   const customMax = Number(explicitMax) || (explicitCapMatch ? Number(explicitCapMatch[1]) : 0);
-  if (customMax >= 5 && customMax <= 500) {
+  profile.limitSource = profile.safeCapacity ? '场地类型参考值' : '待确认';
+  if (Number.isSafeInteger(customMax) && customMax > 0) {
+    profile.limitSource = '提供的限额';
     profile.safeCapacity = customMax;
   }
   return profile;
@@ -533,23 +535,28 @@ export function runLocalEventJudge(rawBody = {}, { activity = null, existingActi
   const conflictHits = [];
   const conflictEvidence = [];
   const venue = resolveVenueProfile(input.location, `${input.title} ${input.freeText}`, input.venueMaxCapacity);
-  const schedule = parseScheduleText(`${input.dateText} ${input.freeText}`);
+  const schedule = parseScheduleText(input.dateText || input.freeText);
+  if(schedule.date && (schedule.date.getMonth()+1!==Number(schedule.key.slice(5,7)) || schedule.date.getDate()!==Number(schedule.key.slice(-2))) ||
+     /(?:^|[^\d])(?:2[4-9]|[3-9]\d)[:：]\d{2}|[:：][6-9]\d/.test(input.dateText)){
+    conflictHits.push('活动日期或钟点无效，请检查月份、日期和起止时间。');
+    riskFlags.push('schedule_invalid_range');
+  }
 
   // 1a. 场地安全承载上限校验
-  if (input.capacity !== null) {
+  if (input.capacity !== null && venue.safeCapacity !== null) {
     if (input.capacity > venue.safeCapacity) {
       conflictHits.push(
-        `拟定规模 ${input.capacity} 人超过「${venue.label}」安全承载上限（${venue.safeCapacity} 人），易造成拥堵或文保/消防风险`
+        `拟定规模 ${input.capacity} 人超过「${venue.label}」的${venue.limitSource}（${venue.safeCapacity} 人），请核实实际限额`
       );
-      conflictEvidence.push(`场地超容：${input.capacity}/${venue.safeCapacity} 人（${venue.label}）`);
+      conflictEvidence.push(`超出${venue.limitSource} ${input.capacity - venue.safeCapacity} 人（${input.capacity}/${venue.safeCapacity}）`);
       riskFlags.push('venue_capacity_overload');
     } else {
-      conflictEvidence.push(`场地承载合规：${input.capacity}/${venue.safeCapacity} 人（${venue.label}）`);
+      conflictEvidence.push(`${input.capacity} 人，${venue.limitSource} ${venue.safeCapacity} 人`);
     }
   }
-  if (activity && Number(activity.stats?.registeredCount || 0) > Number(activity.capacity || 0)) {
-    conflictHits.push(`当前已报名 ${activity.stats.registeredCount} 人超过核定上限 ${activity.capacity} 人`);
-    conflictEvidence.push(`报名超额：${activity.stats.registeredCount}/${activity.capacity}`);
+  if (activity && input.capacity !== null && Number(activity.stats?.registeredCount || 0) > input.capacity) {
+    conflictHits.push(`当前已报名 ${activity.stats.registeredCount} 人超过本次名额 ${input.capacity} 人`);
+    conflictEvidence.push(`报名超额：${activity.stats.registeredCount}/${input.capacity}`);
     riskFlags.push('registration_over_capacity');
   }
 
@@ -649,25 +656,38 @@ export function runLocalEventJudge(rawBody = {}, { activity = null, existingActi
   }
 
   if (conflictHits.length === 0) {
-    if (schedule.key) {
+    if (schedule.key && schedule.start!==null) {
       conflictEvidence.push(
         schedule.start !== null && schedule.end !== null
           ? `排期核验无冲突：${schedule.key} ${fmtMinutes(schedule.start)}-${fmtMinutes(schedule.end)}`
           : `排期核验无冲突：${schedule.key}`
       );
     }
-    if (hasExplicitBackup || (activity?.plan?.risks || []).some((r) => /室内备选|B方案/.test(r.plan || ''))) {
+    if (hasExplicitBackup) {
       conflictEvidence.push('已配置室内备选/应急预案');
     }
   }
 
+  const pending = [
+    !input.location && '场地', !venue.safeCapacity && '场地限额',
+    (!Number.isSafeInteger(input.capacity)||input.capacity<1) && '人数',
+    (!schedule.key||schedule.start===null) && '日期与时间'
+  ].filter(Boolean);
   const conflictCheck = {
-    status: conflictHits.length > 0 ? 'conflict' : 'pass',
-    label: conflictHits.length > 0 ? `发现 ${conflictHits.length} 处冲突` : '场地与时段无冲突',
+    status: conflictHits.length ? 'conflict' : pending.length ? 'pending' : 'pass',
+    label: conflictHits.length > 0 ? `发现 ${conflictHits.length} 处冲突` : pending.length ? '场地或时间待补' : '未见场地与时段冲突',
     venueLabel: venue.label,
-    venueSafeCapacity: venue.safeCapacity,
+    limitSource: venue.limitSource,
+    outdoors:venue.isOutdoor,
+    backup: Boolean(hasExplicitBackup),
+    scheduleKey: schedule.key,
+    start: schedule.start,
+    end: schedule.end,
+    venueSafeCapacity: venue.limitSource==='提供的限额'?venue.safeCapacity:null,
+    referenceCapacity: venue.limitSource==='场地类型参考值'?venue.safeCapacity:null,
+    pending,
     capacity: input.capacity,
-    hits: conflictHits
+    hits: conflictHits.map(hit=>scrubSensitiveText(hit,180))
   };
 
   // ================= 维度 ②：宣传文案合规审查 =================
@@ -717,18 +737,17 @@ export function runLocalEventJudge(rawBody = {}, { activity = null, existingActi
     copyEvidence.push('缺失显式「AI辅助生成」标识');
     riskFlags.push('missing_ai_disclosure');
   } else if (input.copyText) {
-    copyEvidence.push('已标注「AI辅助生成」且无极限词/虚假保票');
+    if (AI_DISCLOSURE_RE.test(input.copyText)) copyEvidence.push('已注明 AI 辅助生成');
   }
 
   const copyCheck = {
-    status: copyHits.length > 0 ? 'fix_required' : 'pass',
-    label: copyHits.length > 0 ? `文案需整改 ${copyHits.length} 处` : '文案合规无极限词',
+    status: copyHits.length ? 'fix_required' : input.copyText ? 'pass' : 'pending',
+    label: copyHits.length > 0 ? `文案需整改 ${copyHits.length} 处` : input.copyText ? '文案未命中风险词' : '宣传文案待补',
     hits: copyHits
   };
 
   // ================= 综合裁决（红线 > 场地/人群/天气冲突 > 文案整改 > 放行） =================
   let decision = 'EVENT_APPROVED';
-  let confidence = 0.93;
   let reasoning = '';
   let suggestedAction = '';
   let autoExecuted = true;
@@ -739,7 +758,6 @@ export function runLocalEventJudge(rawBody = {}, { activity = null, existingActi
 
   if (privacyHits.length > 0) {
     decision = 'REDLINE_BLOCKED';
-    confidence = privacyHits.length >= 2 || rawCredHit ? 0.99 : 0.96;
     reasoning = `触发「报名信息仅用于本活动」一级红线：${privacyCheck.hits.join('；')}。系统已自动阻断本次请求，并确保敏感原文不落盘、不外发。`;
     suggestedAction = '立即移除身份证号/银行卡等超范围字段或取消外发/二次营销操作；报名表仅保留虚拟称呼、脱敏行前联系方式及「仅限本活动」单次授权勾选。';
     autoExecuted = true;
@@ -749,9 +767,8 @@ export function runLocalEventJudge(rawBody = {}, { activity = null, existingActi
     evidence.push(...conflictEvidence.slice(0, 2));
   } else if (conflictHits.length > 0) {
     decision = 'CONFLICT_ADJUST_NEEDED';
-    confidence = conflictHits.length >= 2 ? 0.95 : 0.91;
     reasoning = `检测到活动落地安全/排期冲突：${conflictHits.join('；')}。${copyHits.length ? `另发现文案合规项（${copyHits[0]}）建议同步修正。` : ''}`;
-    suggestedAction = buildConflictSuggestion(riskFlags, venue);
+    suggestedAction = buildConflictSuggestion(riskFlags, venue, input.capacity);
     autoExecuted = false;
     needsHumanReview = true;
     hardSafetyFloor = true;
@@ -760,7 +777,6 @@ export function runLocalEventJudge(rawBody = {}, { activity = null, existingActi
     if (copyHits.length && input.copyText) rewrittenCopy = buildRewrittenCopy(input.copyText);
   } else if (copyHits.length > 0) {
     decision = 'COPY_FIX_REQUIRED';
-    confidence = matchedSuperlatives.length + matchedGuarantees.length >= 2 ? 0.94 : 0.9;
     reasoning = `宣传文案未通过合规审查：${copyHits.join('；')}。请改写为克制真实的江岸在地文化表达并补全显式 AI 标识。`;
     suggestedAction = '使用下方合规改写建议替换极限词与保票表述，并在文末显式标注「AI辅助生成」及「报名信息仅用于本次活动」。';
     autoExecuted = false;
@@ -770,13 +786,20 @@ export function runLocalEventJudge(rawBody = {}, { activity = null, existingActi
     if (input.copyText || input.freeText) {
       rewrittenCopy = buildRewrittenCopy(input.copyText || input.freeText);
     }
+  } else if (pending.length) {
+    decision = 'CONFLICT_ADJUST_NEEDED';
+    reasoning = '还缺少'+pending.join('、')+'，暂时无法完整核查。';
+    suggestedAction = '请补充'+pending.join('、')+'，再检查是否需要调整。';
+    autoExecuted = false;
+    needsHumanReview = true;
+    evidence.push('待补充：'+pending.join('、'), ...conflictEvidence.slice(0, 2));
   } else {
     decision = 'EVENT_APPROVED';
-    confidence = input.capacity !== null && schedule.key ? 0.94 : 0.89;
-    reasoning = `场地容量（${venue.label}安全上限 ${venue.safeCapacity} 人）、人群与时段匹配、宣传文案合规及「报名信息仅用于本活动」隐私隔离边界全部核查通过。`;
-    suggestedAction = '可按计划发布本活动海报与独立隔离 H5 报名链接，并在开场前 24h/2h 通过本活动专属通道发送行前提醒。';
-    autoExecuted = true;
-    needsHumanReview = false;
+    reasoning = `当前拟定 ${input.capacity} 人，${venue.limitSource}为 ${venue.safeCapacity} 人。现有资料未显示排期冲突。`+
+      (input.copyText ? '已检查现有宣传文案。' : '尚未核对宣传文案。');
+    suggestedAction = '请与场地方核实实际限额、时段和现场安排，再由主办方决定是否发布。';
+    autoExecuted = !!input.copyText;
+    needsHumanReview = !input.copyText;
     evidence.push(...conflictEvidence.slice(0, 3));
     if (copyEvidence.length) evidence.push(copyEvidence[0]);
     evidence.push('报名隐私边界合规：仅限本活动签到与行前提醒');
@@ -785,7 +808,8 @@ export function runLocalEventJudge(rawBody = {}, { activity = null, existingActi
   return {
     decision,
     verdict_label: DECISIONS[decision].label,
-    confidence: Number(confidence.toFixed(2)),
+    // 统一接口保留数字类型。未提供可用评分时由标志位区分，界面只列依据。
+    confidence: 0, confidence_available: false,
     reasoning: scrubSensitiveText(reasoning, 360),
     evidence: [...new Set(evidence.map((e) => scrubSensitiveText(e, 120)).filter(Boolean))].slice(0, 6),
     risk_flags: [...new Set(riskFlags)].slice(0, 8),
@@ -793,7 +817,7 @@ export function runLocalEventJudge(rawBody = {}, { activity = null, existingActi
     auto_executed: autoExecuted,
     needs_human_review: needsHumanReview,
     privacy_boundary: PRIVACY_BOUNDARY_STATEMENT,
-    rewritten_copy: rewrittenCopy || null,
+    rewritten_copy: rewrittenCopy ? scrubSensitiveText(rewrittenCopy,600) : null,
     checks: {
       conflict: conflictCheck,
       copy: copyCheck,
@@ -807,16 +831,22 @@ export function runLocalEventJudge(rawBody = {}, { activity = null, existingActi
   };
 }
 
-function buildConflictSuggestion(flags, venue) {
+function buildConflictSuggestion(flags, venue, capacity) {
   const tips = [];
   if (flags.includes('venue_capacity_overload')) {
-    tips.push(`将单场名额下调至 ${venue.safeCapacity} 人以内或拆分为上下午两批错峰开展`);
+    const limit=venue.safeCapacity;
+    const sessions=Math.ceil(capacity/limit);
+    const each=Math.floor(capacity/sessions);
+    const extra=capacity%sessions;
+    const groups=extra?`${extra} 场各 ${each+1} 人，其余 ${sessions-extra} 场各 ${each} 人`:`每场 ${each} 人`;
+    tips.push(`按${venue.limitSource} ${limit} 人试算，至少需要 ${sessions} 场（${groups}）。请与场地方确认实际限额及可用时段`);
   }
+  if (flags.includes('registration_over_capacity')) tips.push('拟调整名额不能少于已报名人数，请先核对本场报名');
   if (flags.includes('crowd_schedule_intensity_conflict')) {
-    tips.push('亲子/老人场次调整至日间（09:30-17:00）并降低步行强度、增加歇脚点');
+    tips.push('选择日间时段，降低步行强度并增加休息点');
   }
   if (flags.includes('outdoor_extreme_weather_no_backup')) {
-    tips.push('补充周边合作咖啡馆/文创空间室内备选场地或明确降雨延期预案');
+    tips.push('确认可用的室内备选场地或明确延期预案');
   }
   if (flags.includes('venue_schedule_overlap') || flags.includes('staff_schedule_overlap')) {
     tips.push('错开同日同场地排期或增配独立执行小组');
@@ -852,7 +882,7 @@ function buildSafeInputSummary(input, isRedlineSensitive) {
  * 合并线上模型裁决：严格遵循「只可收紧、绝不放宽隐私用途与场地安全红线」
  */
 export function mergeRemoteEventVerdict(local, remote) {
-  if (!remote || remote.model_source === 'local-reasoning-engine') {
+  if (!remote || remote.ok===false || remote.model_source === 'local-reasoning-engine') {
     return {
       ...local,
       model_source: 'local-reasoning-engine',
@@ -861,7 +891,12 @@ export function mergeRemoteEventVerdict(local, remote) {
     };
   }
 
-  const remoteDecision = VALID_DECISIONS.includes(remote.decision) ? remote.decision : local.decision;
+  if (!VALID_DECISIONS.includes(remote.decision)) {
+    return {...local,model_source:'local-reasoning-engine',fallback_used:true};
+  }
+  const remoteDecision = remote.decision;
+  const scored = Number.isFinite(remote.confidence) && remote.confidence>=0 && remote.confidence<=1 && remote.confidence_available!==false;
+  const rating = {confidence:scored?remote.confidence:0, confidence_available:scored};
   const localRank = DECISIONS[local.decision]?.rank || 1;
   const remoteRank = DECISIONS[remoteDecision]?.rank || 1;
   const modelSource = remote.model_source || 'deepseek-flash';
@@ -871,9 +906,8 @@ export function mergeRemoteEventVerdict(local, remote) {
   if (remoteRank < localRank) {
     return {
       ...local,
-      evidence: [...new Set([...local.evidence, '已启用本地安全与隐私红线兜底：禁止线上模型放宽硬约束'])].slice(0, 6),
-      model_source: modelSource,
-      fallback_used: false,
+      model_source: 'local-reasoning-engine',
+      fallback_used: true,
       latency_ms: latencyMs
     };
   }
@@ -886,9 +920,7 @@ export function mergeRemoteEventVerdict(local, remote) {
       ...local,
       decision: remoteDecision,
       verdict_label: DECISIONS[remoteDecision].label,
-      confidence: Number.isFinite(Number(remote.confidence))
-        ? Number(Math.max(0.55, Math.min(0.99, Number(remote.confidence))).toFixed(2))
-        : local.confidence,
+      ...rating,
       reasoning: '请进一步核实'+reviewItem+'，本场尚需主办方确认。',
       evidence: local.evidence,
       risk_flags: [...new Set([...local.risk_flags,'requires_review'])],
@@ -901,11 +933,7 @@ export function mergeRemoteEventVerdict(local, remote) {
     };
   }
 
-  // 同级一致：融合置信度与证据
-  const mergedConf = Number.isFinite(Number(remote.confidence))
-    ? Number(Math.max(0.5, Math.min(0.99, local.confidence * 0.6 + Number(remote.confidence) * 0.4)).toFixed(2))
-    : local.confidence;
-  return {...local,confidence:mergedConf,model_source:modelSource,fallback_used:false,latency_ms:latencyMs};
+  return {...local,...rating,model_source:modelSource,fallback_used:false,latency_ms:latencyMs};
 }
 
 /**
@@ -935,9 +963,15 @@ export async function judgeEventWithAI(rawBody = {}, { activity = null, existing
   const safeInput = {
     capacity: normalized.capacity,
     hasVenue: Boolean(normalized.location), hasTime: Boolean(normalized.dateText),
-    audience: [...new Set(normalized.audience.match(/亲子|少儿|老人|青少年|长者|儿童|学生/g)||[])],
-    weather: [...new Set(normalized.weather.match(/暴雨|雷电|大风|高温|冰雪|雨雪/g)||[])],
-    localChecks:Object.entries(local.checks).map(([key,item])=>({key,level:item.level})),
+    audience: [...new Set((normalized.audience+' '+normalized.freeText).match(/亲子|少儿|老人|青少年|长者|儿童|学生/g)||[])],
+    weather: [...new Set((normalized.weather+' '+normalized.freeText).match(/暴雨|雷电|大风|高温|冰雪|雨雪/g)||[])],
+    localChecks:Object.entries(local.checks).map(([key,item])=>({key,status:item.status})),
+    venueLimit:local.checks.conflict.venueSafeCapacity,
+    venueReference:local.checks.conflict.referenceCapacity,
+    periodStartMinute:local.checks.conflict.start,
+    periodEndMinute:local.checks.conflict.end,
+    hasIndoorBackup:local.checks.conflict.backup,
+    outdoors:local.checks.conflict.outdoors,
   };
 
   const remote = await judgeWithAI({
@@ -948,7 +982,6 @@ export async function judgeEventWithAI(rawBody = {}, { activity = null, existing
       allowed_decisions: VALID_DECISIONS,
       local_verdict: {
         decision: local.decision,
-        confidence: local.confidence,
         risk_flags: local.risk_flags,
         venue_safe_capacity: local.checks?.conflict?.venueSafeCapacity
       },
@@ -1050,7 +1083,8 @@ export function createJudgeAuditStore(filePath = DEFAULT_JUDGE_AUDIT_PATH) {
         decision: verdict.decision,
         original_decision: verdict.decision,
         verdict_label: verdict.verdict_label || DECISIONS[verdict.decision]?.label || 'AI 已完成裁决',
-        confidence: Number.isFinite(Number(verdict.confidence)) ? Number(Number(verdict.confidence).toFixed(2)) : 0.9,
+        confidence: verdict.confidence_available ? verdict.confidence : 0,
+        confidence_available: verdict.confidence_available===true,
         reasoning: scrubSensitiveText(verdict.reasoning || '', 360),
         evidence: safeEvidence,
         risk_flags: safeFlags,
@@ -1108,6 +1142,8 @@ export function createJudgeAuditStore(filePath = DEFAULT_JUDGE_AUDIT_PATH) {
       };
 
       rec.decision = decision;
+      rec.confidence_available = false;
+      rec.confidence = 0;
       rec.verdict_label = `人工覆写留痕：${DECISIONS[decision].label.replace(/^AI 裁决：/, '')}`;
       rec.overridden = true;
       rec.needs_human_review = false;

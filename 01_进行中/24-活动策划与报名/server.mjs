@@ -1,4 +1,4 @@
-import {interpretEventBrief,checkEventPurpose} from './src/event-brief.mjs';
+import {interpretEventBrief,checkEventPurpose,reviewScenario} from './src/event-brief.mjs';
 import {isOpen,publicInfo,passPublicFields,checkPublicText,inAppMessage,dueStage} from './src/event-flow.mjs';
 import {workOrders} from './src/work-order.mjs';
 import {staffAccess} from './src/staff-access.mjs';
@@ -509,7 +509,14 @@ export function createApp({
             error: '请提供活动 ID、活动策划参数、宣传文案或报名隐私核查内容。'
           });
         }
-        const verdict = await judgeEventWithAI(body, { activity, existingActivities, env });
+        if (body.scenarioReview && !activity) return sendJson(res,404,{ok:false,error:'请重新选择本场活动。'});
+        const scenario=reviewScenario(body);
+        const verdict = await judgeEventWithAI(scenario, { activity, existingActivities, env });
+        if (body.previewOnly===true) {
+          const {input_summary,latency_ms,model_source,hard_override,hard_safety_floor,raw_sensitive_detected,...visible}=verdict;
+          return sendJson(res,200,{...visible,previewOnly:true,auto_executed:false,
+            source:model_source==='local-reasoning-engine'?'local':'assisted'});
+        }
         const saved = judgeAuditStore.recordJudgement(verdict);
         if (saved.decision === 'REDLINE_BLOCKED') {
           await store.appendAudit({

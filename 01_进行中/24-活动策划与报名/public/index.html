@@ -136,49 +136,19 @@
           <div id="aiReviewSummary" class="ai-review-summary"></div>
         </div>
         <div id="aiReviewList" class="ai-review-list"></div>
-      </section>
-
-      <!-- 场地与报名核查（真实后端裁决 + 磁盘审计留痕） -->
-      <section hidden id="aiJudgeCard" class="card ai-judge" aria-labelledby="aiJudgeTitle">
-        <div class="ai-judge-head">
-          <div class="ai-judge-title-wrap">
-            <h2 id="aiJudgeTitle">
-              <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 5 6v5.4c0 4.3 2.9 8 7 9.4 4.1-1.4 7-5.1 7-9.4V6l-7-2.8Z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg>
-              场地与报名核查
-            </h2>
-            <span id="aiJudgeVerdictBadge" class="verdict verdict-pass">等待核查</span>
+        <details id="aiJudgeCard" class="scenario-review">
+          <summary id="aiJudgeTitle">AI 试算临时变更<span>人数、场地与报名用途</span></summary>
+          <div class="scenario-tools">
+            <input id="aiJudgeCustomInput" class="input" placeholder="如改为 45 人，场地限容 30 人" aria-label="补充本场试算条件" maxlength="400" />
+            <button id="btnRunCustomJudge" class="btn btn-sm btn-primary" type="button">试算</button>
           </div>
-          <div class="head-actions">
-            <button id="btnRunAiJudge" class="btn btn-sm btn-indigo" type="button">
-              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l1.8 4.7 4.7 1.8-4.7 1.8L12 16.5l-1.8-4.7L5.5 10l4.7-1.8L12 3.5Z"/></svg>
-              重新核查
-            </button>
-          </div>
-        </div>
-
-        <div class="ai-judge-toolbar">
-          <div hidden class="ai-judge-scenarios" role="group" aria-label="快捷场景裁决">
-            <button type="button" class="btn btn-sm" data-judge-preset="current">当前方案核查</button>
-            <button type="button" class="btn btn-sm" data-judge-preset="conflict">试测：展馆超容/夜场冲突</button>
-            <button type="button" class="btn btn-sm" data-judge-preset="copy">试测：极限词/缺AI标识</button>
-            <button type="button" class="btn btn-sm btn-danger-outline" data-judge-preset="redline">试测：隐私外发红线拦截</button>
-          </div>
-          <div class="ai-judge-probe">
-            <input id="aiJudgeCustomInput" class="input" placeholder="可选：输入待核查条件（如：85人老街展馆 / 暴雨无备选 / 收集身份证或外发赞助商）" aria-label="输入待裁决补充条件" />
-            <button id="btnRunCustomJudge" class="btn btn-sm btn-primary" type="button">执行裁决</button>
-          </div>
-        </div>
-
+          <div id="aiJudgeVerdictBadge" class="verdict" role="status">等待试算</div>
         <div id="aiJudgeBody" class="ai-judge-body" aria-live="polite">
-          <div class="muted-line">正在同步当前活动的 AI 场地冲突与报名合规裁决…</div>
+          <div class="muted-line">留空可检查当前草稿。试算不改活动、不发布，也不会给报名人发消息。</div>
         </div>
-
-        <div class="ai-judge-privacy" id="aiJudgePrivacyNotice" role="note">
-          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
-          <span><strong>隐私用途边界声明：</strong>报名信息仅用于本次活动签到核验与行前必要提醒，按活动 ID 严格隔离；严禁超范围收集身份证号/银行卡、严禁外发第三方或用于二次营销；触发隐私红线的敏感原文绝不落盘。</span>
-        </div>
-
-        <div class="ai-judge-override" id="aiJudgeOverrideBar">
+        <p id="aiJudgePrivacyNotice" class="muted-line">报名信息仅限本场使用，请勿输入个人资料。</p>
+        <button id="btnRunAiJudge" class="btn btn-sm btn-indigo" type="button" hidden>重新核查并留存记录</button>
+        <div class="ai-judge-override" id="aiJudgeOverrideBar" hidden>
           <div class="ai-judge-override-controls">
             <select id="aiJudgeOverrideSelect" class="select ai-judge-select" aria-label="选择复核意见">
               <option value="EVENT_APPROVED">核查通过</option>
@@ -189,8 +159,9 @@
             <input id="aiJudgeOverrideNote" class="input ai-judge-note" placeholder="复核依据（请勿填写个人信息）" aria-label="复核依据" />
             <button id="btnAiJudgeOverride" class="btn btn-sm btn-primary" type="button">记录复核意见</button>
           </div>
-          <div id="aiJudgeHistory" class="ai-judge-history" aria-label="近期复核记录"></div>
         </div>
+        <div id="aiJudgeHistory" class="ai-judge-history" aria-label="本场近期复核记录"></div>
+        </details>
       </section>
 
       <div class="card">
