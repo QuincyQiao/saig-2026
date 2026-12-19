@@ -91,9 +91,14 @@ async function api(path, { method = 'GET', body, role = 'customer' } = {}) {
   if(role==='customer')headers['X-Diner-Key']=diner;
   const send=role==='owner' && window.SaigEnterprise?window.SaigEnterprise.authorizedFetch:fetch;
   const res = await send('./api/' + path, {method,cache:'no-store',headers,body:encoded,credentials:role==='customer'?'omit':'same-origin'});
-  if(res.status<500)writes.delete(op);
   let data = {};
   try { data = await res.json(); } catch { /* 非 JSON */ }
+  // 可能已出单但只收到半份回执。让顾客按原编号重试，收到匹配的小票再清空购物车。
+  if (method === 'POST' && path === 'orders' && res.ok &&
+      (!data?.order?.id || data.ticket?.orderId !== data.order.id)) {
+    throw new Error('下单回执未收全，请保留原订单重试。');
+  }
+  if (res.status < 500) writes.delete(op);
   if (!res.ok || data.ok === false) {
     const err = new Error(data.error || '请求未完成，请重试');
     err.status = res.status; err.data = data;
