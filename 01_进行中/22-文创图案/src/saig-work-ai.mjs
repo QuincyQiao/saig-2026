@@ -31,7 +31,7 @@ export async function callWorkAI(orderId, {
   env = process.env,
 } = {}) {
   const t0 = Date.now();
-  timeoutMs = Math.min(12000, Math.max(1, Math.trunc(Number(timeoutMs)) || 1250));
+  timeoutMs = Math.min(45000, Math.max(1, Math.trunc(Number(timeoutMs)) || 1250));
   if (env.SAIG_AI_OFFLINE === '1' || env.SAIG_AI_OFFLINE === 'true') {
     return { ok: false, latencyMs: 0, reason: 'offline-mode' };
   }
