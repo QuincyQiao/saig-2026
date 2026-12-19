@@ -40,7 +40,7 @@ import {
   UNIT_STATUS,
   TIER,
 } from './core.js'
-import { vocabulary, readQuestion, answerQueue, clarify } from './duty-query.mjs'
+import { vocabulary, readQuestion, localPlan, answerQueue, clarify } from './duty-query.mjs'
 import { mountMap } from './map.js'
 import { judgeCard, viz, afterViz, facts, bars, spark, frameValues } from './widgets.js'
 
@@ -695,14 +695,16 @@ async function answerDutyQuestion(text, signal) {
   const start = filters(), selected = U.sel
   let plan = parsed.plan
   if (parsed.unresolved) {
+    let suggested
     try {
       const result = await api('api/ai/filter', { method:'POST', body:{ question:text } })
-      // 首屏自动分级可能改变当前选中行。只有解释单条时，回答才依赖选中行。
-      if (signal?.aborted || !S.state || start !== filters() ||
-          (result.filter?.metric==='当前解释' && selected!==U.sel)) return '筛选或选中项已经变化，请重新提问。'
-      if (!result.filter) return clarify
-      plan = result.filter
-    } catch { return clarify }
+      suggested = result.filter
+    } catch { /* 仍可在当前合成记录中核对完整的查询条件。 */ }
+    plan = suggested || localPlan(text, words)
+    if (!plan) return clarify
+    // 首屏自动分级可能改变当前选中行。只有解释单条时，回答才依赖选中行。
+    if (signal?.aborted || !S.state || start !== filters() ||
+        (plan.metric==='当前解释' && selected!==U.sel)) return '筛选或选中项已经变化，请重新提问。'
   }
   return answerQueue({ rows:filtered(), all:S.state.alerts, plan, minutes:parsed.minutes,
     words, selected:U.sel, score:sortScore, scoped:!!(U.point || U.module || U.status!=='all') })

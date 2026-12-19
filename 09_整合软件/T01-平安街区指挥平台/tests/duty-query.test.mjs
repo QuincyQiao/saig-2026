@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { seed } from '../lib/core.mjs'
 import { setup } from './http.mjs'
-import { answerQueue, readQuestion, vocabulary, matches } from '../public/duty-query.mjs'
+import { answerQueue, readQuestion, localPlan, vocabulary, matches } from '../public/duty-query.mjs'
 
 const words=vocabulary(seed)
 function ask(text,rows=seed.alerts,selected=rows[0]?.id) {
@@ -34,6 +34,13 @@ test('只在待复核范围给出顺序，当前条目的解释采用真实证�
   assert.deepEqual(rows,saved)
   for(const text of ['全部标记为误报','核实身份','立即派巡','找出是谁']) assert.match(readQuestion(text,words).error,/仅|只能/)
   assert.match(readQuestion('昨天下午多少条',words).error,/最新记录/)
+})
+test('口语条件可以完整还原时才用本机统计，保留否定和附加范围',()=>{
+  const plan=localPlan('待复核里摔到地上的有几件',words)
+  assert.equal(seed.alerts.filter(a=>matches(a,plan,words)).length,2)
+  assert.deepEqual(localPlan('排除跌倒',words).exclude,['疑似倒地'])
+  assert.equal(localPlan('只看北门这个周一摔倒的有几条',words),null)
+  assert.equal(localPlan('确认全部打架事件并派巡',words),null)
 })
 test('未提供置信度不补 75%，显式零与未提供分开',async t=>{
   const {post}=await setup(t)
