@@ -16,6 +16,7 @@
 <script type="module" src="./app.js"></script>
 <script defer src="./enterprise-console.js"></script>
 <link rel="stylesheet" href="./ui-theme.css">
+<link rel="stylesheet" href="./street/live.css">
 </head>
 <body class="is-booting">
 <svg class="sprite" aria-hidden="true" focusable="false">
@@ -87,6 +88,7 @@
   </div>
   <nav class="viewnav" id="viewNav" aria-label="视图切换">
     <button type="button" data-view="command"><svg class="ic" aria-hidden="true"><use href="#i-command"/></svg><span>综合指挥台</span></button>
+    <button type="button" data-view="street"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4z"/></svg><span>实时感知</span></button>
     <button type="button" data-view="synth"><svg class="ic" aria-hidden="true"><use href="#i-synth"/></svg><span>感知中心</span></button>
     <button type="button" data-view="trace"><svg class="ic" aria-hidden="true"><use href="#i-route"/></svg><span>跨镜与检索</span></button>
     <button type="button" data-view="patrol"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg><span>巡逻端</span></button>
@@ -208,6 +210,7 @@
   </section>
 
   <!-- 视图 2：九维演练舱 -->
+  <section class="view" id="view-street" data-panel="street" hidden></section>
   <section class="view view-synth" id="view-synth" data-panel="synth" hidden>
     <div class="synth-grid">
       <nav class="synth-rail" id="synthRail" aria-label="九维感知能力"></nav>

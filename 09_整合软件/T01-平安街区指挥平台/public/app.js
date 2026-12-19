@@ -1,3 +1,4 @@
+import { streetView } from './street/live.mjs'
 import { reading } from './labels.mjs'
 import { sessionGate, failure, initDuty, handoverRows } from './duty.js'
 // 入口：路由、顶栏、实时同步、值班日报、扫码联巡、参数配置
@@ -9,7 +10,7 @@ import { createPatrol } from './patrol.js'
 import { initSplit } from './split.js'
 
 const $ = (s) => document.querySelector(s)
-const VIEWS = ['command', 'synth', 'trace', 'patrol', 'split']
+const VIEWS = ['command', 'street', 'synth', 'trace', 'patrol', 'split']
 const params = new URLSearchParams(location.search)
 S.role = params.get('role') === 'patrol' ? 'patrol' : 'commander'
 let view = VIEWS.includes(params.get('view')) ? params.get('view') : 'command'
@@ -33,6 +34,7 @@ function go(v, { push = true } = {}) {
     if (v !== 'trace') u.searchParams.delete('tab')
     history.replaceState(null, '', u)
   }
+  streetView(v === 'street' && !!S.state)
   if (!S.state) return
   if (v === 'command') enterCommand()
   if (v === 'synth') enterSynth()

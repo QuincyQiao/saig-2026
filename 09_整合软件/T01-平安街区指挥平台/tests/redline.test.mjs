@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setup } from './http.mjs'
@@ -168,7 +169,7 @@ test('整目录源码、文档与数据脱敏、无外链和凭据', () => {
     'qiaochen' + 'xu',
   ]
   const patterns = [
-    /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+    /-{5}BEGIN [A-Z ]*PRIVATE KEY-{5}/,
     /\b(?:sk-|ghp_|AKIA)[A-Za-z0-9_-]{16,}/,
     /\b(?:api[_-]?key|access[_-]?token|secret|password)\s*[:=]\s*['"][^'"]{6,}/i,
     /https?:\/\/(?!(?:localhost|127\.0\.0\.1|0\.0\.0\.0|www\.w3\.org)(?=[:/?'"\s]|$))/i,
@@ -176,7 +177,19 @@ test('整目录源码、文档与数据脱敏、无外链和凭据', () => {
   const files = fs.readdirSync(root, { recursive: true, withFileTypes: true })
   for (const f of files) {
     if (!f.isFile()) continue
-    const content = fs.readFileSync(path.join(f.parentPath, f.name), 'utf8')
+    const file = path.join(f.parentPath, f.name)
+    const bytes = fs.readFileSync(file)
+    let content = bytes.toString('utf8')
+    // Only the reviewed PNGs contain C2PA metadata with certificate and source-type URIs.
+    const approved = {
+      'public/street/bagong.png':'9545fa8f094017ca809f0b104c6386242ee892205ede0fe5ca89e36fd613d435',
+      'public/street/rain.png':'18f3a6fb4bfb32d136c1a057f28d8cf2a621e1222eb61fbd6b20476d779aeafb',
+    }[path.relative(root,file)]
+    if (approved) {
+      assert.equal(createHash('sha256').update(bytes).digest('hex'),approved)
+      assert.match(content,/trainedAlgorithmicMedia/)
+      content = content.replace(/http:\/\/(?:cv\.iptc\.org|(?:ocsp|crt)-c2pa\.ssl\.com)/g,'')
+    }
     for (const term of forbidden)
       assert.equal(content.toLowerCase().includes(term.toLowerCase()), false, f.name)
     for (const p of patterns) assert.doesNotMatch(content, p, f.name)
