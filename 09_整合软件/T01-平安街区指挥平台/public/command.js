@@ -691,13 +691,15 @@ async function answerDutyQuestion(text, signal) {
   const words = vocabulary(S.state)
   const parsed = readQuestion(text, words)
   if (parsed.error) return parsed.error
-  const filters = () => [U.sel,U.point,U.module,U.status].join('|')
-  const start = filters()
+  const filters = () => [U.point,U.module,U.status].join('|')
+  const start = filters(), selected = U.sel
   let plan = parsed.plan
   if (parsed.unresolved) {
     try {
       const result = await api('api/ai/filter', { method:'POST', body:{ question:text } })
-      if (signal?.aborted || !S.state || start !== filters()) return '筛选或选中项已经变化，请重新提问。'
+      // 首屏自动分级可能改变当前选中行。只有解释单条时，回答才依赖选中行。
+      if (signal?.aborted || !S.state || start !== filters() ||
+          (result.filter?.metric==='当前解释' && selected!==U.sel)) return '筛选或选中项已经变化，请重新提问。'
       if (!result.filter) return clarify
       plan = result.filter
     } catch { return clarify }
