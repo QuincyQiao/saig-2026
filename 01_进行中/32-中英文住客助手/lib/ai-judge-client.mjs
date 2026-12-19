@@ -84,7 +84,7 @@ export async function judgeWithAI({
   skipRemote = false
 }) {
   const started = Date.now();
-  timeoutMs = Math.min(1250, Math.max(1, Math.trunc(Number(timeoutMs)) || 1250));
+  timeoutMs = Math.min(12000, Math.max(1, Math.trunc(Number(timeoutMs)) || 1250));
   const local = typeof fallbackJudge === 'function' ? await fallbackJudge({ scenario, input, context }) : {};
 
   const offline = skipRemote || process.env.SAIG_AI_OFFLINE === '1' || local?.hard_override === true;
@@ -103,7 +103,12 @@ export async function judgeWithAI({
         ? await postJsonOverUnixSocket(socketPath, `/judge/${orderId}`, reqPayload, timeoutMs)
         : await postJsonOverHttp(httpUrl, reqPayload, timeoutMs);
       if (!remote || remote.ok===false || typeof remote.decision!=='string') throw Error('invalid decision');
-      const normalized = normalizeDecision(remote, local);
+      // 早期网关的 CREATE_TICKET 只能形成待确认分派，执行权留给当前会话。
+      const legacy={AUTO_FAQ:'AUTO_ANSWER',CREATE_TICKET:'DISPATCH_FRONT_DESK',BLOCK_PII:'REDLINE_BLOCKED'};
+      const code=remote.decision.trim();
+      const decision=Object.hasOwn(legacy,code)?legacy[code]:code;
+      if (!context.choices?.includes(decision)) throw Error('invalid decision');
+      const normalized = normalizeDecision({...remote,decision}, local);
       return {
         ...local,
         ...normalized,

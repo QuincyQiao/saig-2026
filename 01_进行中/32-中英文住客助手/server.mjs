@@ -98,13 +98,16 @@ async function judge(message, qa, preview = false) {
     orderId: 32, scenario: '巴公房子中英住客意图识别、隐私检查和工单分派',
     input: { language: qa.lang, category:local.category },
     context: {
+      choices: ['AUTO_ANSWER',...dispatch,'REDLINE_BLOCKED'],
       decisions: 'AUTO_ANSWER 仅指南可答；DISPATCH_FRONT_DESK 需服务或待核实；DISPATCH_URGENT 紧急设施医疗安全；REDLINE_BLOCKED 证件隐私。依据请用中英双语，禁止复述个人信息。',
       topics: qa.matchedIds?.filter(id=>!id.startsWith('kb-')), signals: local.evidence.filter(e=>!e.startsWith('指南')),
     },
     // A missing gateway decision must not be reported as a model verdict.
     fallbackJudge: () => ({ ...local, decision: 'UNCLASSIFIED' }),
     skipRemote: !process.env.SAIG_AI_SOCKET || qa.progress!==undefined || qa.sourceType==='desk',
-    timeoutMs: local.ticket_priority === 'P1' ? 650 : qa.matchedIds?.length===1 ? 400 : 1250,
+    // 紧急求助和明确的单条指南尽快返回，开放式咨询才等待较长的意图复核。
+    timeoutMs: local.ticket_priority === 'P1' ? 650 : qa.matchedIds?.length===1 ? 400 :
+      preview ? Number(process.env.SAIG_AI_TIMEOUT_MS || process.env.SAIG_AI_WORK_TIMEOUT_MS || 4200) : 1250,
   });
   const { decision, reasoning, evidence, risk_flags, confidence, latency_ms } = result;
   if (decision === 'REDLINE_BLOCKED') return { ...privacyVerdict(), model_source: result.model_source, latency_ms };

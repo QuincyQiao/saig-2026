@@ -108,3 +108,42 @@ test('试算不改活动、报名和核查台账，显式保存才写一条当�
   assert.equal(s.judgeAuditStore.count(),count+1);
   assert.deepEqual(await s.store.getActivity(id),before);
 });
+
+test('只传必要条件，兼容网关旧结论，并按活动核查时限等待复核',async t=>{
+  const {createServer}=await import('node:http');
+  const {once}=await import('node:events');
+  const {judgeEventWithAI,VALID_DECISIONS}=await import('../src/ai-judge.mjs');
+  const calls=[];
+  let decision='FIX_CAPACITY', delay=1380;
+  const mock=createServer(async(req,res)=>{
+    let body='';
+    for await(const chunk of req)body+=chunk;
+    calls.push(JSON.parse(body));
+    await new Promise(r=>setTimeout(r,delay));
+    res.end(JSON.stringify({decision,confidence:.85,reasoning:'核查场地'}));
+  });
+  mock.listen(0,'127.0.0.1');
+  await once(mock,'listening');
+  t.after(async()=>{mock.closeAllConnections();await new Promise(r=>mock.close(r));});
+  const offline=process.env.SAIG_AI_OFFLINE;
+  delete process.env.SAIG_AI_OFFLINE;
+  t.after(()=>{if(offline===undefined)delete process.env.SAIG_AI_OFFLINE;else process.env.SAIG_AI_OFFLINE=offline;});
+  const env={SAIG_AI_HTTP_URL:'http://127.0.0.1:'+mock.address().port, SAIG_AI_TIMEOUT_MS:'3000'};
+  const check=text=>judgeEventWithAI(reviewScenario({...draft,text}),{env});
+  const held=await check('人数改成18人，限容30人');
+  assert.deepEqual(calls[0].context.choices,VALID_DECISIONS);
+  assert.doesNotMatch(JSON.stringify(calls),/读书会|黎黄陂|人数改成/);
+  assert.equal(held.decision,'CONFLICT_ADJUST_NEEDED');
+  assert.equal(held.confidence_available,false);
+  assert.equal(held.model_source,'gateway');
+  delay=0;
+  decision='APPROVE_PLAN';
+  assert.equal((await check(over)).decision,'CONFLICT_ADJUST_NEEDED');
+  decision='BLOCK_PRIVACY';
+  assert.equal((await check('人数改为18人')).decision,'REDLINE_BLOCKED');
+  decision='UNKNOWN';
+  assert.equal((await check('人数改为18人')).model_source,'local-reasoning-engine');
+  const before=calls.length;
+  assert.equal((await check(share)).decision,'REDLINE_BLOCKED');
+  assert.equal(calls.length,before);
+});
