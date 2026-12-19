@@ -22,7 +22,15 @@ try:
     db.execute('PRAGMA foreign_keys=ON')
     db.execute('PRAGMA synchronous=FULL')
     if setup:
-        db.execute('PRAGMA journal_mode=WAL')
+        import time
+        deadline = time.monotonic()+5
+        while True:
+            try:
+                db.execute('PRAGMA journal_mode=WAL').fetchone()
+                break
+            except sqlite3.OperationalError as exc:
+                if 'locked' not in str(exc).lower() or time.monotonic() >= deadline: raise
+                time.sleep(.012)
         for sql in setup: db.execute(sql)
     db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
     out = []
@@ -75,7 +83,16 @@ export function batch(file, ops, { setup=[], write=false }={}) {
   try {
     db.exec('PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL');
     if (setup.length) {
-      db.exec('PRAGMA journal_mode=WAL');
+      // Two first opens can race while SQLite changes the journal mode.
+      // Only retry this bootstrap step, never replay a committed mutation.
+      const deadline=Date.now()+5000;
+      for (;;) {
+        try { db.exec('PRAGMA journal_mode=WAL'); break; }
+        catch (error) {
+          if (![5,6].includes(error.errcode & 255) || Date.now()>=deadline) throw error;
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,12);
+        }
+      }
       for (const sql of setup) db.exec(sql);
     }
     db.exec(write ? 'BEGIN IMMEDIATE' : 'BEGIN');
