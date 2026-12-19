@@ -160,7 +160,7 @@ export class VisionEngine {
   }
 
   rank(result, threshold, category) {
-    const allHits = result.hits || [];
+    const allHits = [...(result.hits || [])].filter(h=>Number.isFinite(h.score)).sort((a,b)=>b.score-a.score);
     const matchedHits = allHits.filter((h) => h.score >= threshold);
     const nearMissHits = allHits.filter((h) => h.score < threshold).slice(0, 6);
     return {
@@ -178,6 +178,7 @@ export class VisionEngine {
       threshold,
       hits: matchedHits,
       allRankedCount: allHits.length,
+      scoreBands: allHits.map(h=>Math.floor(h.score)),
       nearMissHits
     };
   }

@@ -107,7 +107,7 @@
       </label>
       <label class="filter-group filter-search">
         <svg class="filter-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
-        <input type="search" id="filterSearch" class="control-input" placeholder="点位 / 编号 / 摘要" aria-label="搜索提示">
+        <input type="search" id="filterSearch" class="control-input" placeholder="近半小时待复核" maxlength="160" aria-label="按时间、点位、分类、编号或摘要搜索提示">
       </label>
       <div id="activePointChip" class="point-chip hidden">
         <span id="activePointChipText">点位定位</span>
@@ -116,6 +116,12 @@
         </button>
       </div>
     </div>
+  </section>
+
+  <section id="boardQuery" hidden aria-label="查询结果">
+    <span id="queryAnswer" role="status"></span>
+    <button type="button" class="btn btn-sm btn-ghost" id="queryFirst" hidden>打开优先项</button>
+    <button type="button" class="btn btn-sm btn-ghost" id="queryClear">清除查询</button>
   </section>
 
   <!-- AI queue triage & dedup summary (POST ./api/ai/judge · mode=triage) -->

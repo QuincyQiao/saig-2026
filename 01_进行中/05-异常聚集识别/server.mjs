@@ -1,5 +1,5 @@
 import {readApiBody,parseJson,syntheticMetrics} from './lib/synthetic-input.mjs'
-import {randomUUID} from 'node:crypto'
+import {createHash,randomUUID} from 'node:crypto'
 import {createServer} from 'node:http'
 import {readFileSync,existsSync,mkdirSync,writeFileSync,renameSync} from 'node:fs'
 import {fileURLToPath,pathToFileURL} from 'node:url'
@@ -99,6 +99,9 @@ export function application(dir=join(root,'data')){
     writeFileSync(file+'.tmp',JSON.stringify(next),{mode:0o600})
     renameSync(file+'.tmp',file)
     state=next
+  }
+  function frameStamp(key,index,rules){
+    return createHash('sha256').update(JSON.stringify([key,index,rules])).digest('hex').slice(0,24)
   }
   function scene(key){
     const result=analyze(key,key==='upload'?uploads:samples(key),state.rules,key==='upload'?series:'')
@@ -212,27 +215,43 @@ export function application(dir=join(root,'data')){
         const {key='surge',eventId,frameIndex,...data}=payload
         check(typeof key==='string' && Object.hasOwn(times,key),'仅支持内置合成场景')
         check(eventId==null || (typeof eventId==='string' && /^[a-f0-9]{24}$/.test(eventId)))
-        const metrics=syntheticMetrics(data,['count','total','density','duration','group'])
+        syntheticMetrics(data,['count','total','density','duration','group']) // 入参只校验，统计量从当前帧复算
         const sc=scene(key)
         const limit=frameIndex??sc.frames.length-1
         check(Number.isInteger(limit)&&limit>=0&&limit<sc.frames.length,'选定画面已变化，请重新选择')
         const available=sc.events.filter(e=>e.index<=limit)
-        const ev=eventId?available.find(e=>e.id===eventId):frameIndex==null?available[0]:available.at(-1)
+        const ev=eventId?available.find(e=>e.id===eventId):frameIndex==null?available[0]:available.find(e=>e.index===limit)
         check(!eventId||ev,'提示已变化，请重新核对')
-        const verdict=await judgeCrowdEvent({key,event:ev||null,frames:sc.frames.slice(0,limit+1),rules:state.rules,metrics})
-        const lastOverride=ev?state.overrides.findLast(o=>o.eventId===ev.id):state.overrides.findLast(o=>o.key===key&&!o.eventId)
-        return send({...verdict,syntheticOnly:true,key,eventId:ev?.id||null,override:lastOverride||null})
+        const index=ev?.index??limit
+        const rules=state.rules,stamp=frameStamp(key,index,rules)
+        const verdict=await judgeCrowdEvent({place:sceneNames[key],event:ev||null,frames:sc.frames.slice(0,index+1),rules})
+        check(stamp===frameStamp(key,index,state.rules),'规则已更新，请重新核对')
+        const alternative=analyze(key,samples(key).slice(0,index+1),{...rules,enabled:!rules.enabled})
+        const counterfactual={
+          enabled:!rules.enabled, count:alternative.frames[index].count,
+          actualEvents:sc.events.filter(e=>e.index<=index).length,
+          events:alternative.events.map(e=>({type:e.type,time:alternative.frames[e.index].time}))
+        }
+        const lastOverride=state.overrides.findLast(o=>o.key===key && (ev?o.eventId===ev.id && (!o.stamp||o.stamp===stamp):!o.eventId&&o.stamp===stamp))
+        return send({...verdict,syntheticOnly:true,key,eventId:ev?.id||null,stamp,frameIndex:index,counterfactual,override:lastOverride||null})
       }
       if(route==='POST /api/ai/override'){
         const payload=json()
-        const key=typeof payload.key==='string'&&['surge','corner','queue','show','upload'].includes(payload.key)?payload.key:'surge'
+        const {key,eventId,frameIndex,stamp}=payload
+        check(typeof key==='string'&&Object.hasOwn(times,key),'请先选择合成场景')
+        const sc=scene(key)
+        const event=eventId?sc.events.find(e=>e.id===eventId):null
+        const index=event?.index??frameIndex
+        check((eventId==null||event)&&Number.isInteger(index)&&index>=0&&index<sc.frames.length,'提示已变化，请重新核对')
+        const currentStamp=frameStamp(key,index,state.rules)
+        check((event && stamp==null&&frameIndex==null) || (stamp===currentStamp && index===frameIndex),'画面或规则已变化，请重新预检')
         const decision=typeof payload.decision==='string'?payload.decision.trim().slice(0,48):''
         const reason=typeof payload.reason==='string'?payload.reason.trim().slice(0,200):''
         check(decision.length>=2&&reason.length>=2,'请填写人工覆写结论与依据')
         const record={
           id:'OV05-'+randomUUID().slice(0,8).toUpperCase(),
           key,
-          eventId:typeof payload.eventId==='string'?payload.eventId.slice(0,48):null,
+          eventId:event?.id||null,frameIndex:index,stamp:currentStamp,
           decision,
           reason,
           operator:typeof payload.operator==='string'&&payload.operator.trim()?payload.operator.trim().slice(0,24):'值班员A',

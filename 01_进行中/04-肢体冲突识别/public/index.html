@@ -50,7 +50,7 @@
         <div class="kpi-card">
           <div class="kpi-label">待快核冲突提示</div>
           <div class="kpi-value warn" id="kpi-pending">0</div>
-          <div class="kpi-sub">逐帧核查11帧后决定派单或排除</div>
+          <div class="kpi-sub">对照实际抓拍后人工复核</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">已派街面快反劝解</div>
@@ -115,7 +115,7 @@
 
           <div class="filmstrip-section">
             <div class="filmstrip-header">
-              <strong>前 5 张 + 触发帧 + 后 5 张 = 11 帧时序回放条</strong>
+              <strong>前后帧对照 · 以实际抓拍为准</strong>
               <span class="muted-text">点选任意缩略帧切换画面（动作指标可在右上角「样例核对」查看）</span>
             </div>
             <div class="filmstrip-grid" id="seq-filmstrip"></div>
@@ -177,8 +177,8 @@
           <h2>冲突风险提示门槛调节</h2>
           <div class="threshold-control">
             <label for="threshold-input"><strong>冲突风险提示门槛</strong></label>
-            <input id="threshold-input" type="number" min="30" max="90" value="52" />
-            <span>分（默认 52 分 · 前后各 5 张抓拍）</span>
+            <input id="threshold-input" type="number" min="30" max="90" required />
+            <span>分（30 至 90 分 · 前后各取 5 张）</span>
             <button class="btn primary sm" id="btn-save-threshold" type="button">应用门槛</button>
           </div>
         </div>
@@ -291,7 +291,7 @@
                 </tr>
                 <tr>
                   <td>仅作「冲突提示 · 待人工复核」</td>
-                  <td>禁止系统自动处置，11 帧回放后由人工派单与一线回传闭环</td>
+                  <td>禁止系统自动处置，值班员核对画面后决定是否派发</td>
                   <td><strong style="color:var(--ok);">匿名</strong></td>
                 </tr>
                 <tr>

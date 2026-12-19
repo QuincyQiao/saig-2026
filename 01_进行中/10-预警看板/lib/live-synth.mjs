@@ -29,8 +29,7 @@ const SCENARIO_BUILDERS = {
     const dens = (cnt / 55).toFixed(2);
     return {
       severity: cnt >= 46 ? 'high' : 'medium',
-      confidence: 84 + Math.floor(r() * 14),
-      summary: `[现场合成流] ${pt.name}瞬时客流达 ${cnt} 人（约 ${dens} 人/㎡），10 分钟增速偏高，请人工复核分流。`,
+      summary: `[现场合成流] ${pt.name}瞬时客流达 ${cnt} 人（约 ${dens} 人/㎡），请对照前段客流，人工复核是否需要分流。`,
       sceneHint: `瞬时 ${cnt} 人 · ${dens} 人/㎡ · 待人工复核`,
     };
   },
@@ -38,7 +37,6 @@ const SCENARIO_BUILDERS = {
     const spd = (15 + r() * 14).toFixed(1);
     return {
       severity: Number(spd) >= 22 ? 'high' : 'medium',
-      confidence: 82 + Math.floor(r() * 15),
       summary: `[现场合成流] ${pt.name}步行禁行区检出非机动车穿行（估算时速 ${spd} km/h），请人工复核劝导。`,
       sceneHint: `禁行区穿行 · ${spd} km/h · 待复核`,
     };
@@ -47,7 +45,6 @@ const SCENARIO_BUILDERS = {
     const dur = 10 + Math.floor(r() * 12);
     return {
       severity: 'high',
-      confidence: 86 + Math.floor(r() * 11),
       summary: `[现场合成流] ${pt.name}地面低姿停留轮廓持续 ${dur} 秒，建议值班席优先人工核查是否需要救助。`,
       sceneHint: `低姿持续 ${dur}s · 救助优先复核`,
     };
@@ -57,8 +54,7 @@ const SCENARIO_BUILDERS = {
     const persons = 2 + Math.floor(r() * 3);
     return {
       severity: score >= 76 ? 'high' : 'medium',
-      confidence: score,
-      summary: `[现场合成流] ${pt.name}涉及 ${persons} 名匿名人员近距离肢体对抗风险分 ${score}，请复核 11 帧序列。`,
+      summary: `[现场合成流] ${pt.name}涉及 ${persons} 名匿名人员近距离肢体对抗风险分 ${score}，请对照连续动作人工复核。`,
       sceneHint: `${persons}人对抗分 ${score} · 待人工复核`,
     };
   },
@@ -67,18 +63,16 @@ const SCENARIO_BUILDERS = {
     const dur = 180 + Math.floor(r() * 120);
     return {
       severity: grp >= 16 ? 'high' : 'medium',
-      confidence: 80 + Math.floor(r() * 16),
       summary: `[现场合成流] ${pt.name}非白名单通道出现 ${grp} 人紧密围聚持续 ${dur} 秒，请人工确认通行秩序。`,
       sceneHint: `${grp}人围聚 ${dur}s · 待复核`,
     };
   },
   '#06': (r, pt) => {
-    const conf = 76 + Math.floor(r() * 20);
+    const ratio = (3 + r() * 6).toFixed(1);
     return {
-      severity: conf >= 86 ? 'high' : 'medium',
-      confidence: conf,
-      summary: `[现场合成流] ${pt.name}检出细长高反光条状轮廓（金属特征参考 ${conf}%），请人工局部放大甄别。`,
-      sceneHint: `高反光长条物 ${conf}% · 待人工甄别`,
+      severity: Number(ratio) >= 6 ? 'high' : 'medium',
+      summary: `[现场合成流] ${pt.name}检出细长高反光条状轮廓（模拟长宽比 ${ratio}），请人工局部放大甄别。`,
+      sceneHint: `长宽比 ${ratio} 的条状轮廓 · 待人工甄别`,
     };
   },
   '#07': (r, pt) => {
@@ -87,7 +81,6 @@ const SCENARIO_BUILDERS = {
     const tag = colors[Math.floor(r() * colors.length)];
     return {
       severity: 'medium',
-      confidence: sim,
       summary: `[现场合成流] ${pt.name}跨镜外观线索匹配「${tag}」（纯衣着外观 ${sim}%，已遮头22%），待人工核对。`,
       sceneHint: `跨镜外观 ${sim}% · 无身份比对`,
     };
@@ -96,7 +89,6 @@ const SCENARIO_BUILDERS = {
     const cov = 85 + Math.floor(r() * 12);
     return {
       severity: 'medium',
-      confidence: cov,
       summary: `[现场合成流] ${pt.name}进入时段内检出高遮挡率(${cov}%)或超大件携行轮廓，仅作人工审慎关注提示。`,
       sceneHint: `遮挡/大件特征 · 审慎关注待复核`,
     };
@@ -105,7 +97,6 @@ const SCENARIO_BUILDERS = {
     const hits = 1 + Math.floor(r() * 4);
     return {
       severity: 'low',
-      confidence: 81 + Math.floor(r() * 14),
       summary: `[现场合成流] ${pt.name}自然语言外观筛图命中 ${hits} 条关联线索（纯衣着与物品条件），待人工查验。`,
       sceneHint: `语义筛图命中 ${hits} 条 · 待复核`,
     };
@@ -248,7 +239,6 @@ export function runLiveSynth(body = {}, store) {
     categoryCode: cat.code,
     pointId: pt.id,
     severity,
-    confidence: built.confidence,
     summary: built.summary,
     sceneHint: built.sceneHint,
     sourceModule: `${cat.code} 现场合成压测流`,

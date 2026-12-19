@@ -592,7 +592,7 @@ function esc(str) {
       loadTasks();
       setInterval(poll, 2000);
     })();
-  
+
 // 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
 if (typeof window !== 'undefined' && window.self === window.top &&
     window.location?.pathname?.startsWith('/saig26/') &&

@@ -78,6 +78,25 @@ function spatial(points) {
   return {density:Math.max(0,Math.round(100*(1-mean/.20))),center,
     dense:best.length>=8 && radius<=.135,group:best.length}
 }
+// 触发、复核与试算使用同一统计口径。静默范围改变后重新找基线。
+export const windowSeconds=120, dwellSeconds=180, maxGapSeconds=45
+export function baseline(frames,target) {
+  let base=null
+  for(let i=frames.length-1;i>=0;i--){
+    const prev=frames[i], next=frames[i+1]??target
+    if(target.sec-prev.sec>windowSeconds || next.sec<=prev.sec ||
+       JSON.stringify(prev.zones)!==JSON.stringify(target.zones))break
+    if(!base||prev.count<base.count)base=prev
+  }
+  return base
+}
+export function riseThreshold(previous){
+  if(!previous)return null
+  const count=previous.count
+  const absolute=Math.max(14,count+10)
+  const relative=count>=3 ? Math.max(10, Math.ceil(count*22/10)) : Infinity
+  return Math.min(absolute,relative)
+}
 export function analyze(key,source,rules,series='') {
   const frames=[],events=[]
   let anchor, surge=false, dwell=false
@@ -88,23 +107,22 @@ export function analyze(key,source,rules,series='') {
     const valid=marked.filter(b=>!b.muted),count=valid.length
     const {density,center,dense,group}=spatial(valid)
     const last=frames.at(-1)
-    if(!dense||!anchor||sec-last.sec>45||distance(anchor.center,center)>.075){
+    if(!dense||!anchor||sec<=last.sec||sec-last.sec>maxGapSeconds||JSON.stringify(zones.map(z=>z.name))!==JSON.stringify(last.zones)||distance(anchor.center,center)>.075){
       anchor=dense?{center,sec}:null
       dwell=false
     }
     const duration=anchor?sec-anchor.sec:0
-    const recent=frames.filter(f=>sec-f.sec<=120)
-    const base=recent.reduce((a,b)=>!a||a.count>b.count?b:a,null)
-    const rise=base&&count>=10&&((count>=14&&count-base.count>=10)||(base.count>=3&&count>=base.count*2.2))
     const frame={time,sec,boxes:marked,image,engine,count,density,duration,group,zones:zones.map(z=>z.name)}
+    const base=baseline(frames,frame)
+    const rise=base&&count>=riseThreshold(base)
     function hint(type,reason){
       const id=createHash('sha256').update(JSON.stringify([series,key,type,frame])).digest('hex').slice(0,24)
       events.push({id,type,reason,index:frames.length,status:'聚集提示 · 待人工复核'})
     }
     if(rise&&!surge)hint('短时突增', (sec-base.sec)+' 秒内从 '+base.count+' 人增至 '+count+' 人')
-    if(duration>=180&&!dwell)hint('滞留围聚',group+' 人紧密围聚已持续 '+duration+' 秒')
+    if(duration>=dwellSeconds&&!dwell)hint('滞留围聚',group+' 人紧密围聚已持续 '+duration+' 秒')
     surge=!!rise
-    dwell=duration>=180
+    dwell=duration>=dwellSeconds
     frames.push(frame)
   }
   return {key,frames,events}

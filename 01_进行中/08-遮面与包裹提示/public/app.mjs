@@ -1,5 +1,5 @@
 window.addEventListener('drop',e=>{e.preventDefault();e.stopImmediatePropagation()},true);
-import {aiKey,clock,initial,render,scenarios,source,comparisons} from './view.mjs'
+import {aiKey,clock,explainObservation,initial,render,scenarios,source,comparisons} from './view.mjs'
 
 // opts.ai enables the optional POST /api/ai/judge review card (browser only; unit tests stay deterministic).
 export function workbench(request,draw,opts={}){
@@ -20,8 +20,7 @@ export function workbench(request,draw,opts={}){
     s.ai={key,loading:true}
     draw(render(s),s)
     try{
-      const verdict=await request('/api/ai/judge',{token:f.token,version:s.state.version,enabled:s.state.enabled,gate:f.gate,findings:f.findings||[],duration:f.duration||0,count:f.count||0,
-        coverage:f.coverage||0,area:f.area||0,volume:f.volume||0,time:f.time||'',...(f.event?{event:f.event.event}:{})})
+      const verdict=await request('/api/ai/judge',{token:f.token,version:s.state.version,event:f.event.event})
       if(aiKey(s)===key&&s.ai?.key===key)s.ai={key,...verdict}
     }catch{if(aiKey(s)===key&&s.ai?.key===key)s.ai={key,error:true}}
     paint()
@@ -134,7 +133,10 @@ export function workbench(request,draw,opts={}){
       const decision=String(payload?.decision||'').trim(),why=String(payload?.reason||'').trim()
       if(decision.length<2||why.length<2)throw Error('请选择覆写结论，并填写至少 2 个字的覆写依据')
       const ev=s.frames[s.pos]?.event
-      const res=await request('/api/ai/override',{decision,reason:why,...(ev?{event:ev.event}:{})})
+      const key=aiKey(s)
+      if(!key||!ev||s.ai?.key!==key)throw Error('请重新核对当前帧')
+      const res=await request('/api/ai/override',{decision,reason:why,event:ev.event,token:s.frames[s.pos].token,version:s.state.version,status:ev.status})
+      if(key!==aiKey(s))return
       if(s.ai)s.ai={...s.ai,override:res.override}
       s.aiOpen=false
       s.lastOverride=res.override
@@ -210,6 +212,12 @@ if(typeof document!=='undefined'){
   }
   const sampleOnly=el('pictures').disabled
   const {s,sync,action}=workbench(http,draw,{ai:true,sampleOnly})
+  function connectQuestion(){
+    const input=screen.querySelector('.saig-alert-question :is(input,textarea)')
+    if(input)input.saigAnswer=text=>explainObservation(s,text)
+  }
+  new MutationObserver(connectQuestion).observe(screen,{childList:true,subtree:true})
+  connectQuestion()
   let files=[],editing,timer
   function toast(msg){
     el('toast').textContent=msg;el('toast').hidden=false

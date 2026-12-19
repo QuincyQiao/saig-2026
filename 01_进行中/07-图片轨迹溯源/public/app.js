@@ -386,6 +386,68 @@ async function submitReview(captureId, status, note = '') {
 // ============================================================================
 // Render Active Session (Query Card, KPIs, SVG Map, Timeline, Review List)
 // ============================================================================
+// 分数来自本次比对的全量分布，仅试算新检索的命中量，保留已有复核记录。
+function estimate(s, value) {
+  const bands=s.scoreBands;
+  if(!Array.isArray(bands)) return '当前记录没有完整分数分布，请重新检索后试算。';
+  const count=bands.filter(score=>score>=value).length;
+  return `仅试算本次查询。门槛 ${value}% 时将命中 ${count} 张，比原检索${count===s.hits.length?'数量相同':(count>s.hits.length?'多 ':'少 ')+Math.abs(count-s.hits.length)+' 张'}。原复核记录未改。`;
+}
+function previewThreshold(s) {
+  const node=$('#thresholdPreview'),slider=$('#thresholdRange'),value=Number(slider.value);
+  node.replaceChildren();
+  const next=s.scoreBands?.find(score=>score<s.threshold && score>=Number(slider.min));
+  node.hidden=value===s.threshold && (s.hits.length>0||next==null);
+  if (node.hidden)return;
+  if (value!==s.threshold) {
+    node.textContent=estimate(s,value);
+    return;
+  }
+  const button=document.createElement('button');
+  button.type='button';
+  button.textContent=`试看 ${next}%`;
+  button.onclick=()=>{slider.value=next;slider.dispatchEvent(new Event('input',{bubbles:true}));};
+  node.append('当前没有命中。',button);
+}
+function explainCandidate(text) {
+  const s=state.session;
+  if(!s)return '请先选择合成样例。';
+  if(/身份|人脸|姓名|住址|叫什么|是谁|跟踪/.test(text))return '只核对合成图片中的匿名外观，不辨认个人。';
+  if(/确认|推送|发给|生成协查|处置|派遣|排除/.test(text)&&!/几|多少|哪个|为什么|依据|怎么/.test(text))return '没有修改记录或生成协查卡。请查看候选图，再手动复核。';
+  const n=text.normalize('NFKC').match(/(?:阈值|门槛|调到|改到|相似度|调成|改成|如果是|换成)\D{0,5}(\d{1,3})(?!\d)/);
+  if(n){
+    const slider=$('#thresholdRange');
+    return +n[1]>=+slider.min&&+n[1]<=+slider.max?estimate(s,+n[1]):`当前门槛可在 ${slider.min}% 到 ${slider.max}% 之间试算。`;
+  }
+  const t=s.trajectory, f=t.reviewFocus;
+  if(/下一|去向|去哪|后来|目的地|抵达/.test(text))return t.predictedRoute?.status==='neighbor-review'?t.predictedRoute.headline+'。只供回看，未确认经过。':'没有足够的后续观测，不能判断去向。';
+  if(/这张|这幅|本图|当前图/.test(text)&&!$('#inspectModal').classList.contains('hidden')){
+    const h=s.hits.find(h=>h.imageId===state.inspectCaptureId);
+    if(h)return `当前图的外观相似度为 ${h.score}%，门槛 ${s.threshold}%。请对照局部结构和拍摄时间，相似度不能证明是同一目标。`;
+  }
+  const lead=f?s.hits.find(h=>h.imageId===f.captureId):null;
+  return `保留 ${t.nodeCount} 张候选，已确认关联 ${t.confirmedCount} 张。`+
+    (lead?`建议先核对 ${lead.timestamp.slice(11)} 的抓拍，${f.reason}，外观相似度 ${f.score}%。`:'当前没有待核候选。');
+}
+function renderEvidence(s) {
+  const t=s.trajectory, active=s.hits.filter(h=>h.reviewStatus!=='rejected');
+  const pending=active.filter(h=>h.reviewStatus==='pending').length;
+  const confirmedCameras=new Set(active.filter(h=>h.reviewStatus==='confirmed').map(h=>h.cameraId)).size;
+  const box=$('#nextReview'), f=t.reviewFocus;
+  box.replaceChildren();box.hidden=!f;
+  if(f) {
+    const inspect=document.createElement('button');
+    inspect.type='button';inspect.id='inspectFocus';inspect.textContent='查看这一张';
+    inspect.onclick=()=>openInspectModal(f.captureId);
+    box.append(`${f.reason} · ${f.score}%`,inspect);
+  }
+  previewThreshold(s);
+  reviewMetrics(['preset','capture-crop'].includes(s.sourceKind)?{
+    active:active.length,pending,confirmed:active.length-pending,rejected:s.hits.length-active.length,
+    cameraCount:t.coveredCameraCount,confirmedCameras,threshold:s.threshold,timeConflicts:t.timeConflicts||0,
+    ...(active.length?{minScore:Math.min(...active.map(h=>h.score))}:{})
+  }:null);
+}
 function renderSession() {
   const s = state.session;
   if (!s) return;
@@ -404,10 +466,7 @@ function renderSession() {
 
   // 2. KPI strip
   const traj = s.trajectory;
-  const searchable = s.hits.filter(h => h.reviewStatus !== 'rejected');
-  reviewMetrics(['preset','capture-crop'].includes(s.sourceKind) ? {
-    cameraCount:new Set(searchable.map(h=>h.cameraId)).size, similarity:Math.max(0,...searchable.map(h=>h.score))/100
-  } : null);
+  renderEvidence(s);
   const confirmedCnt = s.hits.filter((h) => h.reviewStatus === 'confirmed').length;
   const rejectedCnt = s.hits.filter((h) => h.reviewStatus === 'rejected').length;
   const pendingCnt = s.hits.length - confirmedCnt - rejectedCnt;
@@ -416,22 +475,23 @@ function renderSession() {
   $('#kpiHits').textContent = `${traj.nodeCount} / ${s.hits.length} 张`;
   $('#kpiCams').textContent = `${traj.coveredCameraCount} / ${state.bootstrap.cameras.length}`;
   $('#kpiTravel').textContent = traj.nodeCount > 1
-    ? `${traj.totalDistanceMeters} 米 · ${traj.totalDurationText}`
+    ? `${traj.totalDistanceMeters==null?'距离待核':traj.totalDistanceMeters+' 米'} · ${traj.totalDurationText}`
     : traj.nodeCount ? '单点位线索' : '暂无关联点';
   $('#kpiReview').textContent = `✓${confirmedCnt} ✕${rejectedCnt} 待${pendingCnt}`;
 
   // Update Assist Card (requires >=2 confirmed points) and #10 Push button state
   const btnAssist = $('#btnAssistCard');
   const needBadge = $('#assistNeedBadge');
+  const confirmedCams = new Set(s.hits.filter(h=>h.reviewStatus==='confirmed').map(h=>h.cameraId)).size;
+  const checked=traj.nodes.filter(n=>n.reviewStatus==='confirmed');
+  const overlap=checked.some((n,i)=>i && n.cameraId!==checked[i-1].cameraId && n.epochSec===checked[i-1].epochSec);
   if (btnAssist) {
-    btnAssist.disabled = confirmedCnt < 2;
-    btnAssist.title = confirmedCnt >= 2
-      ? `已确认 ${confirmedCnt} 个轨迹点，点击生成街面协查卡与扫码弹窗`
-      : `需在中栏轨迹图确认 ≥2 个点位后激活（当前已确认 ${confirmedCnt}/2）`;
+    btnAssist.disabled = confirmedCams < 2 || overlap;
+    btnAssist.title = overlap ? '不同点位时刻重叠，请先核对' : confirmedCams >= 2
+      ? `已确认 ${confirmedCams} 个不同点位，点击生成协查卡`
+      : `需在中栏核对至少 2 个不同点位（当前已确认 ${confirmedCams}/2）`;
   }
-  if (needBadge) {
-    needBadge.textContent = confirmedCnt >= 2 ? `已就绪(${confirmedCnt})` : `${confirmedCnt}/2`;
-  }
+  if (needBadge) needBadge.textContent=overlap?'时间待核':confirmedCams>=2?`已就绪(${confirmedCams})`:`${confirmedCams}/2`;
   const receipt=$('#handoverReceipt');
   const card=s.assistCard;
   receipt.hidden=!card;
@@ -492,7 +552,7 @@ function renderAssistQrModal(assistCard, targetUrl, subtitleOverride = '') {
   if (subtitleOverride) {
     $('#assistModalSubtitle').textContent = subtitleOverride;
   } else {
-    $('#assistModalSubtitle').textContent = '仅展示强制遮头 22% 后的衣着/箱包外观 + 最后出现点位/时间 + 推断去向路线';
+    $('#assistModalSubtitle').textContent = '仅展示强制遮头 22% 后的衣着/箱包外观 + 最后出现点位/时间 + 相邻点位参考';
   }
 
   if (assistCard) {
@@ -503,7 +563,7 @@ function renderAssistQrModal(assistCard, targetUrl, subtitleOverride = '') {
     $('#assistModalLast').textContent = last
       ? `最后出现：${sceneLabel(last.cameraId)} ${last.cameraName} · ${last.timestamp}（已确认 ${assistCard.confirmedCount} 点）`
       : '等待确认点位';
-    $('#assistModalRoute').textContent = sceneLabel(assistCard.predictedRoute?.headline) || '暂无推算去向';
+    $('#assistModalRoute').textContent = assistCard.predictedRoute?.status==='neighbor-review' ? sceneLabel(assistCard.predictedRoute.headline) : '没有进一步的观测依据';
 
     const stEl = $('#assistModalStatus');
     if (assistCard.status === 'intercepted_assist' || assistCard.status === 'item_recovered') {
@@ -519,7 +579,7 @@ function renderAssistQrModal(assistCard, targetUrl, subtitleOverride = '') {
     $('#assistModalHeadMask').classList.toggle('hidden', !s?.headMasked);
     $('#assistModalLabel').textContent = s?.anonymousLabel || '未选择目标';
     $('#assistModalLast').textContent = '当前关联点不足，街面端会等待指挥席签发。';
-    $('#assistModalRoute').textContent = sceneLabel(s?.trajectory?.predictedRoute?.headline) || '确认 ≥2 个点位后自动生成去向推算';
+    $('#assistModalRoute').textContent = s?.trajectory?.predictedRoute?.status==='neighbor-review'?sceneLabel(s.trajectory.predictedRoute.headline):'只根据已核对的不同点位提供相邻参考';
     $('#assistModalStatus').classList.remove('is-done');
     $('#assistModalStatus').textContent = '待在中栏确认 ≥2 个点位以绑定本案专属协查卡';
   }
@@ -703,7 +763,7 @@ function renderTrajectoryOnMap() {
       const d = `M ${seg.fromX} ${seg.fromY} Q ${cpx.toFixed(1)} ${cpy.toFixed(1)} ${seg.toX} ${seg.toY}`;
       const labelX = mx + nx * 0.58;
       const labelY = my + ny * 0.58;
-      const pillText = `${seg.distanceMeters} 米 · ${seg.deltaText} · ${seg.inferredMode.replace('推算', '')}`;
+      const pillText = `${seg.distanceMeters==null?'距离待核':seg.distanceMeters+' 米'} · ${seg.deltaText} · ${seg.inferredMode}`;
       const pillW = Math.max(114, pillText.length * 6.8 + 14);
 
       g.innerHTML = `
@@ -777,7 +837,7 @@ function renderTimeline() {
       const arrow = document.createElement('div');
       arrow.className = 'tl-arrow';
       arrow.innerHTML = `
-        <span>${seg.isSameCamera ? '同点位' : `${seg.distanceMeters}m`}</span>
+        <span>${seg.isSameCamera ? '同点位' : seg.distanceMeters==null?'距离待核':`${seg.distanceMeters}m`}</span>
         <span class="tl-arrow-line">──▶</span>
         <span>${escHtml(seg.deltaText)}</span>
       `;
@@ -1008,12 +1068,14 @@ function switchTab(tabName) {
 // Event Bindings
 // ============================================================================
 function bindEvents() {
+  for (const input of $$('#inspectNote,#anonLabelInput,#noteInput')) input.saigAnswer=explainCandidate;
   $$('.tab').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
   $('#thresholdRange').addEventListener('input', (e) => {
     $('#thresholdVal').textContent = `${e.target.value}%`;
+    if(state.session)previewThreshold(state.session);
   });
 
   $('#categorySelect').addEventListener('change', () => {
@@ -1168,7 +1230,7 @@ async function reviewMetrics(input) {
     if (!res.ok || !advice.needs_human_review || advice.auto_executed !== false || !advice.syntheticOnly) throw Error();
     if (!box.contains(marker)) return;
     const label = document.createElement('b');
-    label.textContent = '复核提示　';
+    label.textContent = advice.model_source==='local-reasoning-engine'?'本次检索　':'检索与 AI 建议　';
     box.replaceChildren(label,document.createTextNode([advice.reasoning,advice.suggested_action].filter(Boolean).join(' ')));
   } catch {
     if (!box.contains(marker)) return;

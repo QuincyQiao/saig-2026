@@ -92,7 +92,10 @@ export function buildDedupClusters(alerts) {
 }
 
 function reading(alert) {
-  const hint = String(alert.cueMetrics?.confidenceHint || '').match(/(\d+(?:\.\d+)?)\s*%/);
+  // 演练预置的参考值、遮挡比例、相似度与人工优先分都不能充当置信度。
+  if (alert.syntheticScene || alert.source === 'simulated') return null;
+  const hint = String(alert.cueMetrics?.confidenceHint || '').trim().match(/^(?:上游检出参考值|检出置信度|置信度)\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%$/);
+  if (alert.confidence != null && (typeof alert.confidence === 'boolean' || !String(alert.confidence).trim())) return null;
   const value = alert.confidence == null ? (hint ? Number(hint[1]) : null) : Number(alert.confidence);
   if (value === null || !Number.isFinite(value) || value < 0 || value > 100) return null;
   return Math.round(alert.confidence != null && value <= 1 ? value * 100 : value);
@@ -119,7 +122,7 @@ function localJudgeSingle(alert, state, groups, activeRows) {
   const closed = alerts.filter(a => a.categoryCode === alert.categoryCode && ['resolved', 'false_positive'].includes(a.status));
   const catFpCount = closed.filter(a => a.status === 'false_positive').length;
   const catTotal = closed.length;
-  const fpRate = catTotal >= 3 ? catFpCount / catTotal : 0;
+  const fpRate = catTotal >= 3 ? catFpCount / catTotal : null;
 
   const base = SEV_BASE[alert.severity] || 24;
   const safety = CAT_SAFETY_WEIGHT[alert.categoryCode] || 10;
@@ -164,7 +167,7 @@ function localJudgeSingle(alert, state, groups, activeRows) {
   const severity = ({high:'较高', medium:'中等', low:'较低'})[alert.severity] || '未分级';
   const evidence = [
     `${alert.categoryName} · ${alert.pointName}，提示等级${severity}。`,
-    dup.groupSize > 1 ? `15 分钟内同地点、同类别共 ${dup.groupSize} 条待跟进记录。` : '前后 15 分钟内未发现可合并的同类记录。',
+    dup.groupSize > 1 ? `15 分钟内同地点、同类别共 ${dup.groupSize} 条待跟进记录。` : '当前分组未发现可合看的同类记录。',
     samePointOtherCats.length ? `同地点另有 ${samePointOtherCats.length} 条不同类别的待跟进记录。` : '附近时段未见同地点的其他类别提示。',
     catTotal ? `该类别已归档 ${catTotal} 条，其中 ${catFpCount} 条判为误报。${catTotal < 3 ? '样例不足，未据此调分。' : ''}` : '该类别尚无归档记录。',
   ];
@@ -199,22 +202,21 @@ function localTriageQueue(state) {
   const active = alerts.filter((a) => a.status === 'pending' || a.status === 'confirmed');
   const scored = active.map(a => localJudgeSingle(a, state, groups, active))
     .sort((a, b) => b.priority_score - a.priority_score);
-  const observed = scored.map(x => x.confidence).filter(Number.isFinite);
   const dedupSaved = duplicateGroups.reduce((s, g) => s + (g.count - 1), 0);
 
   return {
     decision: risk.districtRiskIndex >= 75 ? 'ESCALATE_MANUAL_TRIAGE' : 'BALANCED_SHIFT_TRIAGE',
-    verdict_label: `AI 队列分级去重：街区风险 ${risk.districtRiskIndex}/100，归并 ${dedupSaved} 条重复告警`,
-    confidence: observed.length ? +(observed.reduce((a, b) => a + b, 0) / observed.length).toFixed(2) : null,
-    reasoning: `共分析 ${alerts.length} 条全量提示（活跃 ${active.length} 条），识别出 ${duplicateGroups.length} 组同点位同类别可合并告警（减少 ${dedupSaved} 次重复核查），并按类别、等级与同时段线索排列复核顺序。`,
+    verdict_label: `AI 队列分级去重：街区风险 ${risk.districtRiskIndex}/100，${duplicateGroups.length} 组同类线索可合看`,
+    confidence: null,
+    reasoning: `共分析 ${alerts.length} 条全量提示（活跃 ${active.length} 条），识别出 ${duplicateGroups.length} 组同点位同类别线索（可折叠 ${dedupSaved} 条，保留原记录），并按类别、等级与同时段线索排列复核顺序。`,
     evidence: [
       `街区动态综合风险指数：${risk.districtRiskIndex}/100（${risk.riskLevel?.label || '平稳'}）`,
-      `待复核/跟进活跃条目：${active.length} 条 · 可去重归并：${dedupSaved} 条`,
+      `待复核/跟进活跃条目：${active.length} 条 · 可折叠显示：${dedupSaved} 条`,
       scored[0] ? `最高优先建议复核：${scored[0].alertId}（${scored[0].priority_score} 分）` : '当前无活跃待复核条目',
     ],
     risk_flags: risk.districtRiskIndex >= 75 ? ['elevated_district_risk'] : [],
     suggested_action: scored[0]
-      ? `请优先打开 ${scored[0].alertId} 完成人工确认，并对已归并分组执行联动处置`
+      ? `请优先打开 ${scored[0].alertId} 核对原始提示，同组记录仍需逐条人工复核`
       : '保持常规巡查节奏，可导出本班次值班日报',
     auto_executed: false,
     needs_human_review: true,

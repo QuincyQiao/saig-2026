@@ -1,3 +1,4 @@
+import {inside,baseline,riseThreshold,dwellSeconds,windowSeconds,maxGapSeconds} from '../analysis.mjs'
 import http from 'node:http';
 
 function callUnixJudge(socketPath, payload, timeoutMs = Math.min(1250, Math.max(50, Math.trunc(Number(process.env.SAIG_AI_TIMEOUT_MS)) || 1200))) {
@@ -39,43 +40,39 @@ function callUnixJudge(socketPath, payload, timeoutMs = Math.min(1250, Math.max(
   });
 }
 
-function localCrowdJudge({ key = '', event = null, frames = [], rules = { enabled: true, zones: [] }, metrics = null }) {
+function localCrowdJudge({ place = '选定区域', event = null, frames = [], rules = { enabled: true, zones: [] } }) {
   const list = Array.isArray(frames) ? frames : [];
   const targetFrame = event && list[event.index] ? list[event.index] : list.at(-1) || {};
-  const count = Number(metrics?.count ?? targetFrame.count ?? 0);
-  const total = Number(metrics?.total ?? (targetFrame.boxes ? targetFrame.boxes.length : count));
+  const count = Number(targetFrame.count ?? 0);
+  const total = Number((targetFrame.boxes ? targetFrame.boxes.length : count));
   const muted = Math.max(0, total - count);
-  const density = Number(metrics?.density ?? targetFrame.density ?? 0);
-  const duration = Number(metrics?.duration ?? targetFrame.duration ?? 0);
-  const group = Number(metrics?.group ?? targetFrame.group ?? 0);
-  const previous = list.slice(0, event?.index ?? list.length - 1)
-    .filter(f => targetFrame.sec >= f.sec && targetFrame.sec - f.sec <= 120);
-  const base = previous.reduce((v, f) => !v || f.count < v.count ? f : v, null);
+  const density = Number(targetFrame.density ?? 0);
+  const duration = Number(targetFrame.duration ?? 0);
+  const group = Number(targetFrame.group ?? 0);
+  const history = list.slice(0,event?.index ?? list.length-1);
+  const base = baseline(history,targetFrame), minCount = riseThreshold(base);
+  const previous = history.filter(f=>targetFrame.sec>=f.sec && targetFrame.sec-f.sec<=windowSeconds);
+  const intervals = previous.map((f,i)=>(previous[i+1]??targetFrame).sec-f.sec);
+  const covered = intervals.filter(d=>d>0 && d<=maxGapSeconds).length;
   const baseCount = base?.count ?? count;
   const span = base ? targetFrame.sec - base.sec : 0;
   const surgeDelta = Math.max(0, count - baseCount);
   const muteRatio = total > 0 ? +(muted / total).toFixed(2) : 0;
 
-  let riskScore = 0;
-  riskScore += Math.min(35, count * 1.15);
-  riskScore += Math.min(28, density * 0.34);
-  riskScore += Math.min(22, duration >= 180 ? 20 + Math.min(2, (duration - 180) / 60) : duration / 12);
-  riskScore += Math.min(20, surgeDelta * 1.6);
-  if (muteRatio >= 0.65 && rules?.enabled) riskScore -= 26;
-  riskScore = Math.max(4, Math.min(99, Math.round(riskScore)));
-
-  const isSurge = event?.type === '短时突增';
-  const isDwell = event?.type === '滞留围聚';
-  const inZone = !!(rules.enabled && muted && targetFrame.zones?.length);
-  const place = ({surge:'沿江通道', corner:'街角广场', queue:'陶仙居门前', show:'街头演出区'})[key] || '选定区域';
+  const isSurge = event?.type === '短时突增' || (minCount!=null && count>=minCount);
+  const isDwell = event?.type === '滞留围聚' || duration>=dwellSeconds;
+  const activeZones = (rules.zones || []).filter(z=>targetFrame.zones?.includes(z.name) && targetFrame.boxes?.some(b=>b.muted && inside(b,z.points)));
+  const inZone = !!(rules.enabled && muted && activeZones.length);
   const stamp = [place, targetFrame.time].filter(Boolean).join(' · ');
   const evidence = [
     `画面 ${total} 人，区域静默 ${muted} 人，参与分析 ${count} 人`,
     `聚拢度 ${density}%，最大相邻人群 ${group} 人`,
   ];
-  if (base) evidence.push(`${base.time} 至 ${targetFrame.time}，人数由 ${baseCount} 变为 ${count}`);
-  if (duration) evidence.push(`连续围聚 ${duration} 秒，持续提示门槛 180 秒`);
-  if (inZone) evidence.push(`生效区域 ${targetFrame.zones.join('、')}`);
+  if (base) evidence.push(`${base.time} 至 ${targetFrame.time}，人数由 ${baseCount} 变为 ${count}，本帧突增门槛为 ${minCount} 人`);
+  else evidence.push('目前没有同一静默范围下的对照帧，不能判断突增');
+  if (intervals.length && covered<intervals.length) evidence.push(`发现 ${intervals.length-covered} 处采样间隔异常，仅比较首尾人数，不能据此判断持续停留`);
+  if (duration) evidence.push(`连续围聚 ${duration} 秒，持续提示门槛 ${dwellSeconds} 秒`);
+  if (inZone) evidence.push(`生效区域 ${activeZones.map(z=>z.name+' '+z.start+' 至 '+z.end).join('、')}`);
   const risk_flags = [];
   if (isSurge) risk_flags.push('rapid_crowd_surge');
   if (isDwell) risk_flags.push('prolonged_loitering');
@@ -88,7 +85,7 @@ function localCrowdJudge({ key = '', event = null, frames = [], rules = { enable
     ? `${stamp}，相邻 ${group} 人已持续围聚 ${duration} 秒，尚未达到持续提示条件。`
     : `${stamp}，参与分析 ${count} 人。${span ? '最近 ' + span + ' 秒内未触发突增。' : '需更多连续画面判断变化趋势。'}`;
   let suggested_action = duration ? '继续核对人群中心是否移动、通道是否被占用。' : '结合相邻时刻画面观察人流方向。';
-  if (isDwell) {
+  if (isDwell && event?.type !== '短时突增') {
     decision = 'REVIEW_LOITERING_CLUSTER';
     verdict_label = '持续围聚，建议复核通行情况';
     reasoning = `${stamp}，${group} 人在相近位置持续聚集 ${duration} 秒。聚拢度为 ${density}%。`;
@@ -104,14 +101,16 @@ function localCrowdJudge({ key = '', event = null, frames = [], rules = { enable
     reasoning = `${stamp}，${muted} 人位于生效区域内，区域外 ${count} 人未触发提示。`;
     suggested_action = count ? '检查区域外人群是否继续聚拢。' : '核对活动时段及队列是否超出边界。';
   }
-  const confidence = Number(Math.min(.96,.55 + Math.min(previous.length,4)*.045
-    + Math.min(.12,total/200) + (isSurge ? Math.min(.10,surgeDelta/150) :
-      isDwell ? Math.min(.12,duration/1600) : inZone ? muteRatio*.12 : Math.min(.10,group/100))).toFixed(2));
+  const coverage = intervals.length ? covered/intervals.length : null;
   return {
     decision,
     verdict_label,
-    confidence,
-    risk_score: riskScore,
+    confidence:coverage,
+    confidence_basis:'sampling_continuity',
+    coverage:{ covered, intervals:intervals.length, maxGapSeconds },
+    reference: {at:targetFrame.time, baseAt:base?.time??null, baseCount:base?.count??null, minCount,
+      missingPeople:minCount==null?null:Math.max(0,minCount-count), dwellSeconds,
+      missingSeconds:duration>0 ? Math.max(0,dwellSeconds-duration):null, span},
     reasoning,
     evidence,
     risk_flags,

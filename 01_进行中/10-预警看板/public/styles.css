@@ -463,6 +463,17 @@ svg {
 .kpi-false .kpi-value { color: var(--text-2); }
 .kpi-resolved .kpi-value { color: var(--green); }
 
+#boardQuery:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 6px 16px;
+  background: var(--sky-soft);
+  color: var(--text);
+}
+#queryAnswer { flex: 1 1 280px; overflow-wrap: anywhere; }
+#queryFirst[hidden] { display: none; }
 .filter-bar {
   display: flex;
   flex-wrap: wrap;

@@ -79,7 +79,7 @@ function renderCorridorSvg(card, cameras) {
   if (!svg || !cameras?.length) return;
   const confirmedSet = new Set((card.confirmedNodes || []).map((n) => n.cameraId));
   const lastCamId = card.lastAppearance?.cameraId;
-  const nextCamId = card.predictedRoute?.nextCameraId;
+  const nextCamId = card.predictedRoute?.status==='neighbor-review' ? card.predictedRoute.nextCameraId : null;
 
   const points = cameras.map((c, idx) => ({
     id: c.id,
@@ -107,11 +107,7 @@ function renderCorridorSvg(card, cameras) {
   const nextPt = points.find((p) => p.id === nextCamId);
   if (lastPt && nextPt) {
     html += `<line x1="${lastPt.x}" y1="${lastPt.y}" x2="${nextPt.x}" y2="${nextPt.y}" stroke="#f59e0b" stroke-width="3.5" stroke-dasharray="6 4" />`;
-    html += `<text x="${(lastPt.x + nextPt.x) / 2}" y="30" text-anchor="middle" fill="#fde68a" font-size="10" font-weight="700">推断去向 (${escHtml(card.predictedRoute?.etaText || '')})</text>`;
-  } else if (lastPt) {
-    const exitX = lastPt.x >= 260 ? 344 : 16;
-    html += `<line x1="${lastPt.x}" y1="${lastPt.y}" x2="${exitX}" y2="${lastPt.y}" stroke="#f59e0b" stroke-width="3.5" stroke-dasharray="6 4" />`;
-    html += `<text x="${(lastPt.x + exitX) / 2}" y="30" text-anchor="middle" fill="#fde68a" font-size="10" font-weight="700">末端扩散推算</text>`;
+    html += `<text x="${(lastPt.x + nextPt.x) / 2}" y="30" text-anchor="middle" fill="#fde68a" font-size="10" font-weight="700">相邻点位，仅供对照</text>`;
   }
 
   for (const p of points) {
@@ -201,14 +197,14 @@ async function renderAssistView(payload) {
   $('#confirmedChainText').textContent = `已确认轨迹链：${sceneLabel(assistCard.confirmedChain || '--')}`;
 
   const route = assistCard.predictedRoute;
-  if (route) {
-    $('#routeEtaChip').textContent = `${route.inferredMode} · ${route.etaText}`;
+  if (route?.status==='neighbor-review') {
+    $('#routeEtaChip').textContent = '相邻参考';
     $('#routeHeadline').textContent = sceneLabel(route.headline);
-    $('#routeAdvice').textContent = `${sceneLabel(route.patrolAdvice).replace('入口处布控协查，防止脱离街区主通道','入口处核对外观，有需要时提供帮助')}（${route.disclaimer}）`;
+    $('#routeAdvice').textContent = `${sceneLabel(route.patrolAdvice)}（${route.disclaimer}）`;
   } else {
-    $('#routeEtaChip').textContent = '辅助推算';
-    $('#routeHeadline').textContent = '待补充点位后推算';
-    $('#routeAdvice').textContent = '仅作街面巡防参考';
+    $('#routeEtaChip').textContent = '无后续观测';
+    $('#routeHeadline').textContent = '仅展示已核对点位';
+    $('#routeAdvice').textContent = '尚无可对照的后续点位，不能推断去向和到达时间。';
   }
   renderCorridorSvg(assistCard, cameras);
 
