@@ -1,3 +1,4 @@
+import { SqlState } from './sqlite-store.mjs';
 import { readApiBody, parseJson } from './lib/synthetic-input.mjs';
 import { judgeSynthetic } from './lib/synthetic-judge.mjs';
 import http from 'node:http';
@@ -257,7 +258,7 @@ export async function createServerContext(options = {}) {
         const curManifest = loadManifest();
         const lan = getLanInfo(server, req);
         return sendJson(res, 200, {
-          aiSocket: Boolean(process.env.SAIG_AI_SOCKET), syntheticOnly: !engine.photos, ok: true,
+          storage: 'sqlite', aiSocket: Boolean(process.env.SAIG_AI_SOCKET), syntheticOnly: !engine.photos, ok: true,
           service: 'SAIG-2026-Order03-FallDetection',
           displayNotice: '平安街区 · 公开模拟版 · 仅使用合成样例',
           offlineOnly: true,
@@ -717,12 +718,8 @@ export async function createServerContext(options = {}) {
           // Graceful local fallback when #10 is not running
         }
 
-        const outboxPath = path.join(dataDir, 'board10-outbox.json');
-        let outbox = [];
-        try {
-          if (fs.existsSync(outboxPath)) outbox = JSON.parse(fs.readFileSync(outboxPath, 'utf8'));
-        } catch {}
-        if (!Array.isArray(outbox)) outbox = [];
+        const queue=new SqlState(path.join(dataDir,'board10-outbox.json'));
+        let outbox=queue.read([]);
         outbox = outbox.filter(v => v.payload?.externalId !== payload.externalId);
         outbox.unshift({
           pushedAt: new Date().toISOString(),
@@ -731,9 +728,7 @@ export async function createServerContext(options = {}) {
           targetUrl,
           payload
         });
-        fs.writeFileSync(outboxPath, JSON.stringify(outbox.slice(0, 50), null, 2), 'utf8');
-
-        const updated = store.recordBoard10Push(alertId, { delivered, status, targetUrl, message });
+        const updated = store.recordBoard10Push(alertId, { delivered, status, targetUrl, message }, [[queue,outbox.slice(0,50)]]);
         const stats = store.getStats();
         broadcastSse('board10_pushed', { alert: updated, stats });
         return sendJson(res, 200, { ok: true, delivered, status, message, alert: updated, stats, payload });

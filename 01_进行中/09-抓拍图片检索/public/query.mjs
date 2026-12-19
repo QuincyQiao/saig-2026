@@ -1,4 +1,4 @@
-import {normalizeQuery,parseAppearance,matchesAppearance,suggestFilter} from './appearance.mjs'
+import {normalizeQuery,parseAppearance,matchesAppearance,suggestFilter,targets} from './appearance.mjs'
 export const cameras=['东门广场','地铁口','沿江步道','社区南门']
 export const cameraId=i=>'CAM-0'+(i+1)
 export const notice='辅助线索提示 · 待人工复核'
@@ -63,7 +63,7 @@ export function match(row,f){
   const {from,to,camera}=f
   if(camera&&row.camera!==camera||f.count&&row.people.length!==f.count)return false
   if(from&&to&&from>to?row.time<from&&row.time>to:(from&&row.time<from)||(to&&row.time>to))return false
-  return row.people.some(p=>matchesAppearance(p,f))
+  return targets(row).some(p=>matchesAppearance(p,f))
 }
 export function relax(filters,rows){
   return suggestFilter(filters,f=>rows.filter(r=>match(r,f)).length)

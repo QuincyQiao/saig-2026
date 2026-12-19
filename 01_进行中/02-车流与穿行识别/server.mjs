@@ -265,7 +265,7 @@ export function createApp() {
         const lanIp = photos ? '127.0.0.1' : getLanIp();
         const lanUrl = `http://${lanIp}:${activePort}/`;
         return sendJson(res, 200, {
-          aiSocket: Boolean(process.env.SAIG_AI_SOCKET), syntheticOnly: !photos, ok: true,
+          storage: 'sqlite', aiSocket: Boolean(process.env.SAIG_AI_SOCKET), syntheticOnly: !photos, ok: true,
           project: 'SAIG 2026 #02 车流统计与机动车、非机动车穿行识别',
           vision: getVisionHealth(),
           sampleCount: manifest.captures.length,
@@ -404,8 +404,7 @@ export function createApp() {
         if (!cameraById[cameraId]) return sendError(res, 404, `Unknown cameraId: ${cameraId}`);
         const body = parseJson(await readApiBody(req, res, 15 * 1024 * 1024));
         const validated = validateZoneList(body.zones);
-        zonesByCamera = { ...zonesByCamera, [cameraId]: validated };
-        saveZonesFile(zonesByCamera);
+        zonesByCamera = saveZonesFile({ ...zonesByCamera, [cameraId]: validated });
         const state = evaluateAllState();
         return sendJson(res, 200, {
           ok: true,
@@ -423,8 +422,7 @@ export function createApp() {
         const cameraId = zoneResetMatch[1];
         if (!cameraById[cameraId]) return sendError(res, 404, `Unknown cameraId: ${cameraId}`);
         const defaults = buildDefaultZonesMap(manifest);
-        zonesByCamera = { ...zonesByCamera, [cameraId]: defaults[cameraId] };
-        saveZonesFile(zonesByCamera);
+        zonesByCamera = saveZonesFile({ ...zonesByCamera, [cameraId]: defaults[cameraId] });
         const state = evaluateAllState();
         return sendJson(res, 200, {
           ok: true,

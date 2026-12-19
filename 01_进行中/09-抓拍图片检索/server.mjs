@@ -1,6 +1,7 @@
+import { SqlState } from './sqlite-store.mjs';
 import {createServer,request as httpRequest} from 'node:http'
 import {randomUUID,createHash} from 'node:crypto'
-import {readFileSync as read,writeFileSync,existsSync,mkdirSync,renameSync} from 'node:fs'
+import {readFileSync as read,writeFileSync,mkdirSync} from 'node:fs'
 import {join,dirname,resolve} from 'node:path'
 import {setImmediate as yieldTurn} from 'node:timers/promises'
 import {fileURLToPath} from 'node:url'
@@ -65,13 +66,15 @@ function pushLocalBoard(clues){
 }
 export function createApp(dir=join(root,'data'),{pushBoard=pushLocalBoard}={}){
   mkdirSync(dir,{recursive:true})
-  const db=join(dir,'index.json')
+  const db=new SqlState(join(dir,'index.json'))
+  const overridesDb=new SqlState(join(dir,'overrides.json'))
+  const pending=new SqlState(join(dir,'board-sync.json'))
   const sampleFile=id=>join(root,'samples',id+'.png')
-  let rows=existsSync(db)?JSON.parse(read(db)):null
+  let rows=db.read(null)
   let loading
   function save(records=rows){
-    writeFileSync(db+'.tmp',JSON.stringify(records,null,2),{mode:0o600})
-    renameSync(db+'.tmp',db)
+    try { db.write(records) }
+    catch(error) { rows=db.read(null); throw error }
   }
   // 先让页面和输入框可用。首批查询共享一次建库，逐张分析时让出事件循环。
   async function indexSamples(){
@@ -111,13 +114,12 @@ export function createApp(dir=join(root,'data'),{pushBoard=pushLocalBoard}={}){
       return [read(join(root,'public',file)),(file.endsWith('html')?'text/html':file.endsWith('css')?'text/css':'text/javascript')+'; charset=utf-8']
     }
     if(!rows)await (loading??=indexSamples().finally(()=>{loading=null}))
-    if(key==='GET /api/health')return [{ok:true,service:'saig-09-snapshot-search',offline:true,aiSocket:Boolean(process.env.SAIG_AI_SOCKET),total:rows.length,visionBuilt:built(),notice}]
+    if(key==='GET /api/health')return [{ok:true,service:'saig-09-snapshot-search',offline:true,storage:'sqlite', aiSocket:Boolean(process.env.SAIG_AI_SOCKET),total:rows.length,visionBuilt:built(),notice}]
     if(key==='POST /api/search')return [search(body)]
     if(key==='POST /api/ai/judge'){
       const found=search(body)
       const verdict=await judgeSearchQuery({q:body.q||'',filters:found.filters,results:found.results,total:found.total,suggestion:found.suggestion})
-      const ovFile=join(dir,'overrides.json')
-      const overrides=existsSync(ovFile)?JSON.parse(read(ovFile,'utf8')):[]
+      const overrides=overridesDb.read([])
       const contextId=createHash('sha256').update(JSON.stringify([found.filters,body.review||''])).digest('hex')
       return [{...verdict,filters:found.filters,total:found.total,hitCount:found.results.length,
         override:overrides.find(o=>o.contextId===contextId&&(!o.clueId||found.results.some(r=>r.id===o.clueId)))||null}]
@@ -128,8 +130,7 @@ export function createApp(dir=join(root,'data'),{pushBoard=pushLocalBoard}={}){
       const reason=typeof body.reason==='string'?body.reason.trim().slice(0,200):''
       requireInput(decision.length>=2&&reason.length>=2,'请填写人工覆写结论与依据')
       if(body.query){try{parse(body.query)}catch(e){requireInput(false,e.message,e.message===refusal?422:400)}}
-      const ovFile=join(dir,'overrides.json')
-      const list=existsSync(ovFile)?JSON.parse(read(ovFile,'utf8')):[]
+      const list=overridesDb.read([])
       requireInput(!/[<>]|[a-z]{3,}|\d{7}|身份|姓名|证件|电话|车牌/i.test(decision+reason),'仅填写外观核对意见，请勿包含身份内容')
       const found=search({q:body.query||'',review:body.review||''})
       requireInput(!body.clueId||found.results.some(r=>r.id===body.clueId),'所选抓拍不在当前结果中')
@@ -138,8 +139,7 @@ export function createApp(dir=join(root,'data'),{pushBoard=pushLocalBoard}={}){
       if(duplicate?.decision===decision&&duplicate?.reason===reason)return [{ok:true,override:duplicate}]
       const record={contextId,id:'OV09-'+randomUUID().slice(0,8).toUpperCase(),clueId:typeof body.clueId==='string'?body.clueId.slice(0,32):null,decision,reason,at:new Date().toISOString()}
       const next=[record,...list].slice(0,200)
-      writeFileSync(ovFile+'.tmp',JSON.stringify(next,null,2),{mode:0o600})
-      renameSync(ovFile+'.tmp',ovFile)
+      overridesDb.write(next,undefined,[db.guard()])
       return [{ok:true,override:record}]
     }
     if(key==='POST /api/live-synth'){
@@ -183,9 +183,8 @@ export function createApp(dir=join(root,'data'),{pushBoard=pushLocalBoard}={}){
         source:r.source,
         notice
       }))
-      const syncFile=join(dir,'board-sync.json')
-      writeFileSync(syncFile+'.tmp',JSON.stringify({categoryCode:'#09',notice,syncedAt:new Date().toISOString(),clues},null,2),{mode:0o600})
-      renameSync(syncFile+'.tmp',syncFile)
+      pending.read()
+      pending.write({categoryCode:'#09',notice,syncedAt:new Date().toISOString(),clues},undefined,[db.guard()])
       const batch=clues.map(c=>c.id).sort().join(',')
       if(!syncing.has(batch))syncing.set(batch,Promise.resolve().then(()=>pushBoard(clues)).catch(()=>null).finally(()=>syncing.delete(batch)))
       const boardRes=await syncing.get(batch)

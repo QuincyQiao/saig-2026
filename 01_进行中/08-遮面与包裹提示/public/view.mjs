@@ -181,6 +181,11 @@ export function explainObservation(s,text='') {
   if (f.gate!=='inside') return '该画面不在值守时段，未进行分析。'
   if (/谁|叫什么|个人信息|人脸|身份|衣着|装束|服装|民族|宗教|危险|可疑/.test(text)) return '无法据此识别个人或判断危险性。只核对停留过程与包裹尺寸。'
   if (/派单|出警|上报|撤销|关闭|解除|确认|排除|提交/.test(text) && !/如何|为什么|怎么|依据|还差/.test(text))return '未改动开关或复核记录。请值班员核实后在本条提示上操作。'
+  if (f.observation) {
+    const c=f.observation.candidate
+    const detail=c ? (c.kind?'检出'+c.kind+'候选。':'')+c.reason : '未发现可核对的包裹候选。'
+    return detail+' 单张照片无法判断持续遮挡，不累计停留时间。'
+  }
   const prefix=f.restart ? f.restart+'。' : ''
   const hints=[]
   if (f.count) {
@@ -202,8 +207,8 @@ function result(s){
   const tone=halt?'mute':pending?'amber':active?'sky':'green'
   const title=s.busy&&s.state.enabled?'正在分析样例':off?'提示功能已关闭':out?'不在生效时段':!gate?'等待本地图片':active?'人工关注提示 · '+labels[e.status]:'未产生提示'
   const status=halt?'已暂停':pending?'需人工复核':active?'复核已记录':'无提示'
-  const summary=off?'开关关闭期间不分析，不生成提示。':out?'此抓拍时间不在已保存的时段内。':!gate?'仅使用授权的非监控图片。':active?reason(e):explainObservation(s)
-  const facts=(load?[['包裹面积比',pct(f.area)],['相对体积估算',f.volume.toFixed(2)]]:[['连续停留',halt?'—':f.duration+' 秒'],['连续遮挡帧',halt?'—':f.count+' 帧']])
+  const summary=off?'开关关闭期间不分析，不生成提示。':out?'此抓拍时间不在已保存的时段内。':!gate?'仅使用授权的非监控图片。':active?reason(e)+(f.observation?'。'+explainObservation(s):''):explainObservation(s)
+  const facts=!halt&&f.observation&&!load?[['包裹候选',f.observation.candidate?.kind||'待核对'],['持续遮挡','无法判断']]:(load?[['包裹面积比',pct(f.area)],['相对体积估算',f.volume.toFixed(2)]]:[['连续停留',halt?'—':f.duration+' 秒'],['连续遮挡帧',halt?'—':f.count+' 帧']])
   const glyph=halt?'pause':active?(pending?'alert':'bell'):'check'
   let actions=''
   if(active){

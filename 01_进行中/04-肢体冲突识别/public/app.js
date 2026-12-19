@@ -942,6 +942,42 @@ async function runLiveAnalyze(payload, emitAlert = false) {
   });
   state.liveLastResult = res;
 
+  if (res.frames) {
+    document.getElementById('btn-live-emit-alert').disabled = true;
+    const chip = document.getElementById('live-result-chip');
+    chip.className = 'status-chip ' + (res.conflictTriggered ? 'conflict' : 'ok');
+    chip.textContent = res.advisoryStatus + ' · 共 ' + res.frameCount + ' 张';
+    const strip = document.getElementById('live-score-bars');
+    const metrics = document.getElementById('live-metrics');
+    strip.replaceChildren();
+    const focus = res.frames.reduce((best, frame) => frame.temporalConflictScore > best.temporalConflictScore ? frame : best);
+    function select(frame) {
+      const data = {...frame, conflictScore:frame.temporalConflictScore, isConflictSuspected:frame.isFrameConflict, threshold:res.conflictThreshold};
+      for (const button of strip.children) {
+        const current = button.dataset.t === String(frame.tSec);
+        button.classList.toggle('primary', current);
+        button.setAttribute('aria-pressed', String(current));
+      }
+      drawConflictOverlay(document.getElementById('live-canvas'), frame.imageUrl, data, '第 ' + (res.frames.indexOf(frame)+1) + ' 张 · ' + data.conflictScore + ' 分');
+      syncVectorInspector('连续抓拍 · ' + frame.tSec + ' 秒', data);
+      metrics.innerHTML = [['时序最高分', res.maxConflictScore], ['连续越线', res.review.longestRun + ' 张'],
+        ['当前画面人数', frame.personCount], ['当前时序分', data.conflictScore]]
+        .map(([name, value])=>'<div class="meta-item"><span>'+name+'</span><strong>'+escapeHtml(value)+'</strong></div>').join('');
+      document.getElementById('live-reason-box').textContent = frame.reason + ' ' + res.advisoryDisclaimer;
+    }
+    for (const frame of res.frames) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn sm';
+      button.style.margin = '2px';
+      button.dataset.t = frame.tSec;
+      button.textContent = frame.tSec + ' 秒 · ' + frame.temporalConflictScore + ' 分';
+      button.addEventListener('click', () => select(frame));
+      strip.append(button);
+    }
+    select(focus);
+    return;
+  }
   const a = res.analysis;
   const chip = document.getElementById('live-result-chip');
   chip.className = `status-chip ${a.isConflictSuspected ? 'conflict' : 'ok'}`;
@@ -994,16 +1030,50 @@ async function runLiveAnalyze(payload, emitAlert = false) {
   }
 }
 
-function handleFileUpload(file) {
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    runLiveAnalyze({
-      imageBase64: reader.result,
-      filename: file.name
-    });
-  };
-  reader.readAsDataURL(file);
+async function handleFileUpload(selection) {
+  const files = Array.from(selection || []).sort((a,b)=>a.name.localeCompare(b.name,'zh-CN',{numeric:true}));
+  const box = document.getElementById('dropzone');
+  if (!files.length || box.hidden || box.inert || box.dataset.busy) return;
+  const chip = document.getElementById('live-result-chip');
+  const input = document.getElementById('capture-step');
+  const interval = input.valueAsNumber;
+  if (files.length > 60 || (files.length > 1 && (!interval || !input.validity.valid))) {
+    chip.textContent = '至多 60 张，连拍间隔限 0.01 至 3 秒';
+    return;
+  }
+  box.dataset.busy = '1';
+  const analyze = document.getElementById('btn-live-analyze');
+  const emit = document.getElementById('btn-live-emit-alert');
+  analyze.disabled = emit.disabled = true;
+  state.livePayload = null;
+  chip.className = 'status-chip';
+  const previousFrames = [];
+  try {
+    for (const [i,file] of files.entries()) {
+      chip.textContent = '本机核对 ' + (i+1) + ' / ' + files.length;
+      const imageBase64 = await new Promise((resolve,reject)=>{
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(Error('图片读取失败'));
+        reader.readAsDataURL(file);
+      });
+      const payload = {imageBase64, filename:file.name};
+      const tSec = Number((i * interval).toFixed(2));
+      if (i < files.length - 1) {
+        const res = await api('./api/analyze', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+        previousFrames.push({snapshotUrl:res.snapshotUrl, tSec});
+      } else {
+        await runLiveAnalyze(previousFrames.length ? {...payload, previousFrames, tSec} : payload);
+      }
+    }
+  } catch (error) {
+    state.livePayload = null;
+    analyze.disabled = emit.disabled = true;
+    chip.textContent = error.message || '本机核对失败，请检查图片与间隔';
+  } finally {
+    delete box.dataset.busy;
+    document.getElementById('file-input').value = '';
+  }
 }
 
 // ============================================================================
@@ -1177,14 +1247,14 @@ async function init() {
 
   const dropzone = document.getElementById('dropzone');
   const fileInput = document.getElementById('file-input');
-  dropzone.addEventListener('click', () => fileInput.click());
-  fileInput.addEventListener('change', (e) => handleFileUpload(e.target.files?.[0]));
+  dropzone.addEventListener('click', (e) => { if (!e.target.closest('#capture-settings, input')) fileInput.click(); });
+  fileInput.addEventListener('change', (e) => handleFileUpload(e.target.files));
   dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
   dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
   dropzone.addEventListener('drop', (e) => {
     e.preventDefault();
     dropzone.classList.remove('dragover');
-    handleFileUpload(e.dataTransfer?.files?.[0]);
+    handleFileUpload(e.dataTransfer?.files);
   });
 
   document.getElementById('btn-live-analyze').addEventListener('click', () => {

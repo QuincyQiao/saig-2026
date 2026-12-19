@@ -1,12 +1,14 @@
+import { SqlState } from './sqlite-store.mjs';
 import {createServer,request as httpRequest} from 'node:http'
 import {randomUUID} from 'node:crypto'
-import {existsSync,readFileSync,writeFileSync,mkdirSync,renameSync} from 'node:fs'
+import {readFileSync,mkdirSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {canReview,defaults,exact,limits,measure,newEvent,validWindows,windowAt} from './lib/rules.mjs'
 import {infer} from './lib/vision-fallback.mjs'
 import {runLiveSynth as runLiveSynth08} from './lib/live-synth.mjs'
 import {judgeMaskParcel} from './lib/ai-judge.mjs'
+
 
 const here=fileURLToPath(new URL('.',import.meta.url))
 const assets={'/':'index.html','/app.mjs':'app.mjs','/view.mjs':'view.mjs','/style.css':'style.css','/ui-theme.js':'ui-theme.js','/ui-theme.css':'ui-theme.css','/live-synth.js':'live-synth.js','/live-synth.css':'live-synth.css'}
@@ -65,8 +67,9 @@ async function input(req,max){
 }
 export function application(dir=join(here,'data'),analyzer=infer,pushBoard=pushLocalBoard){
   mkdirSync(dir,{recursive:true})
-  const file=join(dir,'state.json')
-  const stored=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):{}
+  const file=new SqlState(join(dir,'state.json'))
+  const pending=new SqlState(join(dir,'board-sync.json'))
+  const stored=file.read({})
   let state={...defaults,enabled:false,windows:validWindows(stored.windows)?stored.windows:defaults.windows,events:stored.events||[],overrides:Array.isArray(stored.overrides)?stored.overrides:[]}
   // 跨重启仅记内置样例序号与提示时刻。现场换图不留图片、指纹和目标框。
   const sampleEvents=stored.sampleEvents||{}
@@ -74,8 +77,7 @@ export function application(dir=join(here,'data'),analyzer=infer,pushBoard=pushL
   const syncing=new Map()
   let version=randomUUID()
   function save(next){
-    writeFileSync(file+'.tmp',JSON.stringify({...next,sampleEvents,boardReceipts},null,2)+'\n',{mode:0o600})
-    renameSync(file+'.tmp',file)
+    file.write({...next,sampleEvents,boardReceipts})
     state=next
   }
   if(stored.enabled!==false)save(state)
@@ -97,7 +99,7 @@ export function application(dir=join(here,'data'),analyzer=infer,pushBoard=pushL
     try{
       if(!isAllowedHost(headers.host)||headers.origin&&headers.origin!=='http://'+headers.host)return send(403,{error:'仅限本机或局域网同源访问'})
       if(method==='GET'){
-        if(url==='/api/health')return send(200,{ok:true,service:'saig-08-mask-parcel',offline:true,aiSocket:Boolean(process.env.SAIG_AI_SOCKET),enabled:state.enabled,windowsCount:state.windows.length,eventsCount:state.events.length})
+        if(url==='/api/health')return send(200,{ok:true,service:'saig-08-mask-parcel',offline:true,storage:'sqlite', aiSocket:Boolean(process.env.SAIG_AI_SOCKET),enabled:state.enabled,windowsCount:state.windows.length,eventsCount:state.events.length})
         if(url==='/api/state')return send(200,snapshot())
         const path=Object.hasOwn(assets,url)?'public/'+assets[url]:/^\/samples\/(0[1-9]|[1-6]\d|7[0-3])\.png$/.test(url)?url.slice(1):null
         if(path)return send(200,readFileSync(join(here,path)),types[path.split('.').pop()])
@@ -105,6 +107,7 @@ export function application(dir=join(here,'data'),analyzer=infer,pushBoard=pushL
       if(method==='POST'&&url==='/api/frame'){
         const time=headers['x-time'],prev=headers['x-prev'],rev=headers['x-version']
         if(rev!==version)return stale()
+        let processImage=analyzer
         const id=String(await input(req,8))
         if(!/^(0[1-9]|[1-6]\d|7[0-3])$/.test(id)||!/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(time))return bad()
         const bytes=readFileSync(join(here,'samples',id+'.png'))
@@ -117,9 +120,16 @@ export function application(dir=join(here,'data'),analyzer=infer,pushBoard=pushL
         const sample=headers['x-sample']
         const verified=!!sample && /^(0[1-9]|[1-6]\d|7[0-3])$/.test(sample)
           && bytes.equals(readFileSync(join(here,'samples',sample+'.png')))
-        const {bodies,digest,engine,ms}=await analyzer(bytes)
+        const result=await processImage(bytes)
+        const {bodies,digest,engine,ms}=result
         if(rev!==version)return stale()
-        const {memory,report}=measure(bodies,time,slot,digest,prior)
+        let previous=prior
+        if(result.observation || prior?.photo)previous=null
+        const {memory,report}=measure(bodies,time,slot,digest,previous)
+        if(result.observation){
+          memory.photo=true
+          report.observation=result.observation
+        }
         const token=randomUUID()
         memory.verified=verified&&(!prior||prior.verified)
         runs.set(token,memory)
@@ -222,11 +232,9 @@ export function application(dir=join(here,'data'),analyzer=infer,pushBoard=pushL
           dispatchMode:'仅人工关注同步，不自动派警、不定性',
           syncedAt:new Date().toISOString()
         }
-        const syncFile=join(dir,'board-sync.json')
-        const existing=existsSync(syncFile)?JSON.parse(readFileSync(syncFile,'utf8')):{records:[]}
+        const existing=pending.read({records:[]})
         const records=[record,...(Array.isArray(existing.records)?existing.records.filter(r=>r.event!==record.event):[])].slice(0,50)
-        writeFileSync(syncFile+'.tmp',JSON.stringify({categoryCode:'#08',updatedAt:record.syncedAt,records},null,2)+'\n',{mode:0o600})
-        renameSync(syncFile+'.tmp',syncFile)
+        pending.write({categoryCode:'#08',updatedAt:record.syncedAt,records},undefined,[file.guard()])
         if(!syncing.has(e.event)){
           const job=Promise.resolve().then(()=>pushBoard(record)).catch(()=>null).then(boardRes=>{
             const pushedToBoard=!!(boardRes?.pushedToBoard&&boardRes.boardAlertId)

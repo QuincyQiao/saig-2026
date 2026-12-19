@@ -477,3 +477,4 @@ export function analyze(bytes,{sample=false,crop=null,useNative=true}={}){
   const engine=roi?'手动框选':silhouettes.length?'前景估计':detected.length?'Apple Vision':byStreet?'模拟图像素':'中央估计'
   return {people,engine,tags,...(!sample&&{image:preview(img,boxes)})}
 }
+export {preview}

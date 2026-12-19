@@ -229,7 +229,7 @@ function saveBase64Upload(uploadsDir, imageBase64, filename = 'upload.png') {
   }
   const id = `upload_${Date.now()}_${crypto.randomBytes(3).toString('hex')}${ext}`;
   const fullPath = path.join(uploadsDir, id);
-  fs.writeFileSync(fullPath, buf);
+  fs.writeFileSync(fullPath, buf,{mode:0o600});
   return { id, fullPath, url: `/uploads/${id}` };
 }
 
@@ -325,7 +325,7 @@ export async function createServerContext(options = {}) {
         const portPart = urlObj.port || String(req.headers.host || '').split(':')[1] || String(server.address()?.port || process.env.PORT || 8804);
         const lanUrl = lanIp ? `http://${lanIp}:${portPart}/` : null;
         return sendJson(res, 200, {
-          aiSocket: Boolean(process.env.SAIG_AI_SOCKET), syntheticOnly: true, ok: true,
+          storage:'sqlite', aiSocket: Boolean(process.env.SAIG_AI_SOCKET), syntheticOnly: true, ok: true,
           service: 'SAIG-2026-Order04-PhysicalConflictDetection',
           displayNotice: '平安街区 · 公开模拟版 · 仅使用合成样例',
           offlineOnly: true,
@@ -483,6 +483,7 @@ export async function createServerContext(options = {}) {
         let absPath = null;
         let snapshotUrl = null;
         let sourceType = 'mentor_live_upload';
+        let analyzer = engine;
 
         if (body.samplePath) {
           const clean = String(body.samplePath).replace(/^\/+/, '');
@@ -497,7 +498,7 @@ export async function createServerContext(options = {}) {
           return sendJson(res, 400, { ok: false, error: 'Provide either samplePath or imageBase64' });
         }
 
-        const observation = await engine.analyzeImage(absPath);
+        const observation = await analyzer.analyzeImage(absPath);
         const threshold = store.getConfig().conflictThreshold ?? DEFAULT_THRESHOLD;
         const analysis = { ...observation, threshold, isConflictSuspected: observation.personCount >= 2 && observation.conflictScore >= threshold };
         const cameraLocation = body.cameraLocation || '黎黄陂路北口-CAM01（导师现场测图）';
