@@ -135,7 +135,7 @@ export class SqlState {
     this.revision = 0;
     this.snapshots = new WeakMap();
   }
-  read(fallback) {
+  read(fallback,parseLegacy=JSON.parse) {
     const args = [this.name];
     const [[doc],rows] = batch(this.db, [
       {sql:'SELECT revision,header,row_count FROM documents WHERE name=?',args,read:true},
@@ -149,9 +149,9 @@ export class SqlState {
         if (fallback && typeof fallback==='object') this.snapshots.set(fallback,0);
         return fallback;
       } throw e; }
-      const data = JSON.parse(raw);
+      const data = parseLegacy(raw);
       try { this.write(data); }
-      catch (e) { if(e.code==='STORE_CONFLICT') return this.read(); throw e; }
+      catch (e) { if(e.code==='STORE_CONFLICT') return this.read(fallback,parseLegacy); throw e; }
       return data;
     }
     const data = JSON.parse(doc.header);

@@ -1,4 +1,4 @@
-import { SqlState } from '../sqlite-store.mjs';
+import { OwnerState } from './owner-state.mjs';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import profile from './profile.cjs';
@@ -195,7 +195,7 @@ export class PrivacyGuardStore {
     this.dataDir = dataDir;
     this.stateFile = path.join(dataDir, 'state.json');
     fs.mkdirSync(dataDir, { recursive: true });
-    this.db = new SqlState(this.stateFile);
+    this.db = new OwnerState(this.stateFile);
     this.state = this._loadOrInit();
     this.inflight=new Map();
   }

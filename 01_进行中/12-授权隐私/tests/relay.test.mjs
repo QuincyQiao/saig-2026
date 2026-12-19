@@ -89,3 +89,49 @@ test('服务收到的私人线索不回显，审计与落盘记录不含原号�
  assert.equal(result.item.result.type,'deny');
  for(const out of [JSON.stringify(s.getPeerState(who)),JSON.stringify(new SqlState(s.stateFile).read()),s.exportAudit({},'csv').body])assert.ok(!out.includes(phone));
 });
+
+test('授权设置、消息、审批和审计在 SQLite 中不可读，重启复核，缺钥不重置',async t=>{
+ const dir=temp(t),owner=new PrivacyGuardStore(dir);
+ const unique='校内演练'+randomUUID();
+ await owner.sendMessage('林同学','能帮我垫付 18 积分好吗？');
+ owner.state.peers['林同学'].note=unique;
+ owner._save();
+ const keyFile=path.join(dir,'owner-state.key');
+ const key=fs.readFileSync(keyFile);
+ assert.equal(key.length,32);
+ assert.equal(fs.statSync(keyFile).mode&0o777,0o600);
+ const raw=new SqlState(owner.stateFile).read();
+ assert.equal(raw.encoding,'owner-v1');
+ assert.equal(raw.log.length,owner.state.log.length);
+ assert.ok(raw.log.length>1&&raw.pending.length>0);
+ const dump=JSON.stringify(raw);
+ for(const text of [unique,'林同学','主人确认','垫付',key.toString('base64')])assert.ok(!dump.includes(text));
+ const after=new PrivacyGuardStore(dir);
+ assert.deepEqual(after.state,JSON.parse(JSON.stringify(owner.state)));
+ fs.unlinkSync(keyFile);
+ assert.throws(()=>new PrivacyGuardStore(dir),/未通过验证/);
+ assert.equal(fs.existsSync(keyFile),false);
+ fs.writeFileSync(keyFile,Buffer.alloc(32),{mode:0o600});
+ assert.throws(()=>new PrivacyGuardStore(dir),/未通过验证/);
+ assert.deepEqual(new SqlState(owner.stateFile).read(),raw);
+ fs.writeFileSync(keyFile,key);
+ assert.equal(new PrivacyGuardStore(dir).state.peers['林同学'].note,unique);
+});
+test('旧虚构资料从 JSON 或数据库迁移，历史原件不动，授权修改冲突不会覆盖',t=>{
+ const seed=new PrivacyGuardStore(temp(t)).state;
+ for(const source of ['json','sqlite']){
+  const dir=temp(t),file=path.join(dir,'state.json');
+  if(source==='json')fs.writeFileSync(file,JSON.stringify(seed));
+  else new SqlState(file).write(seed);
+  const a=new PrivacyGuardStore(dir),b=new PrivacyGuardStore(dir);
+  assert.equal(a.state.seq,seed.seq);
+  assert.deepEqual(a.state.prefs,seed.prefs);
+  assert.equal(new SqlState(file).read().encoding,'owner-v1');
+  if(source==='json')assert.deepEqual(JSON.parse(fs.readFileSync(file)),JSON.parse(JSON.stringify(seed)));
+  a.toggleBlock('林同学',true);
+  assert.throws(()=>b.toggleBlock('陈同学',true),{code:'STORE_CONFLICT'});
+  assert.equal(b.state.peers['林同学'].blocked,true);
+  assert.equal(b.state.peers['陈同学'].blocked,false);
+  assert.deepEqual(b.state,new PrivacyGuardStore(dir).state);
+ }
+});
