@@ -225,6 +225,7 @@ export const FLAG = {
   crowd_gathering: '客流聚集耦合',
   historical_false_positive: '历史误报偏高',
   low_confidence: '置信偏低',
+  missing_confidence: '缺少置信度',
   possible_false_positive: '疑似误报',
 }
 export const TIER = SEV
@@ -341,7 +342,7 @@ export function priorityOf(a) {
 }
 export function sortScore(a) {
   const p = priorityOf(a)
-  return (p ?? SEV[a.severity].rank * 18 + a.confidence * 10) + (isActive(a) ? 1000 : 0)
+  return (p ?? SEV[a.severity].rank * 18 + (Number.isFinite(a.confidence) ? a.confidence * 10 : 0)) + (isActive(a) ? 1000 : 0)
 }
 export function pointRisk(pointId) {
   const list = (S.state?.alerts || []).filter((a) => a.pointId === pointId && isActive(a))
