@@ -1,5 +1,5 @@
 import {audit} from './audit.mjs'
-import {parseMaterials, build, explain, normalize, privateText, statedSize, statedQuantity} from './assistant.mjs'
+import {parseMaterials, build, explain, normalize, privateText, statedSize, statedQuantity, materialEvidence} from './assistant.mjs'
 import {totals, yuan} from './calc.mjs'
 import {callWorkAI, isWorkAiAvailable} from './saig-work-ai.mjs'
 
@@ -111,12 +111,14 @@ function normalizeWorkParsedResult(base, aiData, rawText, budgetYuanInput) {
       ? aiData.items
       : []
 
-  const textNums = extractNumberTokens(rawText)
+  const evidence = materialEvidence(base,rawText,rawRows)
   const buildableRows = []
   const pendingReview = []
   const extraNotes = []
 
-  for (const item of rawRows) {
+  for (const [i,item] of rawRows.entries()) {
+    const part=evidence[i]
+    const textNums=extractNumberTokens(part)
     if (!item || typeof item !== 'object') continue
     const name = String(item.name || item.spoken_name || item.title || '').trim().slice(0, 80)
     if (!name) continue
@@ -126,11 +128,15 @@ function normalizeWorkParsedResult(base, aiData, rawText, budgetYuanInput) {
     const unlistedFlag = item.unlisted === true || item.needsManualQuote === true
     const matchedPrice = unlistedFlag ? null : findBaselinePrice(base, item.material, rawId, name)
 
+    if(!part || matchedPoint && matchedPrice && matchedPoint.material!==matchedPrice.code) {
+      pendingReview.push({name,material:matchedPrice?.code||'',qty:null,specMissing:true,reason:'原句与点位或材质未能一一对应，请按项核对。'})
+      continue
+    }
     const rawMode = item.mode === 'area' || item.mode === 'count' ? item.mode : null
-    const pair=statedSize(rawText,item.length,item.width)
+    const pair=statedSize(part,item.length,item.width)
     const length = pair?toPositiveNumber(item.length):null
     const width = pair?toPositiveNumber(item.width):null
-    const qty=statedQuantity(rawText,item.qty??item.quantity)
+    const qty=statedQuantity(part,item.qty??item.quantity)
     const mode = matchedPrice?.mode || rawMode || (length != null || width != null ? 'area' : matchedPoint?.mode || 'count')
 
     if(qty==null){
@@ -140,7 +146,7 @@ function normalizeWorkParsedResult(base, aiData, rawText, budgetYuanInput) {
       continue
     }
     const modelUnitPrice = toPositiveNumber(item.unitPrice)
-    const statedPrices=[...normalize(rawText).matchAll(/(?:单价|每(?:个|套|张|件|块|组|米|份|㎡|平)|¥)\s*[:为]?\s*(\d+(?:\.\d+)?)/g)]
+    const statedPrices=[...normalize(part).matchAll(/(?:单价|每(?:个|套|张|件|块|组|米|份|㎡|平)|¥)\s*[:为]?\s*(\d+(?:\.\d+)?)/g)]
     const userStatedPrice=modelUnitPrice!=null&&textNums.has(modelUnitPrice)&&statedPrices.some(m=>Number(m[1])===modelUnitPrice)?modelUnitPrice:null
     const mappingReason = typeof item.mappingReason === 'string' ? item.mappingReason.trim().slice(0, 120) : ''
     const isNonStandard = Boolean(item.nonStandard)
@@ -346,7 +352,7 @@ export async function assist(base, {text, useAI, quote, budget, localOnly=false,
               budgetSummary: toPositiveNumber(budget) != null ? safeAmountSummary(Math.round(toPositiveNumber(budget) * 100)) : null
             },
             context: buildBaselineContext(base),
-            schema: '{"rows":[{"id":"命中基准点位编号如P01否则空串","name":"物料名称","material":"优先映射基准code如M01~M10，表外填原材质","mode":"area或count","length":数字或null,"width":数字或null,"qty":正数,"unitPrice":仅当用户明确报出单价时填写数字否则省略,"nonStandard":布尔,"unlisted":布尔,"mappingReason":"映射依据或人工核价提示"}],"taxRate":可选税率,"budgetYuan":可选预算元,"missingRisks":["缺漏项排查提醒"],"budgetRisks":["超预算或工艺差价风险"],"summary":"一句话核算摘要"}',
+            schema: '{"rows":[{"id":"命中基准点位编号如P01否则空串","name":"逐字摘取该物料在用户原话中的名称，不改写","material":"优先映射基准code如M01~M10，表外填原材质","mode":"area或count","length":数字或null,"width":数字或null,"qty":正数,"unitPrice":仅当用户明确报出单价时填写数字否则省略,"nonStandard":布尔,"unlisted":布尔,"mappingReason":"映射依据或人工核价提示"}],"taxRate":可选税率,"budgetYuan":可选预算元,"missingRisks":["缺漏项排查提醒"],"budgetRisks":["超预算或工艺差价风险"],"summary":"一句话核算摘要"}',
             env
           })
           if (ai.ok && ai.data) {

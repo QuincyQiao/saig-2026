@@ -63,3 +63,8 @@
   #preview .actions{display:grid;grid-template-columns:1fr}
   #mergeMode{height:40px}
 }
+
+#preview .change-lines{padding:8px 12px;background:var(--sunken);font-variant-numeric:tabular-nums}
+#preview .change-lines p{margin:3px 0;overflow-wrap:anywhere;font-size:14px;line-height:1.6}
+#preview .ai-sum{flex-wrap:wrap;gap:4px 10px}
+#preview .ai-sum strong{white-space:normal;overflow-wrap:anywhere}
