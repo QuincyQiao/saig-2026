@@ -45,6 +45,8 @@
 .st-rail,.st-settings {grid-template-columns:minmax(0,1fr)}
 .st-left .panel-head {display:flex;flex-wrap:wrap;gap:8px;height:auto}
 #st-title {margin-right:auto}
+.st-tools {display:flex;align-items:center;gap:8px}
+#st-heat[aria-pressed=true] {background:var(--brand-bg);color:var(--brand);border-color:var(--brand-line)}
 #st-controls {display:flex;align-items:center;gap:8px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--text-2)}
 #st-clips {gap:8px}
 #st-clips button {text-align:left;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font-weight:600;line-height:1.5}

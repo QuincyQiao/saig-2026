@@ -5,21 +5,26 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import { setup, pair } from './http.mjs'
-import { planTiles, selectBoxes, mergeTiles } from '../public/street/measure.mjs'
+import { INPUT_SIZE, letterboxMeta, planTiles, selectBoxes, mergeTiles, smoothBoxes } from '../public/street/measure.mjs'
 
-test('多尺度切片随宽高比与精度档位生成合法重叠分区',()=>{
+test('多尺度切片与 Letterbox 比例计算合法无畸变',()=>{
   const fast=planTiles(1280,720,'fast')
   const balanced=planTiles(1280,720,'balanced')
   const fine=planTiles(1280,720,'fine')
-  assert.equal(fast.length,4)
-  assert.equal(balanced.length,7)
-  assert.equal(fine.length,10)
+  assert.equal(fast.length,1)
+  assert.equal(balanced.length,4)
+  assert.equal(fine.length,6)
   for(const list of [fast,balanced,fine,planTiles(720,960,'balanced')]){
     assert.deepEqual(list[0],[0,0,1,1])
     for(const [x,y,w,h] of list){
       assert.ok(x>=0 && y>=0 && w>0 && h>0 && x+w<=1.001 && y+h<=1.001)
     }
   }
+  const lb=letterboxMeta(1280,720,INPUT_SIZE)
+  assert.equal(lb.nw,640)
+  assert.equal(lb.nh,360)
+  assert.equal(lb.pw,0)
+  assert.equal(lb.ph,140)
 })
 
 test('街景接口不接收媒体、自由文本或未确认的请求，离线不生成',async t=>{
@@ -33,13 +38,27 @@ test('街景接口不接收媒体、自由文本或未确认的请求，离线�
 })
 
 test('重叠分区合并同一个目标，保留同位置的不同类物品，排除边缘残片',()=>{
-  const score=new Float32Array(90*3)
-  score[0]=.9;score[90+26]=.8;score[180]=.12
-  const raw=selectBoxes(score,new Float32Array([.2,.1,.8,.2,.2,.1,.8,.2,.4,.1,.9,.7]))
+  const score=new Float32Array(10*3)
+  score[0]=.9;score[10+6]=.8;score[20]=.12
+  const raw=selectBoxes(score,new Float32Array([.1,.2,.2,.8,.1,.2,.2,.8,.1,.4,.7,.9]))
   const half=raw.map(b=>({...b,x:b.x*2,w:b.w*2}))
   const edge={...raw[0],x:0}
   const r=mergeTiles([raw,half,[edge]],[[0,0,1,1],[0,0,.5,1],[.5,0,.5,1]])
   assert.deepEqual(r.map(x=>x.label),['行人','双肩包'])
+})
+
+test('匿名帧间平滑抑制抖动并单帧缓冲稳定目标，不保留跨帧残影',()=>{
+  const f1=smoothBoxes([],[{kind:'person',label:'行人',score:.8,x:.2,y:.3,w:.05,h:.15}])
+  const f2=smoothBoxes(f1,[{kind:'person',label:'行人',score:.82,x:.21,y:.3,w:.05,h:.15}])
+  assert.equal(f2.length,1)
+  assert.equal(f2[0].hits,2)
+  assert.ok(f2[0].x>.2 && f2[0].x<.21)
+  // 稳定出现 2 帧后单帧漏检允许 1 帧衰减缓冲，再漏 1 帧立即清除
+  const f3=smoothBoxes(f2,[])
+  assert.equal(f3.length,1)
+  assert.equal(f3[0].missed,1)
+  const f4=smoothBoxes(f3,[])
+  assert.equal(f4.length,0)
 })
 
 test('剔除包裹多人的巨型群体误框与同一人的局部嵌套重框',()=>{

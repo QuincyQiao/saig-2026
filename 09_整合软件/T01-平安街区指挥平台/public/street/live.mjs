@@ -1,18 +1,20 @@
 import { api } from '../core.js'
-import { planTiles } from './measure.mjs'
+import { INPUT_SIZE, letterboxMeta, planTiles, smoothBoxes } from './measure.mjs'
 
 const panel=document.querySelector('#view-street')
 const $=id=>panel.querySelector('#st-'+id)
-let stream, worker, timer, ready=false, busy=false, epoch=0, last=[], samples=0, source, chosen='bagong', latest, tileMs=0, lastTileCount=1
+let stream, worker, timer, ready=false, busy=false, epoch=0, last=[], samples=0, source, chosen='bagong', latest, tileMs=0, lastTileCount=1, inputSize=INPUT_SIZE, showBoxes=true, showHeat=false, pendingReset=false
 const frame=document.createElement('canvas')
-frame.width=frame.height=300
+frame.width=frame.height=INPUT_SIZE
 const ctx=frame.getContext('2d',{willReadFrequently:true})
+const heatCanvas=document.createElement('canvas')
+const heatCtx=heatCanvas.getContext('2d',{willReadFrequently:true})
 const status=text=>{$('status').textContent=text}
 const options=entries=>Object.entries(entries).map(([value,name])=>`<option value="${value}">${name}</option>`).join('')
 function mount(){
   panel.innerHTML=`<div class="st-grid">
     <div class="panel st-left">
-      <div class="panel-head"><h2 id="st-title">巴公房子 · 晴日</h2><span id="st-controls" hidden><time id="st-clock"></time><button class="btn" id="st-toggle">暂停</button></span><button class="btn" id="st-box" aria-pressed="true">隐藏标注</button></div>
+      <div class="panel-head"><h2 id="st-title">巴公房子 · 晴日</h2><span id="st-controls" hidden><time id="st-clock"></time><button class="btn" id="st-toggle">暂停</button></span><span class="st-tools"><button class="btn" id="st-heat" aria-pressed="false">热力层</button><button class="btn" id="st-box" aria-pressed="true">隐藏标注</button></span></div>
       <div class="st-stage"><div class="st-media" id="st-media">
         <img id="st-image" alt="AI 合成的武汉街景演练图"><video id="st-video" loop playsinline muted autoplay hidden></video><canvas id="st-overlay"></canvas>
       </div><b id="st-label">AI 生成 · 合成演练</b></div>
@@ -68,9 +70,16 @@ function mount(){
   $('start').onclick=()=>{if(source==='camera') show(chosen);else openCamera()}
   $('device').onchange=()=>{if(source==='camera') openCamera()}
   $('box').onclick=()=>{
-    const hidden=$('overlay').hidden=!$('overlay').hidden
-    $('box').textContent=hidden?'显示标注':'隐藏标注'
-    $('box').setAttribute('aria-pressed',String(!hidden))
+    showBoxes=!showBoxes
+    $('box').textContent=showBoxes?'隐藏标注':'显示标注'
+    $('box').setAttribute('aria-pressed',String(showBoxes))
+    render()
+  }
+  $('heat').onclick=()=>{
+    showHeat=!showHeat
+    $('heat').textContent=showHeat?'关闭热力':'热力层'
+    $('heat').setAttribute('aria-pressed',String(showHeat))
+    render()
   }
   panel.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>show(b.dataset.pick))
   $('show').onclick=()=>show('generated')
@@ -117,8 +126,8 @@ function clearSource(){
   $('start').textContent='开启摄像头'
   $('err').textContent=''
   source=null
-  ctx.clearRect(0,0,300,300)
-  last=[];samples=peak=0
+  ctx.clearRect(0,0,inputSize,inputSize)
+  last=[];samples=peak=0;pendingReset=false
   render()
 }
 function show(name){
@@ -194,13 +203,21 @@ function bootDetector(){
     worker.onmessage=({data})=>{
       busy=false
       if(data.failed) return failed()
-      if(data.ready) { ready=true;analyze();return }
+      if(data.ready) {
+        if(typeof data.inputSize==='number'&&data.inputSize>0){
+          inputSize=data.inputSize
+          frame.width=frame.height=inputSize
+        }
+        ready=true;analyze();return
+      }
       if(data.id!==epoch) {analyze();return}
       if(typeof data.elapsedMs==='number' && lastTileCount>0){
         const perTile=data.elapsedMs/lastTileCount
         tileMs=tileMs?tileMs*.65+perTile*.35:perTile
       }
-      last=data.boxes
+      const streamMode=source!=='image' && !pendingReset
+      last=streamMode?smoothBoxes(last,data.boxes):data.boxes.map(b=>({...b,hits:1,missed:0}))
+      pendingReset=false
       samples++
       render()
       if(isVideo()){
@@ -216,10 +233,10 @@ function bootDetector(){
 }
 function pickTileMode(forceFine){
   if(source==='image'||forceFine) return 'fine'
-  if(source==='camera') return tileMs>140?'fast':'balanced'
+  if(source==='camera') return tileMs>180?'fast':'balanced'
   if(!tileMs) return 'balanced'
-  if(tileMs<=55) return 'fine'
-  if(tileMs<=180) return 'balanced'
+  if(tileMs<=75) return 'fine'
+  if(tileMs<=220) return 'balanced'
   return 'fast'
 }
 function analyze(forceFine=false){
@@ -230,36 +247,96 @@ function analyze(forceFine=false){
   const w=el.videoWidth||el.naturalWidth,h=el.videoHeight||el.naturalHeight
   const tiles=planTiles(w,h,pickTileMode(forceFine))
   lastTileCount=tiles.length
+  pendingReset=Boolean(forceFine)
+  const letterboxes=[]
   const inputs=tiles.map(([x,y,a,b])=>{
-    ctx.drawImage(el,x*w,y*h,a*w,b*h,0,0,300,300)
-    return ctx.getImageData(0,0,300,300).data
+    const sx=x*w, sy=y*h, sw=a*w, sh=b*h
+    const lb=letterboxMeta(sw,sh,inputSize)
+    letterboxes.push(lb)
+    ctx.fillStyle='#727272'
+    ctx.fillRect(0,0,inputSize,inputSize)
+    ctx.drawImage(el,sx,sy,sw,sh,lb.pw,lb.ph,lb.nw,lb.nh)
+    return ctx.getImageData(0,0,inputSize,inputSize).data
   })
   busy=true
-  worker.postMessage({inputs,tiles,id:epoch},inputs.map(p=>p.buffer))
+  worker.postMessage({inputs,tiles,letterboxes,id:epoch},inputs.map(p=>p.buffer))
+}
+function drawHeat(c,W,H,persons){
+  if(!persons.length) return
+  const hw=240, hh=Math.max(90,Math.round(240*H/W))
+  if(heatCanvas.width!==hw||heatCanvas.height!==hh){heatCanvas.width=hw;heatCanvas.height=hh}
+  heatCtx.clearRect(0,0,hw,hh)
+  for(const b of persons){
+    const cx=(b.x+b.w*.5)*hw, cy=(b.y+b.h*.92)*hh
+    const r=Math.max(11,Math.min(30,b.h*hh*1.1+8))
+    const grad=heatCtx.createRadialGradient(cx,cy,0,cx,cy,r)
+    grad.addColorStop(0,'rgba(0,0,0,0.44)')
+    grad.addColorStop(.55,'rgba(0,0,0,0.18)')
+    grad.addColorStop(1,'rgba(0,0,0,0)')
+    heatCtx.fillStyle=grad
+    heatCtx.beginPath();heatCtx.arc(cx,cy,r,0,Math.PI*2);heatCtx.fill()
+  }
+  const img=heatCtx.getImageData(0,0,hw,hh), d=img.data
+  for(let i=0;i<d.length;i+=4){
+    const a=d[i+3]/255
+    if(a<.06){d[i+3]=0;continue}
+    const t=Math.min(1,(a-.06)/.74)
+    let r,g,b
+    if(t<.33){const k=t/.33; r=30; g=Math.round(180+65*k); b=Math.round(235-65*k)}
+    else if(t<.66){const k=(t-.33)/.33; r=Math.round(30+225*k); g=Math.round(245-35*k); b=Math.round(170-150*k)}
+    else{const k=(t-.66)/.34; r=255; g=Math.round(210-165*k); b=Math.round(20+25*k)}
+    d[i]=r; d[i+1]=g; d[i+2]=b; d[i+3]=Math.round((.20+.48*t)*255)
+  }
+  heatCtx.putImageData(img,0,0)
+  c.save()
+  c.imageSmoothingEnabled=true
+  c.drawImage(heatCanvas,0,0,W,H)
+  c.restore()
 }
 function render(){
   const canvas=$('overlay'),c=canvas.getContext('2d'),W=canvas.width,H=canvas.height
   c.clearRect(0,0,W,H)
-  const dense=last.length>18
-  const lh=dense?18:22, pad=dense?10:14, baseline=dense?13:16
-  const strokeColors={person:'#76f6dc',vehicle:'#ffd265',item:'#a9d8ff'}
-  const fillColors=dense
-    ?{person:'rgba(118,246,220,.88)',vehicle:'rgba(255,210,101,.9)',item:'rgba(169,216,255,.9)'}
-    :strokeColors
-  const placed=[]
-  for (const b of last){
-    const x=b.x*W,y=b.y*H,w=b.w*W,h=b.h*H
-    c.strokeStyle=strokeColors[b.kind]
-    c.lineWidth=dense?1.8:2.2;c.strokeRect(x,y,w,h)
-    c.font=(dense?'600 12px':'bold 15px')+' sans-serif'
-    const tw=c.measureText(b.label).width+pad,tx=Math.max(0,Math.min(x,W-tw))
-    const ty=[y-lh,y-lh*2-2,y+h,y,y+h+lh+2].find(top=>top>=0 && top+lh<=H &&
-      placed.every(r=>tx+tw<r.x || tx>r.end || Math.abs(top-r.y)>lh))
-    if(ty===undefined) continue
-    placed.push({x:tx,end:tx+tw,y:ty})
-    c.fillStyle=fillColors[b.kind]
-    c.fillRect(tx,ty,tw,lh)
-    c.fillStyle='#102238';c.fillText(b.label,tx+pad/2,ty+baseline)
+  canvas.hidden=!showBoxes&&!showHeat
+  if(showHeat) drawHeat(c,W,H,last.filter(b=>b.kind==='person'))
+  if(showBoxes){
+    const dense=last.length>16
+    const lh=dense?17:22, pad=dense?8:12, baseline=dense?12.5:16
+    const colors={person:'#76f6dc',vehicle:'#ffd265',item:'#a9d8ff'}
+    const fills=dense
+      ?{person:'rgba(118,246,220,.88)',vehicle:'rgba(255,210,101,.9)',item:'rgba(169,216,255,.9)'}
+      :colors
+    const placed=[]
+    for (const b of last){
+      const x=b.x*W,y=b.y*H,w=b.w*W,h=b.h*H
+      const color=colors[b.kind]
+      c.save()
+      if(b.missed) c.globalAlpha=.62
+      c.strokeStyle=color
+      c.lineWidth=dense?1.3:1.6
+      c.globalAlpha*=.62
+      c.strokeRect(x,y,w,h)
+      c.globalAlpha=b.missed?.62:1
+      c.lineWidth=dense?2.2:2.6
+      const arm=Math.max(5,Math.min(14,w*.26,h*.22))
+      c.beginPath()
+      c.moveTo(x,y+arm);c.lineTo(x,y);c.lineTo(x+arm,y)
+      c.moveTo(x+w-arm,y);c.lineTo(x+w,y);c.lineTo(x+w,y+arm)
+      c.moveTo(x,y+h-arm);c.lineTo(x,y+h);c.lineTo(x+arm,y+h)
+      c.moveTo(x+w-arm,y+h);c.lineTo(x+w,y+h);c.lineTo(x+w,y+h-arm)
+      c.stroke()
+      const text=dense?b.label:`${b.label} ${Math.round(b.score*100)}%`
+      c.font=(dense?'600 11.5px':'bold 14px')+' sans-serif'
+      const tw=c.measureText(text).width+pad,tx=Math.max(0,Math.min(x,W-tw))
+      const ty=[y-lh,y-lh*2-2,y+h,y,y+h+lh+2].find(top=>top>=0 && top+lh<=H &&
+        placed.every(r=>tx+tw<r.x || tx>r.end || Math.abs(top-r.y)>lh))
+      if(ty!==undefined){
+        placed.push({x:tx,end:tx+tw,y:ty})
+        c.fillStyle=fills[b.kind]
+        c.fillRect(tx,ty,tw,lh)
+        c.fillStyle='#102238';c.fillText(text,tx+pad/2,ty+baseline)
+      }
+      c.restore()
+    }
   }
   for(const kind of ['person','vehicle','item']) $(kind).textContent=samples?last.filter(b=>b.kind===kind).length:'—'
   $('samples').textContent=samples
