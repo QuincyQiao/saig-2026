@@ -43,6 +43,7 @@ function paint(t){
 function close(t,tip=''){
   clearTimeout(t.next);
   t.live=false;t.down=null;
+  const call=t.rtc;t.rtc=null;call?.end();
   if(listening===t) listening=null;
   if(speaking===t)stopAudio();
   const x=t.record;
@@ -146,7 +147,32 @@ function mount(name,opts){
     if(t.live){close(t,'通话已结束');return;}
     if(t.record)close(t);
     if(t.field.value.trim()){t.tip.textContent='输入框里还有文字，请先发送或清空。';return;}
-    t.live=true;t.audio=true;listen(t,'call');
+    if(t.busy?.()){t.tip.textContent='请等本次处理完成再继续。';return;}
+    if(listening&&listening!==t)close(listening);
+    const sdk=window.SaigVoiceCall;
+    if(t.name==='voice'&&!t.local?.()&&!window.confirm('仅供模拟账本试算。通话音频将交给在线语音服务，请勿口述真实账目或个人信息。入账仍需单独核对和确认。'))return;
+    stopAudio();
+    t.live=true;t.audio=true;listening=t;paint(t);
+    if(!t.local?.()&&sdk?.openBusinessCall){
+      let previous='';
+      t.rtc=sdk.openBusinessCall({
+        status:message=>{t.tip.textContent=message;},
+        present:()=>t.live&&t.tools.isConnected&&t.tools.getClientRects().length>0,
+        busy:()=>!!t.busy?.(),
+        ownsPlayback:()=>speaking===t||!!t.busy?.(),
+        interrupt:()=>{if(speaking===t)stopAudio();},
+        onWords:words=>{
+          if(t.field.value.trim()&&t.field.value!==previous){close(t,'输入已修改，已为你保留文字。');return;}
+          if(t.field.maxLength>0&&words.length>t.field.maxLength){close(t,'这句话太长，请分开说。');return;}
+          setText(t,words);
+          previous=t.field.value;
+          return t.send();
+        },
+        onEnd:message=>{if(t.live){t.rtc=null;close(t,message);}}
+      });
+      if(t.rtc)return;
+    }
+    listen(t,'call');
   };
   const cancel=()=>{t.down=null;close(t,'已取消，未发送。');};
   mic.oncontextmenu=e=>e.preventDefault();
@@ -186,7 +212,7 @@ function mount(name,opts){
     // A touch can also dispatch a zero-detail click after pointerup. Keep keyboard activation.
     if(e.detail!==0 || e.pointerType || e.sourceCapabilities?.firesTouchEvents)return;
     if(t.record){try{t.record.rec.stop();}catch{cancel();}}
-    else listen(t,'edit');
+    else {if(t.live)close(t);listen(t,'edit');}
   };
   return t;
 }
@@ -201,6 +227,7 @@ function answer(name,text,target){
   if(target)target.textContent='';
   if(t.audio){
     speaking=t;
+    if(t.rtc)t.tip.textContent='正在回答，可以说话打断。';
     if(window.SaigVoiceCall?.createStreamSpeaker) {
       try{
         let finish;
@@ -226,8 +253,10 @@ function answer(name,text,target){
     Promise.all(pending).then(results=>{
       if(turn!==sequence)return;
       speaking=null;stream=null;
+      if(t.rtc&&results.includes(false)){t.rtc.ready();t.tip.textContent='语音未播放，请看文字回复。可继续说话。';return;}
       if(t.live && results.includes(false)){close(t,'未能播放语音，已结束通话。可查看文字回复。');return;}
       if(t.live && t.tools.isConnected && !document.hidden){
+        if(t.rtc){t.rtc.ready();return;}
         t.next=setTimeout(()=>{if(t.live&&!t.record&&!t.field.value.trim())listen(t,'call');else if(t.live)close(t);},280);
       }else t.tip.textContent='';
     });
