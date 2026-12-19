@@ -1,4 +1,5 @@
 // 把导师随手输入的一句求助解析成结构化需求：类别 / 地点 / 时段 / 积分
+import {readTerms,clock} from './terms.mjs';
 import { CATEGORIES } from './domain.mjs';
 import { findBuildingInText } from './campus.mjs';
 
@@ -53,8 +54,17 @@ function normalizeCnTime(text = '') {
 }
 
 export function inferWindow(rawText = '', now = new Date()) {
-  const text = normalizeCnTime(rawText);
-  const pm = /(下午|傍晚|晚上|今晚|明晚|夜里|夜宵)/.test(text);
+  const text = normalizeCnTime(String(rawText).normalize('NFKC'));
+  const v=readTerms(rawText);
+  const at=v.deadline;
+  if(at&&clock.test(at)){
+    const end=toMin(at)
+    if (/(?:前|之前|以前|截至|截止|最晚|不晚于|最迟)(?:送|到|给|要|交|取|有|帮|拿|去|$|[.,，。\s])/.test(text)||/(?:截至|截止|最晚|最迟|不晚于)/.test(text)){
+      return {start:toHHMM(end-60),end:at,source:'文本截止时间，向前匹配一小时'}
+    }
+    if(v.corrected)return {start:at,end:toHHMM(end+60),source:'文本更正时间'}
+  }
+  const pm = /(下午|傍晚|晚上|今晚|明晚|夜里|夜宵|晚(?=[0-9]))/.test(text);
   const range = /(\d{1,2})(?:[:：点](\d{2}|半)?)?\s*(?:-|~|～|到|至|—|–)\s*(\d{1,2})(?:[:：点](\d{2}|半)?)?/.exec(text);
   if (range && Number(range[1]) <= 24 && Number(range[3]) <= 24 && /[:：点]|到|-|~/.test(range[0]) && !/栋/.test(text.slice(range.index + range[0].length, range.index + range[0].length + 1))) {
     const m1 = range[2] === '半' ? 30 : range[2];
@@ -70,7 +80,8 @@ export function inferWindow(rawText = '', now = new Date()) {
     return { start, end: toHHMM(toMin(start) + 60), source: '文本时刻+1小时' };
   }
   for (const [kw, s, e] of PERIODS) if (text.includes(kw)) return { start: s, end: e, source: `关键词「${kw}」` };
-  const n = now.getHours() * 60 + now.getMinutes();
+  const campus=new Date(now.getTime()+8*3600000);
+  const n = Math.min(1438,campus.getUTCHours() * 60 + campus.getUTCMinutes());
   return { start: toHHMM(n), end: toHHMM(n + 60), source: '默认：现在起 1 小时' };
 }
 
@@ -87,8 +98,14 @@ function parseCnSmall(s) {
 }
 
 export function parseRequestText(text = '', now = new Date()) {
+  text=String(text).normalize('NFKC');
   const b = findBuildingInText(text);
-  const ptsDigit = /(\d{1,3})\s*(?:个)?(?:虚拟)?积分/.exec(text);
+  const stated=readTerms(text)
+  const range=/(?:\d|点|半|刻|时)\s*[-~～到至—–]\s*(?:上午|下午|中午|晚上)?[\d零一二三四五六七八九十两]/.test(text)
+  const conflict=stated.allValues.some(n=>!Number.isInteger(n)||n<1||n>50)?'请核对原话中的积分，每单限 1 至 50 分。':
+    stated.error&&(!range||!stated.error.includes('多个时间'))&&!stated.error.includes('日期')?stated.error:
+    stated.deadline&&!clock.test(stated.deadline)?'请核对需求中的时间。':''
+  const ptsDigit = /(-?\d+(?:\.\d+)?)\s*(?:个)?(?:虚拟)?积分/.exec(text);
   const ptsCn = /([一二两三四五六七八九十]{1,3})\s*(?:个)?(?:虚拟)?积分/.exec(text);
   const ptsFen = /(?:给|付|出|奖励|悬赏|愿出)\s*(\d{1,2})\s*分(?![钟秒])/.exec(text);
   let points = null;
@@ -100,9 +117,10 @@ export function parseRequestText(text = '', now = new Date()) {
     points = Number(ptsFen[1]);
   }
   return {
+    ...(conflict?{conflict}:{}),
     category: inferCategory(text),
     building: b ? b.id : null,
     window: inferWindow(text, now),
-    points
+    points:stated.budget!=null && !(ptsDigit&&ptsDigit[1].includes('.'))?stated.budget:points
   };
 }

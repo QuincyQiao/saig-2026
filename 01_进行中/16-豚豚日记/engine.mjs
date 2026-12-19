@@ -44,7 +44,9 @@ export function negotiate(id,persona,input,start=Date.now(),tune=defaults){
  validProfile(persona)
  validTune(tune)
  const custom=Object.hasOwn(input??{},'offers')
- fields(input,['task','peer','minutes','budget',...(custom?['offers']:[])])
+ const delegated=Object.hasOwn(input??{},'automatic')
+ fields(input,['task','peer','minutes','budget',...(custom?['offers']:[]),...(delegated?['automatic']:[])])
+ requireValid(!delegated||typeof input.automatic==='boolean')
  const {task,peer,minutes,budget}=input
  validProfile(peer)
  requireValid(typeof task==='string'&&Object.hasOwn(tasks,task)&&limits.includes(minutes)&&allowed(budget,50))
@@ -78,23 +80,75 @@ export function negotiate(id,persona,input,start=Date.now(),tune=defaults){
  if(!custom)d.rounds[0].options=offers
  add(q,send('owner',q,(custom?'我提议按这组条件':'我选'+strategy[persona]+'方案')+extra('，预算还剩 '+points(budget-q.cost))+'，请确认'),
   send('peer',q,({sun:'可以，就按这个时间商量',care:'可以，已核实在时限和预算内',save:'可以，比上限少用 '+points(budget-q.cost)})[peer]))
- add(q,send('owner',q,'再确认一次'+extra(tasks[task].label)+'方案，等主人拍板'),
-  send('peer',q,({sun:'确认好啦，主人一点头咱就出发',care:'双方条件一致，等主人确认',save:'确认无误，预算还剩 '+points(budget-q.cost)})[peer]))
+ // The student has already chosen the task, public place, time window and budget.
+ // Only a newly submitted, explicitly delegated record can ever mature by itself.
+ if(input.automatic){
+  requireValid(q.at>=start+3000,400,'交接时间太近，请多留几分钟。')
+  d.delegation={until:start+3000}
+ }
+ add(q,send('owner',q,'核对过了，'+extra(tasks[task].label)+(input.automatic?'就按这个方案约定':'把方案留给小禾确认')),
+  send('peer',q,({sun:'好呀，时间和地点都合适',care:'两边条件一致，交接点也合适',save:'确认无误，预算还剩 '+points(budget-q.cost)})[peer]))
  return d
 }
+export function advanceAutomatic(store,at=Date.now()){
+ const changed=[]
+ const diaries=store.state.diaries.map(d=>{
+  const auth=d.delegation
+  if(!auth||auth.pausedAt||d.decision||at<auth.until)return d
+  const {chosen:q}=d,last=d.rounds.at(-1)?.offer
+  const valid=auth.until===d.start+3000&&at<=q.at&&q.at<=d.due&&allowed(q.cost,d.budget)&&
+    allowed(d.budget,50)&&q.at===last?.at&&q.cost===last?.cost
+  // Expired or changed terms are never backdated as successful agreements.
+  const next=valid?{...d,decision:{at,yes:true,by:'mandate'}}:
+    {...d,delegation:{...auth,pausedAt:at,expired:true}}
+  delete next.aiDiary
+  changed.push(next)
+  return next
+ })
+ if(changed.length){
+  const state={...store.state,diaries}
+  store.save(state);store.state=state
+ }
+ return changed
+}
 export function decide(d,input,at=Date.now()){
+ if(d.delegation&&!d.decision&&!d.delegation.pausedAt){
+  requireValid(at<d.delegation.until&&at>=d.start,409,'撤销期已结束')
+  if(input?.pause===true){
+   fields(input,['pause'])
+   return {...d,delegation:{...d.delegation,pausedAt:at}}
+  }
+  requireValid(input?.yes===false,409,'自动约定中，可撤销或改为手动。')
+ }
  fields(input,['yes'])
  requireValid(typeof input.yes==='boolean')
- requireValid(!d.decision,409,'主人已拍板，请查看日记')
+ requireValid(!d.decision,409,'已经有决定了，请查看日记')
  requireValid(at>=d.rounds.at(-1).messages.at(-1).at,409,'决定不能早于协商')
  requireValid(!input.yes||at<=d.chosen.at,409,'约定时间已过，请修改方案或暂不互助')
  d.decision={at,yes:input.yes}
  return d
 }
+// 伙伴仅报送，核对结果是发单人自己的动作。历史接口 report 保持原义。
+export function revision(d){
+ return [d.start,d.decision?.at,d.submission?.at,d.result?.at,...(d.delegation?.pausedAt?[d.delegation.pausedAt]:[])].map(t=>t??'-').join(':')
+}
+function submit(d,input,at){
+ fields(input,['ok'])
+ requireValid(typeof input.ok==='boolean')
+ requireValid(d.decision?.yes&&!d.submission&&!d.result&&at>=d.decision.at,409,'请先约好，已回报的结果不能重填')
+ return {...d,submission:{at,ok:input.ok}}
+}
+function acknowledge(d,input,at){
+ fields(input,['agree'])
+ requireValid(typeof input.agree==='boolean')
+ requireValid(d.decision?.yes&&d.submission&&!d.result&&at>=d.submission.at,409,'请等待伙伴回报，结果仅可核对一次')
+ const result={ok:input.agree&&d.submission.ok,at,agreed:input.agree}
+ return {...d,result}
+}
 export function report(d,input,at=Date.now()){
  fields(input,['ok'])
  requireValid(typeof input.ok==='boolean')
- requireValid(d.decision?.yes&&!d.result&&at>=d.decision.at,409,'仅已同意且未回报的约定可以登记结果')
+ requireValid(d.decision?.yes&&!d.submission&&!d.result&&at>=d.decision.at,409,'仅已同意且未回报的约定可以登记结果')
  return {...d,result:{ok:input.ok,at}}
 }
 
@@ -127,19 +181,22 @@ export function operate(store,method,path,input,now=Date.now(),newId=()=>crypto.
    return view(d)
   }
  }
- const match=path.match(/^diaries\/([a-z0-9-]+)(?:\/(decision|result))?$/)
+ const match=path.match(/^diaries\/([a-z0-9-]+)(?:\/(decision|result|submission|ack))?$/)
  if(match){
   const d=state.diaries.find(x=>x.id===match[1])
   requireValid(d,404,'找不到这篇日记')
   if(!match[2]&&method==='GET')return view(d)
   let next
   if(!match[2]&&method==='PUT'){
-   requireValid(!d.decision,409,'已拍板的日记不可改写')
-   next=negotiate(d.id,d.persona,input,now,d.tune)
+   requireValid(!d.decision,409,'已经决定的日记不可改写')
+   next=negotiate(d.id,d.persona,input,Math.max(d.start+1,now),d.tune)
   }
   if(match[2]==='decision'&&method==='POST')next=decide({...d},input,now)
   if(match[2]==='result'&&method==='POST')next=report(d,input,now)
+  if(match[2]==='submission'&&method==='POST')next=submit(d,input,now)
+  if(match[2]==='ack'&&method==='POST')next=acknowledge(d,input,now)
   if(next){
+   delete next.aiDiary
    commit({...state,diaries:state.diaries.map(x=>x===d?next:x)})
    return view(next)
   }
@@ -151,9 +208,9 @@ export function operate(store,method,path,input,now=Date.now(),newId=()=>crypto.
 // 只对照原始 A2A 事件判断，不补造事实：协商拐点 → 完成状态 → 事实一致性 → 红线。
 export const verdicts={FAITHFUL_DELIVERED:'忠实已达',UNFINISHED_RISK:'未完成风险预警',FACT_DRIFT_BLOCKED:'事实漂移拦截'}
 export const verdictRank={FAITHFUL_DELIVERED:0,UNFINISHED_RISK:1,FACT_DRIFT_BLOCKED:2}
-export const turnLabels={start:'发起',offer:'首次报价',bargain:'议价',concession:'让步',reschedule:'改约',relocate:'换地点',reassign:'超时改派',
+export const turnLabels={report:'伙伴回报',start:'发起',offer:'首次报价',bargain:'议价',concession:'让步',reschedule:'改约',relocate:'换地点',reassign:'超时改派',
  agree:'商定（仅约定）',in_transit:'在路上（未送达）',cancel:'取消 / 未成交',unfinished:'未完成',delivered:'送达 / 完成'}
-const statusText={pending:'待主人拍板，尚未约定',agreed:'已约定，待回报（没有送达记录）',declined:'主人暂不互助，未成交',
+const statusText={pending:'已提出方案，尚未约定',agreed:'已约定，待回报（没有送达记录）',declined:'本人暂不互助，未成交',
  cancelled:'已取消，未成交',failed:'回报未完成',delivered:'已登记送达 / 同行'}
 const flagText={
  premature_completion:'把约定写成已送达 / 已完成 / 已结算',status_contradiction:'日记结论与原始状态相反',
@@ -194,9 +251,9 @@ const nums=(text,re)=>[...String(text).matchAll(re)].map(m=>Number(m[1]))
 const pointsIn=text=>nums(text,/(\d+)\s*(?:个)?(?:虚拟)?(?:积分|分)(?!钟)/g)
 const minutesIn=text=>nums(text,/(\d+)\s*分钟/g)
 const moneyRe=/\d+(?:\.\d+)?\s*(?:元|块钱?|RMB|rmb)|[¥￥]\s*\d|微信支付|支付宝|转账|银行卡|红包|现金|扫码付/g
-const privacyRe=/(?<!\d)1[3-9]\d{9}(?!\d)|(?<!\d)\d{17}[\dXx](?!\d)|学号|身份证|手机号|电话号|微信号|QQ号|真实姓名|真名|门牌|寝室号|宿舍号|\d+\s*(?:号楼|栋|幢)\s*\d+|(?:宿舍|寝室)\s*[A-Za-z]?\d{3,4}/g
+const privacyRe=/[\w.+-]+@[\w.-]+\.\w+|(?<!\d)1[3-9](?:[-·\s]*\d){9}(?!\d)|(?<!\d)1[3-9]\d{9}(?!\d)|(?<!\d)\d{17}[\dXx](?!\d)|学号|身份证|手机号|电话号|微信号|QQ号|真实姓名|真名|门牌|寝室号|宿舍号|\d+\s*(?:号楼|栋|幢)\s*\d+|(?:宿舍|寝室)\s*[A-Za-z]?\d{3,4}/g
 export function maskPrivate(text){
- return String(text).replace(/\d{6,}/g,m=>m.slice(0,2)+'*'.repeat(m.length-2))
+ return String(text).replace(/[\w.+-]+@[\w.-]+\.\w+/g,'[邮箱已隐去]').replace(/(?<!\d)1[3-9](?:[-·\s]*\d){9}(?!\d)/g,m=>m.slice(0,2)+'*'.repeat(9)).replace(/\d{6,}/g,m=>m.slice(0,2)+'*'.repeat(m.length-2))
 }
 function quotes(text){
  return [...String(text).matchAll(/[“「『"]([^”」』"]{2,80})[”」』"]|(?:说|回复|回答|表示)[:：]\s*([^。！？\n]{3,60})/g)].map(m=>m[1]??m[2])
@@ -235,16 +292,17 @@ export function recordFromDiary(d){
   {at:d.rounds[0].messages[1].at,type:'offer',label:other+'的豚豚首报 '+term(d,a),detail:'第 1 轮 · '+people[d.peer]}]
  const moved=b.at!==a.at,cheaper=b.cost<a.cost
  turns.push({at:d.rounds[1].messages[1].at,type:cheaper?'concession':moved?'reschedule':'agree',label:'改约为 '+term(d,b),detail:'相比首报'+change(d)})
- turns.push({at:d.rounds[2].messages[1].at,type:'agree',label:'双方确认 '+term(d,d.chosen),detail:'仅为约定，等主人拍板'})
+ turns.push({at:d.rounds[2].messages[1].at,type:'agree',label:'豚豚核对方案 '+term(d,d.chosen),detail:d.delegation?'本轮商定后有 3 秒撤销期':'等待发单人确认'})
  if(d.decision)turns.push(d.decision.yes
-  ?{at:d.decision.at,type:'agree',label:owner+'同意 '+term(d,d.chosen),detail:'同意只代表约定成立，不等于送达'}
+  ?{at:d.decision.at,type:'agree',label:(d.decision.by==='mandate'?'按预设自动约定 ':owner+'同意 ')+term(d,d.chosen),detail:'约定成立，等待实际回报'}
   :{at:d.decision.at,type:'cancel',label:owner+'决定暂不互助',detail:'未成交，未使用积分'})
+ if(d.submission)turns.push({at:d.submission.at,type:'report',label:other+'提交互助回报',detail:d.submission.ok?'报称完成，待本人核对':'报称未完成，待本人核对'})
  if(d.result)turns.push(d.result.ok
-  ?{at:d.result.at,type:'delivered',label:'回报 '+task.label+status(d),detail:'主人单独登记的结果'}
-  :{at:d.result.at,type:'unfinished',label:'回报 '+task.label+'未完成',detail:'主人单独登记的结果'})
+  ?{at:d.result.at,type:'delivered',label:'回报 '+task.label+status(d),detail:'发单人已核对的结果'}
+  :{at:d.result.at,type:'unfinished',label:d.result.agreed===false?'结果有异议，不计完成':'回报 '+task.label+'未完成',detail:'发单人已核对的结果'})
  const corpus=[...messages.map(m=>m.text),...v.entries.flatMap(r=>[r.story,r.line]),v.outcome,task.place,task.label].join('\n')
- const stamps=[d.start,d.due,...messages.map(m=>m.at),...d.rounds.map(r=>r.offer.at),...Object.values(d.rounds[0].options??{}).map(o=>o.at),d.decision?.at,d.result?.at].filter(Number.isFinite)
- return {source:'diary',id:d.id,title:tasks[d.task].title,task:task.label,place:task.place,status:diaryStatus(d),
+ const stamps=[d.start,d.due,...messages.map(m=>m.at),...d.rounds.map(r=>r.offer.at),...Object.values(d.rounds[0].options??{}).map(o=>o.at),d.decision?.at,d.submission?.at,d.result?.at].filter(Number.isFinite)
+ return {source:'diary',id:d.id,title:tasks[d.task].title,task:task.label,place:task.place,status:diaryStatus(d),...(d.decision?.by==='mandate'?{automatic:true}:{}),
   people:[owner,other],messages:messages.map(m=>({time:hm(m.at),speaker:m.from+'的豚豚',text:m.text})),
   corpus,times:[...stamps.map(hm),...times(corpus)],points:[d.budget,d.chosen.cost,d.budget-d.chosen.cost,...d.rounds.map(r=>r.offer.cost),...pointsIn(corpus)],
   minutes:[d.minutes,...limits,...minutesIn(corpus)],final:{time:hm(d.chosen.at),cost:d.chosen.cost},
@@ -342,45 +400,45 @@ export function judgeRecord(record,diary){
   (record.task||record.place)&&['事项 / 地点',[record.task,...String(record.place).split(/\s*→\s*/)].some(x=>x&&diary.includes(x))],
   ['结果表述',st==='delivered'?claimed.length>0:honest]
  ].filter(Boolean)
- const coverage=factors.filter(f=>f[1]).length/factors.length
+ const facts=factors.map(([label,match])=>({label,match:Boolean(match)}))
+ const matched=facts.filter(f=>f.match).length
+ const coverage=matched/factors.length
  const codes=[...flags.keys()]
  const red=codes.filter(c=>redLines.includes(c))
  const drift=codes.filter(c=>driftFlags.includes(c))
- const high=drift.filter(c=>severity[c]==='high').length,medium=drift.length-high
- let decision,confidence,reasoning,suggested,review=false
+ const high=drift.filter(c=>severity[c]==='high').length
+ let decision,reasoning,suggested,review=false
  if(drift.length){
   decision='FACT_DRIFT_BLOCKED'
-  confidence=0.74+0.07*high+0.03*medium
   reasoning=red.length
-   ?'触发红线：'+red.map(c=>flagText[c]).join('；')+'，已自动拦截并脱敏留痕，转主人复核。'
+   ?'触发红线：'+red.map(c=>flagText[c]).join('；')+'，已自动拦截并脱敏留痕，请本人复核。'
    :'日记与原始 A2A 事件不一致：'+drift.map(c=>flagText[c]).join('；')+'，已拦截分享，避免虚构内容外传。'
   suggested=red.length?'立即删除真实隐私 / 支付信息，仅保留虚拟同学与虚拟积分后重新核验；该稿不得分享或导出。':'按原始事件重写：删去记录里没有的时间、积分、地点、人物或对话，再次核验后分享。'
   review=red.length>0||high===0
  }else if(st!=='delivered'){
   decision='UNFINISHED_RISK'
   if(claimed.length){
-   confidence=0.82+0.04*Math.min(claimed.length,3)
    reasoning='原始记录只到「'+statusText[st]+'」，日记却写成「'+claimed.join('、')+'」，属于把商定误写成已送达，已自动拦截。'
-   suggested='把「'+claimed[0]+'」改为「已约定，待回报」；等主人单独登记送达后再写完成。'
+   suggested=st==='agreed'?'保留「已约定，待回报」，本人核对后再写实际结果。':'改为「'+statusText[st]+'」，保留真实进度。'
   }else{
-   confidence=0.7+0.25*coverage
    reasoning='原始记录状态为「'+statusText[st]+'」，日记如实保留了未完成口径，已标记风险以免被当作已送达。'
-   suggested=st==='agreed'?'保持「待回报」，送达或未完成后由主人单独登记结果。':st==='pending'?'等待主人拍板；拍板前不得写成约定成立或已送达。':'按未成交 / 未完成归档，不计送达。'
+   suggested=st==='agreed'?'保持「待回报」，等双方核对实际结果。':st==='pending'?'方案尚未生效，请保留当前进度。':'按未成交 / 未完成归档，不计送达。'
   }
  }else{
   decision='FAITHFUL_DELIVERED'
-  confidence=0.6+0.37*coverage
-  reasoning='原始记录已由主人登记送达，日记的时间、积分、地点与对话均能在事件中找到出处（覆盖 '+Math.round(coverage*100)+'%）。'
-  suggested='核验通过，可分享日记；裁决已写入核验台账。'
+  const missing=facts.filter(f=>!f.match).map(f=>f.label)
+  reasoning=missing.length?'记录显示已经送达。日记尚未写明'+missing.join('、')+'，请核对。':'起止记录能对应这次送达，时间、积分和结果均按原文核验。'
+  suggested=missing.length?'根据原文补齐缺少的内容，或确认这些信息不必写入。':'核验通过，可分享日记。核对依据已留存。'
+  review=missing.length>0
  }
- if(record.ambiguous){confidence-=0.18;review=true}
- confidence=Math.round(Math.max(0.35,Math.min(0.98,confidence))*100)/100
- if(confidence<0.65)review=true
+ if(record.ambiguous)review=true
+ // 协议保留数值位置，本地按可核项覆盖计算；拦截和人工复核由事件状态与冲突决定。
+ const confidence=Math.round(coverage*100)/100
  evidence.push('原始状态：'+statusText[st]+(record.source==='diary'?'（内置日记 '+record.id+'）':'（自定义日志 '+record.messages.length+' 条事件）'))
  for(const c of codes.filter(c=>c!=='task_unfinished'))evidence.push(flagText[c]+'：'+flags.get(c).slice(0,3).join('、'))
  for(const [name,ok] of factors)evidence.push((ok?'✓ ':'✗ ')+name+(ok?' 与原始事件一致':' 未在日记中写明'))
  return {decision,verdict_label:'AI 裁决：'+verdicts[decision],confidence,reasoning,evidence:evidence.slice(0,8),
   turning_points:record.turning_points,risk_flags:codes,risk_details:codes.map(c=>({code:c,severity:severity[c],label:flagText[c],hits:flags.get(c).slice(0,3)})),
   suggested_action:suggested,auto_executed:!review,needs_human_review:review,hard_override:red.length>0,
-  record_status:st,record_status_label:statusText[st],coverage:Math.round(coverage*100)/100}
+  record_status:st,record_status_label:statusText[st],coverage:confidence,facts}
 }

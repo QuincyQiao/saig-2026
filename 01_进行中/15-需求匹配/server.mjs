@@ -1,3 +1,5 @@
+import {relay} from './lib/relay.mjs';
+import {assignment,candidateRole,isCandidate,projected} from './lib/assignment.mjs';
 import { judgeWithAI } from './lib/ai-judge-client.mjs';
 // 豚豚需求匹配 · 生产服务（零依赖，Node.js v22 ESM）
 // 启动：PORT=8815 node server.mjs   （HOST 默认 127.0.0.1；兼容反代子路径，如 /saig26/run/15/~room/）
@@ -7,10 +9,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Engine, HttpError } from './lib/engine.mjs';
+import {parseRequestText} from './lib/parse.mjs';
 import { BUILDINGS, CAMPUS_NAME } from './lib/campus.mjs';
 import { CATEGORIES, WEIGHTS, WEIGHT_LABELS, WEIGHT_KEYS, LEVELS, MAX_CANDIDATES_PER_ROUND, MAX_POINTS_PER_REQUEST, MAX_ROUNDS, COOLDOWN_LIMIT } from './lib/domain.mjs';
 import { exportReport } from './lib/report.mjs';
-import { MAX_STRESS_LINES } from './lib/engine.mjs';
+import { MAX_STRESS_LINES, PENDING_TTL_MS } from './lib/engine.mjs';
 import { DEMO_REQUESTS } from './lib/scenarios.mjs';
 import { guardRequestText } from './lib/guard.mjs';
 import { isWorkAiAvailable } from './lib/saig-work-ai.mjs';
@@ -18,7 +21,7 @@ import { parseRequestWithWorkAI, enrichRoundWithWorkAI } from './lib/work-ai.mjs
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.ico': 'image/x-icon', '.png': 'image/png' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.ico': 'image/x-icon', '.png': 'image/png', '.webp': 'image/webp' };
 const STARTED = Date.now();
 
 export const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
@@ -32,7 +35,7 @@ const SECURITY_HEADERS = {
 };
 
 // 静态白名单：只放行这些文件（含宿主注入的 demo-autoplay.* 与本地二维码库 qr.js），杜绝目录穿越
-const STATIC = new Set(['index.html', 'app.js', 'style.css', 'qr.js', 'demo-autoplay.js', 'demo-autoplay.css', 'favicon.ico', 'favicon.svg', 'brand-logo.png']);
+const STATIC = new Set(['index.html', 'app.js', 'style.css', 'qr.js', 'demo-autoplay.js', 'demo-autoplay.css', 'favicon.ico', 'favicon.svg', 'brand-logo.png', 'campus-library.webp']);
 
 function getLanHosts() {
   const out = [];
@@ -117,10 +120,33 @@ function serveStatic(req, res, name, publicDir = PUBLIC, rootDir = ROOT) {
   return true;
 }
 
-export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'data'), publicDir = PUBLIC, rootDir = ROOT } = {}) {
+export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'data'), publicDir = PUBLIC, rootDir = ROOT, requireDevice = false } = {}) {
   const engine = new Engine({ dataDir });
   const sseClients = new Set();
   let sseSeq = 0;
+  const room=relay(dataDir?path.join(dataDir,'dispatch_room.json'):null,(role,target)=>{
+    if(role==='requester'){
+      const sid=engine.resolveStudentId(target);
+      return sid?{role,target:sid}:null;
+    }
+    const {studentId,requestId}=target||{};
+    if(!studentId||role!==candidateRole(studentId))return null;
+    const r=engine.state.requests.find(row=>row.id===requestId);
+    if(r?.pilot?.manual&&r.status==='open'&&r.rounds.at(-1)?.candidates.some(c=>c.studentId===studentId&&c.status==='pending'))
+      return {role,target:{studentId,requestId}};
+  },()=>{for(const c of sseClients)c.res.end();sseClients.clear()},requireDevice);
+  const agent=assignment(engine,broadcast,room);
+  const sweep=setInterval(()=>{
+    for(const r of engine.state.requests)if(r.status==='open'&&r.pilot){
+      try{agent.tick(r)}catch(e){
+        // Pause rather than advancing past a failed write.
+        r.pilot.manual=true;r.pilot.phase='waiting';r.pilot.until=Date.now()+PENDING_TTL_MS;
+        console.error('自动询问已暂停',r.id,e.message);
+      }
+    }
+  },100);
+  sweep.unref();
+
 
   // 向所有在线端广播状态变化；候选端只收脱敏通知，不泄露其他同学或全校池
   function broadcast(type, payload = {}) {
@@ -133,7 +159,12 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
         try { client.res.destroy(); } catch {}
         continue;
       }
-      let out = fullData;
+      if(isCandidate(client.seat)&&payload.requestId!==client.seat.target.requestId&&payload.studentId!==client.seat.target.studentId)continue;
+      if(client.seat?.role==='requester'){
+        const own=engine.state.requests.find(r=>r.id===payload.requestId&&r.requesterId===client.seat.target);
+        if(!own)continue;
+      }
+      let out = client.seat?.role==='requester'?JSON.stringify({type,requestId:payload.requestId,ts}):fullData;
       if (client.role === 'candidate') {
         const safe = {
           type,
@@ -226,8 +257,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
         });
         if (ai.usedAI) {
           if (!payload.category && ai.parsed.category) payload.category = ai.parsed.category;
-          if (!payload.building && ai.parsed.building) payload.building = ai.parsed.building;
-          if (!payload.start && ai.parsed.window?.source === 'AI语义解析') {
+          if (!payload.pilot && !payload.building && ai.parsed.building) payload.building = ai.parsed.building;
+          if (!payload.pilot && !payload.start && ai.parsed.window?.source === 'AI语义解析') {
             payload.start = ai.parsed.window.start;
             if (!payload.end && ai.parsed.window.end) payload.end = ai.parsed.window.end;
           }
@@ -361,6 +392,15 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
     },
     'GET /api/ai/judge-log': () => ({ log: engine.state.judgeLog.slice(0, 50) }),
     'POST /api/guard-check': (b) => guardRequestText(String(b.text || '')),
+    'POST /api/terms': async b=>{
+      const text=String(b.text||'').trim();
+      if(!text||text.length>200||!guardRequestText(text).ok)throw new HttpError(400,'请只写虚拟校园需求，不含身份、联系或支付信息。');
+      const local=parseRequestText(text)
+      if(local.conflict)throw new HttpError(400,local.conflict)
+      const {parsed}=await parseRequestWithWorkAI({text,includeCandidates:false})
+      const {category,building,categoryName,buildingName,window,points}=parsed
+      return {ok:true,parsed:{category,building,categoryName,buildingName,window,points}}
+    },
     'POST /api/ai/parse-request': async (b) => {
       const raw = String(b.text || '').trim();
       const g = guardRequestText(raw);
@@ -395,7 +435,29 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
       const route = resolveRoute(url.pathname);
       if (route?.api) {
         const p = route.api.replace(/\/+$/, '') || '/api';
+        engine.rollover();
+        const seat=await room.route(req,res,p);
+        if(seat===false){
+          if(p==='/api/link'&&res.statusCode===200)broadcast('link_updated');
+          return;
+        }
+        const deny=()=>{throw new HttpError(403,'请在本人设备上操作。')};
+        const isReq=seat?.role==='requester';
+        const candidate=isCandidate(seat);
+        const own=(id)=>{const r=engine.getRequest(id);if(isReq&&r.requesterId!==seat.target)deny();return r};
+        if(seat){
+          if(candidate){
+            const {studentId}=seat.target;
+            if((req.headers['x-actor-role']&&req.headers['x-actor-role']!=='candidate')||
+              (req.headers['x-actor-id']&&engine.resolveStudentId(req.headers['x-actor-id'])!==studentId))deny();
+            req.headers['x-actor-role']='candidate';req.headers['x-actor-id']=studentId;
+          }
+          if(isReq&&(req.headers['x-actor-id']||(!['/api/meta','/api/requests','/api/guard-check','/api/terms','/api/events','/api/pause'].includes(p)&&!/^\/api\/requests\/[\w-]+(?:\/cancel)?$/.test(p))))deny();
+          if(['/api/reset','/api/simulate-round','/api/auto-match','/api/students'].includes(p)&&req.method==='POST')deny();
+          if(req.method==='POST'&&seat.role==='desk'&&seat.linked.includes('requester')&&p==='/api/requests')deny();
+        }
         const actorId = resolveCandidateActor(req);
+
 
         // SSE 实时推送长连接
         if (req.method === 'GET' && p === '/api/events') {
@@ -409,7 +471,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
           });
           const qRole = actorId ? 'candidate' : String(url.searchParams.get('role') || '').toLowerCase();
           const qStudent = actorId || engine.resolveStudentId(url.searchParams.get('student') || '');
-          const client = { res, role: qRole || 'dual', studentId: qStudent };
+          const client = { res, seat, role: qRole || 'dual', studentId: qStudent };
           sseClients.add(client);
           sseSeq++;
           res.write(`id: ${sseSeq}\nevent: hello\ndata: ${JSON.stringify({ type: 'hello', role: client.role, ts: new Date().toISOString() })}\n\n`);
@@ -420,10 +482,13 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
         let m;
         if (req.method === 'GET' && (m = /^\/api\/requests\/([\w-]+)$/.exec(p))) {
           if (actorId) throw new HttpError(403, '候选端无权访问全量工单详情');
-          return send(res, 200, { request: engine.getRequest(m[1]) });
+          const r=own(m[1]);return send(res,200,{request:isReq?projected(r):r});
         }
         if (req.method === 'POST' && (m = /^\/api\/requests\/([\w-]+)\/cancel$/.exec(p))) {
           if (actorId) throw new HttpError(403, '候选端禁止撤回他人求助');
+          const item=own(m[1]);
+          if(seat?.role==='desk'&&seat.linked.includes('requester'))deny();
+          if(seat&&item.status==='cancelled')return send(res,200,{request:isReq?projected(item):item,replayed:true});
           const rq = engine.cancelRequest(m[1]);
           const last = rq.rounds[rq.rounds.length - 1];
           broadcast('request_cancelled', {
@@ -431,7 +496,15 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
             requestStatus: rq.status,
             releasedIds: last ? last.candidates.filter((c) => c.status === 'released').map((c) => c.studentId) : []
           });
-          return send(res, 200, { request: rq });
+          return send(res, 200, { request: isReq?projected(rq):rq });
+        }
+        if(seat&&req.method==='POST'&&p==='/api/receiving'){
+          if(!actorId||isReq||seat.role==='desk'&&seat.linked.includes(candidateRole(actorId)))deny();
+          const b=await readBody(req);
+          if(b?.studentId!==actorId)deny();
+          const result=agent.setAuto(actorId,b.automatic);
+          broadcast('receiving_changed',{studentId:actorId});
+          return send(res,200,result);
         }
         if (req.method === 'POST' && (m = /^\/api\/students\/([\w-]+)\/dnd$/.exec(p))) {
           if (actorId) {
@@ -439,6 +512,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
             if (!targetSid || targetSid !== actorId) throw new HttpError(403, '候选端禁止修改他人免打扰状态');
           }
           const b = await readBody(req);
+          if(seat?.role==='desk'&&seat.linked.includes(candidateRole(engine.resolveStudentId(m[1]))))deny();
           const student = engine.setDnd(m[1], b.on !== false);
           broadcast('dnd_changed', { studentId: student.id, dnd: student.dnd });
           return send(res, 200, { student });
@@ -449,6 +523,12 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
           const fmt = m[2] || url.searchParams.get('format');
           if (fmt) return sendFile(res, 200, exportReport(rep, fmt));
           return send(res, 200, { report: rep });
+        }
+        if(seat&&req.method==='POST'&&p==='/api/pause'){
+          if(candidate||actorId||seat.role==='desk'&&seat.linked.includes('requester'))deny();
+          const b=await readBody(req);
+          const item=agent.pause(own(b.requestId));
+          return send(res,200,{request:isReq?projected(item):item});
         }
         const routeKey = `${req.method} ${p}`;
         const handler = routes[routeKey];
@@ -461,7 +541,53 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
         }
         const body = req.method === 'POST' ? await readBody(req) : {};
         if (body === null || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, '请求体必须是 JSON 对象');
-        return send(res, 200, await handler(body, res, url, actorId));
+        delete body.pilot;
+        const run=(b=body)=>handler(b,res,url,actorId);
+        if(seat){
+          if(routeKey==='GET /api/meta'){
+            const data=run();
+            if(seat.role!=='desk'||!/^localhost:|^127\.0\.0\.1:/.test(req.headers.host))data.lanHosts=[];
+            data.linked=seat.role==='desk'?room.participants():[];
+            if(isReq)data.identity=engine.state.students.find(s=>s.id===seat.target)?.name;
+            return send(res,200,data);
+          }
+          if(routeKey==='GET /api/requests'){
+            const data=run();
+            data.linked=seat.role==='desk'?room.participants():[];
+            if(isReq)data.requests=data.requests.filter(r=>r.requesterId===seat.target).map(projected);
+            return send(res,200,data);
+          }
+          if(routeKey==='POST /api/requests'){
+            const result=await agent.create(body,seat,run);
+            return send(res,200,isReq?{request:projected(result.request)}:result);
+          }
+          if(routeKey==='GET /api/candidate-inbox'&&seat.role==='desk'){
+            const data=run();
+            if(seat.linked.includes(candidateRole(data.student.id)))deny();
+            return send(res,200,data);
+          }
+          if(routeKey==='GET /api/candidate-inbox'&&candidate){
+            const data=run();
+            data.inbox=data.inbox.filter(x=>x.requestId===seat.target.requestId);
+            data.pendingCount=data.inbox.filter(x=>x.canRespond).length;
+            return send(res,200,data);
+          }
+          if(routeKey==='POST /api/respond'){
+            if(actorId&&engine.resolveStudentId(body.studentId)!==actorId)deny();
+            const result=agent.respond(body,seat,run);
+            return send(res,200,candidate?{ok:true,request:{id:result.request.id,status:result.request.status},myStatus:result.candidate.status,replayed:!!result.replayed}:result);
+          }
+          if(routeKey==='POST /api/dispatch-round'){
+            const r=own(body.requestId);
+            if(r.rounds.at(-1)?.candidates.some(c=>c.status==='pending'))throw new HttpError(409,'本轮仍有人未答复，请等待本人回复或到期。');
+            if(r.pilot){agent.tick(r);return send(res,200,{request:r,round:r.rounds.at(-1)})}
+          }
+          if(routeKey==='POST /api/ai/judge')body.execute=false;
+          if(routeKey==='POST /api/guard-check'){
+            const g=run();return send(res,200,{ok:g.ok,violations:g.violations.map(({code,label})=>({code,label}))});
+          }
+        }
+        return send(res, 200, await run());
       }
       if ((req.method === 'GET' || req.method === 'HEAD') && route?.file && serveStatic(req, res, route.file, publicDir, rootDir)) return;
       send(res, 404, { error: 'Not Found' });
@@ -473,6 +599,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   });
   server.on('close', () => {
     clearInterval(heartbeat);
+    clearInterval(sweep);
     for (const c of sseClients) {
       try { c.res.end(); } catch {}
     }
@@ -484,10 +611,10 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
-  const port = Number(process.env.PORT) || 8815;
+  const port = process.env.PORT === '0' ? 0 : Number(process.env.PORT) || 8815;
   const host = process.env.HOST || '127.0.0.1';
-  const { server, engine } = createApp();
-  server.listen(port, host, () => console.log(`豚豚需求匹配已启动：http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`));
+  const { server, engine } = createApp({requireDevice:true});
+  server.listen(port, host, () => console.log(`豚豚需求匹配已启动：http://${host === '0.0.0.0' ? 'localhost' : host}:${server.address().port}`));
   const stop = () => {
     try {
       engine.save();

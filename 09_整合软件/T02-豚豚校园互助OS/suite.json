@@ -1,8 +1,8 @@
 {
   "id": "T02",
-  "title": "豚豚校园 · Agent 自主互助 OS",
-  "subtitle": "校园互助全流程一体化软件",
-  "tagline": "匹配 · 隐私守卫 · A2A 议价 · 担保结算 · 双盲信用 · 履约日记",
+  "title": "豚豚校园 · 同学互助",
+  "subtitle": "发个需求，找一位顺路的同学",
+  "tagline": "找伙伴 · 授权交接 · 代理议价 · 积分担保 · 双盲互评 · 履约日记",
   "orders": ["15", "12", "11", "13", "14", "16"],
   "syntheticOnly": false,
   "roles": ["requester", "helper", "steward"],

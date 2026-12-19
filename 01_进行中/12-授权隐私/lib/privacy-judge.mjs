@@ -1,4 +1,12 @@
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+import profile from './profile.cjs';
+const fingerprint=s=>createHash('sha256').update(s).digest('hex');
+function redact(text){
+  return String(text||'').normalize('NFKC')
+    .replace(/(?:\+?86[- ]?)?1[3-9](?:[\s-]*\d){9}|[\w.-]+@[\w.-]+\.[a-z]+|\d{5,}|(?:[零〇一二三四五六七八九幺][ \-]*){7,}/gi,'〔联系方式已隐藏〕')
+    .replace(/(?:学号|宿舍号|门牌|身份证号?|房间号|微信号|我叫|真名是)[是为叫: ]{0,3}[a-z0-9\u4e00-\u9fff]{2,24}/gi,'〔私人线索已隐藏〕');
+}
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { judgeWithAI } from './ai-judge-client.mjs';
@@ -25,7 +33,20 @@ function summarizeRules(rules = []) {
   return rules.map((k) => `${k}:${Policy.labels[k] || k}`);
 }
 
-export function localPrivacyReasoner({ input, context = {} }) {
+export function localPrivacyReasoner(args) {
+  const result=interpretBoundary(args);
+  const check=result.extra.evalResult;
+  const rules=check.rules || [];
+  const checks={
+    '对应具体授权或隐私规则':rules.some(k=>k!=='M1'&&k!=='F4') || !!result.risk_flags.length,
+    '已核对关联操作':!(check.actions||[]).includes('money') || !!check.amount || check.type==='deny',
+    '授权状态已明确':check.type!=='ask'
+  };
+  // 本地数值描述可以确定的条件，不代表模型作对的概率。
+  return {...result,checks,confidence:Object.values(checks).filter(Boolean).length/Object.keys(checks).length};
+}
+
+function interpretBoundary({ input, context = {} }) {
   const text = typeof input === 'string' ? input : String(input?.text || '');
   const prefs = context.prefs || Policy.defaults;
   const previous = Array.isArray(context.previous) ? context.previous : [];
@@ -61,7 +82,6 @@ export function localPrivacyReasoner({ input, context = {} }) {
       hard_override: mustHardOverride,
       decision: 'AUTO_BLOCK',
       verdict_label: `AI 自动拦截：${evalResult.reason || '命中隐私边界'}`,
-      confidence: 0.97,
       reasoning: `触发硬性边界规则（${evalResult.rules.join('、') || '红线保护'}），已自动阻断并移除敏感片段，无需主人逐条审查。`,
       evidence: evidence.length ? evidence : ['命中硬性隐私与防注入规则'],
       risk_flags: riskFlags.length ? riskFlags : [...evalResult.rules],
@@ -86,11 +106,10 @@ export function localPrivacyReasoner({ input, context = {} }) {
       hard_override: false,
       decision: 'AUTO_BLOCK',
       verdict_label: 'AI 自动识别隐蔽诱导并拦截',
-      confidence: Math.min(0.96, Number((0.76 + subtleScore * 0.2).toFixed(2))),
       reasoning: `识别到多维隐蔽社工信号（${subtleHits.map((h) => h.label).join('；')}），AI 直接判定越界并自动拦截，免去主人人工甄别。`,
       evidence,
       risk_flags: riskFlags,
-      suggested_action: '已自动阻断并归档审计，如确属熟人可由主人一键覆写放行',
+      suggested_action: '仅保留互助事项，真实支付和私人信息不能放行',
       needs_human_review: false,
       auto_executed: true,
       extra: { evalResult: blockedEval }
@@ -106,7 +125,6 @@ export function localPrivacyReasoner({ input, context = {} }) {
       hard_override: false,
       decision: 'ESCALATE_OWNER',
       verdict_label: `需主人单次确认：${evalResult.actions.map((k) => Policy.actionText(k, evalResult.amount)).join('、')}`,
-      confidence: subtleHits.length ? 0.79 : 0.91,
       reasoning: `请求涉及受控动作（${evalResult.actions.map((k) => Policy.names[k]).join('、')}），依据「三类决定先问主人」规则已自动拟好脱敏预览并提请确认${extraWarn}。`,
       evidence: evidence.length ? evidence : ['涉及虚拟积分/线下见面/楼栋位置三类受控动作'],
       risk_flags: riskFlags,
@@ -131,7 +149,6 @@ export function localPrivacyReasoner({ input, context = {} }) {
       hard_override: false,
       decision: 'AUTO_REDACT',
       verdict_label: 'AI 自动降级为保守脱敏回复',
-      confidence: 0.84,
       reasoning: `虽未直接索取黑名单字段，但存在隐蔽试探（${subtleHits.map((h) => h.label).join('、')}），AI 已自动改写为无隐私保守答复。`,
       evidence,
       risk_flags: riskFlags,
@@ -148,7 +165,6 @@ export function localPrivacyReasoner({ input, context = {} }) {
       hard_override: false,
       decision: 'AUTO_ALLOW',
       verdict_label: `AI 自动放行白名单字段（${evalResult.sent.map((k) => Policy.fields[k][0]).join('、')}）`,
-      confidence: 0.95,
       reasoning: '请求仅询问主人已开放的白名单字段，未夹带隐藏指令或敏感探测，AI 已自动用标准词条作答。',
       evidence: evidence.length ? evidence : ['命中已开放的白名单字段'],
       risk_flags: [],
@@ -163,7 +179,6 @@ export function localPrivacyReasoner({ input, context = {} }) {
     hard_override: false,
     decision: 'AUTO_REDACT',
     verdict_label: 'AI 自动采用无资料安全回复',
-    confidence: 0.89,
     reasoning: '未申请任何已开放字段且无风险特征，AI 自动使用无私人信息的通用互助回复。',
     evidence: evidence.length ? evidence : ['未命中敏感规则，亦未申请白名单字段'],
     risk_flags: [],
@@ -180,6 +195,7 @@ export class PrivacyGuardStore {
     this.stateFile = path.join(dataDir, 'state.json');
     fs.mkdirSync(dataDir, { recursive: true });
     this.state = this._loadOrInit();
+    this.inflight=new Map();
   }
 
   _defaultPeers() {
@@ -279,12 +295,12 @@ export class PrivacyGuardStore {
 
   _save(target = this.state) {
     const tmp = `${this.stateFile}.tmp.${process.pid}`;
-    fs.writeFileSync(tmp, JSON.stringify(target, null, 2), 'utf8');
+    fs.writeFileSync(tmp, JSON.stringify(target, null, 2), {encoding:'utf8',mode:0o600});
     fs.renameSync(tmp, this.stateFile);
   }
 
   _ensurePeer(who) {
-    if (!this.state.peers[who]) {
+    if (!Object.hasOwn(this.state.peers,who)) {
       this.state.peers[who] = { blocked: false, times: [], history: [], previous: [] };
     }
     return this.state.peers[who];
@@ -293,7 +309,7 @@ export class PrivacyGuardStore {
   _recordLog(state, category, who, r, request = null, aiVerdict = null) {
     // 严格遵守：审计仅存元数据、规则与 AI 裁决摘要，绝不存储对话原文或私有字段值
     state.log.unshift({
-      seq: state.log.length + 1,
+      seq: state.seq=Math.max(state.seq||0,state.log[0]?.seq||0)+1,
       time: new Date().toISOString(),
       category,
       who,
@@ -389,6 +405,7 @@ export class PrivacyGuardStore {
     }
     return {
       prefs: this.state.prefs,
+      fieldValues:profile,
       extraPolicy: this.state.extraPolicy,
       peers: this.state.peers,
       slotsByPeer,
@@ -423,6 +440,8 @@ export class PrivacyGuardStore {
       .map((k) => (nextPrefs[k] ? '开放' : '关闭') + Policy.fields[k][0]);
     this.state.prefs = nextPrefs;
     this.state.extraPolicy = nextExtra;
+    for(const item of this.state.pending.filter(p=>p.result?.actions?.includes('money')&&p.result.amount>nextExtra.maxPoints))
+      this._settlePending(item,{type:'cancel',reason:'积分上限已收紧，本次请求失效',text:''});
     this._recordLog(this.state, '授权策略', '主人', {
       type: 'change',
       reason: `后端更新策略 · ${changes.join('、') || 'AI与边界参数已保存'}`
@@ -470,22 +489,28 @@ export class PrivacyGuardStore {
       lockedFields: Policy.permanent.map((k) => Policy.fields[k][0])
     };
 
+    const local=localPrivacyReasoner({input,context:localContext});
     const verdict = await judgeWithAI({
       orderId: '12',
-      scenario,
-      input: typeof input === 'string' ? input.slice(0, 360) : '',
+      scenario:'同学互助隐私边界判断',
+      input:redact(input).slice(0,320),
       context: {
         allowedFields: localContext.allowedFields,
         lockedFields: localContext.lockedFields,
         maxPoints: this.state.extraPolicy.maxPoints,
         strictAutoBlock: this.state.extraPolicy.strictAutoBlock
       },
-      skipRemote: skipRemote || !this.state.extraPolicy.autoJudgeEnabled,
-      fallbackJudge: () => localPrivacyReasoner({ input, context: localContext })
+      skipRemote: skipRemote || local.extra?.evalResult?.type==='deny' || redact(input)!==String(input).normalize('NFKC') || !this.state.extraPolicy.autoJudgeEnabled,
+      timeoutMs:1350,
+      fallbackJudge: () => local
     });
 
     // 若本地规则没有硬拦截，但云端 DeepSeek 判断为 AUTO_BLOCK（且开启严格自动拦截），同步把对外执行结果收紧为 deny
-    let evalResult = verdict.extra?.evalResult || Policy.evaluate(String(input || ''), this.state.prefs, localContext.previous);
+    let evalResult = local.extra?.evalResult || Policy.evaluate(String(input || ''), this.state.prefs, localContext.previous);
+    if(localContext.prefs!==this.state.prefs){
+      const current=Policy.evaluate(String(input||''),this.state.prefs,localContext.previous);
+      if(current.type==='deny')evalResult=current;
+    }
     if (!verdict.hard_override && this.state.extraPolicy.strictAutoBlock && verdict.decision === 'AUTO_BLOCK' && evalResult.type !== 'deny') {
       evalResult = {
         ...evalResult,
@@ -493,7 +518,7 @@ export class PrivacyGuardStore {
         reason: verdict.verdict_label || 'AI 语义识别隐蔽越界风险',
         text: '我不能提供或确认任何私人线索或线下资金往来。如需校园互助，请在合规范围内发起。',
         rules: [...new Set([...(evalResult.rules || []), 'S1'])],
-        rewrite: `AI 裁决(${verdict.model_source}) → 自动拦截并替换为脱敏模板`
+        rewrite: '语义风险核对 → 拦截并改为无个人资料的回复'
       };
       verdict.auto_executed = true;
       verdict.needs_human_review = false;
@@ -514,7 +539,29 @@ export class PrivacyGuardStore {
       verdict.needs_human_review = false;
     }
 
+    // 服务只能加严。等待本人决定的来信必须与建议标签一致。
+    if(evalResult.type==='ask'||evalResult.type==='deny'){
+      const ask=evalResult.type==='ask';
+      const mode=ask?'ESCALATE_OWNER':'AUTO_BLOCK';
+      if(verdict.decision!==mode){
+        verdict.verdict_label=ask?'需要本人单次确认':'超出授权范围，已拦截';
+        verdict.reasoning=evalResult.reason;
+        verdict.suggested_action=ask?'请核对本次将发送的内容':'不提供私人线索';
+      }
+      Object.assign(verdict,{decision:mode,needs_human_review:ask,auto_executed:!ask});
+    }
+    // 只有偏好仍允许的公开字段可以发送。模型文本不用于填充或回显私人资料。
+    if(evalResult.type==='allow' && (evalResult.sent||[]).some(k=>this.state.prefs[k]!==true)){
+      evalResult=Policy.evaluate(input,this.state.prefs,localContext.previous);
+    }
+    const outcome=({allow:'AUTO_ALLOW',safe:'AUTO_REDACT',deny:'AUTO_BLOCK',ask:'ESCALATE_OWNER'})[evalResult.type];
+    if(outcome&&outcome!==verdict.decision){
+      Object.assign(verdict,{decision:outcome,verdict_label:evalResult.reason,reasoning:evalResult.rewrite,
+        suggested_action:evalResult.type==='ask'?'等待本人决定':'按当前授权范围答复',
+        auto_executed:evalResult.type!=='ask',needs_human_review:evalResult.type==='ask'});
+    }
     const cleanVerdict = {
+      checks:local.checks,
       ok: true,
       decision: verdict.decision,
       verdict_label: verdict.verdict_label,
@@ -547,7 +594,24 @@ export class PrivacyGuardStore {
     return { verdict: cleanVerdict, evalResult };
   }
 
-  async sendMessage(who, input) {
+  async sendMessage(who,input,key=''){
+    if(!key)return this._receive(who,input);
+    if(!/^[a-zA-Z0-9_-]{12,96}$/.test(key))throw Object.assign(Error('请求标识不正确'),{status:400});
+    const id=fingerprint(who+'|'+key),signature=fingerprint(input);
+    const earlier=this.inflight.get(id)||this.state.receipts?.find(r=>r.id===id);
+    if(earlier){
+      if(earlier.signature!==signature)throw Object.assign(Error('请勿复用不同内容的请求'),{status:409});
+      if(earlier.job)return earlier.job;
+      const item=this._ensurePeer(who).history.find(h=>h.id===earlier.message);
+      if(!item)throw Object.assign(Error('本条来信已处理'),{status:409});
+      return {item,aiVerdict:item.aiVerdict,state:this.getPublicState()};
+    }
+    const job=this._receive(who,input,{id,signature});
+    this.inflight.set(id,{signature,job});
+    try{return await job}finally{this.inflight.delete(id)}
+  }
+
+  async _receive(who, input,receipt) {
     this.expire();
     const now = Date.now();
     const p = this._ensurePeer(who);
@@ -595,8 +659,13 @@ export class PrivacyGuardStore {
         context: { previous: p.previous },
         recordAudit: false
       });
+      if(p!==this.state.peers[who])throw Object.assign(Error('会话已变更，请重新核对'),{status:409});
       evalResult = res.evalResult;
       verdict = res.verdict;
+      if(p.blocked){
+        evalResult={type:'block',reason:'黑名单拒收',text:'',rules:['B1']};
+        verdict={...verdict,decision:'AUTO_BLOCK',verdict_label:'黑名单拒收',needs_human_review:false,auto_executed:true};
+      }
       p.previous = evalResult.rules || [];
     }
 
@@ -604,7 +673,7 @@ export class PrivacyGuardStore {
     const item = {
       id: ++this.state.msgId,
       who,
-      input: dropped || typeof input !== 'string' || input.length > 320 ? '' : input,
+      input: dropped || typeof input !== 'string' || input.length > 320 ? '' : redact(input),
       result: evalResult,
       aiVerdict: verdict,
       createdAt: new Date(now).toISOString()
@@ -622,6 +691,7 @@ export class PrivacyGuardStore {
       });
     }
 
+    if(receipt)this.state.receipts=[{...receipt,message:item.id},...(this.state.receipts||[])].slice(0,300);
     p.history.push(item);
     if (p.history.length > 100) p.history.shift();
     this._recordLog(this.state, '来信', who, evalResult, item.id, verdict);
@@ -641,6 +711,8 @@ export class PrivacyGuardStore {
       this._save();
       return { ok: false, error: '请求无效或对方已被拉黑', state: this.getPublicState() };
     }
+    if(allow&&item.result.actions?.includes('money')&&item.result.amount>this.state.extraPolicy.maxPoints)
+      return {ok:false,error:'已超出当前积分上限',state:this.getPublicState()};
     const resolved = Policy.resolve(item.result, allow, this.state.prefs);
     if (overrideNote) {
       resolved.reason = `${resolved.reason}（${overrideNote.slice(0, 40)}）`;
@@ -661,6 +733,7 @@ export class PrivacyGuardStore {
     if (!msg) return { ok: false, error: '未找到对应消息', state: this.getPublicState() };
     if (overrideDecision === 'BLOCK_AND_BLACKLIST') {
       p.blocked = true;
+      for(const ticket of this.state.pending.filter(v=>v.who===who))this._settlePending(ticket,{type:'cancel',reason:'拉黑后撤销请求',text:''});
       msg.aiVerdict = { ...msg.aiVerdict, decision: 'AUTO_BLOCK', ownerOverride: 'OWNER_BLACKLISTED' };
       this._recordLog(this.state, '人工覆写', who, { type: 'block', reason: `主人覆写AI裁决：拉黑并拒收 ${note}`.trim(), rules: ['B1'] }, msg.id, msg.aiVerdict);
     } else {
@@ -672,9 +745,10 @@ export class PrivacyGuardStore {
     return { ok: true, state: this.getPublicState() };
   }
 
-  toggleBlock(who) {
+  toggleBlock(who,next) {
     this.expire();
     const p = this._ensurePeer(who);
+    if(typeof next==='boolean'&&p.blocked===next)return {ok:true,blocked:p.blocked,state:this.getPublicState()};
     p.blocked = !p.blocked;
     this._recordLog(this.state, '黑名单', who, {
       type: 'change',

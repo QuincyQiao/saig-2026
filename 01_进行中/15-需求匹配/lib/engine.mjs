@@ -27,7 +27,7 @@ export class HttpError extends Error {
   }
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date(Date.now()+8*3600000).toISOString().slice(0, 10);
 
 function freshState() {
   const students = cloneSeedStudents().map((s) => ({ ...s, askLog: Array.from({ length: s.cooldown }, () => 0) }));
@@ -186,6 +186,7 @@ export class Engine {
           myReason: c.reasonText,
           myBreakdown: c.breakdown,
           canRespond,
+          ...(rq.pilot?{automatic:!rq.pilot.manual,proposedUntil:canRespond&&rq.pilot.proposal===sid?rq.pilot.until:undefined}:{}),
           matchedByMe,
           releasedNotice,
           matchedSummary: rq.matched ? { round: rq.matched.round, byMe: matchedByMe } : null
@@ -253,12 +254,14 @@ export class Engine {
     if (!text) throw new HttpError(400, '求助内容不能为空');
     if (text.length > 200) throw new HttpError(400, '求助内容请控制在 200 字以内');
     const g = guardRequestText(text);
-    if (!g.ok) throw new HttpError(400, '红线拦截：求助内容含真实个人信息或真实支付/雇佣措辞', { violations: g.violations });
+    if (!g.ok) throw new HttpError(400,'红线拦截：'+g.violations.map(v=>v.label).join('、'),{violations:g.violations});
     const parsed = parseRequestText(text);
+    if(parsed.conflict)throw new HttpError(400,parsed.conflict);
+    if(input.end&&parsed.window.source.includes('截止')&&toMin(input.end)>toMin(parsed.window.end))throw new HttpError(400,'结束时间不能晚于需求中的截止时间。');
     const pts = checkPoints(input.points ?? parsed.points ?? DEFAULT_POINTS);
     if (!pts.ok) throw new HttpError(400, `红线拦截：${pts.reason}`, { violations: [{ code: 'POINTS', label: pts.reason }] });
-    const category = CATEGORY_IDS.includes(input.category) ? input.category : parsed.category || 'food';
-    const building = getBuilding(input.building) ? input.building : parsed.building || 'MH4';
+    const category = CATEGORY_IDS.includes(input.category) ? input.category : parsed.category || 'other';
+    const building = getBuilding(input.building) ? input.building : parsed.building || 'CENTRE';
     let start = input.start && !Number.isNaN(toMin(input.start)) ? input.start : parsed.window.start;
     let end = input.end && !Number.isNaN(toMin(input.end)) ? input.end : parsed.window.end;
     if (toMin(end) <= toMin(start)) end = toHHMM(toMin(start) + 60);
@@ -269,7 +272,7 @@ export class Engine {
       category,
       categoryName: categoryName(category),
       building,
-      buildingName: getBuilding(building).name,
+      buildingName: getBuilding(building).name+(!input.building&&!parsed.building?"（默认集合点）":""),
       window: { start, end },
       windowSource: input.start ? '手动选择' : parsed.window.source,
       points: pts.points,
@@ -296,6 +299,7 @@ export class Engine {
     this.state.seq++;
     this.state.reqSeq = (this.state.reqSeq || 0) + 1;
     rq.seqNo = this.state.seq;
+    if(input.pilot?.receipt&&typeof input.pilot.receipt==='string')rq.pilot=input.pilot;
     this.state.requests.unshift(rq);
     this.save();
     return rq;
@@ -377,7 +381,8 @@ export class Engine {
       rq.matched = { studentId, name: c.name, round: round.no, score: c.score };
       for (const o of round.candidates) if (o.status === 'pending') o.status = 'released'; // 已有人接，其余不必再等
       const st = ctx.students.find((s) => s.id === studentId);
-      if (st) st.points += rq.points;
+      // Matching does not release escrow or create points.
+      if (st && !rq.pilot) st.points += rq.points;
     }
     return { round, candidate: c };
   }
@@ -426,7 +431,15 @@ export class Engine {
     return m;
   }
 
+  rollover(){
+    if(this.state.day===today())return;
+    this.state.day=today();
+    for(const s of this.state.students)s.used=0;
+    this.save();
+  }
+
   ctx() {
+    this.rollover();
     return {
       students: this.state.students,
       stats: this.state.stats,
@@ -485,7 +498,7 @@ export class Engine {
         rq = this.buildRequest(item, { id: `T${String(i + 1).padStart(2, '0')}`, seed: `stress|${i}|${item.text}`, requesters: students });
       } catch (e) {
         stats.guardBlocks++;
-        results.push({ index: i + 1, text: item.text, blocked: true, error: e.message, violations: e.extra?.violations || [] });
+        results.push({ index: i + 1, text: '已拦截，原文不留存', blocked: true, error: '本条未派出', violations: (e.extra?.violations||[]).map(({code,label})=>({code,label:code==='POINTS'?'积分超出范围':label})) });
         return;
       }
       rq.seqNo = i + 1;
@@ -532,7 +545,7 @@ export class Engine {
     const report = {
       id: `SR${String(this.state.reportSeq).padStart(3, '0')}`,
       generatedAt: new Date().toISOString(),
-      label: String(label || (custom ? '导师自定义求助' : '内置 10 条样例')).slice(0, 40),
+      label: String((guardRequestText(label).ok ? label : '') || (custom ? '导师自定义求助' : '内置 10 条样例')).slice(0, 40),
       source: custom ? 'custom' : 'builtin',
       truncated: all.length > MAX_STRESS_LINES ? all.length - MAX_STRESS_LINES : 0,
       weights: W,
@@ -551,7 +564,7 @@ export class Engine {
       antiSpamPct: asked + saved ? Math.round((saved / (asked + saved)) * 1000) / 10 : 0,
       protected: valid.reduce((s, r) => s + r.protected, 0),
       checks,
-      pass: valid.length > 0 && avgRounds <= 3 && checks.allRoundsLe3 && checks.noRepeatAsk,
+      pass: valid.length===results.length && valid.length>0 && matched.length===valid.length && avgRounds<=3 && checks.allRoundsLe3 && checks.noRepeatAsk,
       stats,
       results
     };

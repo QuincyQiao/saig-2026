@@ -2,8 +2,9 @@ import {judgeWithAI} from './ai-judge-client.mjs'
 import {delivery} from './delivery.mjs'
 import {createDispatch} from './dispatch.mjs'
 import http from 'node:http'
-import {randomUUID} from 'node:crypto'
-import {readFileSync,existsSync,mkdirSync,writeFileSync,renameSync} from 'node:fs'
+import {authorize,preferences,startTalk,desk,protect,visibleMessages} from './negotiation.mjs'
+import {createHash,randomUUID} from 'node:crypto'
+import {readFileSync,realpathSync,existsSync,mkdirSync,writeFileSync,renameSync} from 'node:fs'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {join,basename,dirname} from 'node:path'
 import {check,parseTask,fields,students,comments,halls,meals,notes,buildings,points,ruleLimits} from './campus.mjs'
@@ -18,13 +19,14 @@ assets.set('/app-manifest.json',['app-manifest.json','application/manifest+json'
 assets.set('/notify.js',['notify.js','text/javascript'])
 assets.set('/qr.js',['qr.js','text/javascript'])
 for(const img of ['campus-canteen.webp','campus-library.webp','campus-delivery.webp','tuntun-mascot-3d.webp','dish-hot-dry.webp'])assets.set('/img/'+img,['img/'+img,'image/webp'])
-const posts=['/api/ai/judge','/api/pair','/api/join','/api/screen','/api/send','/api/parse-task','/api/action','/api/reset','/api/preview','/api/validate','/api/student-rule']
+const posts=['/api/open','/api/refresh-invites','/api/conditions','/api/ai/judge','/api/pair','/api/join','/api/screen','/api/send','/api/parse-task','/api/action','/api/reset','/api/preview','/api/validate','/api/student-rule']
 
 // 只取 pathname，查询串与锚点一律忽略；兼容未剥离前缀的子路径反向代理（如 /saig26/run/11/~room/）。
 export function route(url,base=process.env.BASE_PATH||'') {
   let path
   try{path=new URL(url,'http://127.0.0.1').pathname}catch{return null}
   if(base&&path.startsWith(base.replace(/\/$/,''))) path=path.slice(base.replace(/\/$/,'').length)||'/'
+  path=path.replace(/^\/saig26\/run\/11(?:\/~[\w-]+)?(?=\/|$)/,'')||'/'
   const tail=path.match(/(\/api\/(?:ai\/judge|[\w.-]+)|\/(?:index\.html|notify\.js|app-manifest\.json|tuntun-(?:192|512)\.png|qr\.js|style\.css|app\.js|demo-autoplay\.(?:js|css)))$/)
   if(tail) return tail[1]
   return path.endsWith('/')?'/':path
@@ -40,9 +42,16 @@ function sameOrigin(req) {
   return allowed.includes(host)
 }
 
-export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.url)),clock,transport) {
+export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.url)),clock,transport,{requireDevice=false}={}) {
   mkdirSync(directory,{recursive:true})
   const file=join(directory,'order.json'),historyFile=join(directory,'history.json')
+  const controllerFile=join(directory,'controller.json')
+  let controller=existsSync(controllerFile)?JSON.parse(readFileSync(controllerFile,'utf8')).digest:null
+  const deviceDigest=req=>{
+    const v=req.headers['x-room-key']
+    return typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v)?createHash('sha256').update(v).digest('hex'):null
+  }
+  const validFor=()=> (clock?.()??Date.now())+600000
   const recovered=[]
   function write(target,data){
     writeFileSync(target+'.tmp',JSON.stringify(data),{mode:0o600})
@@ -59,7 +68,12 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
       return fallback()
     }
   }
-  const save=next=>write(file,next)
+  let coordinator
+  function save(next){
+    const result=write(file,next)
+    if(next.stage==='negotiating'&&next.mandate)queueMicrotask(()=>coordinator?.wake())
+    return result
+  }
   let state=load(file,data=>{
     check(data&&typeof data==='object'&&Array.isArray(data.messages))
     data.messages.forEach(validate)
@@ -81,10 +95,10 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
     return key&&Object.keys(state.pair.keys).find(role=>key===state.pair.keys[role])||'guest'
   }
   const newPair=()=>({
-    keys:{board:randomUUID()},tickets:{requester:randomUUID(),helper:randomUUID()},epoch:0
+    keys:{board:randomUUID()},tickets:{requester:randomUUID(),helper:randomUUID()},expires:validFor(),epoch:0
   })
   function view(requesterKey,key){
-    const {privateKey,pair,ranking,...shared}=state,role=who(key)
+    const {privateKey,pair,ranking,demoConditions,...shared}=state,role=who(key)
     if(role==='guest')return {stage:'locked',role}
     if(pair){
       shared.role=role
@@ -105,7 +119,9 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
       shared.matches=shared.matches.filter(m=>m.id===(state.helper||shared.suggestion?.id))
       delete shared.rules
     }
-    return shared
+    if(role==='helper')shared.conditions=pair.conditions
+    if(role==='demo')shared.conditions=demoConditions
+    return protect(shared,role)
   }
   function propose(text,handoff,revision){
     const draft=transition(state,'/api/parse-task',{text,revision})
@@ -136,9 +152,10 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
       check(role==='requester','请由发单人发单')
       return
     }
+    if(path==='/api/conditions'){check(role==='helper','请由接单本人设置条件');return}
     check(path==='/api/action'&&['requester','helper'].includes(role),'当前设备不可执行该操作')
     const actions=role==='requester'?['rematch','cancel','confirm','review']:['accept','decline','withdraw','picked','delivered','review']
-    check(actions.includes(body.action)&&(!body.role||body.role===role),'此操作属于另一方')
+    check([...actions,'pause','undo','approve'].includes(body.action)&&(!body.role||body.role===role),'此操作属于另一方')
     if(['accept','decline'].includes(body.action)){
       const p=suggest(state)
       check(p&&p.id===body.id&&(body.action==='decline'||(p.units===body.units&&p.arrival===body.arrival)),'邀请已变更，请查看最新方案')
@@ -147,7 +164,7 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
   const brief=({messages,...rest})=>rest
   const catalog={students:students.map(({building,...other})=>({...other,area:building.slice(0,2)})),comments,halls,meals,notes,points,ruleLimits,gardens:[...new Set(buildings.map(x=>x.slice(0,2)))]}
   function protocolLog(trace){
-    const source=!trace||trace===state.trace?{kind:'current',trace:state.trace,stage:state.stage,messages:state.messages}
+    const source=!trace||trace===state.trace?{kind:'current',trace:state.trace,stage:state.stage,messages:visibleMessages(state)}
       :(r=>r&&{kind:'history',trace:r.trace,stage:r.status,messages:r.messages})(history.find(r=>r.trace===trace))
     check(source,'未找到该追踪号的协议日志')
     const {audit,...summary}=report(source.messages,source.trace)
@@ -162,6 +179,15 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
   mkdirSync(liveDir,{recursive:true,mode:0o700})
   const channel=liveDir!==directory?delivery(join(liveDir,'delivery.key')):null
   const live=createDispatch(join(liveDir,'live.json'),write,{suggest,eligible},clock,transport||channel?.transport)
+  function invite(s){
+    if(!s.mandate||s.stage!=='matching')return
+    const plan=suggest(s)
+    if(!plan)return
+    const prefs=s.pair?s.pair.conditions:s.demoConditions||{min:s.rules[plan.id].min,manual:false}
+    startTalk(s,plan,prefs)
+  }
+  coordinator=desk(()=>[state],(prev,next)=>{if(prev===state)state=save(next)},clock)
+  coordinator.wake()
   const server=http.createServer(async(req,res)=>{
     function send(status,data,type='application/json',extra={}){
       if(res.headersSent) return
@@ -177,6 +203,13 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
     const liveKey=req.headers['x-live-key']
 
     try{
+      const guarded=requireDevice||Boolean(controller)
+      // Personal campus sessions authenticate separately. The shared desktop
+      // cannot assume a QR participant's identity once the desk is paired.
+      if(guarded&&!livePath&&path?.startsWith('/api/')&&!['/api/open','/api/campus','/api/health','/api/schema','/api/protocol.md','/api/join'].includes(path)){
+        if(!state.pair&&(!controller||controller!==deviceDigest(req)))return send(403,{error:'请使用发起互助的设备，或扫码加入'})
+        if(state.pair&&who(key)==='guest'&&path!=='/api/state')return send(403,{error:'请由对应本人操作'})
+      }
       if(req.method==='GET'||req.method==='HEAD'){
         if(livePath)return live.read(livePath,liveKey,url,res,send)
         if(assets.has(path)){
@@ -198,6 +231,10 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
         }
         if(path==='/api/campus')return send(200,catalog)
         if(path==='/api/schema')return send(200,schema)
+        if(path==='/api/protocol.md'){
+          const content=readFileSync(new URL('./public/protocol.txt',import.meta.url))
+          return send(200,content,'text/markdown',{'Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent('带饭互助消息协议.md')})
+        }
         check(['demo','board','requester'].includes(who(key)),'本机不可查看历史或协议')
         if(path==='/api/history'){
           const status=url.searchParams.get('status')
@@ -221,6 +258,24 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
       }
       let body
       try{body=JSON.parse(Buffer.concat(chunks).toString())}catch{check(false,'JSON 无效')}
+      if(path==='/api/open'){
+        fields(body,[])
+        const digest=deviceDigest(req)
+        if(!digest||controller&&controller!==digest||state.pair&&!controller&&who(key)!=='board')
+          return send(403,{error:'此房间已被其他设备使用，请扫码接力。'})
+        if(!controller)controller=write(controllerFile,{digest}).digest
+        return send(200,{bound:true})
+      }
+      if(path==='/api/refresh-invites'){
+        if(who(key)!=='board')return send(403,{error:'请在发起接力的设备上刷新邀请'})
+        fields(body,['revision'])
+        check(state.revision===body.revision&&!terminal.includes(state.stage),'当前状态无法刷新邀请')
+        const pair=structuredClone(state.pair)
+        for(const k of Object.keys(pair.tickets))pair.tickets[k]=randomUUID()
+        pair.expires=validFor();pair.epoch++
+        state=save({...state,pair})
+        return send(200,present())
+      }
       if(path==='/api/ai/judge'){
         check(body && typeof body==='object' && !Array.isArray(body))
         const text=body.input?.text ?? body.text ?? ''
@@ -236,19 +291,25 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
           fallbackJudge:()=>({
             decision:task?'READY_TO_CONFIRM':'NEED_DETAILS',
             verdict_label:task?'信息完整，待确认':'请补齐互助信息',
-            confidence:0.95,reasoning:task?'餐食、取送地点、时限和虚拟积分均符合规则。':'还缺 '+missing.length+' 项必要信息。',
+            confidence:(5-missing.length)/5,reasoning:task?'餐食、取送地点、时限和虚拟积分均符合规则。':'还缺 '+missing.length+' 项必要信息。',
             evidence:task?[task.meal,task.pickup,task.destination,task.deadline,task.budget+' 虚拟积分']:missing,
             risk_flags:task?[]:['incomplete_task'],suggested_action:task?'请确认后再发起互助。':'请补充餐食、食堂、楼栋、时间及虚拟积分。',
             needs_human_review:true,auto_executed:false
           })
         })
         if(verdict.fallback_reason)verdict.fallback_reason='判研服务不可用，已转本地研判'
-        return send(200,{...verdict,auto_executed:false,needs_human_review:true})
+        const fieldsFound=task?5:5-missing.length
+        // 检查结果由本地可验证字段决定，模型只提供建议。
+        return send(200,{...verdict,decision:task?'READY_TO_CONFIRM':'NEED_DETAILS',
+          verdict_label:task?'信息完整，待确认':'请补齐互助信息',coverage:{found:fieldsFound,total:5},
+          missing,auto_executed:false,needs_human_review:true})
       }
       if(livePath==='delivery'){
         check(channel&&body&&typeof body==='object')
         return channel.poll(req.headers['x-delivery-key'],body,res,send)
       }
+      if(requireDevice&&(livePath==='practice'||livePath==='send'&&!body?.mandate))
+        return send(403,{error:'请使用本人核对的互助单，取送和评价须本人操作'})
       if(livePath)return send(200,live.post(livePath,liveKey,body))
       if(path==='/api/preview'){fields(body,['text']);return send(200,parseTask(body.text))}
       if(path==='/api/validate')return send(200,{valid:validate(body)})
@@ -260,32 +321,61 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
         return send(200,{...view(null,pair.keys.board),deviceKey:pair.keys.board})
       }
       if(path==='/api/join'){
-        fields(body,['ticket'])
+        const presets=Object.hasOwn(body,'conditions')
+        fields(body,presets?['ticket','conditions']:['ticket'])
+        const prefs=presets?preferences(body.conditions):null
         const pair=structuredClone(state.pair)
         const role=pair&&Object.keys(pair.tickets).find(r=>pair.tickets[r]===body.ticket)
+        if(guarded&&!(pair?.expires>(clock?.()??Date.now())))return send(403,{error:'邀请已过期，请在原设备刷新。'})
         check(role&&!terminal.includes(state.stage)&&who(key)==='guest','邀请已使用或结束，请使用原设备')
         const deviceKey=randomUUID()
         pair.keys[role]=deviceKey
         delete pair.tickets[role]
         pair.epoch++
-        state=save({...state,pair})
+        if(role==='helper'&&prefs)pair.conditions??=prefs
+        const next={...structuredClone(state),pair}
+        if(role==='helper')invite(next)
+        state=save(next)
         return send(200,{...view(null,deviceKey),deviceKey})
       }
       const role=who(key)
+      if(guarded&&['/api/parse-task','/api/practice'].includes(path))return send(403,{error:'请核对条件后再发单'})
       allowDevice(path,body,role)
+      if(path==='/api/conditions'){
+        fields(body,['revision','conditions'])
+        check(['idle','matching'].includes(state.stage)&&state.revision===body.revision&&(!state.task||state.mandate),'仅可在接单前设置')
+        const prefs=preferences(body.conditions)
+        const updated=structuredClone(state)
+        if(updated.pair){updated.pair.conditions=prefs;updated.pair.epoch++}
+        else{updated.demoConditions=prefs;updated.revision=randomUUID()}
+        invite(updated)
+        state=save(updated)
+        return send(200,present())
+      }
       if(path==='/api/screen'){
         fields(body,['revision','text','handoff'])
         const proposed=propose(body.text,body.handoff,body.revision)
         return send(200,{task:proposed.task,matches:proposed.matches.filter(m=>m.pass)})
       }
       if(path==='/api/send'){
-        fields(body,['revision','text','handoff','mode','cloud','plans'])
+        const delegated=Object.hasOwn(body,'mandate')
+        if(guarded&&!delegated)return send(403,{error:'需由本人核对并授权本单'})
+        fields(body,['revision','text','handoff','mode','cloud','plans',...(delegated?['mandate']:[])])
+        const fingerprint=createHash('sha256').update(JSON.stringify(body)).digest('hex')
+        if(delegated&&state.mandate?.id&&state.mandate.id===body.mandate?.id){
+          check(state.mandate.receipt===fingerprint,'同一请求不能更换内容')
+          return send(200,{...view(state.privateKey,key),...(state.pair?{}:{requesterKey:state.privateKey})})
+        }
         check(['self','demo'].includes(body.mode)&&typeof body.cloud==='boolean'&&Array.isArray(body.plans)&&body.plans.length<=24)
         const next=propose(body.text,body.handoff,body.revision)
         check(state.pair||body.mode==='demo','校园互助请使用自动派单入口')
         next.privateKey=randomUUID()
         next.cloud=body.cloud
         next.ranking=body.plans.filter(p=>eligible(next,p)).map(({id,units,arrival})=>({id,units,arrival}))
+        if(delegated){
+          authorize(next,body.mandate);next.mandate.receipt=fingerprint
+          invite(next)
+        }
         const deviceKey=next.pair?.keys.requester
         state=save(next)
         return send(200,{...view(next.privateKey,deviceKey),...(deviceKey?{deviceKey}:{requesterKey:next.privateKey})})
@@ -301,12 +391,14 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
         (body?.action==='dispatch'&&Object.hasOwn(body,'handoff'))||
         (body?.action==='confirm'&&body.step==='settle'&&state.handoff)
       ))check(state.privateKey&&req.headers['x-requester-key']===state.privateKey,'须由本单发单方操作')
+      if(state.mandate&&!state.pair)check(owner===state.privateKey,'请回到发单的原设备')
+      if(state.mandate&&path==='/api/reset')check(terminal.includes(state.stage),'请先完成或撤销本次互助')
       const previous=state
       // 两人可能在同一版结算页同时评价。只合并本单另一方的首次评价。
       const rating=state.pair&&path==='/api/action'&&body.action==='review'&&state.stage==='review'
       if(rating&&!state.reviews[role]&&state.pair.reviewAt&&state.pair.reviewAt===body.revision)
         body.revision=state.revision
-      const next=transition(state,path,body)
+      const next=transition(state,path,body,clock?.()??Date.now())
       if(rating&&next.stage==='review')next.pair.reviewAt=state.revision
       if(path==='/api/parse-task'){
         next.privateKey=randomUUID()
@@ -322,11 +414,13 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
           write(historyFile,{version:1,records:history})
         }
       }
+      if(path==='/api/reset'&&!previous.pair&&previous.demoConditions)next.demoConditions=previous.demoConditions
       if(next.pair&&path==='/api/action'&&['decline','withdraw','rematch'].includes(body.action)){
-        delete next.pair.keys.helper
-        next.pair.tickets.helper=randomUUID()
+        delete next.pair.keys.helper;delete next.pair.conditions
+        next.pair.tickets.helper=randomUUID();next.pair.expires=validFor()
         next.pair.epoch++
       }
+      if(path==='/api/action')invite(next)
       state=save(next)
       if(terminal.includes(next.stage)&&previous.stage!==next.stage) archive(record(next))
       send(200,present())
@@ -335,12 +429,13 @@ export function createApp(directory=fileURLToPath(new URL('./data/',import.meta.
       send(e.status||500,{error:e.status?e.message:'服务暂不可用',...(e.missing?{missing:e.missing}:{})})
     }
   })
+  server.on('close',coordinator.stop)
   server.on('close',live.stop)
   return server
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+if(process.argv[1]&&existsSync(process.argv[1])&&import.meta.url===pathToFileURL(realpathSync(process.argv[1])).href){
   const port=Number(process.env.PORT??8811),host=process.env.HOST||'127.0.0.1'
-  const server=createApp(process.env.DATA_DIR||undefined)
-  server.listen(port,host,()=>console.log('同学互助 http://'+host+':'+port+'/'))
+  const server=createApp(process.env.DATA_DIR||undefined,undefined,undefined,{requireDevice:true})
+  server.listen(port,host,()=>console.log('同学互助 http://'+host+':'+server.address().port+'/'))
   for(const signal of ['SIGINT','SIGTERM']) process.once(signal,()=>server.close(()=>process.exit(0)))
 }

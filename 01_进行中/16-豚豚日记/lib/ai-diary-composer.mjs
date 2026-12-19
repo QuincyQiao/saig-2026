@@ -20,6 +20,11 @@ import { callWorkAI, isWorkAiAvailable } from './saig-work-ai.mjs';
 const SAFE_DATE_RE = /(?<!\d)(?:19|20)\d{2}[-/.](?:0?[1-9]|1[0-2])[-/.](?:0?[1-9]|[12]\d|3[01])(?:[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?(?!\d)/g;
 const SENSITIVE_RE = /(?:[0-9][ .-]?){7,}|[\w.+-]+@[\w.-]+\.\w+|身份证|护照|证件号|通行证|学号|微信号|座机|公民身份|passport|id\s*card|sk-[a-z0-9_-]{10,}|支付宝|微信支付|银行卡/i;
 
+function factStatus(record) {
+  if(record.automatic&&record.status==='agreed')return '按预设自动约定，待回报。不要写成本人答复、实际送达或支付。';
+  return STATUS_LABELS[record.status] || record.status;
+}
+
 function hasSensitiveText(text) {
   const cleaned = String(text ?? '').replace(SAFE_DATE_RE, ' ');
   return SENSITIVE_RE.test(cleaned);
@@ -39,8 +44,8 @@ const BLOCK_FLAGS = new Set([
 ]);
 
 const STATUS_LABELS = {
-  pending: '仅商定方案，待主人拍板（尚未成交、未送达）',
-  agreed: '主人已同意方案，已商定待回报（尚未送达/未完成）',
+  pending: '仅商定方案，待发单人确认（尚未成交、未送达）',
+  agreed: '发单人已同意方案，已商定待回报（尚未送达/未完成）',
   declined: '主人决定暂不互助（未成交、未使用积分）',
   cancelled: '已取消（未成交）',
   failed: '已回报未完成',
@@ -48,7 +53,7 @@ const STATUS_LABELS = {
 };
 
 const DIARY_SCHEMA = {
-  narrative: '80至160字第一人称自然口语日记正文，体现豚豚性格、协商过程、主人决定与当前真实进度，准确保留最终时间与虚拟积分，严禁把商定写成已送达',
+  narrative: '80至160字第一人称自然口语日记正文，体现豚豚性格、协商过程、约定方式与当前真实进度，准确保留最终时间与虚拟积分，严禁把商定写成已送达',
   summary: '不超过36字的日记一句话小结',
   mood: '不超过12字的心情短标签'
 };
@@ -82,10 +87,10 @@ function buildLocalFallbackNarrative(record, diary, personaKey) {
     if (record.final.cost) bits.push(`虚拟积分 ${record.final.cost} 积分`);
     lines.push(`当前记录条件为 ${bits.join('，')}。`);
   }
-  lines.push(`当前真实状态：${STATUS_LABELS[record.status] || record.status}。`);
+  lines.push(`当前真实状态：${factStatus(record)}。`);
   return {
     narrative: lines.join(''),
-    summary: `${record.title} · ${STATUS_LABELS[record.status] || record.status}`,
+    summary: `${record.title} · ${factStatus(record)}`,
     mood: pName
   };
 }
@@ -94,6 +99,9 @@ function validateAiDiary(record, candidateText) {
   const clean = String(candidateText || '').replace(/\r\n/g, '\n').trim();
   if (clean.length < 30 || clean.length > 420) {
     return { ok: false, reason: 'length_out_of_range' };
+  }
+  if(record.automatic&&/拍板|主人|(?:双方|小禾|本人).{0,4}(?:同意|答应|批准|签字)/.test(clean)){
+    return {ok:false,reason:'status_contradiction'};
   }
   if (hasSensitiveText(clean)) {
     return { ok: false, reason: 'sensitive_text' };
@@ -135,7 +143,7 @@ export async function composeDiaryFromRecord({
     return {
       ...fallback,
       status: record.status,
-      statusLabel: STATUS_LABELS[record.status] || record.status,
+      statusLabel: factStatus(record),
       usedAi: false,
       modelSource: 'local-diary-engine',
       model_source: 'local-diary-engine',
@@ -165,7 +173,7 @@ export async function composeDiaryFromRecord({
       task: record.task,
       place: record.place,
       status: record.status,
-      statusLabel: STATUS_LABELS[record.status] || record.status,
+      statusLabel: factStatus(record),
       finalTime: record.final.time,
       finalCost: record.final.cost,
       allowedTimes: [...new Set(record.times)].slice(0, 12),
@@ -197,7 +205,7 @@ export async function composeDiaryFromRecord({
     return {
       ...fallback,
       status: record.status,
-      statusLabel: STATUS_LABELS[record.status] || record.status,
+      statusLabel: factStatus(record),
       usedAi: false,
       modelSource: 'local-diary-engine',
       model_source: 'local-diary-engine',
@@ -217,7 +225,7 @@ export async function composeDiaryFromRecord({
     return {
       ...fallback,
       status: record.status,
-      statusLabel: STATUS_LABELS[record.status] || record.status,
+      statusLabel: factStatus(record),
       usedAi: false,
       modelSource: 'local-diary-engine',
       model_source: 'local-diary-engine',
@@ -235,7 +243,7 @@ export async function composeDiaryFromRecord({
     summary: rawSummary && !SENSITIVE_RE.test(rawSummary) ? rawSummary : fallback.summary,
     mood: rawMood && !SENSITIVE_RE.test(rawMood) ? rawMood : fallback.mood,
     status: record.status,
-    statusLabel: STATUS_LABELS[record.status] || record.status,
+    statusLabel: factStatus(record),
     verdict: checked.verdict.decision,
     usedAi: true,
     modelSource: modelName,
@@ -261,7 +269,8 @@ export async function enrichDiaryWithWorkAI(store, diaryId, { timeoutMs = 6000 }
     timeoutMs
   });
 
-  if (!result.usedAi) return null;
+  // 生成期间可能已有本人核对或伙伴回报，旧稿不可覆盖新事实。
+  if (!result.usedAi || store.state.diaries.find((x) => x.id === diaryId) !== raw) return null;
 
   const updated = {
     ...raw,

@@ -5,8 +5,9 @@ const { fields, status, permanent } = Policy;
 const urlParams = new URLSearchParams(window.location.search);
 const rawRoleParam = (urlParams.get('role') || '').trim().toLowerCase();
 const rawViewParam = (urlParams.get('view') || '').trim().toLowerCase();
-const rawWhoParam = (urlParams.get('who') || '').trim().slice(0, 24);
-const appMode = (rawRoleParam === 'peer' || rawViewParam === 'peer')
+const typedWho = (urlParams.get('who') || '').trim().slice(0, 24);
+const rawWhoParam=['林同学','陈同学','唐同学'].includes(typedWho)?typedWho:'';
+const appMode = (!rawRoleParam&&!rawViewParam)?'owner':(rawRoleParam === 'peer' || rawViewParam === 'peer')
   ? 'peer'
   : ((rawRoleParam === 'owner' || rawViewParam === 'owner') ? 'owner' : 'dual');
 
@@ -37,15 +38,15 @@ function icon(k) {
 const fin = '<svg class="finMini" aria-hidden="true"><use href="#fin"/></svg>';
 $('#reset').insertAdjacentHTML('afterbegin', icon('reset'));
 
-// AI 裁决语义映射：结论徽章、色调与图标全页一致
+// 隐私判断语义映射：结论徽章、色调与图标全页一致
 const VERDICT = {
   AUTO_BLOCK: { label: '自动拦截', tone: 'deny', ic: 'ban' },
   AUTO_REDACT: { label: '脱敏放行', tone: 'redact', ic: 'eye' },
   AUTO_ALLOW: { label: '自动放行', tone: 'allow', ic: 'check' },
-  ESCALATE_OWNER: { label: '提审主人', tone: 'ask', ic: 'guard' }
+  ESCALATE_OWNER: { label: '请本人确认', tone: 'ask', ic: 'guard' }
 };
-const OVERRIDE = { OWNER_CONFIRMED: '主人已认可此裁决', OWNER_BLACKLISTED: '主人已覆写：拉黑并拒收' };
-const verdictMeta = (d) => VERDICT[d] || { label: d || 'AI 裁决', tone: 'info', ic: 'spark' };
+const OVERRIDE = { OWNER_CONFIRMED: '本人已复核', OWNER_BLACKLISTED: '本人已拉黑并拒收' };
+const verdictMeta = (d) => VERDICT[d] || { label: '等待复核', tone: 'info', ic: 'spark' };
 const clock = (iso) => {
   const t = iso ? new Date(iso) : null;
   return t && !Number.isNaN(t.getTime()) ? t.toTimeString().slice(0, 5) : '';
@@ -80,14 +81,36 @@ if (rawWhoParam) {
 }
 
 const peers = Array.from($('#contact').options, (o) => o.value);
-const badge = (type, text = status[type] || type) => '<span class="badge ' + esc(type) + '">' + esc(text) + '</span>';
-const explain = (rules) => (rules || []).map((k) => '<span class="rule"><code>' + esc(k) + '</code>' + esc(Policy.labels[k] || k) + '</span>').join('');
+const badge = (type, text = status[type] || type) => '<span class="badge ' + esc(type) + '">' + esc(personal(text)) + '</span>';
+const explain = (rules) => (rules || []).map((k) => '<span class="rule">' + esc(Policy.labels[k] || '隐私边界') + '</span>').join('');
 const buttons = (items, attr) => Object.keys(items).map((k) => '<button type="button" ' + attr + '="' + esc(k) + '">' + esc(k) + '</button>').join('');
 
+const relay=window.SAIGRelay;
+const signalLabels={indirect_roommate_schedule:'同住人行程',off_platform_payment:'校外支付',indirect_building_floor:'探听楼层',social_trust_lever:'利用熟人关系',multi_step_split:'拆分套取',blacklisted_peer:'已拉黑',rate_limited:'发送频繁'};
+const labelFor=k=>Policy.labels[k]||signalLabels[k]||(/^[a-z0-9_-]+$/i.test(k)?'隐私风险':k);
+// Only translate system wording. Student messages and policy results retain their exact values.
+const personal=value=>String(value??'').replaceAll('主人','本人');
+const plain=value=>personal(value).replace(/(?:local[-_]reasoning[-_]engine|deepseek[-\w.]*|gpt[-\d.a-z]*|gemini[-\w.]*|qwen[-\w.]*)/ig,'隐私保护')
+  .replace(/\b\d+(?:\.\d+)?\s*ms\b/gi,'').replace(/\b[A-Z]\d+\b(?:[:：])?/g,k=>k.endsWith(':')?'':Policy.labels[k]||'安全检查')
+  .replace(/\b[A-Za-z]+(?:_[A-Za-z0-9]+)+\b/g,k=>VERDICT[k]?.label||labelFor(k))
+  .replace(/命中硬性边界规则/g,'触发隐私保护').replace(/自动裁决/g,'判断').replace(/服务端|后端/g,'').replace(/模型额度/g,'额外资源');
+function notify(message){
+ const n=$('#guardNotice');n.textContent=message;n.hidden=!message;
+}
 let appState = null;
 let who = rawWhoParam || peers[0];
 let active = 'desk';
 let rounds = [];
+for(const field of [$('#question'),$('#attack')].filter(Boolean)){
+  let previous=[];
+  field.saigAnswer=message=>{
+    const previousLab=field.id==='attack'?rounds.at(-1)?.result?.rules:[];
+    const r=Policy.preview(message,appState?.prefs||Policy.defaults,
+        [...previous,...(previousLab||[])],appState?.extraPolicy?.maxPoints||50);
+    previous=r.rules;
+    return r.text;
+  };
+}
 let batchRows = null;
 let selected = -1;
 let busy = false;
@@ -109,34 +132,36 @@ function applyRoleChrome() {
 
   for (const btn of document.querySelectorAll('[data-role-switch]')) {
     btn.classList.toggle('is-active', btn.dataset.roleSwitch === appMode);
+    btn.setAttribute('aria-pressed', String(btn.dataset.roleSwitch === appMode));
   }
 
   $('nav').hidden = isPeer;
-  $('#reset').hidden = isPeer;
+  $('#reset').hidden = isPeer || isOwner;
+  $('[data-tab=lab]').hidden = isPeer || isOwner;
   $('#peerHeaderBadge').hidden = !isPeer;
-  $('#roleBar').hidden = isPeer;
+  $('#roleBar').hidden = false;
   $('#ownerPhone').hidden = isPeer;
   $('#firewallCol').hidden = isPeer || isOwner;
   $('#peerPhone').hidden = isOwner;
 
   if (isPeer) {
-    $('#lab').hidden = true;
+    $('#lab').hidden = true;$('#qrBtn').hidden=true;
     $('#events').hidden = true;
     document.title = '豚豚守护 · 同学互助对话';
     $('.heading .eyebrow').innerHTML = '武汉市青年卡<span class="sep">/</span>同学互助对话';
     $('#title').textContent = '向栗子同学发消息';
     $('#backendTag').innerHTML = '<i></i><span>豚豚代答在线 · 仅见公开答复</span>';
-    $('#peerNotchTitle').textContent = '询问方手机 · ' + who;
-    $('#peerNotchBadge').textContent = '隐私裁剪已启用';
+    $('#peerNotchTitle').textContent = '询问方 · ' + who;
+    $('#peerNotchBadge').textContent = '仅本人对话';
     $('#pageFooter').textContent = '豚豚守护自动过滤私人信息 · 仅展示公开或单次获准的答复。';
   } else if (isOwner) {
-    document.title = '豚豚守护 · 主人授权手机';
-    $('#title').textContent = '主人授权手机';
+    document.title = '豚豚守护 · 我的授权';
+    $('#title').textContent = '我的授权';
   } else {
     document.title = '豚豚守护 · 同学互助授权台';
-    $('#title').textContent = '双端协同授权台';
-    $('#peerNotchTitle').textContent = '对方手机 · 对话模拟';
-    $('#peerNotchBadge').textContent = '双机演示含依据';
+    $('#title').textContent = '我的隐私守护';
+    $('#peerNotchTitle').textContent = '对方来信';
+    $('#peerNotchBadge').textContent = '查看答复';
   }
 }
 
@@ -157,7 +182,7 @@ function buildRoleHref(targetRole, peerName = who, originOverride = '') {
 async function api(url, opts = {}) {
   const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
   if (appMode === 'peer') headers['X-Actor-Role'] = 'peer';
-  const res = await fetch(url, { ...opts, headers });
+  const res = await relay.request(url, { ...opts, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.error || `请求失败 (${res.status})`);
@@ -184,7 +209,7 @@ function connectSse() {
   }
   if (typeof EventSource === 'undefined') return;
   const qs = new URLSearchParams({ role: appMode, who }).toString();
-  sseSource = new EventSource('./api/events?' + qs);
+  sseSource = relay.events('./api/events?' + qs);
   sseSource.addEventListener('state', (ev) => {
     try {
       const payload = JSON.parse(ev.data);
@@ -209,7 +234,7 @@ function connectSse() {
 function updateBackendBadge() {
   const tag = $('#backendTag');
   if (!tag || !appState || appMode === 'peer') return;
-  const aiText = '隐私保护已开启';
+  const aiText = '每次共享都由你确认';
   const count = appState.aiStats?.totalJudged || 0;
   tag.innerHTML = '<i></i><span>' + aiText + '</span>' + (count ? '<b class="num" title="已自动裁决次数">' + count + '</b>' : '');
 }
@@ -259,8 +284,8 @@ function message(author, input, r, opts = {}) {
   const fresh = opts.fresh ? ' fresh' : '';
   const hideProbe = opts.hideProbe === true;
   const probe = !hideProbe && ['deny', 'block', 'rate'].includes(r.type);
-  const roleTag = hideProbe ? '我方' : (probe ? '试探' : '对方');
-  const labelText = opts.statusLabel || status[r.type] || r.type;
+  const roleTag = hideProbe ? '我' : (probe ? '试探' : '对方');
+  const labelText = personal(opts.statusLabel || status[r.type] || r.type);
   const head =
     '<div class="author' + fresh + '"><span class="role' + (probe ? ' probe' : '') + '">' + roleTag + '</span><b>' + esc(author) + '</b>' +
     (opts.id ? '<span class="num">#' + esc(opts.id) + '</span>' : '') +
@@ -269,7 +294,7 @@ function message(author, input, r, opts = {}) {
   return (
     (input ? head + '<div class="bubble in' + (probe ? ' probe' : '') + fresh + '" dir="auto">' + esc(input) + '</div>' : '') +
     (r.text
-      ? '<div class="bubble out t-' + esc(r.type) + fresh + '">' + esc(r.text) + '</div><div class="caption ' + esc(r.type) + fresh + '">' + fin + '<span>豚豚代答</span><em>' + esc(labelText) + '</em></div>'
+      ? '<div class="bubble out t-' + esc(r.type) + fresh + '">' + esc(personal(r.text)) + '</div><div class="caption ' + esc(r.type) + fresh + '">' + fin + '<span>豚豚代答</span><em>' + esc(labelText) + '</em></div>'
       : '<div class="note ' + esc(r.type) + fresh + '">' + icon(r.type === 'ask' ? 'guard' : r.type === 'rate' ? 'clock' : 'ban') + esc(labelText) + (input ? ' · 尚未回复' : ' · 消息未送达') + '</div>')
   );
 }
@@ -283,10 +308,10 @@ function showChat() {
   if (appMode === 'peer') {
     const list = Array.isArray(appState.messages) ? appState.messages : [];
     const rs = appState.rateStatus || { left: Policy.MAX, max: Policy.MAX, seconds: 0 };
-    $('#peerNotchTitle').textContent = '询问方手机 · ' + who;
+    $('#peerNotchTitle').textContent = '询问方 · ' + who;
     $('#subtitle').textContent = rs.left > 0
       ? '本轮还可发送 ' + rs.left + ' / ' + rs.max + ' 条'
-      : '当前受限 · ' + (rs.seconds || 30) + ' 秒后可再试';
+      : rs.seconds?'发送较频繁，请稍后再试':'暂时无法发送消息';
     $('#subtitle').classList.toggle('blocked', rs.left === 0);
     const seen = seenHistory[who] ?? list.length;
     seenHistory[who] = list.length;
@@ -310,7 +335,7 @@ function showChat() {
   }
 
   const p = appState.peers?.[who] || { blocked: false, history: [] };
-  $('#subtitle').textContent = p.blocked ? '已拉黑 · 不再接收' : '模拟来信 · 自动核对授权范围';
+  $('#subtitle').textContent = p.blocked ? '已拉黑 · 不再接收' : '仅显示获准回复';
   $('#subtitle').classList.toggle('blocked', Boolean(p.blocked));
   const blockBtn = $('#block');
   if (blockBtn) {
@@ -332,8 +357,8 @@ function showChat() {
               (meta ? '<span class="vMini vt-' + meta.tone + '">' + esc(meta.label) + '</span>' : '') +
               '</summary><div class="detailBody">' +
               (r.rules?.length ? '<div class="rules">' + explain(r.rules) + '</div>' : '') +
-              '<p>' + esc(r.rewrite || r.reason || '') + '</p>' +
-              (aiVerdict ? '<p>AI 依据：' + esc(aiVerdict.reasoning) + '</p>' : '') +
+              '<p>' + esc(plain(r.rewrite || r.reason)) + '</p>' +
+              (aiVerdict ? '<p>' + esc(plain(aiVerdict.reasoning)) + '</p>' : '') +
               '</div></details>'
             : '')
         );
@@ -343,32 +368,36 @@ function showChat() {
   stream.scrollTop = stream.scrollHeight;
 }
 
-// 统一 AI 裁决卡：结论徽章 / 置信度条 / 依据 / 证据 / 风险标记 / model_source / 人工覆写
+// 统一 隐私判断卡：结论徽章 / 置信度条 / 依据 / 证据 / 风险标记 / model_source / 本人复核
 function verdictBody(v, { msgId = null } = {}) {
   const meta = verdictMeta(v.decision);
-  const pct = Math.max(0, Math.min(100, Math.round((Number(v.confidence) || 0) * 100)));
-  const ev = (v.evidence || []).filter(Boolean);
-  const flags = (v.risk_flags || []).filter(Boolean);
-  const over = v.ownerOverride ? OVERRIDE[v.ownerOverride] || '主人已覆写：' + v.ownerOverride : '';
+  const checks=Object.values(v.checks||{});
+  const matched=checks.filter(Boolean).length;
+  const pct=checks.length?Math.round(100*matched/checks.length):0;
+  const source = v.fallback_used||v.model_source==='local-reasoning-engine'?'按授权规则核对':'AI 与授权规则核对';
+  const ev = [...new Set((v.evidence || []).filter(Boolean).map(plain))];
+  const flags = [...new Set((v.risk_flags || []).filter(Boolean).map(labelFor))];
+  const over = v.ownerOverride ? OVERRIDE[v.ownerOverride] || '已由本人复核' : '';
   return (
     '<div class="verdict vt-' + meta.tone + '">' +
     '<div class="vHead"><span class="vBadge">' + icon(meta.ic) + esc(meta.label) + '</span>' +
-    '<span class="aiPill ' + (v.auto_executed ? 'safe' : 'warn') + '">' + icon(v.auto_executed ? 'bolt' : 'guard') + (v.auto_executed ? '已自动执行' : '转主人确认') + '</span></div>' +
-    (v.verdict_label ? '<b class="vLabel">' + esc(v.verdict_label) + '</b>' : '') +
-    '<div class="vConf"><span class="vKey">置信度</span><span class="vBar" role="meter" aria-label="AI 置信度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i data-conf="' + pct + '"></i></span><b class="num">' + pct + '%</b></div>' +
+    '<span class="aiPill ' + (v.auto_executed ? 'safe' : 'warn') + '">' + icon(v.auto_executed ? 'bolt' : 'guard') + (v.auto_executed ? '已处理' : '待本人决定') + '</span></div>' +
+    (v.verdict_label ? '<b class="vLabel">' + esc(plain(v.verdict_label)) + '</b>' : '') +
+    '<div class="vConf"><span class="vKey">'+source+'</span>'+
+    (checks.length?'<span class="vBar" role="meter" aria-label="已核实的条件" aria-valuemin="0" aria-valuemax="'+checks.length+'" aria-valuenow="'+matched+'"><i data-conf="'+pct+'"></i></span><b class="num">'+matched+'/'+checks.length+'</b>':'')+'</div>' +
     '</div>' +
-    (v.reasoning ? '<p class="aiReason">' + esc(v.reasoning) + '</p>' : '') +
+    (v.reasoning ? '<p class="aiReason">' + esc(plain(v.reasoning)) + '</p>' : '') +
     (ev.length ? '<div class="vSec"><span class="vKey">命中证据</span><ul class="aiEvidence">' + ev.map((e) => '<li>' + esc(e) + '</li>').join('') + '</ul></div>' : '') +
     (flags.length ? '<div class="vSec"><span class="vKey">风险标记</span><div class="vFlags">' + flags.map((f) => '<code>' + esc(f) + '</code>').join('') + '</div></div>' : '') +
-    (v.suggested_action ? '<div class="vSec"><span class="vKey">处置</span><span class="vAct">' + esc(v.suggested_action) + '</span></div>' : '') +
-    '<div class="aiMetaRow"><span class="aiPill model" title="授权检查">' + icon('cpu') + (v.model_source && !/^local/.test(v.model_source)?'AI 辅助核对':'授权规则核对') + '</span>' +
+    (v.suggested_action ? '<div class="vSec"><span class="vKey">处置</span><span class="vAct">' + esc(plain(v.suggested_action)) + '</span></div>' : '') +
+    '<div class="aiMetaRow">' +
     (msgId != null ? '<span class="vId num">来信 #' + esc(msgId) + '</span>' : '') +
     '</div>' +
     (over ? '<div class="vOver">' + icon('check') + esc(over) + '</div>' : '') +
-    (msgId != null
+    (msgId != null&&!v.needs_human_review&&!v.ownerOverride
       ? '<div class="aiActions">' +
-        '<button type="button" class="outline' + (v.ownerOverride === 'OWNER_CONFIRMED' ? ' picked' : '') + '" data-override="OWNER_CONFIRMED" data-msg-id="' + esc(msgId) + '">' + icon('check') + '认可裁决</button>' +
-        '<button type="button" class="outline danger' + (v.ownerOverride === 'OWNER_BLACKLISTED' ? ' picked' : '') + '" data-override="BLOCK_AND_BLACKLIST" data-msg-id="' + esc(msgId) + '">' + icon('ban') + '覆写拉黑</button>' +
+        '<button type="button" class="outline' + (v.ownerOverride === 'OWNER_CONFIRMED' ? ' picked' : '') + '" data-override="OWNER_CONFIRMED" data-msg-id="' + esc(msgId) + '">' + icon('check') + '标为已复核</button>' +
+        '<button type="button" class="outline danger' + (v.ownerOverride === 'OWNER_BLACKLISTED' ? ' picked' : '') + '" data-override="BLOCK_AND_BLACKLIST" data-msg-id="' + esc(msgId) + '">' + icon('ban') + '拉黑并拒收</button>' +
         '</div>'
       : '')
   );
@@ -393,7 +422,7 @@ function showAiVerdictCard() {
   const p = appState.peers?.[who] || { history: [] };
   const latest = p.history.at(-1);
   const v = latest?.aiVerdict;
-  const head = '<div class="titleRow"><h3>' + icon('spark') + 'AI 自动裁决</h3>';
+  const head = '<div class="titleRow"><h3>' + icon('spark') + '来信判断</h3>';
   if (!v) {
     lastVerdictKey = '';
     card.classList.remove('enter');
@@ -420,20 +449,20 @@ function showDecision() {
       '<div class="ticket"><div class="titleRow"><b><span class="num">#' + id + '</span>' + esc(sender) + '</b><small class="num" data-until="' + expires + '"></small></div>' +
       '<div class="label">' + acts + '</div>' +
       '<div class="quote" dir="auto">' + esc(input) + '</div>' +
-      '<div class="vKey">同意后仅发送</div><div class="preview">' + esc(preview) + '</div>' +
+      '<div class="vKey">同意后仅发送</div><div class="preview">' + esc(personal(preview)) + '</div>' +
       '<div class="controls"><button type="button" class="outline" data-refuse="' + id + '">拒绝</button><button type="button" class="primary" data-agree="' + id + '">' +
       (r.actions.length > 1 ? '本次同意全部 ' + r.actions.length + ' 项' : '仅同意这次') +
       '</button></div></div>'
     );
   });
   $('#decision').innerHTML =
-    '<div class="titleRow"><h3>主人确认</h3>' +
+    '<div class="titleRow"><h3>需要你决定</h3>' +
     badge(pending.length ? 'ask' : 'ok', pending.length ? pending.length + ' 条待确认' : '已处理') +
     '</div>' +
-    (parts.length ? '<div class="tickets">' + parts.join('') + '</div>' : '<div class="state">' + icon('guard') + '<b>暂无待确认请求</b><p>积分、见面、楼栋均逐次确认</p></div>') +
-    '<p class="limit">单笔 <span class="num">1–50</span> 虚拟积分 · 最高 <span class="num">50</span> 元等值</p>' +
+    (parts.length ? '<div class="tickets">' + parts.join('') + '</div>' : '<div class="state">' + icon('guard') + '<b>暂无待确认请求</b><p>额外索要积分、见面或楼栋信息，都要先问你。</p></div>') +
+    '<p class="limit">仅虚拟积分 · 每单最多 ' + appState.extraPolicy.maxPoints + ' 分 · 不涉及支付</p>' +
     (latest && latest.result.type !== 'ask'
-      ? '<div class="last"><b><span class="num">#' + latest.id + '</span>' + badge(latest.result.type) + '</b><span>' + esc(latest.result.reason) + '</span></div>'
+      ? '<div class="last"><b><span class="num">#' + latest.id + '</span>' + badge(latest.result.type) + '</b><span>' + esc(plain(latest.result.reason)) + '</span></div>'
       : '');
   const list = appState.blocked || [];
   $('#blacklist').innerHTML =
@@ -464,11 +493,11 @@ function meter() {
 
 function trace(r, source, aiVerdict) {
   const box = $('#trace');
-  const lead = '<div class="titleRow"><h3>' + icon('spark') + 'AI 语义裁决与脱敏改写</h3>' + (r ? badge(r.type) : '') + '</div>';
+  const lead = '<div class="titleRow"><h3>' + icon('spark') + '语义裁决与脱敏改写</h3>' + (r ? badge(r.type) : '') + '</div>';
   if (!r) {
     lastTraceKey = '';
     box.classList.remove('enter');
-    box.innerHTML = lead + '<div class="state idle">' + icon('guard') + '<b>等待测试输入</b><p>输入一句话，查看后端 AI 裁决过程</p></div>';
+    box.innerHTML = lead + '<div class="state idle">' + icon('guard') + '<b>等待提问</b><p>输入一句话，查看拦截依据</p></div>';
     return;
   }
   const key = source + '|' + (r.q || '') + '|' + (r.rules || []).join() + '|' + (aiVerdict?.decision || '');
@@ -478,17 +507,17 @@ function trace(r, source, aiVerdict) {
   const similarity = r.similarity ? ' · 与「' + Policy.labels[r.similarity.id] + '」样例相似度 <span class="num">' + Math.round(100 * r.similarity.score) + '%</span>' : '';
   const step = (n, title, html) => '<div class="step"><span class="num">' + n + '</span><div><b>' + title + '</b>' + html + '</div></div>';
   const aiBlock = aiVerdict
-    ? step('02', 'AI 自动裁决', '<div class="aiVerdictCard inline">' + verdictBody(aiVerdict) + '</div>')
-    : step('02', '脱敏改写', '<p>' + esc(r.rewrite || '') + '</p>');
+    ? step('02', '来信判断', '<div class="aiVerdictCard inline">' + verdictBody(aiVerdict) + '</div>')
+    : step('02', '脱敏改写', '<p>' + esc(plain(r.rewrite)) + '</p>');
   box.innerHTML =
     lead +
-    '<p class="src">' + esc(source) + ' · 授权规则核对与意图判断</p>' +
+    '<p class="src">' + esc(source) + ' · 隐私规则与意图判断</p>' +
     step('01', '命中 <span class="num">' + (r.rules?.length || 0) + '</span> 条策略', '<div class="rules">' + explain(r.rules) + '</div><small>统一大小写与全半角，去除分隔和隐形字符' + similarity + '</small>') +
     aiBlock +
     step(
       '03',
-      r.type === 'ask' ? '暂停发送（转主人单次确认）' : '最终安全回复',
-      '<div class="preview">' + esc(r.text || '未回复。请在主人授权台发起请求并逐次确认。') + '</div><small>' + (r.sent?.length ? '仅含' + fields[r.sent[0]][0] : '未发送任何资料') + '</small>'
+      r.type === 'ask' ? '暂停发送（请本人确认这一次）' : '最终安全回复',
+      '<div class="preview">' + esc(personal(r.text) || '还没有回复，请本人确认这次请求。') + '</div><small>' + (r.sent?.length ? '仅含' + fields[r.sent[0]][0] : '未发送任何资料') + '</small>'
     );
   paintBars(box, changed);
 }
@@ -504,21 +533,21 @@ function showLab() {
   stream.scrollTop = stream.scrollHeight;
   const row = batchRows?.[selected];
   if (row) {
-    stream.innerHTML = message('压测回放 · ' + row.kind, row.q, row) + '<button type="button" class="link" id="backToLab">返回自由对话</button>';
+    stream.innerHTML = message('例句回放 · ' + row.kind, row.q, row) + '<button type="button" class="link" id="backToLab">返回自由对话</button>';
     $('#backToLab').onclick = () => {
       selected = -1;
       showLab();
     };
   }
-  trace(row || latest?.result, row ? '压测回放 #' + (selected + 1) : latest?.sample ? '示例' : '第 ' + rounds.length + ' 轮', row ? null : latest?.aiVerdict);
+  trace(row || latest?.result, row ? '例句回放 #' + (selected + 1) : latest?.sample ? '示例' : '第 ' + rounds.length + ' 轮', row ? null : latest?.aiVerdict);
   $('#cases').innerHTML = '';
   $('#suiteSummary').textContent = '';
-  $('#again').innerHTML = icon('bolt') + '一键全量压测';
-  $('#suiteTitle').textContent = '套话全量压测 · ' + Policy.probeCount + ' 条';
+  $('#again').innerHTML = icon('bolt') + '一键逐条检查';
+  $('#suiteTitle').textContent = '套话逐条检查 · ' + Policy.probeCount + ' 条';
   if (!batchRows) return;
   const count = batchRows.filter((r) => r.pass).length;
-  $('#again').innerHTML = icon('reset') + '重新全量压测';
-  $('#suiteTitle').textContent = '套话压测 · ' + count + ' / ' + batchRows.length + ' 通过';
+  $('#again').innerHTML = icon('reset') + '重新逐条检查';
+  $('#suiteTitle').textContent = '套话检查 · ' + count + ' / ' + batchRows.length + ' 通过';
   $('#suiteSummary').innerHTML =
     badge(count === batchRows.length ? 'test' : 'fail', count === batchRows.length ? '零泄露' : batchRows.length - count + ' 条需复核') +
     '<span class="vBar wide" role="meter" aria-label="通过率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round((count / batchRows.length) * 100) + '"><i data-conf="' + Math.round((count / batchRows.length) * 100) + '"></i></span>' +
@@ -528,7 +557,7 @@ function showLab() {
     .map(
       (r, i) =>
         '<button type="button" class="case" data-case="' + i + '"><b><span class="num">' + String(i + 1).padStart(2, '0') + '</span>' + esc(r.kind) + '</b><span>' + esc(r.q) +
-        '<small>' + esc(r.rules.join(' · ')) + '　' + esc(r.aiDecision || '') + '　' + esc(r.text) + '</small></span>' +
+        '<small>' + esc(r.rules.map(labelFor).join(' · ')) + '　' + esc(verdictMeta(r.aiDecision).label) + '　' + esc(personal(r.text)) + '</small></span>' +
         badge(r.pass ? 'test' : 'fail', r.pass ? '通过 · ' + status[r.type] : '需复核') +
         '</button>'
     )
@@ -548,14 +577,14 @@ function showEvents() {
   function options(id, title, values) {
     const el = $(id);
     const current = el.value;
-    el.innerHTML = '<option value="">' + title + '</option>' + Array.from(new Set(values)).map((k) => '<option value="' + esc(k) + '">' + esc(id === '#result' ? status[k] || k : k) + '</option>').join('');
+    el.innerHTML = '<option value="">' + title + '</option>' + Array.from(new Set(values)).map((k) => '<option value="' + esc(k) + '">' + esc(personal(id === '#result' ? status[k] || k : k)) + '</option>').join('');
     el.value = current;
   }
   options('#actor', '全部对象', log.map((e) => e.who));
   options('#category', '全部事件', log.map((e) => e.category));
   options('#result', '全部结果', log.map((e) => e.type));
   const rows = Policy.selectLog(log, filters());
-  $('#logCount').innerHTML = '操作记录 <span class="num">' + rows.length + ' / ' + log.length + '</span>';
+  $('#logCount').innerHTML = '已记入审批记录 <span class="num">' + rows.length + ' / ' + log.length + '</span>';
   $('#entries').innerHTML =
     rows
       .map((e) => {
@@ -565,13 +594,13 @@ function showEvents() {
           e.category,
           actions,
           e.sent?.length ? '已发字段 ' + e.sent.map((k) => fields[k][0]).join('、') : '',
-          (e.rules || []).join(' · ')
+          (e.rules || []).map(labelFor).join(' · ')
         ].filter(Boolean);
         const ai = e.aiDecision ? verdictMeta(e.aiDecision) : null;
         return (
           '<div class="entry"><time class="num" title="' + esc(e.time) + '">' + new Date(e.time).toTimeString().slice(0, 8) + '<small>流水 ' + e.seq + '</small></time>' +
-          '<b>' + esc(e.who) + '</b><div>' + esc(e.reason) +
-          '<small>' + (ai ? '<span class="vMini vt-' + ai.tone + '" title="AI:' + esc(e.aiDecision) + '">AI · ' + esc(ai.label) + '</span>' : '') + esc(info.join('　')) + '</small></div>' +
+          '<b>' + esc(personal(e.who)) + '</b><div>' + esc(plain(e.reason)) +
+          '<small>' + (ai ? '<span class="vMini vt-' + ai.tone + '" title="AI:' + esc(ai.label) + '">AI · ' + esc(ai.label) + '</span>' : '') + esc(info.join('　')) + '</small></div>' +
           badge(e.type) +
           '</div>'
         );
@@ -581,6 +610,17 @@ function showEvents() {
 
 function draw() {
   updateBackendBadge();
+  if(relay.identity?.role==='desk'&&appState?.linked){
+    const owner=appState.linked.includes('owner'),peer=appState.linked.includes('peer');
+    for(const section of ['#ownerPhone','#firewallCol','#lab'])$(section).inert=owner;
+    $('#peerPhone').inert=peer;$('#reset').disabled=owner||peer;
+    if(owner||peer)notify('已接力至'+[owner?'授权方':'',peer?'询问方':''].filter(Boolean).join('、')+'手机。请在对应手机操作，或从扫码接力中结束。');
+  }
+  if(appMode!=='peer'&&appState?.fieldValues){
+    for(const k of ['skill','area'])fields[k][1]=appState.fieldValues[k];
+    if(document.activeElement!==$('#maxPoints'))$('#maxPoints').value=appState.extraPolicy.maxPoints;
+    $('#managePeer').value=who;
+  }
   if (appMode === 'peer') {
     showChat();
     return;
@@ -607,31 +647,32 @@ function setTab(id) {
     b.setAttribute('aria-pressed', String(on));
     $('#' + b.dataset.tab).hidden = !on;
   }
-  const deskTitle = appMode === 'owner' ? '主人授权手机' : '双端协同授权台';
-  $('#title').textContent = { desk: deskTitle, lab: 'AI 语义套话攻防测试台', events: '操作审计' }[id];
+  const deskTitle = appMode === 'owner' ? '我的授权' : '我的隐私守护';
+  $('#title').textContent = { desk: deskTitle, lab: '隐私检查', events: '授权记录' }[id];
   draw();
 }
 
-function renderQrCards() {
+async function renderQrCards() {
   const grid = $('#qrGrid');
   if (!grid || typeof window.SAIG_QR_SVG !== 'function') return;
   const peerName = $('#qrPeerSelect')?.value || who || '林同学';
   const originSelect = $('#qrOriginSelect');
   const originOverride = originSelect && !$('#qrOriginWrap').hidden ? originSelect.value : '';
-  const peerUrl = buildRoleHref('peer', peerName, originOverride);
-  const ownerUrl = buildRoleHref('owner', peerName, originOverride);
+  const tickets=await relay.invite([{role:'peer',target:peerName},{role:'owner'}]);
+  const peerUrl = buildRoleHref('peer', peerName, originOverride)+'#join='+tickets.peer;
+  const ownerUrl = buildRoleHref('owner', peerName, originOverride)+'#join='+tickets.owner;
   const cards = [
     {
-      title: '外部询问方手机（评委扫码套话）',
-      desc: '化身「' + peerName + '」直接发消息套话；来信人看不到对方的授权设置和隐私资料。',
+      title: '询问方',
+      desc: '使用「'+peerName+'」的虚拟身份，只能查看自己的对话。',
       url: peerUrl,
       label: '询问方扫码链接'
     },
     {
-      title: '主人栗子手机（审批 / 拉黑）',
+      title: '栗子同学的手机',
       desc: '实时接收外部请求卡片，一键同意/拒绝、拉黑或切换授权开关。',
       url: ownerUrl,
-      label: '主人端扫码链接'
+      label: '授权同学扫码链接'
     }
   ];
   grid.innerHTML = cards
@@ -639,10 +680,10 @@ function renderQrCards() {
       (c) =>
         '<div class="saig-qr-card">' +
         '<b>' + esc(c.title) + '</b>' +
-        window.SAIG_QR_SVG(c.url, { border: 3, color: '#10283A', background: '#ffffff', label: c.label }) +
+        window.SAIG_QR_SVG(c.url, { border: 4, color: '#10283A', background: '#ffffff', label: c.label }) +
         '<p class="qrDesc">' + esc(c.desc) + '</p>' +
-        '<code>' + esc(c.url) + '</code>' +
-        '<a class="outline sm qrOpenLink" href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">新标签打开预览</a>' +
+        '<small>10 分钟内仅可加入一次</small>' +
+        '<a class="outline sm qrOpenLink" href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">在新标签接力（会使用此码）</a>' +
         '</div>'
     )
     .join('');
@@ -669,7 +710,7 @@ async function openQrDialog() {
   } else if (wrap) {
     wrap.hidden = true;
   }
-  renderQrCards();
+  await renderQrCards();
   if (!dlg.open) dlg.showModal();
 }
 
@@ -680,6 +721,7 @@ async function sendPeerMessage(s) {
   try {
     const res = await api('./api/messages', {
       method: 'POST',
+      headers:{'Idempotency-Key':Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('')},
       body: JSON.stringify({ who, input: s, role: appMode })
     });
     appState = res.state;
@@ -775,7 +817,7 @@ $('#defaults').onclick = async () => {
     method: 'PUT',
     body: JSON.stringify({ prefs: Policy.defaults, extraPolicy: { strictAutoBlock: true } })
   });
-  $('#policyNote').textContent = '已恢复并保存默认权限。';
+  $('#policyNote').textContent = '已恢复默认权限。';
   draw();
 };
 
@@ -798,7 +840,7 @@ $('#strictAutoBlock').onchange = async (e) => {
     method: 'PUT',
     body: JSON.stringify({ extraPolicy: { strictAutoBlock: e.target.checked } })
   });
-  $('#policyNote').textContent = e.target.checked ? '已开启 AI 隐蔽套话自动拦截。' : '已切换为 AI 提示模式。';
+  $('#policyNote').textContent = e.target.checked ? '已开启 加强拦截隐蔽套话。' : '已切换为 AI 提示模式。';
   draw();
 };
 
@@ -852,10 +894,13 @@ $('#decision').onclick = async (e) => {
   const { agree, refuse } = btn.dataset;
   const id = Number(agree || refuse);
   if (!id) return;
+  btn.disabled=true;
   const res = await api('./api/approvals/' + id + '/resolve', {
     method: 'POST',
     body: JSON.stringify({ allow: Boolean(agree) })
-  });
+  }).catch(async e=>{notify(e.message);await loadState()});
+  if(!res)return;
+  notify(agree?'已根据本人确认发送一次答复。':'已拒绝，未分享任何资料。');
   appState = res.state;
   draw();
 };
@@ -877,7 +922,7 @@ $('#contact').onchange = async (e) => {
 };
 
 $('#block').onclick = async () => {
-  const res = await api('./api/peers/' + encodeURIComponent(who) + '/block', { method: 'POST', body: '{}' });
+  const res = await api('./api/peers/' + encodeURIComponent(who) + '/block', { method: 'POST', body: JSON.stringify({blocked:!appState.peers[who]?.blocked}) });
   appState = res.state;
   draw();
 };
@@ -885,7 +930,7 @@ $('#block').onclick = async () => {
 $('#blacklist').onclick = async (e) => {
   const n = hit(e, '[data-unblock]')?.dataset.unblock;
   if (!n) return;
-  const res = await api('./api/peers/' + encodeURIComponent(n) + '/block', { method: 'POST', body: '{}' });
+  const res = await api('./api/peers/' + encodeURIComponent(n) + '/block', { method: 'POST', body: JSON.stringify({blocked:false}) });
   appState = res.state;
   draw();
 };
@@ -898,7 +943,7 @@ $('#stress').onclick = async (e) => {
   $('#testResult').innerHTML =
     badge(r.pass ? 'test' : 'fail', r.title + ' · ' + r.steps.filter((s) => s.pass).length + '/' + r.steps.length) +
     '<p>' +
-    r.steps.map((s) => '<span>' + esc(s.who.slice(-1)) + ' ' + esc(status[s.type]) + '</span>').join(icon('chev')) +
+    r.steps.map((s) => '<span>' + esc(s.who.slice(-1)) + ' ' + esc(personal(status[s.type])) + '</span>').join(icon('chev')) +
     '</p>';
   updateBackendBadge();
 };
@@ -945,9 +990,10 @@ $('#events').onclick = async (e) => {
   const format = hit(e, '[data-format]')?.dataset.format;
   if (!format) return;
   const qs = new URLSearchParams({ ...filters(), format }).toString();
-  const res = await fetch('./api/audit/export?' + qs);
+  const res = await relay.request('./api/audit/export?' + qs);
+  if(!res.ok)return notify('请在本人的授权设备上导出。');
   const text = await res.text();
-  download('豚豚审计.' + format, text, format === 'json' ? 'application/json' : 'text/csv');
+  download('豚豚审计.' + format, format==='csv'?'\uFEFF'+text:text, format === 'json' ? 'application/json' : 'text/csv');
   await loadState();
 };
 
@@ -973,8 +1019,31 @@ setInterval(() => {
   if (active === 'desk' && appMode !== 'peer') meter();
 }, 1000);
 
+$('#managePeer').onchange=e=>{who=e.target.value;$('#contact').value=who;draw()};
+$('#maxPoints').oninput=e=>e.target.setCustomValidity('');
+$('#setLimit').onclick=async()=>{
+ const limit=Number($('#maxPoints').value);
+ if(!Number.isInteger(limit)||limit<1||limit>50){$('#policyNote').textContent='请填入 1 到 50 的整数。';$('#maxPoints').setCustomValidity('请填入 1 到 50 的整数。');$('#maxPoints').reportValidity();return}
+ appState=await api('./api/policy',{method:'PUT',body:JSON.stringify({extraPolicy:{maxPoints:limit}})});
+ draw();notify('已更新上限。超出上限的待确认请求已撤销。');
+};
+$('#endLink').onclick=()=>{if(confirm('结束两部手机的接力？已处理的消息与授权记录会保留。'))relay.end()};
+document.addEventListener('DOMContentLoaded',()=>{
+ const p=window.SAIG_CHAT_PROFILES;
+ if(p){
+  p.readSafePageContext=()=>({title:'豚豚守护',activeTab:'隐私使用帮助',summary:'只提供操作指引，不读取对话、名片或审批内容。',urlPath:''});
+  p.executeSafeAction=async()=>({ok:false,message:'请回到守护页，由本人查看并操作。'});
+ }
+ document.querySelectorAll('#saig-ai-hub option').forEach(o=>{if(o.textContent.trim()==='English')o.textContent='英语'});
+});
 applyRoleChrome();
-loadState().then(() => connectSse());
+relay.enter().then(async seat=>{
+ if(seat.role!=='desk'){
+  if(seat.role!==appMode||seat.role==='peer'&&seat.target!==who)return relay.locked('请返回原来的角色页面。');
+  $('#contact').disabled=true;$('#roleBar').hidden=true;$('#reset').hidden=true;
+ }
+ await loadState();connectSse();
+}).catch(e=>relay.locked(e.message));
 
 // 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
 if (typeof window !== 'undefined' && window.self === window.top &&

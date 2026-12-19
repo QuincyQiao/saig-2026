@@ -2,6 +2,8 @@
 // 仅虚拟校园互助积分沙盒 · 不接真实支付 · 零外部依赖 · 可选本机 AI 套接字
 // 启动：PORT=8813 node server.mjs   （默认 8813，默认仅监听 127.0.0.1，可用 HOST=0.0.0.0 开放局域网演示）
 
+import {createHash} from 'node:crypto';
+import {relay} from './lib/relay.mjs';
 import http from 'node:http';
 import os from 'node:os';
 import { readFile } from 'node:fs/promises';
@@ -15,6 +17,7 @@ import {
 import { adjudicate, checkRedline } from './lib/judge.mjs';
 import { dailyReport, reportCsv } from './lib/report.mjs';
 
+const caseVersion=o=>createHash('sha256').update(JSON.stringify([o.id,o.status,o.history,o.dispute,o.deliveryProof,o.aiJudgment?.judgment_id])).digest('hex');
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = join(ROOT, 'public');
 const DIAGRAM_FILE = existsSync(join(ROOT, '状态流转图.svg'))
@@ -31,6 +34,7 @@ const MIME = {
   '.svg': 'image/svg+xml; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.ico': 'image/x-icon',
 };
 
@@ -48,6 +52,7 @@ export function createApp({
   seedFile = join(ROOT, 'data', 'seed.json'),
   now = Date.now,
   persist = true,
+  requireDevice = false,
   publicOrigin = process.env.ESCROW_ORIGIN,
   roles = process.env.ESCROW_ROLES ? JSON.parse(process.env.ESCROW_ROLES) : undefined,
   auditKey = process.env.ESCROW_AUDIT_KEY || '',
@@ -68,7 +73,7 @@ export function createApp({
         try { client.destroy(); } catch {}
         continue;
       }
-      try { client.write(payload); } catch { sseClients.delete(client); }
+      try { client.write(client.campusStudent?`id: ${sseSeq}\nevent: state\ndata: {"ok":true}\n\n`:payload); } catch { sseClients.delete(client); }
     }
   };
   const sseHeartbeat = setInterval(() => {
@@ -114,9 +119,17 @@ export function createApp({
   }
   if (!exists && onChange) onChange(engine.state);
 
+  const room=relay(persist?dataFile+'.relay':null,(role,target)=>{
+    if(role==='arb')return {role};
+    if(['runner','requester'].includes(role)&&engine.state.accounts.some(a=>a.id===target))return {role,target};
+  },()=>{for(const c of sseClients)c.end();sseClients.clear()},requireDevice,switched=>{
+    if(!switched.some(role=>role==='requester'||role==='runner'))return;
+    // A replacement phone must see the offer before it can accept on its own terms.
+    for(const o of engine.state.orders)if(o.pendingTake)engine.withdrawOrder(o.id,{actorId:o.pendingTake.runnerId});
+  });
   const handler = async (req, res) => {
     try {
-      await route(req, res, { engine, seed, publicOrigin, roles, sseClients, nextSseId: () => ++sseSeq });
+      await route(req, res, { engine, seed, publicOrigin, roles, room,broadcastSse,sseClients, nextSseId: () => ++sseSeq });
     } catch (err) {
       if (err instanceof EscrowError) {
         sendJson(res, err.httpStatus, { ok: false, error: err.toJSON(), reconciliation: engine.reconcile() });
@@ -195,14 +208,19 @@ async function serveFile(res, file, method) {
   }
 }
 
-function mutationResult(engine, r, status = 200) {
+function studentOrder(o){
+  return {...o,caseVersion:caseVersion(o),aiJudgment:undefined,history:[],createKey:undefined};
+}
+function mutationResult(engine, r, status = 200, studentSide=false) {
+  if(studentSide)return [status,{ok:true,order:studentOrder(r.order),replayed:r.replayed,txId:r.txId||'',firstProcessedAt:r.firstProcessedAt}];
   return [status, { ok: true, replayed: r.replayed, txId: r.txId || '', firstProcessedAt: r.firstProcessedAt, order: r.order, reconciliation: engine.reconcile() }];
 }
 
 // 没有配置令牌时保留单人沙盒契约。部署多人模式时令牌绑定角色，不能靠请求体自报身份。
 function authorize(req, roles, op, body) {
   const fields = {
-    create: ['requesterId','amount','title'], accept: ['runnerId'], deliver: ['actorId','note'], release: ['actorId'],
+    create: ['requesterId','amount','title','automatic'], accept: ['runnerId'],
+    receiving:['runnerId','automatic','minimum','revision'], reserve:['runnerId'], withdraw:['actorId'], deliver: ['actorId','note'], release: ['actorId'],
     dispute: ['actorId','reason','evidenceTags'], evidence: ['actorId','reason','evidenceTags'],
     resolve: ['decision','arbitrator','opinion','runnerPercent','runnerAmount'],
     config: ['reset','singleLimit','dailyLimit','timeoutSeconds','operator'],
@@ -210,7 +228,7 @@ function authorize(req, roles, op, body) {
     override: ['orderId','disputeId','judgment_id','decision','reason','opinion','arbitrator','runnerPercent','runnerAmount'],
     timeout: [], reset: [],
   };
-  const required = { create: body.requesterId, accept: body.runnerId, deliver: body.actorId, release: body.actorId,
+  const required = { receiving:body.runnerId,reserve:body.runnerId,withdraw:body.actorId,create: body.requesterId, accept: body.runnerId, deliver: body.actorId, release: body.actorId,
     dispute: body.actorId, evidence: body.actorId, resolve: 'arb', judge: 'arb', override: 'arb', config: 'risk', timeout: 'admin', reset: 'admin' }[op];
   const role = roles && Object.keys(roles).find(k => req.headers.authorization === 'Bearer ' + roles[k]);
   if ((roles && (!role || (role !== 'admin' && role !== required))) ||
@@ -226,8 +244,8 @@ function authorize(req, roles, op, body) {
 const DEMO_ROLE_ALLOW = {
   dual: null,
   admin: null,
-  requester: new Set(['create', 'release', 'dispute', 'evidence']),
-  runner: new Set(['accept', 'deliver', 'dispute', 'evidence']),
+  requester: new Set(['withdraw','create', 'release', 'dispute', 'evidence']),
+  runner: new Set(['withdraw','receiving','reserve','accept', 'deliver', 'dispute', 'evidence']),
   arb: new Set(['config', 'timeout', 'judge', 'override', 'resolve', 'reset']),
   risk: new Set(['config']),
 };
@@ -252,14 +270,14 @@ function checkDemoRole(req, engine, op, body, orderId = '') {
     deny(`越权拦截：角色 [${raw}] 禁止执行 ${op} 操作（已拒绝并记入风控日志）`);
   }
   if (studentPart) {
-    const actor = op === 'create' ? body.requesterId : op === 'accept' ? body.runnerId : body.actorId;
+    const actor = op === 'create' ? body.requesterId : ['reserve','receiving','accept'].includes(op) ? body.runnerId : body.actorId;
     if (['requester', 'runner'].includes(rolePart) && actor && actor !== studentPart) {
       deny(`越权拦截：角色 [${raw}] 试图冒用 ${actor} 执行 ${op}`);
     }
   }
 }
 
-async function route(req, res, { engine, seed, publicOrigin, roles, sseClients, nextSseId }) {
+async function route(req, res, { engine, seed, publicOrigin, roles, room,broadcastSse,sseClients, nextSseId }) {
   if (!req.url.startsWith('/') || req.url.startsWith('//') || req.url.includes('\\')) {
     throw new URIError('invalid request target');
   }
@@ -271,7 +289,7 @@ async function route(req, res, { engine, seed, publicOrigin, roles, sseClients, 
     if (method !== 'GET' && method !== 'HEAD') return sendJson(res, 405, { ok: false, error: { code: 'METHOD_NOT_ALLOWED', message: '静态资源仅支持 GET' } });
     if (path === '/' || path === '/index.html') return serveFile(res, join(PUBLIC_DIR, 'index.html'), method);
     if (path === '/state-diagram.svg' || path === '/状态流转图.svg') return serveFile(res, DIAGRAM_FILE, method);
-    if (path === '/app.js' || path === '/style.css' || path === '/qr.js' || path === '/demo-autoplay.js' || path === '/demo-autoplay.css' || path === '/brand-logo.png') return serveFile(res, join(PUBLIC_DIR, path.slice(1)), method);
+    if (path === '/offer.mjs' || path === '/app.js' || path === '/style.css' || path === '/qr.js' || path === '/demo-autoplay.js' || path === '/demo-autoplay.css' || path === '/brand-logo.png' || path === '/campus-delivery.webp') return serveFile(res, join(PUBLIC_DIR, path.slice(1)), method);
     return sendJson(res, 404, { ok: false, error: { code: 'NOT_FOUND', message: '文件不存在' } });
   }
 
@@ -286,11 +304,54 @@ async function route(req, res, { engine, seed, publicOrigin, roles, sseClients, 
   if (write && req.headers['content-type'] && !/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'])) {
     throw new EscrowError('INVALID_CONTENT_TYPE', '仅支持 JSON', 415);
   }
+  const seat=await room.route(req,res,path,publicOrigin);
+  if(seat===false){
+    if(path==='/api/link'&&res.statusCode===200)broadcastSse('state',{serverTime:engine.now()});
+    return;
+  }
+  const deny=msg=>{throw new EscrowError('FORBIDDEN_ROLE',msg||'请在本人的设备上操作',403)};
+  const studentSide=seat?.role==='requester'||seat?.role==='runner';
+  if(seat&&seat.role!=='desk'){
+    const declared=req.headers['x-demo-role'];
+    const expected=studentSide?seat.role+':'+seat.target:seat.role;
+    if(declared&&declared!==expected)deny();
+    req.headers['x-demo-role']=expected;
+    if(studentSide&&!write&&!['/api/state','/api/events','/api/health'].includes(path))deny();
+    if(path==='/api/reset'||path.endsWith('/timeout'))deny();
+  }
   const body = write ? await readBody(req) : {};
-  const m = path.match(/^\/api\/orders\/([A-Za-z0-9-]+)(?:\/(accept|deliver|release|timeout|dispute|evidence|resolve))?$/);
+  const m = path.match(/^\/api\/orders\/([A-Za-z0-9-]+)(?:\/(accept|reserve|withdraw|deliver|release|timeout|dispute|evidence|resolve))?$/);
   const op = m?.[2] || ({ '/api/ai/judge': 'judge', '/api/ai/judge/override': 'override',
-    '/api/orders': 'create', '/api/reset': 'reset', '/api/config': 'config', '/api/config/reset': 'config' })[path];
+    '/api/receiving':'receiving', '/api/orders': 'create', '/api/reset': 'reset', '/api/config': 'config', '/api/config/reset': 'config' })[path];
   if (write && op) {
+    if(seat){
+      const actionRole=['create','release'].includes(op)?'requester':['accept','reserve','receiving','deliver'].includes(op)?'runner':
+        ['withdraw','dispute','evidence'].includes(op)?(engine.getOrder(m[1]).requesterId===body.actorId?'requester':'runner'):'arb';
+      if(seat.role==='desk'&&seat.linked.includes(actionRole))deny('已交给对应手机，请在该设备操作');
+      if(seat.role!=='desk'&&seat.role!==actionRole)deny();
+      if(['timeout','reset'].includes(op))deny('到期由平台按约定时间处理，已发生的账目不能重置');
+      if(op==='judge'&&body.auto_execute===true)deny('请先查看建议，再由仲裁员确认具体分配');
+      if(op==='withdraw'){
+        const held=engine.getOrder(m[1]).pendingTake;
+        if(held && body.actorId!==held.runnerId && actionRole==='runner')deny();
+      }
+      if(op==='deliver'&&(typeof body.note!=='string'||!body.note.trim()))throw new EscrowError('PROOF_NEEDED','请填写实际交接情况',422);
+      if(op==='release'){
+        const o=engine.getOrder(m[1]);
+        if(o.status==='IN_PROGRESS'&&o.deliveryProof&&req.headers['x-confirm-case']!==caseVersion(o))throw new EscrowError('STALE_EVIDENCE','送达凭证已更新，请重新核对',409);
+        if(o.status==='IN_PROGRESS'&&!o.deliveryProof)throw new EscrowError('AWAIT_DELIVERY','请等待接单人提交送达凭证',409);
+      }
+      if(['resolve','override'].includes(op)){
+        const o=engine.getOrder(m?.[1]||body.orderId);
+        if(typeof body.arbitrator!=='string'||!body.arbitrator.trim()||typeof(body.opinion||body.reason)!=='string'||!(body.opinion||body.reason).trim())deny('请由仲裁员填写姓名与裁决理由');
+        if(req.headers['x-confirm-case']!==caseVersion(o))throw new EscrowError('STALE_EVIDENCE','证据已有更新，请重新核对后作决定',409);
+      }
+      for(const field of ['title','note','reason','opinion','arbitrator','operator','evidenceTags']){
+        const raw=String(body[field]||'').normalize('NFKC').replace(/[\s\u200b-\u200f]/g,'');
+        if(/学号|身份证|真实姓名|私人电话|微信|\d{7,}|[\w.-]+@[\w.-]+\./.test(raw))throw new EscrowError('PRIVATE_DATA','仅使用虚拟材料，请移除身份和联系方式',422);
+      }
+      checkRedline(Object.fromEntries(['title','note','reason','opinion','evidenceTags'].filter(k=>body[k]).map(k=>[k,body[k]])));
+    }
     if (op === 'judge' || op === 'override') checkRedline(body);
     checkDemoRole(req, engine, op, body, m?.[1] || '');
     authorize(req, roles, op, body);
@@ -303,6 +364,7 @@ async function route(req, res, { engine, seed, publicOrigin, roles, sseClients, 
   }
 
   if (path === '/api/events' && method === 'GET') {
+    res.campusStudent=studentSide;
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
@@ -311,12 +373,13 @@ async function route(req, res, { engine, seed, publicOrigin, roles, sseClients, 
       ...SECURITY_HEADERS,
     });
     sseClients.add(res);
-    res.write(`id: ${nextSseId()}\nevent: hello\ndata: ${JSON.stringify({ ok: true, serverTime: engine.now(), orders: engine.state.orders.length })}\n\n`);
+    res.write(`id: ${nextSseId()}\nevent: hello\ndata: ${JSON.stringify({ ok: true, serverTime: engine.now(), ...(studentSide?{}:{orders:engine.state.orders.length}) })}\n\n`);
     req.on('close', () => sseClients.delete(res));
     res.on('close', () => sseClients.delete(res));
     return;
   }
   if (path === '/api/lan' && method === 'GET') {
+    if(seat&&!/^((localhost|127\.0\.0\.1|\[::1\])(:\d+)?)$/.test(req.headers.host))return sendJson(res,200,{ok:true,urls:[]});
     const portPart = (req.headers.host || '').split(':')[1] || String(DEFAULT_PORT);
     const urls = [];
     for (const list of Object.values(os.networkInterfaces())) {
@@ -337,6 +400,19 @@ async function route(req, res, { engine, seed, publicOrigin, roles, sseClients, 
   }
   if (path === '/api/state' && method === 'GET') {
     const snap = engine.snapshot();
+    if(studentSide){
+      const {today,serverTime,statusLabels,config,finalStatuses}=snap;
+      const orders=snap.orders.filter(o=>seat.role==='runner'?
+        o.runnerId===seat.target||o.status==='FROZEN_WAITING'&&o.requesterId!==seat.target&&(!o.pendingTake||o.pendingTake.runnerId===seat.target):o.requesterId===seat.target)
+        .map(studentOrder);
+      const ids=new Set([seat.target,...orders.flatMap(o=>[o.requesterId,o.runnerId])]);
+      const accounts=snap.accounts.filter(a=>ids.has(a.id)).map(a=>a.id===seat.target?a:{id:a.id,name:a.name});
+      return sendJson(res,200,{ok:true,today,serverTime,statusLabels,config,finalStatuses,accounts,orders,guardLog:[],ledger:[],configLog:[],authRequired:!!roles});
+    }
+    if(seat){
+      snap.linked=seat.role==='desk'?seat.linked:[];
+      snap.orders=snap.orders.map(o=>['DISPUTED','IN_PROGRESS'].includes(o.status)?{...o,caseVersion:caseVersion(o)}:o);
+    }
     const report = dailyReport(engine, snap.today, snap.reconciliation);
     return sendJson(res, 200, { ok: true, ...snap, authRequired: !!roles, report });
   }
@@ -382,11 +458,16 @@ async function route(req, res, { engine, seed, publicOrigin, roles, sseClients, 
     return sendJson(res, 200, { ok: true, orderId, count: rows.length, totalAmount: fmt(rows.reduce((s, r) => s + r.amountCents, 0)), ledger: rows });
   }
 
+  if(path==='/api/receiving' && method==='POST'){
+    const receiving=engine.setReceiving(body);
+    return sendJson(res,200,{ok:true,receiving});
+  }
+
   if (path === '/api/orders') {
     if (method === 'GET') return sendJson(res, 200, { ok: true, orders: engine.listOrders(Object.fromEntries(url.searchParams)) });
     if (method === 'POST') {
-      const r = engine.createOrder({ requesterId: body.requesterId, amount: body.amount, title: body.title, idempotencyKey: idemKey(req, body) });
-      const [, payload] = mutationResult(engine, r);
+      const r = engine.createOrder({ requesterId: body.requesterId, amount: body.amount, title: body.title, automatic:body.automatic, idempotencyKey: idemKey(req, body) });
+      const [, payload] = mutationResult(engine, r,200,studentSide);
       return sendJson(res, r.replayed ? 200 : 201, payload);
     }
   }
@@ -398,13 +479,15 @@ async function route(req, res, { engine, seed, publicOrigin, roles, sseClients, 
       const key = idemKey(req, body);
       let r;
       if (action === 'accept') r = engine.acceptOrder(id, { runnerId: body.runnerId, idempotencyKey: key });
+      else if(action==='reserve') r=engine.reserveOrder(id,{runnerId:body.runnerId,idempotencyKey:key});
+      else if(action==='withdraw') r=engine.withdrawOrder(id,{actorId:body.actorId,idempotencyKey:key});
       else if (action === 'deliver') r = engine.deliverOrder(id, { actorId: body.actorId, note: body.note, idempotencyKey: key });
       else if (action === 'release') r = engine.releaseOrder(id, { actorId: body.actorId, idempotencyKey: key });
       else if (action === 'timeout') r = engine.timeoutOrder(id, { idempotencyKey: key });
       else if (action === 'dispute') r = engine.disputeOrder(id, { actorId: body.actorId, reason: body.reason, evidenceTags: body.evidenceTags, idempotencyKey: key });
       else if (action === 'evidence') r = engine.supplementDispute(id, { ...body, idempotencyKey: key });
       else if (action === 'resolve') r = engine.resolveOrder(id, { decision: body.decision, arbitrator: body.arbitrator, opinion: body.opinion, runnerPercent: body.runnerPercent, runnerAmount: body.runnerAmount, idempotencyKey: key });
-      return sendJson(res, ...mutationResult(engine, r));
+      return sendJson(res, ...mutationResult(engine, r,200,studentSide));
     }
   }
 
@@ -417,12 +500,13 @@ async function route(req, res, { engine, seed, publicOrigin, roles, sseClients, 
 }
 
 /** 启动 HTTP 服务 + 每秒超时扫描（真实倒计时自动退回）。 */
-export function startServer({ port = DEFAULT_PORT, host = '127.0.0.1', sweepMs = 1000, ...appOpts } = {}) {
+export function startServer({ port = DEFAULT_PORT, host = '127.0.0.1', sweepMs = 250, ...appOpts } = {}) {
   const app = createApp(appOpts);
   const server = http.createServer(app.handler);
   const timer = setInterval(() => {
     try {
       const ids = app.engine.sweepTimeouts();
+      app.engine.sweepReservations();
       if (ids.length) console.log(`[escrow] 超时自动退回：${ids.join(', ')}`);
     } catch (err) {
       console.error('[escrow] 超时扫描失败', err);
@@ -454,7 +538,7 @@ function isMain() {
 if (isMain()) {
   const port = Number(process.env.PORT || DEFAULT_PORT);
   const host = process.env.HOST || '127.0.0.1';
-  const app = await startServer({ port, host });
+  const app = await startServer({ port, host, requireDevice:true });
   console.log(`[escrow] ${SANDBOX_NOTICE}`);
   console.log(`[escrow] 互助单担保结算沙盒已启动：${app.url}  （账本：${app.dataFile}）`);
   const shutdown = async () => { await app.close(); process.exit(0); };

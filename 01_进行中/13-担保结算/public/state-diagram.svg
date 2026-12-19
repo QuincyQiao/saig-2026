@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 660" width="1120" height="660" role="img" aria-labelledby="sd-title sd-desc" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
   <title id="sd-title">互助单担保结算 · 状态流转图（SAIG 2026 订单 #13 沙盒）</title>
-  <desc id="sd-desc">CREATED 下单后冻结跑腿费进入 FROZEN_WAITING；有人接单进入 IN_PROGRESS，超时无人接单进入 TIMEOUT_REFUNDED 全额退回；IN_PROGRESS 由发起人确认收到后 RELEASED 放款，或任一方发起争议进入 DISPUTED 资金锁定，双方可补充说明和证据标签，由仲裁员填写依据后裁决为 ARBITRATED_REFUND、ARBITRATED_RELEASE 或 ARBITRATED_SPLIT。仅虚拟校园互助积分沙盒，不接真实支付。</desc>
+  <desc id="sd-desc">发单后冻结约定积分。有人接单则等待履约，超时无人接单则全额退回。发起人确认收到后放款。任一方发起争议，平台继续冻结积分，双方均可补充说明和证据，由仲裁员核对后选择退款、放款或分账，并写明依据。仅使用虚拟校园互助积分，不接真实支付。</desc>
   <defs>
     <marker id="sd-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
@@ -38,7 +38,7 @@
   <rect x="0" y="0" width="1120" height="660" rx="18" fill="url(#sd-bg)"/>
   <text class="sd-h1" x="30" y="44">互助单担保结算 · 状态流转图</text>
   <text class="sd-h2" x="30" y="70">仅虚拟校园互助积分沙盒 · 不接真实支付 · 单笔默认上限 50.00 积分 · 单人每日默认上限 200.00 积分 · 数据全部虚构</text>
-  <text x="1090" y="44" text-anchor="end" font-size="12" fill="#64748b">SAIG 2026 · 订单 #13 · 豚豚互助</text>
+  <text x="1090" y="44" text-anchor="end" font-size="12" fill="#64748b">校园虚拟积分 · 豚豚互助</text>
 
   <!-- ───────── 状态迁移边 ───────── -->
   <g id="edge-CREATED--FROZEN_WAITING" class="sd-edge">
@@ -83,59 +83,59 @@
   <!-- ───────── 节点（id = node-STATUS） ───────── -->
   <g id="node-CREATED" class="sd-node sd-start">
     <rect x="20" y="120" width="180" height="68" rx="14"/>
-    <text class="sd-code" x="110" y="149" text-anchor="middle">CREATED</text>
+    <text class="sd-code" x="110" y="149" text-anchor="middle">尚未冻结</text>
     <text class="sd-label" x="110" y="170" text-anchor="middle">发起人下单</text>
   </g>
   <g id="node-FROZEN_WAITING" class="sd-node sd-proc">
     <rect x="300" y="120" width="190" height="68" rx="14"/>
-    <text class="sd-code" x="395" y="149" text-anchor="middle">FROZEN_WAITING</text>
+    <text class="sd-code" x="395" y="149" text-anchor="middle">等待接单</text>
     <text class="sd-label" x="395" y="170" text-anchor="middle">已冻结 · 待接单（倒计时）</text>
   </g>
   <g id="node-IN_PROGRESS" class="sd-node sd-proc">
     <rect x="590" y="120" width="190" height="68" rx="14"/>
-    <text class="sd-code" x="685" y="149" text-anchor="middle">IN_PROGRESS</text>
+    <text class="sd-code" x="685" y="149" text-anchor="middle">等待送达</text>
     <text class="sd-label" x="685" y="170" text-anchor="middle">跑腿进行中</text>
   </g>
   <g id="node-RELEASED" class="sd-node sd-ok sd-final">
     <rect x="900" y="120" width="190" height="68" rx="14"/>
     <rect class="sd-outer" x="895" y="115" width="200" height="78" rx="17" stroke="#2f9e5b"/>
-    <text class="sd-code" x="995" y="149" text-anchor="middle">RELEASED</text>
+    <text class="sd-code" x="995" y="149" text-anchor="middle">发单人确认</text>
     <text class="sd-label" x="995" y="170" text-anchor="middle">终局 · 放款给跑腿人</text>
   </g>
   <g id="node-TIMEOUT_REFUNDED" class="sd-node sd-back sd-final">
     <rect x="300" y="330" width="190" height="68" rx="14"/>
     <rect class="sd-outer" x="295" y="325" width="200" height="78" rx="17" stroke="#2f8f8f"/>
-    <text class="sd-code" x="395" y="359" text-anchor="middle">TIMEOUT_REFUNDED</text>
+    <text class="sd-code" x="395" y="359" text-anchor="middle">原路退回</text>
     <text class="sd-label" x="395" y="380" text-anchor="middle">终局 · 超时全额退回</text>
   </g>
   <g id="node-DISPUTED" class="sd-node sd-warn">
     <rect x="590" y="330" width="190" height="68" rx="14"/>
-    <text class="sd-code" x="685" y="359" text-anchor="middle">DISPUTED</text>
+    <text class="sd-code" x="685" y="359" text-anchor="middle">暂停放款</text>
     <text class="sd-label" x="685" y="380" text-anchor="middle">争议锁定 · 可追加证据</text>
   </g>
   <g id="node-ARBITRATED_REFUND" class="sd-node sd-back sd-final">
     <rect x="900" y="240" width="190" height="68" rx="14"/>
     <rect class="sd-outer" x="895" y="235" width="200" height="78" rx="17" stroke="#2f8f8f"/>
-    <text class="sd-code" x="995" y="269" text-anchor="middle">ARBITRATED_REFUND</text>
+    <text class="sd-code" x="995" y="269" text-anchor="middle">退给发单人</text>
     <text class="sd-label" x="995" y="290" text-anchor="middle">仲裁 · 全额退回发起人</text>
   </g>
   <g id="node-ARBITRATED_RELEASE" class="sd-node sd-ok sd-final">
     <rect x="900" y="330" width="190" height="68" rx="14"/>
     <rect class="sd-outer" x="895" y="325" width="200" height="78" rx="17" stroke="#2f9e5b"/>
-    <text class="sd-code" x="995" y="359" text-anchor="middle">ARBITRATED_RELEASE</text>
+    <text class="sd-code" x="995" y="359" text-anchor="middle">转给跑腿人</text>
     <text class="sd-label" x="995" y="380" text-anchor="middle">仲裁 · 全额放款跑腿人</text>
   </g>
   <g id="node-ARBITRATED_SPLIT" class="sd-node sd-warn sd-final">
     <rect x="900" y="420" width="190" height="68" rx="14"/>
     <rect class="sd-outer" x="895" y="415" width="200" height="78" rx="17" stroke="#d99a1e"/>
-    <text class="sd-code" x="995" y="449" text-anchor="middle">ARBITRATED_SPLIT</text>
+    <text class="sd-code" x="995" y="449" text-anchor="middle">按裁决分配</text>
     <text class="sd-label" x="995" y="470" text-anchor="middle">仲裁 · 比例或定额分账</text>
   </g>
 
   <!-- ───────── 图例 ───────── -->
   <g id="sd-legend" transform="translate(30,440)">
     <rect x="0" y="-18" width="530" height="70" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
-    <rect x="14" y="-4" width="16" height="12" rx="3" fill="#eef4ff" stroke="#6b8fe8"/><text x="36" y="7" font-size="12" fill="#334155">处理中（资金在 ESCROW_POOL 托管）</text>
+    <rect x="14" y="-4" width="16" height="12" rx="3" fill="#eef4ff" stroke="#6b8fe8"/><text x="36" y="7" font-size="12" fill="#334155">处理中（资金在 平台 托管）</text>
     <rect x="280" y="-4" width="16" height="12" rx="3" fill="#fff6e5" stroke="#d99a1e"/><text x="302" y="7" font-size="12" fill="#334155">争议 / 人工仲裁</text>
     <rect x="14" y="22" width="16" height="12" rx="3" fill="#e9f8ef" stroke="#2f9e5b"/><text x="36" y="33" font-size="12" fill="#334155">终局 · 放款</text>
     <rect x="130" y="22" width="16" height="12" rx="3" fill="#ecf7f7" stroke="#2f8f8f"/><text x="152" y="33" font-size="12" fill="#334155">终局 · 退回</text>
@@ -146,7 +146,7 @@
   <g transform="translate(30,530)">
     <rect x="0" y="0" width="1060" height="108" rx="12" fill="#0f172a"/>
     <text x="20" y="28" font-size="13.5" font-weight="700" fill="#facc15">复式记账 · 全局对账守恒（每一步差额恒为 0.00）</text>
-    <text x="20" y="52" font-size="12.5" fill="#e2e8f0">① ∑同学可用余额 + ∑同学冻结余额 = 发行总积分        ② ESCROW_POOL 托管余额 = ∑未终局担保单冻结金额        ③ ∑同学可用 + ESCROW_POOL + 发行方 = 0（试算平衡）</text>
+    <text x="20" y="52" font-size="12.5" fill="#e2e8f0">① ∑同学可用余额 + ∑同学冻结余额 = 发行总积分        ② 平台 托管余额 = ∑未终局担保单冻结金额        ③ ∑同学可用 + 平台 + 发行方 = 0（试算平衡）</text>
     <text x="20" y="76" font-size="12.5" fill="#e2e8f0">防重复放款：幂等键（同键同请求不重复记账）＋ 状态闸门（终局或争议中禁止直接放款），二者缺一不可</text>
     <text x="20" y="98" font-size="12.5" fill="#e2e8f0">风控：下单依次校验 单笔上限（默认 50.00，红线硬顶 50.00）→ 单人每日累计上限（默认 200.00）→ 可用余额；超限即拦截并返回当日剩余额度</text>
   </g>

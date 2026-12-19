@@ -1,10 +1,11 @@
 // 同一虚拟校园的在线互助单。演示房间、扫码凭据和各人的收件箱互相隔离。
 import {notifier,subscription} from './notify.mjs'
-import {randomUUID} from 'node:crypto'
+import {authorize,preferences,startTalk,desk,protect,visibleMessages} from './negotiation.mjs'
+import {createHash,randomUUID} from 'node:crypto'
 import {existsSync,readFileSync} from 'node:fs'
-import {check,fields,students,comments} from './campus.mjs'
+import {check,fields,students,comments,parseTask} from './campus.mjs'
 import {fresh,transition,record,stats,terminal} from './order.mjs'
-import {emit,report} from './protocol.mjs'
+import {emit,report,validate} from './protocol.mjs'
 
 export function createDispatch(file,write,{suggest,eligible},now=Date.now,transport){
  const db=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):{devices:[],jobs:[]}
@@ -40,11 +41,16 @@ export function createDispatch(file,write,{suggest,eligible},now=Date.now,transp
    }
    s.wallet={received:s.wallet.received}
   }
-  return s
+  if(!own)s.conditions=d.conditions
+  return protect(s,d.role)
  }
+ const coordinator=desk(()=>jobs.map(j=>j.order),(prev,next)=>{
+   const j=jobs.find(j=>j.order===prev)
+   if(j){j.order=next;save()}
+ },now)
  function save(){
   write(file,db)
-  schedule()
+  schedule();coordinator.wake()
   for(const wake of [...listeners])wake()
  }
  function idle(d){
@@ -134,13 +140,16 @@ export function createDispatch(file,write,{suggest,eligible},now=Date.now,transp
    recipient.trace=s.trace
    s.revision=randomUUID()
    emit(s,'OwnerConsentRequest','home',plan.id,{decision:'ask'})
+   startTalk(s,plan,recipient.conditions)
    if(armed(recipient))notify(recipient,'invitation')
    changed=true
   }
   return changed
  }
  function session(key,body){
-  fields(body,['role'])
+  const presets=Object.hasOwn(body,'conditions')
+  fields(body,presets?['role','conditions']:['role'])
+  const prefs=presets?preferences(body.conditions):null
   check(['requester','helper','resume'].includes(body.role))
   let d=device(key)
   const role=body.role==='resume'?d?.role||'requester':body.role
@@ -149,6 +158,8 @@ export function createDispatch(file,write,{suggest,eligible},now=Date.now,transp
   }else if(d.trace&&role!==d.role)check(false,'请先完成当前互助单')
   if(role==='helper'&&!d.trace)reserveProfile(d)
   if(role!==d.role){d.role=role;idle(d)}
+  // Returning to the same device never resets a stricter preference.
+  if(role==='helper'&&!d.trace&&prefs)d.conditions??=prefs
   if(role==='requester'){delete d.profile;if(armed(d))unsubscribe(d)}
   d.seen=now();d.visible=true
   if(!device(d.key))devices.push(d)
@@ -200,7 +211,7 @@ export function createDispatch(file,write,{suggest,eligible},now=Date.now,transp
    const trace=url.searchParams.get('trace')||d.trace
    const j=mine.find(j=>j.order.trace===trace)
    check(j,'未找到本人的订单')
-   const {messages,stage}=j.order
+   const {stage}=j.order,messages=visibleMessages(j.order)
    const {audit,...summary}=report(messages,trace)
    return send(200,{trace_id:trace,stage,protocol_version:'1.0',messages,report:summary,audit})
   }
@@ -223,6 +234,12 @@ export function createDispatch(file,write,{suggest,eligible},now=Date.now,transp
   const d=device(key)
   check(d,'请重新打开互助页面')
   d.seen=now()
+  if(path==='preview'){
+   check(d.role==='requester'&&!jobOf(d),'只有空闲发单端可核对新需求')
+   fields(body,['text'])
+   return parseTask(body.text)
+  }
+  if(path==='validate')return {valid:validate(body)}
   if(path==='away'){
    fields(body,[])
    d.visible=false
@@ -254,9 +271,24 @@ export function createDispatch(file,write,{suggest,eligible},now=Date.now,transp
   }
   if(distribute())save()
   const own=d.role==='requester',j=jobOf(d)
+  if(path==='conditions'){
+   fields(body,['revision','conditions'])
+   check(!own&&revision(d)===body.revision&&(!j||j.target===key&&j.order.stage==='matching'&&j.order.mandate),'请在接单前设置')
+   d.conditions=preferences(body.conditions)
+   if(j)startTalk(j.order,j.plan,d.conditions)
+   else bump(d)
+   distribute();save()
+   return view(d)
+  }
   if(path==='screen'||path==='send'){
    const sending=path==='send'
-   fields(body,['revision','text','handoff',...(sending?['mode','cloud','plans']:[])])
+   const delegated=sending&&Object.hasOwn(body,'mandate')
+   fields(body,['revision','text','handoff',...(sending?['mode','cloud','plans']:[]),...(delegated?['mandate']:[])])
+   const digest=createHash('sha256').update(JSON.stringify(body)).digest('hex')
+   if(delegated&&own&&j?.owner===key&&j.order.mandate?.id&&j.order.mandate.id===body.mandate?.id){
+    check(j.order.mandate.receipt===digest,'请勿以同一请求更改互助单')
+    return view(d)
+   }
    check(own&&!j&&body.revision===d.revision,'只有空闲发单端可发单')
    const blank={...fresh(),live:true}
    const draft=transition(blank,'/api/parse-task',{revision:blank.revision,text:body.text})
@@ -269,6 +301,7 @@ export function createDispatch(file,write,{suggest,eligible},now=Date.now,transp
    check(body.mode==='self'&&typeof body.cloud==='boolean'&&Array.isArray(body.plans)&&body.plans.length<=24)
    s.cloud=body.cloud
    s.ranking=body.plans.filter(p=>eligible(s,p)).map(({id,units,arrival})=>({id,units,arrival}))
+   if(delegated){authorize(s,body.mandate);s.mandate.receipt=digest}
    jobs.push({order:s,owner:key,skipped:[],created:now()})
    d.trace=s.trace
   }else{
@@ -276,7 +309,7 @@ export function createDispatch(file,write,{suggest,eligible},now=Date.now,transp
    const s=j.order
    if(path==='practice'){
     fields(body,['revision'])
-    check(own&&s.stage==='matching'&&!j.target&&s.revision===body.revision,'已有新进度，已保留当前订单')
+    check(own&&!s.mandate&&s.stage==='matching'&&!j.target&&s.revision===body.revision,'已有新进度，已保留当前订单')
     const plan=suggest(s)
     check(plan,'没有符合条件的模拟同学')
     const copy=structuredClone(s)
@@ -285,7 +318,7 @@ export function createDispatch(file,write,{suggest,eligible},now=Date.now,transp
     j.practice=now()
    }else if(path==='reset'){
     fields(body,['revision'])
-    check(body.revision===s.revision&&(terminal.includes(s.stage)||s.stage==='review'),'该单尚未结算')
+    check(body.revision===s.revision&&(terminal.includes(s.stage)||!s.mandate&&s.stage==='review'),'该单尚未结算')
     if(!j.archive)j.archive=record(s)
     if(j.practice)j.archive.simulation=true
     idle(d)
@@ -293,13 +326,13 @@ export function createDispatch(file,write,{suggest,eligible},now=Date.now,transp
     check(path==='action')
     if(j.practice)check(own&&body.action!=='rematch','模拟订单不能改派给其他手机')
     const allowed=own?['rematch','cancel','confirm','review']:['accept','decline','withdraw','picked','delivered','review']
-    check(allowed.includes(body.action)&&(!body.role||body.role===d.role),'此操作属于另一方')
+    check([...allowed,'pause','undo','approve'].includes(body.action)&&(!body.role||body.role===d.role),'此操作属于另一方')
     if(['accept','decline'].includes(body.action)){
      const p=j.plan
      check(p&&p.id===body.id&&p.id===d.profile&&(body.action==='decline'||(p.units===body.units&&p.arrival===body.arrival)),'邀请已变更')
     }
     if(body.action==='review'&&j.reviewAt&&body.revision===j.reviewAt)body.revision=s.revision
-    j.order=transition(s,'/api/action',body)
+    j.order=transition(s,'/api/action',body,now())
     if(body.action==='review'&&!j.reviewAt)j.reviewAt=s.revision
     if(j.practice&&body.action==='review'){
      j.order=transition(j.order,'/api/action',{revision:j.order.revision,action:'review',role:'helper',stars:5,comment:comments[1]})
@@ -314,6 +347,6 @@ export function createDispatch(file,write,{suggest,eligible},now=Date.now,transp
   distribute();save()
   return view(d)
  }
- schedule()
- return {read,post,stop:()=>clearTimeout(timer)}
+ schedule();coordinator.wake()
+ return {read,post,stop:()=>{coordinator.stop();clearTimeout(timer)}}
 }

@@ -10,9 +10,27 @@ const BASE = (() => {
 })();
 const url = (p) => BASE + String(p).replace(/^\/+/, '');
 
+// 共享向导只接收固定主题，日记、账目和本人确认留在业务页面。
+function protectGuide() {
+  const guide=window.SAIG_CHAT_PROFILES;
+  if(guide){
+    guide.readSafePageContext=()=>({title:'校园互助',activeTab:'使用帮助',summary:'仅介绍订单填写和匹配规则。',urlPath:''});
+    guide.executeSafeAction=async()=>({ok:false,message:'请回到校园互助页面，由本人操作。'});
+  }
+  document.querySelectorAll('#saig-ai-hub option').forEach(el=>{if(el.textContent.trim()==='English')el.textContent='英语';});
+}
+if(typeof document!=='undefined'&&typeof window!=='undefined'&&document.addEventListener){
+  if(window.SAIG_CHAT_PROFILES)protectGuide();
+  document.addEventListener('DOMContentLoaded',protectGuide,{once:true});
+  window.addEventListener('load',protectGuide,{once:true});
+}
+
+const relay=window.SAIGRelay;
+let seat,linked=[],qrEntries=[],refreshSeq=0;
+const sanitize=v=>String(v||'').replace(/\b(open|matched|exhausted|cancelled|released|timeout|pending|accepted|declined)\b/g,k=>STATUS[k]?.[0]||CSTATUS[k]||'').replace(/\b(?:deepseek|qwen|gpt|gemini|astra|local-fallback|local-reasoning-engine)[\w.-]*\b|\b\d+(\.\d+)?\s*ms\b/ig,'').replace(/\b[A-Z_]{4,}\b/g,'匹配条件').trim();
 const QS = new URLSearchParams(location.search);
 const ROLE_PARAM = (QS.get('role') || '').toLowerCase();
-let MODE = ['requester', 'dispatcher', 'candidate'].includes(ROLE_PARAM) ? ROLE_PARAM : 'dual';
+let MODE = ['requester', 'dispatcher', 'candidate'].includes(ROLE_PARAM) ? ROLE_PARAM : QS.get('view')==='dual'||ROLE_PARAM==='dual'||location.hash==='#stress'?'dual':'requester';
 const STUDENT_PARAM = QS.get('student') || '';
 
 const S = {
@@ -40,9 +58,10 @@ async function api(path, body, opts = {}) {
   const init = body === undefined
     ? { headers }
     : { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) };
-  const res = await fetch(url(path), init);
+  const res = await relay.request(url(path), init);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), { data, status: res.status });
+  if(res.status===403&&body===undefined&&seat.role!=='desk'){S.es?.close();relay.locked('接力已结束，请重新扫码。');throw Error('接力已结束')}
+  if (!res.ok) throw Object.assign(new Error(sanitize(data.error) || '请求失败，请检查输入。'), { data, status: res.status });
   return data;
 }
 
@@ -52,11 +71,11 @@ const shortId = (id) => String(id || '').replace(/^VS/, 'S');
 const pct = (v) => `${Math.round(v * 1000) / 10}%`;
 const STATUS = { open: ['派单中', ''], matched: ['已成交', 'ok'], exhausted: ['无人可派', 'bad'], cancelled: ['已撤回', 'gray'] };
 const CSTATUS = {
-  pending: '等待主人回复',
-  accepted: '主人同意 · 已接单',
-  declined: '主人婉拒',
+  pending: '待本人回复',
+  accepted: '已接单',
+  declined: '婉拒',
   timeout: '超时未回',
-  released: '已被接单 · 已释放免打扰'
+  released: '已有同学接单，无需回复'
 };
 const EXCODE = {
   rank: ['延后', 'warn'], asked: ['已问过', 'gray'], declined: ['已婉拒', 'gray'], dnd: ['免打扰', 'bad'],
@@ -79,15 +98,30 @@ function updateRoleBar() {
   if (candApp) candApp.hidden = MODE !== 'candidate';
   document.querySelectorAll('#rolePills button[data-role-mode]').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.roleMode === MODE);
+    btn.setAttribute('aria-pressed',String(btn.dataset.roleMode===MODE));
   });
 }
 
 // ---------------- 初始化 ----------------
 async function init() {
+  seat=await relay.enter();
+  if(seat.role!=='desk'){
+    MODE=seat.role==='requester'?'requester':'candidate';
+    if(MODE==='candidate')S.candId=seat.target.studentId;
+    $('#rolePills').hidden=$('#qrBtn').hidden=true;
+    document.body.classList.add('paired');
+  }
   updateRoleBar();
   bindRoleAndQr();
   S.meta = await api('api/meta');
+  linked=S.meta.linked||[];
+  $('#endLink').hidden=!linked.length;
+  if(seat.role==='requester'){
+    $('#reqFrom').innerHTML=`<option value="${esc(seat.target)}">${esc(S.meta.identity)}</option>`;
+    $('#reqFrom').disabled=true;
+  }
   if (MODE === 'candidate') {
+    $('#qrBtn').hidden=true;
     await refreshCandidateInbox();
     connectSSE();
     return;
@@ -101,9 +135,9 @@ async function init() {
   await refresh();
   if (S.requests[0]) select(S.requests[0].id);
   else runLab();
-  loadReports();
+  if(seat.role==='desk')loadReports();
   connectSSE();
-  if (location.hash === '#stress') runStress();
+  if(location.hash==='#stress'&&seat.role==='desk')$('#stressBtn').closest('details')?.setAttribute('open','');
 }
 
 // ---------------- SSE 实时同步 ----------------
@@ -117,12 +151,12 @@ function setSseStatus(ok) {
 function scheduleRefresh(evType, payload) {
   if (MODE === 'candidate') {
     if (evType === 'candidate_responded' && payload?.released) {
-      showCandToast('已有同学抢下此单 · 你的手机已释放免打扰');
+      showCandToast('已有同学接单，你无需再回复');
     } else if (evType === 'request_cancelled' && payload?.released) {
       showCandToast('求助已撤回 · 本单已释放免打扰');
     }
     clearTimeout(S.refreshTimer);
-    S.refreshTimer = setTimeout(() => refreshCandidateInbox(), 50);
+    S.refreshTimer = setTimeout(() => refreshCandidateInbox().catch(()=>{}), 50);
     return;
   }
   clearTimeout(S.refreshTimer);
@@ -130,7 +164,7 @@ function scheduleRefresh(evType, payload) {
     const prevId = S.cur?.id;
     await refresh();
     if (!prevId && S.requests[0]) select(S.requests[0].id);
-    else runLab();
+    else if(seat.role==='desk')runLab();
   }, 80);
 }
 
@@ -140,21 +174,24 @@ function connectSSE() {
   }
   const sp = new URLSearchParams({ role: MODE });
   if (MODE === 'candidate' && S.candId) sp.set('student', S.candId);
-  const es = new EventSource(url(`api/events?${sp.toString()}`));
+  const es = relay.events(url(`api/events?${sp.toString()}`));
   S.es = es;
   es.addEventListener('hello', () => setSseStatus(true));
   es.addEventListener('ping', () => setSseStatus(true));
-  es.onerror = () => setSseStatus(false);
+  es.onerror = () => {
+    setSseStatus(false);
+    if(seat.role!=='desk')relay.request(url('api/meta')).then(r=>{if(r.status===403){es.close();relay.locked('接力已结束，请重新扫码。')}}).catch(()=>{});
+  };
   const events = [
     'request_created', 'round_dispatched', 'candidate_responded', 'round_simulated',
     'auto_matched', 'request_cancelled', 'dnd_changed', 'weights_changed',
-    'ai_judged', 'ai_overridden', 'stress_tested', 'system_reset', 'student_added'
+    'ai_judged', 'ai_overridden', 'stress_tested', 'system_reset', 'student_added','link_updated','receiving_changed'
   ];
   for (const ev of events) {
     es.addEventListener(ev, (e) => {
       let data = {};
       try { data = JSON.parse(e.data || '{}'); } catch {}
-      if (ev === 'request_created' && data.requestId && !S.cur) {
+      if (ev === 'request_created' && data.requestId) {
         S.cur = { id: data.requestId };
       }
       scheduleRefresh(ev, data);
@@ -185,25 +222,34 @@ function renderCandidateApp() {
   const data = S.candInbox;
   if (!data) return;
   const st = data.student;
-  const alias = data.aliasId || shortId(st.id);
+  const alias = nick(st.name);
   $('#candSoloBadge').textContent = `${alias} · ${st.dnd ? '免打扰中' : data.pendingCount ? `${data.pendingCount} 条待回复` : '待单中'}`;
 
   const dots = Array.from({ length: st.quota }, (_, i) => `<i class="${i < st.quotaLeft ? '' : 'u'}"></i>`).join('');
   const slotsText = (st.slots || []).map((x) => x.join('-')).join(' / ');
   $('#candProfile').innerHTML = `
+    <div class="personal-prefs" ${seat.role==='desk'?'':'hidden'}><div><b>自动接单</b><p>${st.requireManual?'每一单都先问我':'按空闲时段、路程和意愿接单'}</p></div>
+      <button type="button" id="candAuto" class="receive" role="switch" aria-label="自动接单" aria-checked="${!st.requireManual}"><i></i></button></div>
     <div class="cand-profile-top">
       <div class="cand-avatar-lg">${esc(nick(st.name).slice(0, 1))}</div>
       <div class="cand-profile-info">
-        <h2>${esc(nick(st.name))} <span class="tag">${esc(alias)}</span></h2>
-        <div class="cand-profile-meta">${esc(bName(st.building))} · 信用 ${st.credit} · 响应率 ${pct(st.rr)}</div>
-        <div class="cand-profile-meta">空闲 ${esc(slotsText)} · 今日余额 <span class="dots">${dots}</span> ${st.quotaLeft}/${st.quota}${st.cooling ? ' <span class="tag warn">冷却中</span>' : ''}</div>
+        <h2>${esc(nick(st.name))}</h2>
+        <div class="cand-profile-meta">${esc(bName(st.building))} · 信用 ${st.credit}</div>
+        <div class="cand-profile-meta">空闲 ${esc(slotsText)} · 今日剩余邀请 <span class="dots">${dots}</span> ${st.quotaLeft}/${st.quota}${st.cooling ? ' <span class="tag warn">冷却中</span>' : ''}</div>
       </div>
     </div>
     <div class="cand-dnd-row">
-      <div><b>个人免打扰开关</b><div class="muted small">${st.dnd ? '已开启：系统不会向你推送新求助' : '已关闭：仅在高度匹配时轻声询问'}</div></div>
+      <div><b>${st.dnd?'已暂停接收新邀请':'正在接收顺路邀请'}</b></div>
       <button type="button" id="candDndBtn" class="cand-dnd-btn ${st.dnd ? 'is-on' : ''}">${st.dnd ? '关闭免打扰' : '开启免打扰'}</button>
     </div>`;
 
+  $('#candAuto').onclick=async e=>{
+    e.currentTarget.disabled=true;
+    try{
+      await api('api/receiving',{studentId:st.id,automatic:!!st.requireManual});
+      await refreshCandidateInbox();
+    }catch(err){showCandToast(err.message);$('#candAuto').disabled=false}
+  };
   $('#candDndBtn').addEventListener('click', async () => {
     try {
       await api(`api/students/${encodeURIComponent(st.id)}/dnd`, { on: !st.dnd });
@@ -219,66 +265,59 @@ function renderCandidateApp() {
   const renderCard = (item) => {
     const cls = item.canRespond ? '' : item.myStatus === 'released' ? 'is-released' : 'is-done';
     const stampText = item.myStatus === 'released'
-      ? (item.releasedNotice || '已被接单 · 已释放免打扰')
+      ? (item.releasedNotice || '已有同学接单，无需回复')
       : (CSTATUS[item.myStatus] || item.myStatus);
     const dims = S.meta?.weightLabels ? Object.keys(S.meta.weightLabels).map((k) => {
       const val = item.myBreakdown?.[k] ?? 0;
       return `<span class="tag gray">${esc(S.meta.weightLabels[k])} ${val}</span>`;
     }).join('') : '';
-    const acts = item.canRespond
+    const acts = item.canRespond&&item.automatic
+      ? `<div class="stamp">${item.proposedUntil?'条件合适，即将自动接单':'正在匹配，暂时不用回复'}</div>`
+      :item.canRespond
       ? `<div class="acts">
-          <button type="button" class="acc" data-cand-act="accept" data-rid="${esc(item.requestId)}">立即接单</button>
+          <button type="button" class="acc" ${st.dnd?"disabled":""} data-cand-act="accept" data-rid="${esc(item.requestId)}">立即接单</button>
           <button type="button" class="dec" data-cand-act="decline" data-rid="${esc(item.requestId)}">婉拒</button>
-          <button type="button" data-cand-act="timeout" data-rid="${esc(item.requestId)}">暂不方便</button>
+          <button type="button" hidden disabled data-cand-act="timeout" data-rid="${esc(item.requestId)}">暂不方便</button>
         </div>`
       : `<div class="stamp ${esc(item.myStatus)}">${esc(stampText)}</div>`;
     return `<article class="cand-task ${cls}">
       <div class="row between">
-        <span class="tag">${esc(item.requestId)} · 第${item.roundNo}轮</span>
-        <span class="tag ok">+${item.points} 虚拟积分</span>
+        <span class="tag">${item.matchedByMe?(item.automatic?"已自动接单":"已接单"):item.canRespond?(item.automatic?"收到邀请":"这单请你亲自回复"):"过往邀请"}</span>
+        <span class="tag ok">约定 ${item.points} 虚拟积分</span>
       </div>
       <h3>${esc(item.text)}</h3>
       <div class="chips">
         <span class="tag gray">${esc(item.categoryName)}</span>
         <span class="tag gray">${esc(item.buildingName)}</span>
         <span class="tag gray">${esc(item.window.start)}-${esc(item.window.end)}</span>
-        <span class="tag">匹配分 ${item.myScore}</span>
       </div>
-      <div class="why" style="margin-top:8px">${esc(item.myReason)}</div>
-      <div class="chips" style="margin-top:6px">${dims}</div>
+      <details class="match-why"><summary>为什么适合我</summary><span class="tag">匹配分 ${item.myScore}</span>
+      <div class="why"  style="margin-top:8px">${esc(sanitize(item.myReason))}</div>
+      <div class="chips" style="margin-top:6px">${dims}</div></details>
       ${acts}
     </article>`;
   };
 
-  let html = '';
-  if (pending.length) {
-    html += pending.map(renderCard).join('');
-  } else {
-    html += `<div class="card empty">当前暂无发给你的待回复求助<br><span class="small muted">全校派单每轮最多只问 3 位最合适的豚豚，不群发打扰</span></div>`;
-  }
-  if (history.length) {
-    html += `<div class="muted small" style="margin-top:4px">历史收到的任务（${history.length}）</div>` + history.map(renderCard).join('');
-  }
+  const active=inbox.filter(x=>x.matchedByMe);
+  let html=pending.map(renderCard).join('')+active.map(renderCard).join('');
+  if(!html)html=`<div class="card empty">${st.dnd?'已开启免打扰':'还没有合适的邀请'}<br><span class="small muted">${st.dnd?'关闭后继续接收新邀请':'有顺路的求助时，会出现在这里。'}</span></div>`;
+  const past=history.filter(x=>!x.matchedByMe);
+  if(past.length)html+=`<details class="card"><summary>过往邀请（${past.length}）</summary>${past.map(renderCard).join('')}</details>`;
   const prefs = Object.entries(st.prefs || {}).sort((a, b) => b[1] - a[1]);
   const prefHtml = prefs.map(([k, v]) => {
     const cname = S.meta?.categories?.find((c) => c.id === k)?.name || k;
     return `<div class="dim"><span>${esc(cname)}</span><div class="tr"><i style="width:${Math.round(v * 100)}%"></i></div><b>${Math.round(v * 100)}%</b></div>`;
   }).join('');
-  html += `<section class="card" style="margin-top:4px">
-    <h2>我的互助意愿与防骚扰守护</h2>
+  html += `<details class="card"><summary>我的互助偏好与邀请次数</summary>
     <div class="dims" style="margin-bottom:10px">${prefHtml || '<span class="muted small">常规互助意愿</span>'}</div>
     <div class="kv">
       <span>单轮最大问询人数</span><b>≤ 3 位（硬上限）</b>
-      <span>他人抢单后处理</span><b>毫秒级自动释放</b>
+      <span>他人接单后</span><b>无需再答复</b>
       <span>今日剩余被问配额</span><b>${st.quotaLeft} / ${st.quota} 次</b>
       <span>连续冷却机制</span><b>近 3 单问 2 次自动冷却</b>
-      <span>个人数据隔离</span><b>只看本人任务 · 屏蔽全校池</b>
+      <span>个人信息保护</span><b>只看本人任务 · 屏蔽全校池</b>
     </div>
-  </section>
-  <section class="card" style="margin-top:4px">
-    <h2>双端实时协同流程</h2>
-    <div class="why">1. <b>精准触达</b>：发单手机提交后，AI 雷达只选 ≤3 位最合适同学推单。<br>2. <b>抢单秒释</b>：任一候选人点击接单，另两台手机立即恢复接单提醒。<br>3. <b>角色隔离</b>：本端仅可响应本人任务与开关本人免打扰，红线全拦截。</div>
-  </section>`;
+  </details>`;
   const el = $('#candInbox');
   el.innerHTML = html;
   el.onclick = async (e) => {
@@ -297,8 +336,22 @@ function renderCandidateApp() {
 
 // ---------------- 桌面总台 / 发单端 / 调度端 ----------------
 async function refresh() {
+  const seq=++refreshSeq;
   const qs = new URLSearchParams({ status: $('#histStatus').value, q: $('#histQ').value.trim() });
+  if(seat.role==='requester'){
+    const result=await api(`api/requests?${qs}`);
+    if(seq!==refreshSeq)return;
+    S.requests=result.requests;S.cur=S.requests.find(r=>r.id===S.cur?.id)||S.requests[0]||null;
+    renderAll();return;
+  }
   const [st, rq, stats, audit] = await Promise.all([api('api/students'), api(`api/requests?${qs}`), api('api/stats'), api('api/privacy-audit')]);
+  if(seq!==refreshSeq)return;
+  linked=rq.linked||[];
+  $('#endLink').hidden=!linked.length;
+  const delegated=linked.includes('requester');
+  $('#linkedHint').hidden=!delegated;
+  $('#createBtn').closest('section').inert=delegated;
+  $('#createBtn').hidden=delegated;
   S.students = st.students;
   S.requests = rq.requests;
   S.stats = stats.stats;
@@ -318,6 +371,8 @@ async function refresh() {
 
 function renderAll() {
   renderReqList();
+  showMandate();
+  if(seat.role==='requester')return;
   renderHead();
   renderAi();
   renderRadar();
@@ -334,7 +389,7 @@ function updatePhoneStatusBadges() {
   const rp = $('#reqPhoneStatus');
   if (rp) {
     if (!r) rp.textContent = '待发单';
-    else if (r.status === 'matched') rp.textContent = `已成交 · ${nick(r.matched.name)}`;
+    else if (r.status === 'matched') rp.textContent = `已匹配 · ${nick(r.matched.name)}`;
     else if (r.status === 'cancelled') rp.textContent = '已撤回';
     else if (r.rounds.length) rp.textContent = `第${r.rounds.length}轮问询中`;
     else rp.textContent = '待平台派单';
@@ -343,8 +398,8 @@ function updatePhoneStatusBadges() {
   const rd = curRound();
   if (cp) {
     if (!rd) cp.textContent = '等待派单';
-    else if (S.cur?.status === 'matched') cp.textContent = `第${rd.no}轮已抢单释放`;
-    else cp.textContent = `第${rd.no}轮 · ${rd.candidates.length}台在线`;
+    else if (S.cur?.status === 'matched') cp.textContent = `第${rd.no}轮已有回复`;
+    else cp.textContent = `第${rd.no}轮 · 已询问 ${rd.candidates.length} 人`;
   }
 }
 
@@ -353,7 +408,7 @@ function select(id) {
   S.viewRound = null;
   $('#clampNote').textContent = '';
   renderAll();
-  runLab();
+  if(seat.role==='desk')runLab();
 }
 
 const curRoundLatest = () => (S.cur?.rounds.length ? S.cur.rounds[S.cur.rounds.length - 1] : null);
@@ -366,15 +421,15 @@ const curRound = () => {
 // ---------------- 左手机壳：发求助 / 历史 ----------------
 function renderReqList() {
   const live = S.stats;
-  $('#liveSummary').textContent = live ? `共 ${live.requests} · 成交 ${live.matched}${live.matched ? ` · 平均 ${live.avgMatchedRound} 轮` : ''}` : '';
+  $('#liveSummary').textContent = MODE==='requester'?('共 '+S.requests.length+' 条'):live ? `共 ${live.requests} · 成交 ${live.matched}${live.matched ? ` · 平均 ${live.avgMatchedRound} 轮` : ''}` : '';
   $('#reqList').innerHTML = S.requests.length
     ? S.requests.map((r) => {
         const [t, c] = STATUS[r.status] || ['', ''];
         const lab = r.status === 'matched' ? `第${r.matched.round}轮成交` : r.rounds.length ? `第${r.rounds.length}轮 · ${t}` : r.status === 'open' ? '待派单' : t;
         const when = r.createdAt ? new Date(r.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : '';
-        return `<div class="reqitem ${S.cur?.id === r.id ? 'on' : ''}" data-id="${r.id}"><span class="tag gray">${r.id}</span><span class="t" title="${esc(r.text)}">${esc(r.text)}</span><span class="muted">${when}</span><span class="tag ${c}">${lab}</span></div>`;
+        return `<div class="reqitem ${S.cur?.id === r.id ? 'on' : ''}" data-id="${r.id}">${MODE==='requester'?'':'<span class="tag gray">'+esc(r.id)+'</span>'}<span class="t" title="${esc(r.text)}">${esc(r.text)}</span><span class="muted">${when}</span><span class="tag ${c}">${lab}</span></div>`;
       }).join('')
-    : '<div class="empty">暂无工单</div>';
+    : '<div class="empty">还没有发过求助</div>';
 }
 
 let guardTimer;
@@ -385,13 +440,58 @@ function guardLive() {
     const el = $('#guardHint');
     if (!text) return (el.textContent = ''), (el.className = 'guard');
     const g = await api('api/guard-check', { text }).catch(() => null);
-    if (!g) return;
+    if (!g||$('#reqText').value.trim()!==text) return;
     el.className = `guard ${g.ok ? 'ok' : 'bad'}`;
-    el.textContent = g.ok ? '✓ 未含真实个人信息 / 真实支付' : `✕ ${g.violations.map((v) => `${v.label}「${v.match}」`).join('；')}`;
+    el.textContent = g.ok ? '' : `✕ ${g.violations.map((v) => v.label).join('；')}`;
   }, 200);
 }
 
+function previewBinding(){
+  const ask=$('#reqText'), go=$('#previewTerms'), info=$('#suggestTerms'), use=$('#fillTerms')
+  const names=['reqCat','reqBld','reqStart','reqEnd','reqPts']
+  const snapshot=()=>JSON.stringify([ask.value,...names.map(id=>$('#'+id).value)])
+  let pending=null,seq=0
+  const clear=()=>{pending=null;seq++;go.disabled=false;info.hidden=true;use.hidden=true}
+  async function check(words,signal){
+    clear()
+    const text=String(words||'').trim(),initial=snapshot(),id=seq
+    if(!text){ask.focus();return '请先说说要做什么。'}
+    go.disabled=true;info.hidden=false;info.textContent='正在识别，未发出邀请。'
+    try{
+      const r=await api('api/terms',{text})
+      if(signal?.aborted||id!==seq)return ''
+      if(snapshot()!==initial)throw Error('表单已修改，请重新核对。')
+      const v=r.parsed,w=v.window
+      const fields=[v.category,v.building,w.start,w.end,v.points]
+      const parts=[v.categoryName||'请选类别',v.buildingName||'请确认交接地点',w.start+' 至 '+w.end,
+        w.source.includes('截止')?'按截止时间向前匹配':w.source.startsWith('默认')?'沿用当前时段建议':'',
+        v.points==null?'请确认积分':v.points+' 积分']
+      const differ=names.some((key,i)=>fields[i]!=null&&$('#'+key).value&&$('#'+key).value!==String(fields[i]))
+      const msg=parts.filter(Boolean).join(' · ')+'。'+(differ?'采用会替换有差异的字段。':'')+'未发送邀请。'
+      info.textContent=msg
+      pending={initial,text,fields};use.hidden=false
+      return msg
+    }catch(e){if(id===seq)info.textContent=e.message;return e.message}
+    finally{if(id===seq)go.disabled=false}
+  }
+  ask.saigAnswer=check
+  go.onclick=()=>check(ask.value)
+  use.onclick=()=>{
+    if(!pending)return
+    if(snapshot()!==pending.initial){clear();info.hidden=false;info.textContent='表单已修改，请重新识别。';return}
+    const {fields,text}=pending
+    names.forEach((key,i)=>{if(fields[i]!=null)$('#'+key).value=String(fields[i])})
+    ask.value=text;clear();guardLive()
+    $('.edit-fields').open=true
+  }
+  ask.addEventListener('input',clear)
+  $('#fillDemoBtn').addEventListener('click',clear)
+}
+
 async function createReq() {
+  const button=$('#createBtn');
+  if(button.disabled)return;
+  button.disabled=true;
   $('#createErr').textContent = '';
   try {
     const body = {
@@ -401,20 +501,33 @@ async function createReq() {
       start: $('#reqStart').value || undefined,
       end: $('#reqEnd').value || undefined,
       points: $('#reqPts').value === '' ? undefined : Number($('#reqPts').value),
-      requesterId: $('#reqFrom').value || undefined
+      requesterId: $('#reqFrom').value || undefined,
+      requireManual: $('#manual').checked,
+      minFit:Number($('#minFit').value),
+      maxCandidates:Number($('#maxCand').value)
     };
+    const slot='dispatch-call:'+BASE;
+    const previous=JSON.parse(sessionStorage.getItem(slot)||'null');
+    const stamp=JSON.stringify(body);
+    const hash=Array.from(new TextEncoder().encode(stamp)).reduce((a,b)=>Math.imul(a^b,16777619)>>>0,2166136261);
+    body.idempotencyKey=previous?.hash===hash?previous.key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+    sessionStorage.setItem(slot,JSON.stringify({hash,key:body.idempotencyKey}));
     const { request } = await api('api/requests', body);
+    sessionStorage.removeItem(slot);
     $('#reqText').value = '';
+    $('#reqText').dispatchEvent(new Event('input'));
     $('#guardHint').textContent = '';
     $('#histStatus').value = 'all';
     $('#histQ').value = '';
     await refresh();
+    if(!S.requests.some(r=>r.id===request.id))S.requests.unshift(request);
     select(request.id);
+    if(MODE==='requester')window.scrollTo({top:0});
   } catch (e) {
     const v = e.data?.violations;
-    $('#createErr').textContent = v?.length ? `${e.message}：${v.map((x) => `${x.label}「${x.match ?? ''}」`).join('；')}` : e.message;
-    refresh();
-  }
+    $('#createErr').textContent = v?.length ? `${e.message}：${v.map((x) => x.label).join('；')}` : e.message;
+    refresh().catch(()=>{});
+  } finally {button.disabled=false}
 }
 
 // ---------------- 压测台 ----------------
@@ -505,6 +618,7 @@ function renderReport(r) {
 }
 
 async function loadReports() {
+  if(seat.role!=='desk'||!['dual','dispatcher'].includes(MODE))return;
   const { reports } = await api('api/stress-reports').catch(() => ({ reports: [] }));
   $('#reportList').innerHTML = reports.length
     ? reports.map((r) => `<div class="rep"><b>${r.id}</b><span>${esc(r.label)} · ${r.valid}条 · 均${r.avgRounds}轮 · 防骚扰${r.antiSpamPct}% ${r.pass ? '✓' : '✕'}</span><a href="${url(`api/stress-reports/${r.id}.json`)}" download>JSON</a><a href="${url(`api/stress-reports/${r.id}.csv`)}" download>CSV</a></div>`).join('')
@@ -518,40 +632,66 @@ function renderHead() {
   const nextNo = (r?.rounds.length || 0) + 1;
   const open = r && r.status === 'open';
   const pending = r && curRoundLatest()?.candidates.some((c) => c.status === 'pending');
-  $('#dispatchBtn').disabled = !open;
+  $('#dispatchBtn').hidden=!!r?.pilot;
+  $('#dispatchBtn').disabled = !open||!!pending;
   $('#dispatchBtn').textContent = r?.rounds.length ? `下一轮（第 ${nextNo} 轮）` : '派出第 1 轮';
   $('#simBtn').disabled = !(open && pending);
+  $('#autoBtn').hidden=!!r?.pilot||!open;
   $('#autoBtn').disabled = !open;
   $('#aiBtn').disabled = !r;
-  $('#cancelBtn').disabled = !open;
-  if (!r) return (head.innerHTML = '<div class="empty">在左侧发单手机发出一条求助，或选择历史工单</div>');
+  $('#cancelBtn').hidden=!!r?.pilot;
+  $('#cancelBtn').disabled = !open||linked.includes('requester');
+  if (!r) return (head.innerHTML = '<div class="empty">填写求助内容，或选择历史记录。</div>');
   const [t, c] = STATUS[r.status] || ['', ''];
-  const matched = r.matched ? `<span class="tag ok">${esc(nick(r.matched.name))} 第${r.matched.round}轮接单 · +${r.points}积分</span>` : '';
+  const matched = r.matched ? `<span class="tag ok">${esc(nick(r.matched.name))} 第${r.matched.round}轮接单 · 约定 ${r.points} 积分</span>` : '';
   head.innerHTML = `<h3>${esc(r.text)}</h3><div class="chips">
     <span class="tag gray">${r.id}</span><span class="tag">${esc(r.categoryName)}</span><span class="tag">${esc(r.buildingName)}</span>
     <span class="tag">${r.window.start}-${r.window.end}</span><span class="tag">${r.points} 虚拟积分</span>
     ${r.requesterId ? `<span class="tag gray">发起：${esc(nick(S.students.find((s) => s.id === r.requesterId)?.name || r.requesterId))}</span>` : ''}
-    ${(r.skills || []).map(skill => `<span class="tag">${esc(skill)}</span>`).join('')}
+    ${(r.skills || []).map(skill => `<span class="tag">${esc(sanitize(skill))}</span>`).join('')}
     ${r.urgency ? `<span class="tag ${r.urgency === 'high' ? 'warn' : 'gray'}">${({ high: '紧急', normal: '常规', low: '不急' })[r.urgency] || '常规'}</span>` : ''}
     <span class="tag ${c}">${t}</span>${matched}</div>
-    ${r.aiSummary ? `<div class="small">${esc(r.aiSummary)}</div>` : ''}
-    ${r.aiModel ? `<div class="muted small">解析来源 · ${esc(r.aiModel === 'local-fallback' ? '本地规则' : r.aiModel)}</div>` : ''}`;
+    ${r.aiSummary&&r.aiModel?`<div class="small">${esc(sanitize(r.aiSummary))}</div>`:''}`;
 }
 
 function renderAi() {
-  const el = $('#aiCard');
-  const j = S.cur?.aiJudge;
-  if (!j) return (el.hidden = true);
-  el.hidden = false;
-  const cls = j.decision === 'AUTO_BLOCK' ? 'bad' : j.needs_human_review ? 'warn' : 'ok';
-  const ov = j.override ? `<div class="ov">人工覆写：<b>${esc(j.override.decision)}</b> ${esc(j.override.note)} · ${esc(j.override.by)} · ${new Date(j.override.at).toLocaleTimeString('zh-CN')}</div>` : '';
-  el.innerHTML = `<div class="row between"><h2>AI 自动裁决 <small>${j.fallback_used?'规则核对':'请核对'}</small></h2><span class="tag ${cls}">${j.decision==='AUTO_BLOCK'?'已拦截':j.needs_human_review?'待复核':'已核对'}</span></div>
-    <div class="verdict">${esc(j.verdict_label)}<span class="conf"><i style="width:${Math.round(j.confidence * 100)}%"></i></span><b>${Math.round(j.confidence * 100)}%</b></div>
-    <div class="why">${esc(j.reasoning)}</div>
-    <div class="chips">${(j.evidence || []).map((e) => `<span class="tag gray">${esc(e)}</span>`).join('')}${(j.risk_flags || []).map((f) => `<span class="tag warn">${esc(f)}</span>`).join('')}</div>
-    <div class="muted small">${j.auto_executed ? `✓ 已自动执行：派出第 ${j.executedRound} 轮（服务端硬上限 ≤3）` : j.waiting_replies ? '当前轮仍有人待回复，未抢跑下一轮' : j.execute_error ? `未执行：${esc(j.execute_error)}` : '未自动执行'}${j.needs_human_review ? ' · 需人工复核' : ''} · ${esc(j.suggested_action || '')}</div>
-    ${ov}<div class="acts ovr"><input id="ovNote" maxlength="120" placeholder="覆写备注（可选，禁真实信息）"><button data-ov="ACCEPT">采纳</button><button data-ov="REJECT">驳回</button><button data-ov="HOLD_REVIEW">转人工</button></div>`;
+  const j=S.cur?.aiJudge,el=$('#aiCard');
+  el.hidden=!j;if(!j)return;
+  const options={AUTO_BLOCK:'暂停询问',DISPATCH:'建议询问',AUTO_DISPATCH:'建议询问',EXPAND:'建议扩大范围',HOLD:'暂缓询问',ESCALATE_REVIEW:'请本人核查'};
+  const outcome=options[j.decision]||'匹配建议';
+  el.innerHTML=`<h2>${outcome}</h2><div class="why">${esc(sanitize(j.reasoning))}</div>
+    <div class="chips">${(j.evidence||[]).map(e=>`<span class="tag gray">${esc(sanitize(e))}</span>`).join('')}</div>
+    <div class="muted small">仅核查现有记录，不额外联系候选人。</div>
+    <div hidden inert class="acts ovr"><input id="ovNote" maxlength="120"><button data-ov="ACCEPT">采纳</button><button data-ov="REJECT">驳回</button><button data-ov="MANUAL">人工复核</button></div>`;
 }
+
+function showMandate(){
+  const r=S.cur,solo=seat.role==='requester'||MODE==='requester';
+  const box=$('#mandate'),me=$('#ownRequest');
+  box.hidden=solo||!r?.pilot||r.status!=='open';
+  me.hidden=!solo||!r;
+  if(!r)return;
+  const rd=r.rounds.at(-1),p=r.pilot;
+  const waiting=(rd?.candidates||[]).filter(c=>c.status==='pending').length;
+  const name=nick(rd?.candidates.find(c=>c.studentId===p?.proposal)?.name||'虚拟同学');
+  const grace=p?.phase==='grace'&&r.status==='open';
+  const text=r.status==='matched'?`${nick(r.matched.name)}已接单，等待履约。${r.points} 积分尚未结算。`:
+    r.status==='cancelled'?'求助已撤回。':r.status==='exhausted'?'本次没有匹配成功。可调整时间或地点后再试。':
+    grace?(seat.role==='requester'?'找到顺路同学，即将接单':`${name}符合接单条件`):p?.manual?`第 ${rd?.no||1} 轮 · 等待 ${waiting} 位同学本人回复`:'正在核对空闲时间和接单条件…';
+  const summary=`<strong>${esc(text)}</strong>${grace?`<span id="remaining" data-until="${Number(p.until)}">3 秒</span>`:''}`;
+  const buttons=`<div class="controls">${r.status==='open'&&p&&!p.manual&&!linked.includes('requester')?'<button data-do="pause">改为手动</button>':''}${r.status==='open'&&!linked.includes('requester')?'<button data-do="cancel">撤回求助</button>':''}</div>`;
+  const html=`<div class="mandateRow">${summary}</div>${buttons}`;
+  if(solo)me.innerHTML=`<p class="task-title">${esc(r.text)}</p><p>${esc(r.buildingName)} · ${esc(r.window.start)} – ${esc(r.window.end)} · ${r.points} 积分</p>`+html;
+  else {me.innerHTML='';box.innerHTML=html+(p?.manual?'<p>本轮全部婉拒或到期后，系统才会联系下一组。</p>':'<p>匹配成功后仍需双方履约，不会自动发放积分。</p>')}
+  for(const el of [box,me])el.onclick=async e=>{
+    const op=e.target.closest('button')?.dataset.do;if(!op)return;
+    e.target.disabled=true;
+    try{await api(op==='pause'?'api/pause':`api/requests/${r.id}/cancel`,op==='pause'?{requestId:r.id}:{});await refresh()}
+    catch(ex){$('#createErr').textContent=ex.message;e.target.disabled=false}
+  };
+  if(seat.role==='requester')$('#reqPhoneStatus').textContent=STATUS[r.status][0];
+}
+setInterval(()=>{const el=$('#remaining');if(el){const n=Math.max(0,Math.ceil((Number(el.dataset.until)-Date.now())/1000));el.textContent=n?n+' 秒':'正在核对'}},100);
 
 function renderRadar() {
   const svg = $('#radar');
@@ -608,7 +748,7 @@ function skipText(rd) {
 function renderTimeline() {
   const r = S.cur;
   const el = $('#timeline');
-  if (!r || !r.rounds.length) return (el.innerHTML = `<div class="empty">${r ? '点「派出第 1 轮」或「AI 裁决派单」：先问最合适的 ≤3 只' : ''}</div>`);
+  if (!r || !r.rounds.length) return (el.innerHTML = `<div class="empty">${r ? '先问最合适的 1 至 3 位同学' : ''}</div>`);
   const view = curRound();
   el.innerHTML = r.rounds.map((rd) => {
     const hit = rd.candidates.some((c) => c.status === 'accepted');
@@ -644,22 +784,23 @@ function renderCands() {
   const latest = rd === curRoundLatest();
   const W = rd.weights || S.meta.weights;
   el.innerHTML = rd.candidates.map((c) => {
-    const alias = shortId(c.studentId);
+    const alias = nick(c.name);
     const soloHref = roleUrl('candidate', alias);
     const stampLabel = c.status === 'released'
-      ? (S.cur?.status === 'cancelled' ? '求助已撤回 · 已释放免打扰' : '已被接单 · 已释放免打扰')
+      ? (S.cur?.status === 'cancelled' ? '发单人已撤回' : '已有同学接单，无需回复')
       : `${CSTATUS[c.status]}${c.p !== undefined ? ` · 接单概率${Math.round(c.p * 100)}%` : ''}`;
-    const acts = c.status === 'pending' && latest && S.cur.status === 'open'
-      ? `<div class="acts"><button class="acc" data-act="accept" data-sid="${c.studentId}">接单</button><button class="dec" data-act="decline" data-sid="${c.studentId}">主人婉拒</button><button data-act="timeout" data-sid="${c.studentId}">超时</button></div>`
-      : `<div class="stamp ${c.status}">${esc(stampLabel)}</div>`;
+    const remote=linked.includes('candidate-'+c.studentId);
+    const acts = c.status === 'pending' && latest && S.cur.status === 'open'&&!remote&&S.cur.pilot?.manual!==false
+      ? `<div class="acts"><button class="acc" data-act="accept" data-sid="${c.studentId}">接单</button><button class="dec" data-act="decline" data-sid="${c.studentId}">婉拒</button><button hidden disabled data-act="timeout" data-sid="${c.studentId}">超时</button></div>`
+      : `<div class="stamp ${c.status}">${esc(remote&&c.status==="pending"?"请在本人手机回复":c.replyReason||(c.status==='pending'&&S.cur.pilot&&!S.cur.pilot.manual?(S.cur.pilot.proposal===c.studentId?'拟接单 · 可撤回':'核对接单条件中'):stampLabel))}</div>`;
     return `<div class="cand ${c.status}">
       <div class="cand-mini-bar">
-        <span>手机 #${c.rank} · ${esc(alias)}</span>
-        <a class="cand-solo-link" href="${esc(soloHref)}" target="_blank" rel="noopener">独立手机端 ↗</a>
+        <span>候选 ${c.rank}</span>
+        <span>${c.minPoints?`最低 ${c.minPoints} 积分`:esc(nick(c.name))}</span>
       </div>
-      <div class="hd"><span class="rank">${c.rank}</span><div class="nm">${esc(nick(c.name))}<small>${esc(c.name)} · ${esc(bName(c.building))}</small></div><div class="score">${c.score}<small>/100</small></div></div>
-      <div class="dims">${dimBars(c.breakdown, W)}</div><div class="why">${esc(c.reasonText)}</div>${acts}</div>`;
-  }).join('') + (rd.candidates.length < 3 ? `<div class="card candEmpty empty">本轮仅 ${rd.candidates.length} 只合格豚豚，宁缺毋滥</div>` : '');
+      <div class="hd"><span class="rank">${c.rank}</span><div class="nm">${esc(nick(c.name))}<small>${esc(bName(c.building))}</small></div><div class="score">${c.score}<small>/100</small></div></div>
+      <div class="dims">${dimBars(c.breakdown, W)}</div><div class="why">${esc(sanitize(c.reasonText))}</div>${acts}</div>`;
+  }).join('') + (rd.candidates.length < 3 ? `<div class="card candEmpty empty">本轮仅 ${rd.candidates.length} 位合适人选，宁缺毋滥</div>` : '');
 }
 
 function renderExcl() {
@@ -695,6 +836,7 @@ function showNorm() {
 let labTimer;
 function runLab() {
   clearTimeout(labTimer);
+  if(seat.role!=='desk'||!['dual','dispatcher'].includes(MODE))return;
   labTimer = setTimeout(async () => {
     try {
       const body = { weights: sliderVals() };
@@ -718,7 +860,7 @@ function renderLab() {
   const col = (title, list, W, mark) => `<div class="labCol"><h4>${title}</h4>${list.map((x) => `
     <div class="labRow ${mark(x)}"><div class="hd"><span class="rank">${x.rank}</span><b>${esc(nick(x.name))}</b>${x.baselineRank && x.baselineRank !== x.rank && W === L.weights ? `<span class="tag ${x.baselineRank > x.rank ? 'ok' : 'warn'}">${x.baselineRank > x.rank ? '↑' : '↓'}原第${x.baselineRank}</span>` : ''}${entered.has(x.studentId) && W === L.weights ? '<span class="tag ok">新进</span>' : ''}${left.has(x.studentId) && W !== L.weights ? '<span class="tag bad">掉出</span>' : ''}<span class="score">${x.score}</span></div>
     <div class="dims">${dimBars(x.breakdown, W)}</div></div>`).join('') || '<div class="empty">无合格候选</div>'}</div>`;
-  $('#labOut').innerHTML = `<div class="labGrid">${col('默认权重 Top-3', L.baselineTop, L.baseline, () => '')}${col(`当前滑块 Top-3 ${L.changed ? '<span class="tag warn">名单变化</span>' : '<span class="tag gray">名单未变</span>'}`, L.top, L.weights, () => '')}</div>
+  $('#labOut').innerHTML = `<div class="labGrid">${col('默认权重 前三名', L.baselineTop, L.baseline, () => '')}${col(`当前滑块 前三名 ${L.changed ? '<span class="tag warn">名单变化</span>' : '<span class="tag gray">名单未变</span>'}`, L.top, L.weights, () => '')}</div>
     <div class="why"><b>为什么选这 3 位：</b>${L.whyThese.map(esc).join('；')}</div>
     <div class="why miss"><b>为什么没选第 4 位：</b>${esc(L.whyNotFourth)}</div>
     <div class="muted small">合格 ${L.eligible} 人 · 防骚扰/资格过滤 ${L.skipped} 人（${Object.entries(L.skippedByCode).map(([k, v]) => `${(EXCODE[k] || [k])[0]}${v}`).join('/') || '无'}）· 实验台按全校排序（不受本轮扩圈半径限制），只重排、不派单、不打扰任何人</div>`;
@@ -742,7 +884,7 @@ function renderSpam() {
     ['冷却期跳过', `${s.cooldownBlocks} 人次（${s.coolingStudents}人冷却）`],
     ['配额满跳过', `${s.quotaBlocks} 人次`],
     ['忙另一单跳过', `${s.busyBlocks} 人次`],
-    ['超出三人上限已拦截', `${s.clampBlocks} 次`],
+    ['服务端钳制(>3人)', `${s.clampBlocks} 次`],
     ['并发重派拦截', `${s.concurrencyBlocks} 次`],
     ['红线拦截', `${s.guardBlocks} 次`],
     ['现场成交', `${s.matched}/${s.requests} 条 · 均${s.avgMatchedRound}轮`]
@@ -774,55 +916,67 @@ function renderPool() {
 }
 
 // ---------------- 二维码真机联调弹窗 ----------------
-function renderQrCards() {
-  const sel = $('#qrOriginSelect');
-  const origin = sel.value || location.origin;
-  const cands = curRound()?.candidates || [];
-  const sids = [0, 1, 2].map((i) => shortId(cands[i]?.studentId || `VS0${i + 1}`));
-  const cards = [
-    { title: '发单人手机端', sub: '自然语言求助 + 合规校验', path: roleUrl('requester') },
-    { title: `候选人手机 #1 (${sids[0]})`, sub: cands[0] ? nick(cands[0].name) : '个人任务卡与免打扰', path: roleUrl('candidate', sids[0]) },
-    { title: `候选人手机 #2 (${sids[1]})`, sub: cands[1] ? nick(cands[1].name) : '同轮抢单释放演示', path: roleUrl('candidate', sids[1]) },
-    { title: `候选人手机 #3 (${sids[2]})`, sub: cands[2] ? nick(cands[2].name) : '同轮抢单释放演示', path: roleUrl('candidate', sids[2]) },
-    { title: 'AI 调度雷达台', sub: '分轮派单与压测实验台', path: roleUrl('dispatcher') }
-  ];
-  const makeSvg = typeof window.SAIG_QR_SVG === 'function' ? window.SAIG_QR_SVG : () => '';
-  $('#qrGrid').innerHTML = cards.map((c) => {
-    const full = origin + c.path;
-    return `<div class="saig-qr-card">
-      <h4>${esc(c.title)}</h4>
-      <p>${esc(c.sub)}</p>
-      ${makeSvg(full, { label: c.title })}
-      <a href="${esc(c.path)}" target="_blank" rel="noopener">新窗口打开 ↗</a>
-      <code>${esc(full)}</code>
-    </div>`;
+function renderQrCards(){
+  const origin=$('#qrOriginSelect').value||location.origin;
+  $('#qrGrid').innerHTML=qrEntries.map(c=>{
+    const full=origin+roleUrl(c.role,c.id)+'#join='+c.ticket;
+    return `<div class="saig-qr-card"><h4>${esc(c.title)}</h4><p>${esc(c.sub)}</p>${window.SAIG_QR_SVG(full,{border:4,label:c.title})}</div>`;
   }).join('');
 }
 
-function openQrModal() {
-  const sel = $('#qrOriginSelect');
-  const hosts = S.meta?.lanHosts || [];
-  const port = location.port ? `:${location.port}` : '';
-  const proto = location.protocol || 'http:';
-  const origins = [];
-  for (const h of hosts) {
-    const o = `${proto}//${h}${port}`;
-    if (!origins.includes(o)) origins.push(o);
+async function openQrModal(){
+  if(seat.role!=='desk')return;
+  const r=S.cur;
+  $('#qrNote').hidden=!(r?.status==='open'&&r.pilot&&!r.pilot.manual);
+  const reqId=S.cur?.requesterId||$('#reqFrom').value||S.students[0].id;
+  const parties=[];
+  if(!linked.includes('requester'))parties.push({
+    role:'requester',key:'requester',target:reqId,title:'发单人 · '+nick(S.students.find(s=>s.id===reqId)?.name),sub:'本人发单或撤回'
+  });
+  if(S.cur?.status==='open'&&S.cur?.pilot?.manual){
+    for(const c of curRoundLatest()?.candidates||[]){
+      if(c.status!=='pending'||linked.includes('candidate-'+c.studentId))continue;
+      parties.push({role:'candidate',key:'candidate-'+c.studentId,id:c.studentId,target:{studentId:c.studentId,requestId:S.cur.id},
+        title:'候选人 · '+nick(c.name),sub:'仅回复第 '+curRoundLatest().no+' 轮的这份邀请'});
+    }
   }
-  if (!origins.includes(location.origin)) origins.push(location.origin);
-  sel.innerHTML = origins.map((o) => `<option value="${esc(o)}">${esc(o === location.origin ? `${o}（当前访问地址）` : `${o}（局域网真机推荐）`)}</option>`).join('');
-  renderQrCards();
-  $('#qrModal').hidden = false;
+  const sel=$('#qrOriginSelect');
+  const origins=[location.origin,...(S.meta?.lanHosts||[]).map(h=>location.protocol+'//'+h+(location.port?':'+location.port:''))];
+  sel.innerHTML=origins.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('');
+  sel.parentElement.hidden=origins.length<2;
+  if(parties.length){
+    const tickets=await relay.invite(parties.map(p=>({role:p.key,target:p.target})));
+    qrEntries=parties.map(c=>({...c,ticket:tickets[c.key]}));renderQrCards();
+  }else $('#qrGrid').innerHTML='<p>没有尚未接力的候选人。发单后，可在此查看当轮邀请。</p>';
+  $('#qrModal').hidden=false;
 }
 
 function bindRoleAndQr() {
+  $('#endLink').onclick=()=>{if(confirm('结束所有手机接力并收回邀请？已发出的求助和回复会保留。'))relay.end()};
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#qrModal').hidden=true});
+  document.addEventListener('click',async e=>{
+    const link=e.target.closest('#stressExports a,#reportList a');
+    if(!link)return;
+    e.preventDefault();
+    try{
+      const r=await relay.request(link.href);if(!r.ok)throw Error();
+      const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());
+      a.download='批量匹配-'+new URL(link.href).pathname.split('/').pop();a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+    }catch{$('#stressChecks').textContent='导出失败，请重新核对权限。'}
+  });
   $('#rolePills').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-role-mode]');
-    if (!btn) return;
+    if (!btn||seat.role!=='desk') return;
     const next = btn.dataset.roleMode;
+    $('.role-more').open=false;
+    if(next===MODE)return;
     if (next === 'candidate') {
-      const firstCand = curRound()?.candidates?.[0]?.studentId;
-      location.href = roleUrl('candidate', firstCand ? shortId(firstCand) : (S.candId ? shortId(S.candId) : 'S01'));
+      const firstCand=S.cur?.matched?.studentId||S.cur?.pilot?.proposal||curRound()?.candidates?.find(c=>c.status==='pending')?.studentId;
+      if(firstCand&&linked.includes('candidate-'+firstCand)){
+        $('#linkedHint').hidden=false;$('#linkedHint').textContent='请在已扫码的接单手机查看这份邀请。';return;
+      }
+      location.href=roleUrl('candidate',firstCand?shortId(firstCand):'');
       return;
     }
     if (MODE === 'candidate') {
@@ -831,9 +985,9 @@ function bindRoleAndQr() {
     }
     MODE = next;
     history.replaceState(null, '', roleUrl(next));
-    updateRoleBar();
+    updateRoleBar();renderAll();runLab();loadReports();
   });
-  $('#qrBtn').addEventListener('click', openQrModal);
+  $('#qrBtn').addEventListener('click',()=>openQrModal().catch(e=>$('#createErr').textContent=e.message));
   $('#closeQrBtn').addEventListener('click', () => { $('#qrModal').hidden = true; });
   $('#qrModal').addEventListener('click', (e) => { if (e.target === $('#qrModal')) $('#qrModal').hidden = true; });
   $('#qrOriginSelect').addEventListener('change', renderQrCards);
@@ -851,15 +1005,27 @@ async function act(fn) {
 }
 
 function bind() {
+  const slot='matching-manual:'+BASE+':'+(seat.target||seat.role);
+  const manual=$('#manual');
+  manual.checked=localStorage.getItem(slot)==='yes';
+  function syncMode(){
+    $('#minFit').disabled=manual.checked;
+    $('#reqAuto').setAttribute('aria-checked',String(!manual.checked));
+    $('#terms').textContent=manual.checked?'每一单都由接单同学亲自回复':'按空闲、路程和意愿匹配，3 秒内可撤回';
+  }
+  function changeMode(){
+    localStorage.setItem(slot,manual.checked?'yes':'no');
+    syncMode();
+  }
+  $('#reqAuto').onclick=()=>{manual.checked=!manual.checked;changeMode()};
+  manual.addEventListener('change',changeMode);
+  syncMode();
+  previewBinding();
   $('#reqText').addEventListener('input', guardLive);
   $('#createBtn').addEventListener('click', createReq);
   $('#reqText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) createReq(); });
   $('#fillDemoBtn').addEventListener('click', () => {
     $('#reqText').value = S.meta.demoRequests[0];
-    guardLive();
-  });
-  $('#fillRedlineBtn').addEventListener('click', () => {
-    $('#reqText').value = '我叫李明，电话13800001111，薄荷苑4栋512室带饭给你10元';
     guardLive();
   });
   $('#stressBtn').addEventListener('click', runStress);
@@ -893,15 +1059,14 @@ function bind() {
   $('#aiBtn').addEventListener('click', () => act(async () => {
     S.viewRound = null;
     const j = await api('api/ai/judge', { requestId: S.cur.id, max_candidates: Number($('#maxCand').value) || 3 });
-    $('#clampNote').textContent = `${j.verdict_label}（置信度 ${Math.round(j.confidence * 100)}%）`;
+    $('#clampNote').textContent = '已核对匹配条件。';
   }));
   $('#aiCard').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-ov]');
     if (b) act(() => api('api/ai/judge/override', { requestId: S.cur.id, decision: b.dataset.ov, note: $('#ovNote')?.value || '' }));
   });
-  $('#simBtn').addEventListener('click', () => act(() => api('api/simulate-round', { requestId: S.cur.id })));
-  $('#autoBtn').addEventListener('click', () => act(async () => { S.viewRound = null; await api('api/auto-match', { requestId: S.cur.id, max_candidates: Number($('#maxCand').value) || 3 }); }));
-  $('#cancelBtn').addEventListener('click', () => { if (confirm('撤回这条求助？待回复的豚豚会被立即释放。')) act(() => api(`api/requests/${S.cur.id}/cancel`, {})); });
+  $('#autoBtn').addEventListener('click',()=>act(()=>api('api/pause',{requestId:S.cur.id})));
+  $('#cancelBtn').addEventListener('click',()=>act(()=>api(`api/requests/${S.cur.id}/cancel`,{})));
   $('#cands').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]');
     if (b) act(() => api('api/respond', { requestId: S.cur.id, studentId: b.dataset.sid, action: b.dataset.act }));
@@ -922,22 +1087,10 @@ function bind() {
     renderSliders();
     $('#clampNote').textContent = '已恢复默认权重 30/25/25/20';
   }));
-  $('#resetBtn').addEventListener('click', async () => {
-    if (!confirm('一键重置演示：恢复 24 名虚拟同学、默认权重，清空现场工单与压测报告？')) return;
-    await api('api/reset', {});
-    S.cur = null;
-    S.report = null;
-    S.weights = { ...S.meta.weights };
-    renderSliders();
-    for (const id of ['#stressMetrics', '#stressChecks', '#stressExports', '#stressList']) $(id).innerHTML = '';
-    $('#clampNote').textContent = '';
-    await refresh();
-    loadReports();
-    runLab();
-  });
+
 }
 
-init();
+init().catch(e=>relay.locked(sanitize(e.message)));
 
 // 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
 if (typeof window !== 'undefined' && window.self === window.top &&

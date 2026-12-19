@@ -271,6 +271,7 @@
   function api(path, options) {
     options = options || {};
     var init = { method: options.method || 'GET', credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' };
+    if (opts.requestHeaders) Object.assign(init.headers,opts.requestHeaders());
     if (options.body !== undefined) {
       init.headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(options.body);

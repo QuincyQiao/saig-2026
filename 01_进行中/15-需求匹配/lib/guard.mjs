@@ -1,4 +1,5 @@
 // 红线硬拦截：① 禁止真实学生信息 ② 只用虚拟积分、不涉真实支付/雇佣措辞 ③ 积分单笔上限
+import { readTerms } from './terms.mjs';
 import { MAX_POINTS_PER_REQUEST } from './domain.mjs';
 
 // 常见姓氏（剔除「计、成、文、国、高、明、方、安」等易与普通词混淆的字，降低误杀）
@@ -43,8 +44,9 @@ function realNameHit(text) {
 }
 
 export function scanPrivacy(text = '') {
-  const s = String(text);
+  const s = String(text).normalize('NFKC').replace(/[\u200b-\u200f\ufeff]/g,'');
   const hits = [];
+  if(/(?<!\d)1[3-9](?:[\s-]*\d){9}(?!\d)/.test(s)&&!RULES[0].re.test(s))hits.push({code:'PHONE',label:'疑似真实手机号',match:'已隐藏'});
   for (const r of RULES) {
     if (r.code === 'REAL_NAME') {
       const n = realNameHit(s);
@@ -58,7 +60,7 @@ export function scanPrivacy(text = '') {
 }
 
 export function scanPayment(text = '') {
-  const s = String(text);
+  const s = String(text).normalize('NFKC').replace(/[\u200b-\u200f\ufeff]/g,'');
   const hits = [];
   for (const r of PAYMENT_RULES) {
     const m = s.match(r.re);
@@ -79,6 +81,9 @@ export function checkPoints(points) {
 // 求助文本统一体检：隐私 + 支付措辞
 export function guardRequestText(text) {
   const violations = [...scanPrivacy(text), ...scanPayment(text)];
+  const points=readTerms(text).allValues;
+  if(points.some(n=>!Number.isSafeInteger(n)||n<1||n>MAX_POINTS_PER_REQUEST))
+    violations.push({code:'POINTS',label:'虚拟积分限 1 至 '+MAX_POINTS_PER_REQUEST+' 的整数'});
   return { ok: violations.length === 0, violations };
 }
 

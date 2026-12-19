@@ -38,6 +38,165 @@ function avatar(id='home',size=40,live=false){
  const n=id==='home'?0:Number(id.slice(1)), [bg,color]=palette[n%palette.length]
  return `<span class="avatar a${size} ${live?'live':''}"><svg aria-hidden="true" viewBox="0 0 76 76"><circle cx="38" cy="38" r="38" fill="${bg}"/><g transform="translate(0 4)">${dolphin(color,n)}</g></svg></span>`
 }
+let preview=null, tick
+function requestKey(){
+ const bytes=crypto.getRandomValues(new Uint8Array(16))
+ return Array.from(bytes,(n,i)=>([4,6,8,10].includes(i)?'-':'')+n.toString(16).padStart(2,'0')).join('')
+}
+const prefsSlot='meal-options:11:'
+const recall=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(prefsSlot+key))??fallback}catch{return fallback}}
+const remember=(key,value)=>{try{localStorage.setItem(prefsSlot+key,JSON.stringify(value))}catch{}}
+function helperTerms(){
+ const p=recall('helper',{})
+ return {min:Number.isInteger(p.min)&&p.min>0&&p.min<=50?p.min:1,manual:p.manual===true,consent:true}
+}
+let previewSeq=0,previewTimer
+const buyer={manual:recall('manual',false)===true,cap:null,mode:'budget',style:'save'}
+function autoLine(kind,manual,title,tip){
+ return `<div class="meal-auto"><div><b>${title}</b><small>${tip}</small></div>
+  ${kind==='buyer'?`<input type="checkbox" id="manualBuyer" ${manual?'checked':''} hidden>`:`<input type="checkbox" id="manualHelper" ${manual?'checked':''} hidden>`}
+  <button data-do="${kind==='buyer'?'toggleBuyer':'toggleHelper'}" class="auto-knob" role="switch" aria-label="${title}" aria-checked="${!manual}"><i></i></button></div>`
+}
+function mealForm(t){
+ const fixed=buyer.mode==='fixed',cap=buyer.cap??t.budget
+ const valid=Number.isInteger(Number(cap))&&Number(cap)>=1&&Number(cap)<=t.budget
+ const tip=!valid?'请先核对自动成交上限':buyer.manual?'成交前由双方确认':cap<t.budget?'超出 '+cap+' 分须双方确认':(fixed?'固定 '+t.budget+' 分':'最多 '+t.budget+' 分')+' · 成交前 3 秒可撤销'
+ return `<div class="order-check"><b>${t.meal}</b><span>${t.deadline} 前</span><strong>${t.budget} 积分</strong></div>
+ <div class="meal-line">${t.pickup} → ${t.destination} · ${campus.points[Number(t.destination.match(/\d+/)[0])%2]}${t.remarks.length?' · '+t.remarks.join('、'):''}</div>
+ ${autoLine('buyer',buyer.manual,'自动议价成交',tip)}
+ <details class="meal-options" ${valid?'':'open'}><summary>出价偏好与上限</summary><div class="terms-sheet">
+ <label>怎么出价<select id="priceMode"><option value="budget">在预算内议价</option><option value="fixed" ${fixed?'selected':''}>固定 ${t.budget} 分</option></select></label>
+ <label>自动成交上限<input id="autoBudget" type="number" min="1" max="${t.budget}" value="${cap}" inputmode="numeric"></label>
+ <label>议价偏好<select id="buyerStyle">${Object.entries({save:'精打细算',care:'细心周到',sun:'热心爽快'}).map(([v,label])=>'<option value="'+v+'" '+(buyer.style===v?'selected':'')+'>'+label+'</option>').join('')}</select></label></div></details>
+ <p class="meal-validation" role="alert">${valid?'':'请输入 1 到 '+t.budget+' 之间的整数。'}</p>
+ ${btn('authorize','发布带饭求助 '+icon('arrow'))}
+ <small>成交后只向接单人分享取餐点与楼外交接点，冻结约定积分。收到餐后由你确认放款。</small>`
+}
+let proposedMeal
+const readyLine=t=>`${t.pickup}取${t.meal}，${t.deadline}前送到${t.destination}楼外，${t.budget}积分${t.remarks.length?'，'+t.remarks.join('、'):''}。核对后再发布。`
+async function previewSpeech(message,signal){
+ const raw=message.trim()
+ if(!raw || raw.length>140)return '请用 140 字以内的虚拟带饭需求。'
+ if(/[A-Za-z@<>]|[0-9零〇一二两三四五六七八九幺]{4}|学号|姓名|手机|电话|联系|宿舍号|寝室|房间|室|我叫|我是|身份证|邮箱|收件人|私信|微信|支付宝|现金|转账|扫码|支付|红包|人民币|[¥￥元块$]/.test(raw.normalize('NFKC').replace(/\s/g,'')))return '只用虚拟菜单、楼外交接点和积分，请去掉身份、支付与联系信息。'
+ const input=$('#text'),box=$('#meal-offer'),original=draft.trim(),stamp=++previewSeq
+ if(!box||!input||busy)return '请先回到发单页。'
+ clearTimeout(previewTimer)
+ const stale=()=>signal?.aborted||stamp!==previewSeq||!box.isConnected||original!==draft.trim()
+ let line=raw,task
+ // 追加纠正时仅沿用当前已确认草稿，不从示例或其他设备取值。
+ if(/^(?:不对|时间|积分|预算|楼栋|改|换|还是要|再加|另外)/.test(raw)&&original&&!examples.includes(original)&&raw!==original)line=original+'，'+raw
+ try{task=await api('preview',{text:line})}
+ catch(local){
+  if(stale())return ''
+  if(!aiOnline())return local.message
+  try{
+   const out=await askMeal('带饭判断',line)
+   if(stale())return ''
+   if(out.cancelled)return '没有发送，原话已保留。'
+   if(out.needs?.length)return '还需确认'+out.needs.join('、')+'，原话已保留。'
+   if(!out.result)throw Error()
+   line=out.result
+   task=await api('preview',{text:line})
+  }catch{return local.message}
+ }
+ if(stale())return ''
+ const answer=readyLine(task)
+ if(line===original){
+  preview={task,text:original,revision:s.revision,id:requestKey()}
+  box.innerHTML=mealForm(task)
+ }else{
+  proposedMeal={line,original,stamp}
+  preview=null
+  box.innerHTML='<p>'+esc(answer)+'</p>'+btn('useMeal','按这份整理结果填写')+btn('denyMeal','保留原话','link')
+ }
+ return answer
+}
+function checkDraft(delay=200){
+ proposedMeal=null
+ clearTimeout(previewTimer)
+ const n=++previewSeq,box=$('#meal-offer'),text=draft.trim(),revision=s.revision
+ preview=null
+ if(!box||thinking||!globalThis.location)return
+ const tip=$('#meal-hint'),pin=$('#handoff')?.closest('.terms')
+ pin.hidden=false
+ tip.hidden=true
+ box.innerHTML='<small role="status">'+(text?'正在整理餐食和时间…':'写下餐食、取餐点、楼栋、时间和积分。')+'</small>'
+ if(!text)return
+ previewTimer=setTimeout(async()=>{
+  try{
+   const task=await api('preview',{text})
+   if(n!==previewSeq||!box.isConnected||revision!==s.revision||text!==draft.trim())return
+   preview={task,text,revision,id:requestKey()}
+   pin.hidden=true
+   box.innerHTML=mealForm(task)
+  }catch(e){
+   if(n!==previewSeq||!box.isConnected)return
+   tip.textContent=e.message;tip.hidden=false
+   box.innerHTML=aiOnline()?btn('assistMeal','用 AI 整理虚拟需求','outline')+ '<small>只解析虚拟菜单、园区、时间和积分，整理后由你核对。</small>':btn('parse','重新检查','outline','review')
+  }
+ },delay)
+}
+function mandate(){
+ if(!preview||preview.revision!==s.revision||preview.text!==draft.trim())throw Error('需求有变化，请重新核对本次授权。')
+ const {task:t,id}=preview
+ const cap=Number($('#autoBudget').value)
+ if(!Number.isInteger(cap)||cap<1||cap>t.budget)throw Error('请把自动上限设在 1 至 '+t.budget+' 积分之间。')
+ return {id,cap,manual:$('#manualBuyer').checked,style:$('#buyerStyle').value,
+  meal:t.meal,pickup:t.pickup,destination:t.destination,deadline:t.deadline,budget:t.budget,
+  point:campus.points[Number(t.destination.match(/\d+/)[0])%2],consent:true}
+}
+function conditionsCard(){
+ const p=s.conditions||{min:1,manual:false},profile=s.profile&&person(s.profile)
+ const min=Math.max(p.min,profile?.rules.min||1)
+ return `<div class="conditions">
+ ${autoLine('helper',p.manual,'顺路自动接单',p.manual?'先看邀请，每单由你确认':(profile?'满 '+min+' 积分':'按顺路和积分条件')+' · 成交前 3 秒可撤销')}
+ <details class="meal-options"><summary>接单条件与最低积分</summary>
+ <div class="terms-sheet"><label>自动接单至少<input id="minPoints" type="number" min="1" max="50" value="${p.min}" inputmode="numeric"></label></div>
+ ${profile?line('顺路距离',profile.rules.maxMeters+' 米内')+line('空闲时间',profile.free.join('–'))+line('个人底线',profile.rules.min+' 积分')+line('重物或多份',profile.rules.heavy?'可以带':'暂不接'):''}
+ <p>仅限楼外公共区。最低积分按两项中较高的执行，不符合自动条件时由双方确认。</p>
+ ${btn('conditions','保存接单条件','outline')}</details>
+ </div>`
+}
+function talkCard(role){
+ const t=s.talk
+ if(!t)return waiting('正在核对交接条件')
+ const current=t.turns.at(-1),grace=t.phase==='grace',review=t.phase==='approval'
+ const title=grace?'即将自动成交':review?'待双方确认':'豚豚帮你议价'
+ const names={requester:'发单方',helper:person(s.helper).name}
+ const bars=['requester','helper'].map(r=>{
+   const n=t.turns.filter(x=>x.role===r).at(-1)?.points
+   return `<div class="quote-bar"><span>${names[r]}</span><i><b style="width:${n?100*n/s.task.budget:0}%"></b></i><strong>${n?n+' 分':'待报价'}</strong></div>`
+ }).join('')
+ let action=''
+ if(grace){
+  action=`<div class="grace-row"><strong>${s.offer.units} 积分</strong><span><b data-countdown>${Math.max(0,Math.ceil((t.until-Date.now())/1000))}</b> 秒后成交</span></div>`
+  if(!isBoard())action+=btn('pause','改为手动确认','outline pause',role)+btn('undo',role==='requester'?'撤销发单，不冻结积分':'撤销接单，不冻结对方积分','outline',role)
+ }else if(review){
+  action=`<p>${s.offer.units} 积分 · 当日 ${s.offer.arrival} 前 · 楼外交接</p>`+
+    (isBoard()?waiting('已确认 '+t.approvals.length+' / 2'):t.approvals.includes(role)?waiting('你已确认，等待对方'):btn('approve','本人确认 '+s.offer.units+' 分并同意交接','primary',role))
+ }
+ return `<div class="negotiation" data-phase="${t.phase}"><div class="row"><i class="pulse"></i><h3>${title}</h3></div>${bars}
+ ${current?'<div class="quote-message"><b>'+names[current.role]+'</b>　'+esc(current.text)+'</div>':waiting('正在核对顺路距离、时间和预算')}
+ ${action}</div>`
+}
+function refreshTimer(){
+ if(tick)clearInterval(tick)
+ if(s.talk?.phase!=='grace')return
+ const paint=()=>{
+  const n=Math.max(0,Math.ceil((s.talk.until-Date.now())/1000))
+  for(const label of document.querySelectorAll('[data-countdown]'))label.textContent=n
+  if(!n){clearInterval(tick);pollSoon(0)}
+ }
+ tick=setInterval(paint,100)
+}
+const labels={TaskProposal:'匿名需求',RuleFilterResult:'条件筛选',OwnerConsentRequest:'接单意愿',OfferNegotiate:'协商报价',MutualConfirm:'双方约定',RouteShare:'交接地点',StatusSync:'履约进度',MutualReview:'互助评价'}
+const localTime=iso=>new Date(iso).toLocaleTimeString('zh-CN',{hour12:false,timeZone:'Asia/Shanghai'})
+document.addEventListener('DOMContentLoaded',()=>{
+ const p=globalThis.SAIG_CHAT_PROFILES
+ document.querySelectorAll?.('#saig-ai-hub option').forEach(el=>{if(el.textContent.trim()==='English')el.textContent='英语'})
+ if(p)p.readSafePageContext=()=>({title:'校园带饭',activeTab:stages[s?.stage]?.[1]||'发需求',summary:'仅提供带饭互助与交接说明。',urlPath:''})
+})
+
 const hero=`<div class="hero hero-photo"><img class="hero-bg" src="./img/campus-canteen.webp" alt="校园食堂顺路带饭实景"><div class="hero-scrim"><h2>今天想吃什么？</h2><p>豚豚帮你找顺路的同学</p></div></div>`
 const bowl=`<img class="bowl-photo" src="./img/dish-hot-dry.webp" alt="校园餐食实景">`
 const examples=[
@@ -49,14 +208,22 @@ const examples=[
 // 子路径反向代理（如 /saig26/run/11/~room/）下按页面所在目录拼接接口地址。
 const root=(()=>{try{return new URL('./',document.baseURI).pathname}catch{return '/'}})()
 let sample=0,draft=examples[0],s,campus,tab='all',busy=false,errTimer,selected,hint='',thinking=''
-const atPhone=!!globalThis.matchMedia?.('(max-width: 760px)').matches
-let single=atPhone&&!globalThis.location?.search.includes('autodemo')
+let single=!!globalThis.location&&!/autodemo|mode=desk/.test(globalThis.location?.search)
 // 日常订单走同一虚拟校园的收件箱。演示继续使用网关分配的独立房间。
-const liveRoot=root.startsWith('/saig26/run/11/')?'/saig26/run/11/~Campus11Live2026/':root
+const runPath=['','saig26','run','11',''].join('/')
+const liveRoot=root.startsWith(runPath)?runPath+'~Campus11Live2026/':root
 const liveSlot='campus11:'+liveRoot
 let channel,noticeText=''
 const deviceSlot='meal-device:'+root,ownerSlot='meal-owner:'+root
 const displayKey=()=>sessionStorage.getItem(deviceSlot)
+const deskSlot='meal-desk:'+root
+let deskKey=''
+async function openDesk(){
+ if(!globalThis.crypto?.getRandomValues)return
+ try{deskKey=localStorage.getItem(deskSlot)||requestKey();localStorage.setItem(deskSlot,deskKey)}
+ catch{deskKey ||= requestKey()}
+ await api('open',{})
+}
 const stages={idle:[0,'待发单'],draft:[0,'待派发'],matching:[1,'等待接单'],negotiating:[1,'协商中'],share:[2,'位置授权'],freeze:[2,'待冻结'],pickup:[3,'待取餐'],delivery:[3,'送餐中'],settle:[3,'待收餐'],review:[4,'待互评'],done:[4,'已完成'],cancelled:[0,'已撤销']}
 const assigned=['negotiating','share','freeze','pickup'], cancellable=['matching',...assigned]
 const person=id=>campus.students.find(p=>p.id===id)
@@ -94,10 +261,10 @@ function alertBox(){
   return '<div class="pushbox"><b>iPhone 锁屏接单</b><p>在 Safari 点「分享」→「添加到主屏幕」。从主屏幕打开豚豚互助，选「顺路接单」，再开启通知。</p></div>'
  if(!canNotify())return notice('此浏览器暂不支持后台通知。请用支持通知的浏览器打开此页。')
  if(!s.notifications&&Notification.permission==='denied')return notice('通知权限已关闭，请在系统或浏览器设置中允许豚豚互助发送通知。')
- const status=({scheduled:'请现在锁屏或切到后台，15 秒后发送测试通知。',sending:'正在发送测试通知…',accepted:'推送服务已受理，等待设备回执。',shown:'设备已请求显示通知。点开通知可验证跳转。',opened:'已从通知打开接单页。',failed:'推送服务暂未接通，请稍后重试。',expired:'订阅已失效，请重新开启通知。'})[s.testStatus]
- const message=!s.notifications&&s.pushStatus==='expired'?'订阅失效，请重新开启。':s.pushStatus==='failed'?'上次邀请推送失败，请测试通知。':status
+ const status=({scheduled:'请现在锁屏或切到后台，15 秒后会发来一条试收提醒。',sending:'正在发送试收提醒…',accepted:'推送服务已受理，等待设备回执。',shown:'设备已请求显示通知。点开通知可验证跳转。',opened:'已从通知打开接单页。',failed:'推送服务暂未接通，请稍后重试。',expired:'订阅已失效，请重新开启通知。'})[s.testStatus]
+ const message=!s.notifications&&s.pushStatus==='expired'?'订阅失效，请重新开启。':s.pushStatus==='failed'?'上次邀请推送失败，可以再试收一次提醒。':status
  return '<div class="pushbox">'+(message?'<p role="status">'+message+'</p>':'')+
-  (s.notifications?'<div class="row">'+(['scheduled','sending'].includes(s.testStatus)?'':btn('testPush','15 秒后测试通知','outline'))+btn('alerts','关闭通知','link')+'</div><small>切回发单端时停止接单通知。</small>':btn('alerts','开启后台接单通知')+'<small>仅提醒新邀请，锁屏不显示餐食和地点。</small>')+'</div>'
+  (s.notifications?'<div class="row">'+(['scheduled','sending'].includes(s.testStatus)?'':btn('testPush','15 秒后试收提醒','outline'))+btn('alerts','关闭通知','link')+'</div><small>切回发单端时停止接单通知。</small>':btn('alerts','开启后台接单通知')+'<small>仅提醒新邀请，锁屏不显示餐食和地点。</small>')+'</div>'
 }
 async function testAlerts(){
  busy=true;channel?.abort()
@@ -149,7 +316,7 @@ async function setAlerts(){
 async function enterCampus(role){
  busy=true;channel?.abort()
  try{
-  s=await liveApi('session',{role})
+  s=await liveApi('session',{role,...(role==='requester'?{}:{conditions:helperTerms()})})
   if(s.notifications&&canNotify()&&Notification.permission!=='granted')s=await liveApi('notify',{subscription:null})
   single=true;noticeText='';hint=''
   $('#syncState').hidden=true
@@ -164,10 +331,11 @@ async function enterCampus(role){
  finally{busy=false}
 }
 async function api(path,body){
- if(s?.live&&/^(state|screen|send|practice|action|history|protocol-log[.]json|reset)(?:[?]|$)/.test(path))return liveApi(path,body)
+ if(s?.live&&/^(state|preview|validate|screen|send|practice|action|conditions|history|protocol-log[.]json|reset)(?:[?]|$)/.test(path))return liveApi(path,body)
  const headers={'Content-Type':'application/json'}
  const key=sessionStorage.getItem(ownerSlot)||(!displayKey()&&sessionStorage.getItem('requesterKey'))
  if(displayKey())headers['X-Device-Key']=displayKey()
+ if(deskKey)headers['X-Room-Key']=deskKey
  if(key)headers['X-Requester-Key']=key
  const res=await fetch(root+'api/'+path,{headers,...(body?{method:'POST',body:JSON.stringify(body)}:{})})
  const data=await res.json()
@@ -184,12 +352,12 @@ function handoffText(){
  const house=places.length===1?places[0]:null
  const n=house&&(Number(house[2])||codes.indexOf(house[2].replace('两','二')))
  const spot=n>=1&&n<=12?house[1]+n+'栋 · '+campus.points[n%2]:null
- return spot?'发单即约定在「'+spot+'」交接':'楼外交接 · 单号楼在'+campus.points[1]+'，双号楼在'+campus.points[0]
+ return spot?'拟在「'+spot+'」交接':'楼外交接 · 单号楼在'+campus.points[1]+'，双号楼在'+campus.points[0]
 }
 const isBoard=()=>s.role==='board'
 const mode=()=>s.role||(single&&s.stage==='idle'?'requester':'demo')
 const finished=()=>['done','cancelled'].includes(s.stage)
-const aiOnline=()=>globalThis.saigAI?.id==='11'||root.startsWith('/saig26/run/11/')
+const aiOnline=()=>globalThis.saigAI?.id==='11'
 function invite(role){
  const url=new URL('./',document.baseURI)
  url.hash='join='+s.tickets[role]
@@ -200,17 +368,18 @@ function scan(role){
  return `<div class="scan"><h3>用${tag}人的手机扫码</h3>
  <div class="qr" aria-label="${tag}端一次性二维码">${qrSvg(invite(role))}</div>
  ${btn('copy','复制'+tag+'链接','outline',role)}
- <small>一次有效，请只发给${tag}人。</small></div>`
+ <small>十分钟内仅能使用一次，请只发给${tag}人。</small>
+ ${btn('refreshInvites','刷新未使用的邀请','link')}</div>`
 }
 function renderTask(){
  const label=$('#handoff')
  if(label)label.textContent=handoffText()
  const stagesNow=['idle','draft','matching','pickup','delivery','settle','review','done']
  const i=stagesNow.indexOf(s.stage)
- const step=i<2?0:Math.min(i-1,5)
+ const step=s.stage==='negotiating'?1:i<2?0:Math.min(i-1,5)
  const flow=[
   ['发单人说一句','豚豚整理餐食、地点、时间和积分。'],
-  ['AI 匹配并推送',s.matches.length?`已从 ${s.matches.length} 人中筛出 ${s.matches.filter(m=>m.pass).length} 位，按时间、距离和积分推荐。`:'按每个人的规则筛选，直接推送到接单端。'],
+  ['按顺路程度匹配与议价',s.matches.length?`已从 ${s.matches.length} 人中筛出 ${s.matches.filter(m=>m.pass).length} 位，按时间、距离和积分推荐。`:'按每个人的规则筛选，直接推送到接单端。'],
   ['接单人取餐','接单后显示路线，暂时冻结积分。'],
   ['接单人送达','餐送到约定地点后更新进度。'],
   ['发单人确认收餐','确认后自动结算，积分立即到账。'],
@@ -224,7 +393,7 @@ function renderTask(){
 }
 function head(role,text){
  const send=role==='requester'
- const badge=s.live?(send?'发单端':s.stage==='idle'?'接单中':'接单端'):s.role?(s.joined[role]?'已加入':'待扫码'):send?'手机 A':'手机 B'
+ const badge=s.live?(send?'我的求助':s.stage==='idle'?'接单中':'我接的单'):s.role?(s.joined[role]?'已加入':'待扫码'):send?'发单端':'接单端'
  return `<div class="phonehead">${avatar(send?'home':s.helper||s.suggestion?.id||s.profile||'p02',40,true)}
  <div><h2>${send?'发单人':'接单人'}${!send&&(s.helper||s.suggestion||s.profile)?' · '+person(s.helper||s.suggestion?.id||s.profile).name:''}</h2><span>${text}</span></div>
  <div class="spacer"></div><span class="side">${badge}</span></div>`
@@ -233,15 +402,16 @@ function orderCard(own){
  const t=s.task,p=s.offer||s.suggestion
  const loc=s.route?.destination||t.destination
  const place=s.route?.point||(loc&&campus.points[Number(loc.match(/\d+/)[0])%2])
- return `<div class="summary"><div class="row ticket">${bowl}<div><strong>${t.meal}</strong><p>${t.remarks.join(' · ')||'无特殊备注'}</p></div>
+ return `<div class="summary"><div class="row ticket">${t.meal.includes("热干面")?bowl:avatar("home",40)}<div><strong>${t.meal}</strong><p>${t.remarks.join(' · ')||'无特殊备注'}</p></div>
  <div class="spacer"></div><div class="amount">${p?.units??t.budget} <small>积分</small></div></div>
- ${line(s.offer?'约定送达':p?'建议送达':'最晚送达',p?.arrival||t.deadline)}
+ ${line(s.offer?(s.stage==='negotiating'?'预计送达':'约定送达'):p?'建议送达':'最晚送达',p?.arrival||t.deadline)}
  ${s.handoff==='budget'&&!s.offer?line('预算上限',t.budget+' 积分'):''}
  ${s.route||(own&&loc)?line('取餐',t.pickup)+line('交接',loc+' · '+place):notice('楼外公共区交接。接单后才能看到取餐点和具体位置。')}</div>`
 }
 function waiting(text){return `<div class="wait">${icon('clock')}<span>${text}</span></div>`}
 function reviewBox(role){
  const r=s.reviews[role]
+ if(r?.pending)return '<div class="feedback">已提交，双方完成后公开</div>'
  if(r)return `<div class="feedback">${icon('star')}${r.stars} 星 · ${r.comment}<small>已评价</small></div>`
  if(isBoard())return waiting('等待'+(role==='helper'?'接单人':'发单人')+'评价')
  return `<div class="box"><b>给${role==='helper'?'发单人':'接单人'}的评价</b>
@@ -254,31 +424,31 @@ function complete(role){
  return head(role,(s.simulation?'模拟演练 · ':'')+status)+`<div class="body">${s.stage==='cancelled'?
  '<h3>这笔互助单已取消</h3><p>积分已退回，双方无需继续操作。</p>':
  `<div class="paid">${icon('check')}<h3>${send?'确认收餐，已自动结算':'已收到 '+s.wallet.received+' 虚拟积分'}</h3></div>
- ${orderCard(send)}${reviewBox(role)}`}${s.live&&!send?btn('reset','继续接单','outline'):send&&!isBoard()?(finished()?btn('reset','再来一单'):s.role?btn('reset','结束本单并归档','link'):''):''}</div>`
+ ${orderCard(send)}${reviewBox(role)}${s.stage==='done'?line('对方评价',s.reviews[send?'helper':'requester'].stars+' 星 · '+s.reviews[send?'helper':'requester'].comment):''}`}${s.mandate&&!finished()?notice('两边都提交后才公开评价。'):s.live&&!send?btn('reset','继续接单','outline'):send&&!isBoard()?(finished()?btn('reset','再来一单'):s.role?btn('reset','结束本单并归档','link'):''):''}</div>`
 }
 function sender(){
  const t=s.task,stage=s.stage
- if(isBoard()&&s.tickets?.requester)return head('requester','手机 A · 负责发单和收餐')+scan('requester')
+ if(isBoard()&&s.tickets?.requester)return head('requester','负责发单和收餐')+scan('requester')
  if(finished()||stage==='review')return complete('requester')
  if(stage==='idle'){
-  if(isBoard())return head('requester','手机 A · 已加入')+hero+`<div class="body">${waiting('等待发单人在手机上输入需求')}<p>手机上的草稿只对发单人可见。</p></div>`
+  if(isBoard())return head('requester','发单手机已加入')+hero+`<div class="body">${waiting('等待发单人在手机上输入需求')}<p>手机上的草稿只对发单人可见。</p></div>`
   return head('requester',s.live?'说一句需求，豚豚自动找人':'说出需求 · 收到餐后确认')+hero+`<div class="body">
-   <div class="compose"><textarea placeholder="餐食、取餐点、送到哪、几点前、多少积分" aria-describedby="handoff" aria-label="带饭需求" maxlength="140" id="text" ${thinking?'readonly':''}></textarea>
+   <div class="compose"><textarea placeholder="餐食、取餐点、送到哪、几点前、多少积分" aria-describedby="handoff" aria-label="带饭需求" maxlength="140" id="text" data-web-ai-button="private" ${thinking?'readonly':''}></textarea>
    <div class="row">${btn('sample',icon('reset')+'换个示例','link')}${btn('menu','虚拟菜单 '+icon('next'),'link')}</div></div>
    <div class="terms">${icon('pin')}<span id="handoff"></span></div>
    <div class="ai-action"><div id="meal-hint" role="status" ${hint?'':'hidden'}>${esc(hint)}</div>
-   ${thinking?waiting(thinking):btn('parse','整理需求并发单'+' '+icon('arrow'))}
-   <small>发单后推送给顺路的同学，确认收餐后结算。</small></div></div>`
+   <div id="meal-offer">${thinking?waiting(thinking):btn('parse','检查带饭需求','outline','review')}</div></div></div>`
  }
  const m=s.suggestion
  const title=({matching:s.live&&!m?'正在匹配':'等待接单',pickup:'等待取餐',delivery:'正在送来',settle:'等待收餐'})[stage]||'我的互助单'
  let content=(s.simulation?notice('模拟演练 · 虚拟同学自动取送，本单不会发给其他手机。'):'')+orderCard(true)
+ if(stage==='negotiating')content=talkCard('requester')+content
  if(stage==='matching'){
   const choice=m||s.preview
-  if(choice)content+='<div class="recommend"><b>'+choice.source+' 推荐 · '+person(choice.id).name+'</b><p>顺路约 '+match(choice.id).meters+' 米 · 信用 '+person(choice.id).credit+' · 最早 '+match(choice.id).earliest+' 到</p></div>'
+  if(choice)content+='<div class="recommend"><b>顺路推荐 · '+person(choice.id).name+'</b><p>顺路约 '+match(choice.id).meters+' 米 · 信用 '+person(choice.id).credit+' · 最早 '+match(choice.id).earliest+' 到</p></div>'
   else content+='<p>目前没人符合要求，请调整时间或积分。</p>'
   if(s.live&&!m&&s.preview)content+=waiting('已匹配 '+available().length+' 位虚拟同学，等待接单。')+
-   '<small>有符合条件的手机即可自动派单。15 分钟无人接单则撤销，不扣积分。</small><div class="pushbox">'+btn('practice','改用虚拟同学演练','outline')+'<small>停止向手机派单，模拟取餐和送达。</small></div>'
+   '<small>有符合条件的手机即可自动派单。15 分钟无人接单则撤销，不扣积分。</small>'
   if(m)content+=waiting((s.live||!s.role?'已推送给':'等待')+person(m.id).name+(s.live||!s.role?'，等待对方接单':'答复'))
   if(m&&s.live)content+='<small>对方婉拒或 60 秒未答复，豚豚会自动找下一位。</small>'
  }else if(stage==='pickup'||stage==='delivery'){
@@ -286,26 +456,24 @@ function sender(){
  }else if(stage==='settle'){
   content+=isBoard()?waiting('请在发单手机上确认收餐'):btn('confirm',s.simulation?'确认收餐（模拟）':'确认收餐','primary','requester')+notice('已送达。收餐后自动结算 '+s.offer.units+' 积分。')
  }
- if(!isBoard()&&cancellable.includes(stage))content+=`<div class="exits row">${stage==='pickup'&&!s.simulation?btn('ask','换人重派','link','rematch'):''}${stage==='matching'&&!s.role?btn('back','修改需求','link'):''}${btn('ask','撤销互助单','link danger','cancel')}</div>`
+ if(!isBoard()&&cancellable.includes(stage)&&s.talk?.phase!=='grace')content+=`<div class="exits row">${stage==='pickup'&&!s.simulation?btn('ask','换人重派','link','rematch'):''}${stage==='matching'&&!s.role?btn('back','修改需求','link'):''}${btn('ask','撤销互助单','link danger','cancel')}</div>`
  return head('requester',(s.simulation?'模拟演练 · ':'')+title)+`<div class="body">${content}</div>`
 }
 function runner(){
  const stage=s.stage,p=s.suggestion
  if(finished()||stage==='review')return complete('helper')
- if(isBoard()&&s.tickets?.helper)return head('helper','手机 B · 负责接单和送达')+scan('helper')
+ if(isBoard()&&s.tickets?.helper)return head('helper','负责接单和送达')+scan('helper')
  if(stage==='idle'&&s.live){
-  const p=person(s.profile)
-  return head('helper','在线 · 正在接收顺路邀请')+
-   '<div class="incoming"><div class="orbit">'+avatar(p.id,64,true)+'<span>'+icon('card')+'</span></div>'+
-   '<h3>有顺路的单，豚豚会通知你</h3><p>'+(noticeText||(s.notifications?(['failed','expired'].includes(s.testStatus)||s.pushStatus==='failed'?'后台提醒未接通，当前可在页面内接单。':'已订阅后台提醒，可先测试锁屏通知。'):'开启通知，离开页面或锁屏也能收到邀请。'))+'</p></div>'+
-   '<div class="body">'+alertBox()+'<div class="row"><h3>我的接单条件</h3><span class="spacer"></span><small>虚拟同学档案</small></div>'+
-   '<div class="box">'+line('顺路距离',p.rules.maxMeters+' 米内')+line('可用时间',p.free.join('–'))+line('最低感谢',p.rules.min+' 积分')+line('重物或多份',p.rules.heavy?'可以带':'暂不接')+'</div>'+
-   notice('只接符合条件的邀请，接单后再看具体路线。')+'</div>'
+  return head('helper','顺路接单')+`<div class="hero hero-photo"><img class="hero-bg" src="./img/campus-delivery.webp" alt="校园路上的同学">
+  <div class="hero-scrim"><h2>顺路带一份</h2><p>有新邀请时会在这里提醒你</p></div></div>
+  <div class="body">${conditionsCard()}<div class="meal-status"><i></i><div><b>正在留意附近的带饭需求</b><p>${esc(noticeText||'仅匹配空闲时间内的顺路订单，接单后可查看具体路线。')}</p></div></div>
+  <details class="meal-options"><summary>${s.notifications?'管理接单提醒':'离开页面也能收到提醒'}</summary>${alertBox()}</details></div>`
  }
- if(stage==='idle'||stage==='draft')return head('helper','接到邀请后决定是否顺路')+
+ if(stage==='idle'&&s.role==='helper')return head('helper','正在接收邀请')+'<div class="body">'+conditionsCard()+waiting('发单同学发布后，会在这里显示顺路邀请。')+'</div>'
+ if(stage==='idle'||stage==='draft')return head('helper','只接顺路的带饭单')+
   `<div class="incoming"><div class="orbit">${avatar('p02',64,true)}<span>${icon('card')}</span></div>
-  <h3>等一份顺路的单</h3><p>发单后，AI 自动匹配，邀请会直接送到接单人的手机。</p></div>
-  <div class="body"><div class="how">${icon('people')}<div><b>只接顺路的单</b><p>豚豚先核对时间、距离和积分要求。</p></div></div>
+  <h3>等一份顺路的单</h3><p>先核对时间、距离、积分和负重。</p></div>
+  <div class="body">${isBoard()?waiting('等待发单手机提交'):conditionsCard()}
   <div class="how">${icon('lock')}<div><b>接单后再看路线</b><p>直接取餐、送达，无需共享实时位置。</p></div></div></div>`
  let html='',title=''
  if(stage==='matching'){
@@ -313,8 +481,11 @@ function runner(){
   if(!p)html=waiting('暂时没有合适的候选人')
   else{
    html=`<div class="request"><b>方便顺路帮我带份${s.task.meal}吗？</b><p>大约 ${match(p.id).meters} 米，${s.task.deadline} 前送到就好。</p></div>`+orderCard(false)
-   html+=isBoard()?waiting('等待接单人用手机答复'):btn('accept','我愿意接单','primary',p.id)+btn('decline','这次不方便','link',p.id)
+   html+=isBoard()?waiting('等待接单人用手机答复'):s.mandate?conditionsCard()+btn('decline','这次不方便','link',p.id):btn('accept','我愿意接单','primary',p.id)+btn('decline','这次不方便','link',p.id)
   }
+ }else if(stage==='negotiating'){
+  title='正在协商'
+  html=talkCard('helper')+orderCard(false)+(!isBoard()&&s.talk?.phase!=='grace'?btn('ask','退出本单','link','withdraw'):'')
  }else if(stage==='pickup'||stage==='delivery'){
   title=stage==='pickup'?'请去取餐':'正在送餐'
   html=orderCard(false)+(isBoard()?waiting('请在接单手机上更新进度'):stage==='pickup'?btn('picked','我已取餐')+btn('ask','放弃接单','link','withdraw'):btn('delivered','我已送达'))
@@ -329,11 +500,12 @@ function summarize(m){
  const p=m.payload
  switch(m.msg_type){
   case 'TaskProposal':return '匿名寻求互助 · '+p.meal+' · 约 '+p.meters+' m · '+p.budget+' 积分'
-  case 'RuleFilterResult':return p.pass?'距离和时间都合适，积分也符合预设。':'这次不打扰主人了 · '+p.reasons.join('、')
-  case 'OwnerConsentRequest':return {ask:'顺路吗？请问问主人愿不愿意带一份。',accept:'主人愿意接单！',decline:'主人这次不方便。',closed:'已有同学接单或不再符合规则，结束询问。',
-   withdraw:'主人临时有事，放弃本单，请重新找人。',release:'发单方改派其他同学，谢谢你的回复。'}[p.decision]
+  case 'RuleFilterResult':return p.pass?'距离和时间都合适，积分也符合预设。':'暂不合适 · '+p.reasons.join('、')
+  case 'OwnerConsentRequest':return {ask:'方便顺路带一份吗？',accept:'已接下这份带饭单。',decline:'这次不方便。',closed:'已有同学接单或不再符合规则，结束询问。',
+   withdraw:'临时有事，放弃本单，请重新找人。',release:'发单方改派其他同学，谢谢你的回复。'}[p.decision]
   case 'OfferNegotiate':return '提议 '+p.units+' 积分，'+p.arrival+' 前在'+p.zone+'见。'
   case 'MutualConfirm':
+   if(p.step==='settle')return '发单人已确认收餐。'
    if(p.step==='start')return p.role==='requester'?'发单时约定楼外交接，方案符合时间和积分要求。':person(m.from_agent).name+' 已接单，按约定去取餐。'
    return (p.role==='requester'?'发单方 · 我':'带饭方 · '+person(m.from_agent).name)+' 已同意'+{share:'共享位置',freeze:'见面与冻结'}[p.step]
   case 'RouteShare':return '本单路线 · '+p.pickup+' → '+p.destination+' '+p.point
@@ -344,8 +516,8 @@ function summarize(m){
 }
 function messageRow(m,i){
  return `<button class="event" data-do="message" data-value="${i}">${avatar(m.from_agent,32)}<div class="content">
- <div class="row"><b>${name(m.from_agent)}</b><small>→ ${name(m.to_agent)}</small><time>${m.timestamp.slice(11,19)+'Z'}</time></div>
- <p>${summarize(m)}</p><code class="type">${m.msg_type}</code></div></button>`
+ <div class="row"><b>${name(m.from_agent)}</b><small>→ ${name(m.to_agent)}</small><time>${localTime(m.timestamp)}</time></div>
+ <p>${summarize(m)}</p><code class="type" data-record="${m.msg_type}">${labels[m.msg_type]}</code></div></button>`
 }
 function feed(){
  const count=s.messages.length
@@ -364,8 +536,8 @@ function feed(){
   <div class="funnel"><span><b>${s.matches.length}</b> 名同学</span>${icon('arrow')}<span><b>${passed}</b> 人符合</span>${icon('arrow')}<span><b>${s.suggestion?1:0}</b> 人获推荐</span></div>
   <p>各自的豚豚先核对距离、空闲时间、积分和负重要求，只打扰符合条件的同学。</p>
   </div>`:''
- $('#feed').innerHTML=`<div class="row top"><h2>${icon('flow')}${count?'互助动态':'豚豚协作'}</h2>${btn('protocol','消息协议'+icon('next'),'link')}</div>`+
- (count?`${intro}<div class="scroll">${intro?'':items.join('')}<div class="row allMessages">${btn('protocol','查看全部 '+count+' 条协作消息 '+icon('next'),'link')}</div></div>`:
+ $('#feed').innerHTML=`<div class="row top"><h2>${icon('flow')}${count?'互助动态':'豚豚协作'}</h2>${btn('protocol','协商记录'+icon('next'),'link')}</div>`+
+ (s.talk?.turns?.length?'<div class="chat-turns">'+s.talk.turns.map(turn=>'<p><b>'+(turn.role==='requester'?'发单方':person(s.helper).name)+'</b>　'+esc(turn.text)+'</p>').join('')+'</div>':'')+(count?`${intro}<div class="scroll">${intro?'':items.join('')}<div class="row allMessages">${btn('protocol','查看全部 '+count+' 条协作消息 '+icon('next'),'link')}</div></div>`:
  '<p class="privacy">接单前，其他同学看不到你的取餐点和楼栋。</p>')
 }
 function pool(){
@@ -375,7 +547,7 @@ function pool(){
  <div class="tabs" ${!s.matches.length?'hidden':''}>${[['all','全部'],['pass','通过 '+s.matches.filter(m=>m.pass).length],['reject','未通过 '+s.matches.filter(m=>!m.pass).length]].map(([k,t])=>btn('tab',t,k===tab?'selected':'',k)).join('')}</div>
  <div class="scroll">${shown.map(p=>{
  const m=match(p.id)
- const status=!m?'信用 '+p.credit:m.withdrawn?'已退出':m.declined?'已婉拒':s.helper===p.id?'已接单':m.pass?'通过':'未通过'
+ const status=!m?'信用 '+p.credit:m.withdrawn?'已退出':m.declined?'已婉拒':s.helper===p.id?(s.stage==='negotiating'?'商议中':'已接单'):m.pass?'通过':'未通过'
  return `<button class="person" data-do="person" data-value="${p.id}">${avatar(p.id,40,true)}
  <div><b>${p.name}</b><span class="tag">${p.trait}</span><small>${p.area} · ${p.free.join('–')}</small></div>
  <span class="spacer"></span><span class="state ${m&&(!m.pass||m.declined)?'tag':'score'} ${!m?'':m.withdrawn||m.declined||!m.pass?'off':s.helper===p.id?'on':'ok'}">${!m?'信用 '+num(p.credit):status}</span>${icon('next')}</button>`
@@ -395,14 +567,15 @@ function render(){
  $('#sender').hidden=current==='helper'
  $('#runner').hidden=current==='requester'||locked
  $('#insights').hidden=!dual
- $('#walkthrough').hidden=current!=='demo'
+ $('#walkthrough').hidden=true
+ refreshTimer()
  $('#past').hidden=current==='helper'||locked
- $('#reset').hidden=current!=='demo'
+ $('#reset').hidden=current!=='demo'||idle||!!s.mandate
  $('#switch').hidden=s.live?!idle:locked||current==='helper'||(!idle&&!finished())||current==='requester'&&!!s.role
- $('#switch').textContent=isBoard()?'退出演示':s.live||single?'评委演示':'评委扫码演示'
+ $('#switch').textContent=isBoard()?'退出接力':s.live||single?'校园总览':'扫码接力'
  $('#mine').hidden=!(locked||(!s.live&&!isBoard()&&finished())||(!s.role&&!single&&idle))
- $('#acting').textContent=({demo:'双端演示',board:'扫码演示 · 只读',helper:'接单端',requester:'发单端',guest:'邀请已结束'})[current]
- $('#modeHint').textContent=current==='demo'?(idle||finished()?'左边发单，AI 自动推送到右边。扫码仅用于现场演示。':'左边是发单人的手机，右边是接单人的手机。'):isBoard()?'评委各扫一次体验两端，日常互助由 AI 直接派单。':''
+ $('#acting').textContent=({demo:'双端总览',board:'扫码接力 · 只读',helper:'我接的单',requester:'我的求助',guest:'邀请已结束'})[current]
+ $('#modeHint').textContent=current==='demo'?(idle||finished()?'可在此体验两端，也可扫码用两部手机接力。':'左边是发单人的手机，右边是接单人的手机。'):isBoard()?'两位同学各扫一次，分别在自己的手机上操作。':''
  if(locked){
   $('#sender').innerHTML=s.exit?'<div class="body"><h2>'+s.exit+'</h2><p>已通知发单人，后续无需操作。</p></div>':'<div class="body"><h2>当前设备没有有效邀请</h2><p>已加入的手机请使用原页面。换人或结束联动后，旧链接自动失效。</p></div>'
   for(const id of ['#balance','#runner','#feed','#task','#pool'])$(id).innerHTML=''
@@ -416,6 +589,8 @@ function render(){
  $('#runner').innerHTML=current==='requester'?'':runner()
  if($('#text')){
   $('#text').value=draft
+  $('#text').saigAnswer=previewSpeech
+  checkDraft(0)
   if(focused){$('#text').focus();$('#text').setSelectionRange(caret,caret)}
  }
  if(stars&&$('#stars-'+current)){$('#stars-'+current).value=stars;$('#comment-'+current).value=comment}
@@ -426,27 +601,27 @@ function render(){
 let pollTimer,polling=false
 function pollSoon(delay=1000){
  clearTimeout(pollTimer)
- if(!s?.role||s.stage==='locked'||(s.live&&s.role==='requester'&&s.stage==='idle'))return
+ if((!s?.role&&s?.stage!=='negotiating')||s.stage==='locked'||(s.live&&s.role==='requester'&&s.stage==='idle'))return
  pollTimer=setTimeout(sync,delay)
 }
 async function sync(){
- if(polling||!s.role||s.stage==='locked')return
+ if(polling||(!s.role&&s.stage!=='negotiating')||s.stage==='locked')return
  if(busy||document.hidden)return pollSoon(1700)
  polling=true
  const before=s
  try{
-  const data=await api('state?since='+encodeURIComponent(s.revision+':'+s.epoch)+(s.live?'&wait=1&visible=1':''))
+  const data=await api('state?since='+encodeURIComponent(s.revision+':'+(s.epoch??0))+(s.live?'&wait=1&visible=1':''))
   $('#syncState').hidden=true
   if(s===before&&!busy&&!data.unchanged){
    if(data.live&&data.role==='helper'&&data.stage==='idle'&&s.stage!=='idle')noticeText='上一份邀请已结束，正在等待新单。'
-   s=data.role?data:{role:'guest',stage:'locked'}
+   s=data.role||!before.role?data:{role:'guest',stage:'locked'}
    render()
   }
  }catch(e){
   if(e.name==='AbortError')return
   $('#syncState').hidden=false
   $('#syncState').textContent='正在重新连接，恢复后会自动更新。'
- }finally{polling=false;pollSoon(s.live?($('#syncState').hidden?150:2200):finished()?4000:1300)}
+ }finally{polling=false;pollSoon(s.stage==='negotiating'?130:s.live?($('#syncState').hidden?150:2200):finished()?4000:1300)}
 }
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden){channel?.abort();pollSoon(0);return}
@@ -477,26 +652,27 @@ function profile(id){
  ${m?`<div class="box">${line('本次估算',m.meters+' m · 最早 '+m.earliest)}${line('初筛',m.pass?'通过':m.reasons.join('、'))}${m.withdrawn?line('状态','已退出本单'):m.declined?line('状态','已婉拒'):''}</div>`:'<small>暂无互助请求</small>'}`)
 }
 function protocol(){
- drawer('A2A 消息协议',`<div class="row"><span class="badge">v1.0</span><b>本地消息 · ${s.messages.length} 条</b>
- <span class="spacer"></span><a class="link" href="${root}api/schema" target="_blank" rel="noopener">JSON Schema</a>
- ${btn('download','导出日志','link')}</div>
- <p>匿名提案 → 主人规则初筛 → 询问接单 → 接单并获取路线 → 取餐送达 → 确认收餐并自动结算 → 互评；放弃、换人、撤单同样以标准消息记录。</p>
- <small>时间使用 UTC · SHA-256 摘要仅检测内容变化 · 导出含逐条校验与审计链</small>
+ drawer('协商与履约记录',`<div class="row"><b>互助消息 · ${s.messages.length} 条</b>
+ <span class="spacer"></span>${btn('download','导出本单','link')}</div>
+ <div class="row file-links"><a class="link" href="${root}api/protocol.md" download="带饭互助消息协议.md">下载接入说明</a>
+ <a class="link" href="${root}api/schema" download="A2A.schema.json">下载消息格式</a></div>
+ <p>匿名提案 → 按个人条件初筛 → 核对接单条件 → 商议积分 → 成交后获取路线 → 取餐送达 → 确认收餐并自动结算 → 互评；放弃、换人、撤单同样以标准消息记录。</p>
+ <small>按北京时间显示。点开任一条记录即可验真，导出文件保留原始内容。</small>
  <div>${s.messages.map(messageRow).reverse().join('')||'本单尚未发出消息'}</div>`)
 }
 async function showHistory(){
  const {stats:st,records}=await api('history')
  drawer('历史互助单',`<div class="stats">${[['归档',st.total+' 单'],['履约率',st.fulfillmentRate+'%'],['累计互助',st.totalUnits+' 积分'],['平均评分',st.averageStars??'—']].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
  <div class="row"><small>完成 ${st.completed} · 撤销 ${st.cancelled} · 仅记录餐食、时间与积分，不含位置</small><span class="spacer"></span>${btn('download','导出当前单日志','link')}</div>
- ${records.some(r=>r.simulation)?'<small>模拟演练不计入统计。</small>':''}<div class="records">${records.map(r=>`<div class="box"><div class="row"><b>${r.simulation?'模拟 · ':''}${esc(r.meal)}</b><span class="badge ${r.status==='completed'?'':'muted'}">${r.status==='completed'?'已完成':'已撤销'}</span><span class="spacer"></span><small>${r.closed.slice(5,16).replace('T',' ')}Z</small></div>
+ ${records.some(r=>r.simulation)?'<small>模拟演练不计入统计。</small>':''}<div class="records">${records.map(r=>`<div class="box"><div class="row"><b>${r.simulation?'模拟 · ':''}${esc(r.meal)}</b><span class="badge ${r.status==='completed'?'':'muted'}">${r.status==='completed'?'已完成':'已撤销'}</span><span class="spacer"></span><small>${new Date(r.closed).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})}</small></div>
  ${line(r.status==='completed'?'带饭同学':'撤销原因',r.status==='completed'?(r.helper?person(r.helper).name:'—')+' · '+r.units+' 积分 · '+(Object.values(r.stars).map(x=>icon('star')+x).join(' ')||'未互评'):esc(r.reason||'—'))}
- ${line('A2A 消息',r.messageCount+' 条 · 链头 '+(r.chainHead?r.chainHead.slice(7,15):'—'))}
- ${btn('download','下载该单协议日志','link',r.trace)}</div>`).join('')||'<small>还没有归档的互助单。完成或撤销后会自动出现在这里。</small>'}</div>`)
+ ${line('互助记录',r.messageCount+' 条')}
+ ${btn('download','下载该单完整记录','link',r.trace)}</div>`).join('')||'<small>还没有归档的互助单。完成或撤销后会自动出现在这里。</small>'}</div>`)
 }
 async function resetAsk(){
  const {stats:st}=await api('history')
  const live=cancellable.includes(s.stage)||['delivery','settle','review'].includes(s.stage)
- drawer('重置演示',`${notice('重置不会静默丢数据：进行中的单先按规则收尾并写入历史，再开始新单。')}
+ drawer('重新开始',`${notice('重置不会静默丢数据：进行中的单先按规则收尾并写入历史，再开始新单。')}
  <div class="box">${line('当前阶段',stages[s.stage][1])}${line('处理方式',s.stage==='review'?'已结算，按完成归档':live?'撤单归档，冻结积分退回':'无进行中的单')}${line('历史归档',st.total+' 单')}</div>
  <label class="row check"><input type="checkbox" id="clearHistory"> 同时清空历史（服务端自动保留一份备份）</label>
  ${btn('resetConfirm','确认重置')}`)
@@ -515,14 +691,31 @@ document.addEventListener('input',e=>{
  if($('#meal-hint'))$('#meal-hint').hidden=true
  const t=$('#handoff')
  if(t)t.textContent=handoffText()
+ checkDraft()
+})
+document.addEventListener('change',e=>{
+ if(!preview||!['priceMode','autoBudget','buyerStyle'].includes(e.target.id))return
+ if(e.target.id==='autoBudget'){
+  buyer.cap=e.target.value
+ }else if(e.target.id==='priceMode')buyer.mode=e.target.value
+ else buyer.style=e.target.value
+ const tip=$('#meal-offer .meal-auto small')
+ const cap=Number(buyer.cap??preview.task.budget)
+ if(!Number.isInteger(cap)||cap<1||cap>preview.task.budget){
+  tip.textContent='请先核对自动成交上限'
+  $('.meal-validation').textContent='请输入 1 到 '+preview.task.budget+' 之间的整数。'
+  return
+ }
+ tip.textContent=buyer.manual?'成交前由双方确认':'上限 '+(buyer.cap??preview.task.budget)+' 分 · 成交前 3 秒可撤销'
+ $('.meal-validation').textContent=''
 })
 async function askMeal(mode,input){
  const res=await fetch('/saig26/ai/11',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({text:mode+'\n'+input,consent:true}),signal:AbortSignal.timeout(25000)})
+   body:JSON.stringify({text:mode+'\n'+input,consent:true}),signal:AbortSignal.timeout(12000)})
  if(res.status===422)throw Object.assign(new Error('请只用虚拟菜单、园区和积分，去掉私人信息或菜单外的内容。'),{invalid:true})
- if(!res.ok)throw Error('模型暂不可用')
+ if(!res.ok)throw Error('助手暂时未连接')
  const data=await res.json()
- if(data.model!=='deepseek-flash')throw Error('暂时无法整理需求')
+ if(!data.model)throw Error('未收到 AI 助手结果')
  return data
 }
 async function arrange(){
@@ -608,6 +801,7 @@ document.addEventListener('click',async e=>{
    }
    return
   }
+  case 'refreshInvites':endpoint='refresh-invites';body={};break
   case 'retry':return enterCampus('resume')
   case 'alerts':return setAlerts()
   case 'testPush':return testAlerts()
@@ -643,7 +837,7 @@ document.addEventListener('click',async e=>{
   case 'ask':return askExit(value)
   case 'message':
    selected=s.messages[Number(value)]
-   drawer('消息详情',btn('protocol','全部消息','link')+'<pre></pre>'+btn('validate','校验结构与摘要'))
+   drawer('消息验真',btn('protocol','全部消息','link')+line('事项',labels[selected.msg_type])+'<p>'+summarize(selected)+'</p><details><summary>查看完整校验值</summary><code class="proof">'+selected.signature+'</code></details><pre hidden></pre>'+btn('validate','核对本条记录'))
    $('#details pre').textContent=JSON.stringify(selected,null,2)
    return
   case 'validate':
@@ -659,7 +853,51 @@ document.addEventListener('click',async e=>{
    }
    hint='';$('#people').open=false
    endpoint='reset';body=action==='resetConfirm'&&$('#clearHistory')?.checked?{clearHistory:true}:{};tab='all';break
-  case 'parse':return arrange()
+  case 'assistMeal':{
+   button.disabled=true
+   button.textContent='正在整理…'
+   const text=draft,answer=await previewSpeech(draft)
+   if(text===draft&&button.isConnected){
+    button.disabled=false;button.textContent='用 AI 整理虚拟需求'
+    $('#meal-hint').hidden=false;$('#meal-hint').textContent=answer
+   }else if(proposedMeal&&$('#meal-hint'))$('#meal-hint').hidden=true
+   return
+  }
+  case 'denyMeal':return checkDraft(0)
+  case 'useMeal':{
+   if(!proposedMeal||proposedMeal.stamp!==previewSeq||proposedMeal.original!==draft.trim())return checkDraft(0)
+   const field=$('#text');field.value=proposedMeal.line
+   field.dispatchEvent(new Event('input',{bubbles:true}));return
+  }
+  case 'parse':return value==='review'||s.live||s.role?checkDraft(0):arrange()
+  case 'toggleBuyer':{
+   buyer.manual=!buyer.manual
+   remember('manual',buyer.manual)
+   const open=$('#meal-offer details').open
+   $('#meal-offer').innerHTML=mealForm(preview.task)
+   $('#meal-offer details').open||=open
+   $('#meal-offer .auto-knob').focus({preventScroll:true})
+   return
+  }
+  case 'toggleHelper':{
+   const cur=s.conditions?.min??1, manual=!s.conditions?.manual
+   const minimum=Number($('#minPoints')?.value??cur)
+   if(!manual && (!Number.isInteger(minimum)||minimum<1||minimum>50)){
+    error('启用自动接单前，请先把起点设为 1 到 50 的整数。')
+    return
+   }
+   endpoint='conditions'
+   body={conditions:{min:manual?cur:minimum,manual,consent:true}}
+   break
+  }
+  case 'authorize':{
+   let auth
+   try{auth=mandate()}catch(e){$('.meal-validation').textContent=e.message;return}
+   endpoint='send';body={text:preview.text,handoff:$('#priceMode').value,mode:s.role?'self':'demo',cloud:false,plans:[],mandate:auth}
+   break
+  }
+  case 'conditions':endpoint='conditions';body={conditions:{min:Number($('#minPoints').value),manual:$('#manualHelper').checked,consent:true}};break
+  case 'approve':case 'pause':case 'undo':body.role=value;break
   case 'accept':case 'decline':
    body.id=value
    if(action==='accept')Object.assign(body,{units:s.suggestion.units,arrival:s.suggestion.arrival})
@@ -685,12 +923,19 @@ document.addEventListener('click',async e=>{
   render()
   if(action==='saveRule')profile(value)
   else if(['exec','resetConfirm'].includes(action)&&$('#drawer').open)$('#drawer').close()
-  if(endpoint==='pair')pollSoon()
- }catch(ex){error(ex.message);pollSoon()}finally{busy=false}
+  if(action==='authorize'){preview=null;buyer.cap=null}
+  if(endpoint==='conditions'&&s.conditions){
+   if(s.role==='helper')remember('helper',s.conditions)
+   if(action==='conditions')$('#alertOrder').textContent='接单条件已保存'
+   else $('#runner .auto-knob')?.focus({preventScroll:true})
+  }
+  if(endpoint==='pair'||s.stage==='negotiating')pollSoon(0)
+ }catch(ex){if(action==='authorize')$('.meal-validation').textContent=ex.message;else error(ex.message);pollSoon()}finally{busy=false}
 })
 
 async function apiDemoState(){
- const r=await fetch(root+'api/state')
+ await openDesk()
+ const r=await fetch(root+'api/state',{headers:deskKey?{'X-Room-Key':deskKey}:{}})
  if(!r.ok)throw Error('演示暂不可用')
  return r.json()
 }
@@ -699,11 +944,12 @@ async function init(){
  const ticket=globalThis.location?.hash.slice(1).match(/^join=([a-f0-9-]{36})$/)?.[1]
  campus=await api('campus')
  if(ticket){
-  try{s=await api('join',{ticket})}catch(ex){s=await api('state');if(!s.role||s.role==='guest')s={stage:'locked',role:'guest'};error(ex.message)}
+  try{s=await api('join',{ticket,conditions:helperTerms()})}catch(ex){s=await api('state');if(!s.role||s.role==='guest')s={stage:'locked',role:'guest'};error(ex.message)}
   window.history.replaceState(null,'',location.pathname)
  }else if(globalThis.location?.search.includes('mode=campus')||(!displayKey()&&single)){
   return enterCampus('resume')
  }else{
+  if(!displayKey()||globalThis.localStorage?.getItem(deskSlot))await openDesk()
   s=await api('state')
   if(single&&!s.role){
    sessionStorage.removeItem(deviceSlot)

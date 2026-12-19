@@ -1,5 +1,34 @@
-(() => {
+(async () => {
   'use strict';
+// 共享向导只接收固定主题，日记、账目和本人确认留在业务页面。
+function protectGuide() {
+  const guide=window.SAIG_CHAT_PROFILES;
+  if(guide){
+    guide.readSafePageContext=()=>({title:'互助信用',activeTab:'使用帮助',summary:'仅介绍互评、计分与申诉流程。',urlPath:''});
+    guide.executeSafeAction=async()=>({ok:false,message:'请回到互助信用页面，由本人操作。'});
+  }
+  document.querySelectorAll('#saig-ai-hub option').forEach(el=>{if(el.textContent.trim()==='English')el.textContent='英语';});
+}
+if(typeof document!=='undefined'&&typeof window!=='undefined'&&document.addEventListener){
+  if(window.SAIG_CHAT_PROFILES)protectGuide();
+  document.addEventListener('DOMContentLoaded',protectGuide,{once:true});
+  window.addEventListener('load',protectGuide,{once:true});
+}
+
+  const relay=window.SAIGRelay;
+  let seat;
+  try{seat=await relay.enter()}catch(e){return relay.locked(e.message)}
+  let versions={},linked=seat.linked||[],ownScore='',boundCase=null;
+  const adviceText=s=>String(s||'').replace(/\b(?:local-reasoning-engine|qwen|deepseek|gpt|gemini|astra)[\w.-]*\b|\b\d+(?:\.\d+)?\s*ms\b/ig,'').replace(/\b[A-Z][A-Z_]+_[A-Z_]+\b/g,'核查意见').replace(/自动执行|自动裁决/g,'转人工核对');
+  function sign(title,copy,cta){
+    const dialog=document.querySelector('#decisionSign');
+    if(dialog.open)return Promise.resolve(false);
+    document.querySelector('#signTitle').textContent=title;
+    document.querySelector('#signBody').textContent=copy;
+    document.querySelector('#signYes').textContent=cta;
+    dialog.returnValue='';dialog.showModal();
+    return new Promise(resolve=>dialog.addEventListener('close',()=>resolve(dialog.returnValue==='yes'),{once:true}));
+  }
   const Q = window.Qingdu;
   const {people, policy, pair, peer, submitted, revealed, code, time} = Q;
   const paths = {
@@ -64,11 +93,14 @@
 
   // 角色与协同视图模式解析：支持 ?view=dual、?role=a&order=260、?role=b&order=260、?role=gov
   const sp = new URLSearchParams(location.search);
-  const urlRole = (sp.get('role') || '').toLowerCase();
+  const urlRole = seat.role==='desk' ? (sp.get('role')==='gov'?'gov':'dual') : seat.role;
   const isPhoneRole = urlRole === 'a' || urlRole === 'b';
   const isGovRole = urlRole === 'gov';
+  // This choice controls the view on the shared device only. Bound phones keep their actual role.
+  let studentSide=sp.get('view')==='dual'?'dual':'a';
+  const studentView=()=>seat.role==='desk'&&!isGovRole&&page==='orders'&&studentSide!=='dual';
   const isDualMode = !isPhoneRole && !isGovRole;
-  const urlOrder = Number(sp.get('order'));
+  const urlOrder = seat.target?.orderId || Number(sp.get('order'));
   document.body.dataset.role = isPhoneRole ? urlRole : (isGovRole ? 'gov' : 'dual');
 
   // 统一以服务端状态 + SSE 为准，不使用 localStorage 缓存业务数据避免冲突
@@ -82,7 +114,7 @@
 
   const isSubmitted=(o,p)=>submitted(o,p)||sealedPeers.has(o.id+':'+p);
   const isRevealed=o=>revealed(o);
-  const actorIdForOrder=o=>!o?null:urlRole==='a'?o.from:urlRole==='b'?o.to:null;
+  const actorIdForOrder=o=>seat.target?.actorId??null;
 
   const pages={orders:'订单互评',credit:'信用档案',audit:'异常复核',sandbox:'规则沙盒',data:'数据审计',rules:'公开规则'};
   const filters=['全部','待评价','已互评','未完成'];
@@ -94,10 +126,9 @@
   const selected=()=>orders[state.chosen-1];
 
   function updateLocalBadge() {
-    const aiTxt = '互评记录';
-    const sseTxt = sseConnected ? ' · 已同步' : '';
-    const cntTxt = aiStats.totalJudged ? ` · AI仲裁 ${aiStats.totalJudged}次` : '';
-    $('#local').textContent = aiTxt + sseTxt + cntTxt;
+    $('#local').textContent = sseConnected?'已同步':'正在连接';
+    $('#qrBtn').hidden=seat.role!=='desk'||!!linked.length;
+    $('#unlink').hidden=seat.role!=='desk'||!linked.length;
   }
 
   function actorHeaders(actorOverride=null) {
@@ -114,17 +145,31 @@
   }
 
   async function api(url, opts={}) {
-    const res = await fetch(url, {
+    const res = await relay.request(url, {
       ...opts,
       headers:{'Content-Type':'application/json',...(opts.headers||{})}
     });
     const data = await res.json().catch(()=>({}));
-    if (!res.ok) throw new Error(data.error || '请求失败');
+    if(res.status===403 && !opts.method)return relay.locked('本次接力已结束，请重新扫码。');
+    if (!res.ok) throw new Error(adviceText(data.error) || '请核对输入后重试。');
     return data;
   }
 
   function applyServerState(s) {
     if (!s || !Array.isArray(s.history)) return;
+    versions=s.caseVersions||{};linked=s.linked||[];
+    if(isPhoneRole){
+      if(!s.order||s.order.id!==seat.target.orderId||s.maskedForActor!==seat.target.actorId)throw Error('当前设备没有访问权限。');
+      orders[s.order.id-1]=s.order;state.chosen=s.order.id;
+      ownScore=s.ownScore;boundCase=s.caseKey;
+      appeals=s.appeals||[];
+      sealedPeers=new Set((s.sealedStatus||[]).flatMap(item=>item.submittedBy.map(p=>item.orderId+':'+p)));
+      flags={byId:new Map(),released:new Set(),cases:[],groups:Q.checks.map(()=>[])};
+      if(s.heldRules?.length)flags.byId.set(s.order.id,new Set(s.heldRules));
+      if(s.released)flags.released.add(s.order.id);
+      if(boundCase)flags.cases.push({key:boundCase,items:[s.order]});
+      updateLocalBadge();return;
+    }
     ({orders,history}=Q.restore(s.history));
     sealedPeers = new Set();
     for (const entry of s.history) {
@@ -133,21 +178,13 @@
       }
     }
     for (const item of s.sealedStatus || []) {
-      for (const p of item.submittedBy || []) sealedPeers.add(item.orderId+':'+p);
-    }
-    // 手机单角色视口下，即使基线预置单（如 QD-0257）也剥离对方未公开星级
-    if (isPhoneRole) {
-      for (const o of orders) {
-        if (Q.revealed(o)) continue;
-        const myId = actorIdForOrder(o);
-        for (const p of pair(o)) {
-          if (p !== myId && Q.submitted(o, p)) {
-            sealedPeers.add(o.id+':'+p);
-            delete o.ratings[p];
-          }
-        }
+      for (const p of item.submittedBy || []) {
+        sealedPeers.add(item.orderId+':'+p);
+        const order=orders[item.orderId-1];
+        if(order&&!revealed(order))order.ratings[p]=null;
       }
     }
+    // 手机单角色视口下，即使基线预置单（如 QD-0257）也剥离对方未公开星级
     ({decisions,log}=Q.restoreReview({decisions:s.decisions||[], log:s.log||[]}));
     flags=Q.assess(orders,decisions);
     appeals=Array.isArray(s.appeals)?s.appeals:[];
@@ -179,7 +216,7 @@
     const url = isPhoneRole && Number.isInteger(aid)
       ? `./api/events?role=actor&actorId=${aid}`
       : './api/events';
-    const es = new EventSource(url);
+    const es = relay.events(url);
     eventSource = es;
     es.onopen = () => { sseConnected = true; updateLocalBadge(); };
     es.addEventListener('state', ev => {
@@ -190,7 +227,10 @@
         render();
       } catch {}
     });
-    es.onerror = () => { sseConnected = false; updateLocalBadge(); };
+    es.onerror = () => {
+      sseConnected = false; updateLocalBadge();
+      if(seat.role!=='desk')relay.request(stateUrl()).then(r=>{if(r.status===403){es.close();relay.locked('本次接力已结束，请重新扫码。')}}).catch(()=>{});
+    };
   }
 
   async function syncFromServer() {
@@ -199,7 +239,7 @@
       applyServerState(s);
       render();
       connectSSE();
-    } catch { /* 离线兜底保持页面可浏览 */ }
+    } catch { toast('暂时无法同步，连接恢复后请重试。'); }
   }
 
   async function record(entry, actorOverride=null) {
@@ -214,6 +254,7 @@
 
   function toast(msg) {
     clearTimeout(timer);
+    if(isPhoneRole)$('#view').before($('#toast'));
     $('#toast').textContent=msg;
     $('#toast').classList.add('on');
     timer=setTimeout(()=>$('#toast').classList.remove('on'),2800);
@@ -227,7 +268,9 @@
     if ($('#drawer').open) $('#drawer').close();
     const [dest,value,group]=location.hash.slice(1).split('/');
     page=Object.hasOwn(pages,dest)?dest:(!dest && isGovRole ? 'audit' : 'orders');
-    const n=Number(value);
+    if(isPhoneRole)page='orders';
+    if(seat.role==='gov'&&!['audit','rules','credit'].includes(page))page='audit';
+    const n=isPhoneRole?seat.target.orderId:Number(value);
     state.draft=null;
     state.drawer=false;
     if (page==='orders' && orders[n-1]) showInList(n);
@@ -239,10 +282,7 @@
     }
     if (popup.open) popup.close();
     render();
-    if (isPhoneRole) {
-      connectSSE();
-      syncFromServer();
-    }
+
     window.scrollTo(0,0);
   }
 
@@ -277,10 +317,22 @@
 
   function render() {
     const focusSnap = captureFocusState();
+    document.body.classList.toggle('student-view',studentView());
     document.title=pages[page]+' · 青渡同学互助';
     const roleQuery = isPhoneRole ? `?role=${urlRole}&order=${state.chosen}` : isGovRole ? '?role=gov' : '';
-    $('#nav').innerHTML=Object.entries(pages).map(([k,v])=>`<a href="${roleQuery}#${k}" ${k===page?'aria-current="page"':''}>${icon(k,19)}${v}</a>`).join('');
+    $('#nav').innerHTML=Object.entries(pages).filter(([k])=>!isPhoneRole&&(seat.role!=='gov'||['audit','rules'].includes(k))).map(([k,v])=>`<a href="${roleQuery}#${k}" ${k===page?'aria-current="page"':''}>${icon(k,19)}${v}</a>`).join('');
     view.innerHTML=({orders:orderView,credit:creditView,audit:auditView,sandbox:sandboxView,data:dataView,rules:rulesView})[page]();
+    if(seat.role==='gov')view.querySelectorAll('a[href^="#orders"],a[href="#sandbox"],a[href="#data"]').forEach(a=>{a.removeAttribute('href');a.removeAttribute('target')});
+    if(seat.role==='desk'&&linked.includes('gov'))view.querySelectorAll('.ai-judge-box,.review-box').forEach(node=>node.inert=true);
+    if(seat.role==='desk')for(const r of ['a','b']){
+      const delegated=linked.includes(r);
+      const node=view.querySelector('.dual-phone-'+r);
+      if(node&&delegated&&node.querySelector('.review')){
+        node.querySelector('.review').inert=true;
+        node.classList.add('delegated');
+        node.querySelector('.saig-phone-notch span').textContent='已交给'+(r==='a'?'发单人':'接单人')+'手机';
+      }
+    }
     if (page==='orders' && $('#search')) $('#search').value=state.q;
     restoreFocusState(focusSnap);
   }
@@ -289,36 +341,10 @@
   }
 
   function roleBarHtml() {
-    const base = location.pathname;
-    const o = selected();
-    const orderId = o ? o.id : state.chosen;
-    const ssePill = `<span class="saig-sse-pill ${sseConnected?'':'off'}"><i></i>${sseConnected?'实时同步':'等待同步'}</span>`;
-    if (isPhoneRole) {
-      const aid = actorIdForOrder(o);
-      const roleTitle = urlRole === 'a' ? `A 同学手机 · 发起人（${o?people[aid]:''}）` : `B 同学手机 · 接单人（${o?people[aid]:''}）`;
-      return `<div class="saig-role-bar" role="region" aria-label="真机角色切换">
-        <div class="role-meta">
-          <strong>${roleTitle}</strong>
-          ${ssePill}
-        </div>
-        <div class="role-pills">
-          <a class="role-link" href="${base}?view=dual#orders/${orderId}">双机总览</a>
-          <a class="role-link" href="${base}?role=${urlRole==='a'?'b':'a'}&order=${orderId}">切到${urlRole==='a'?'B 接单人':'A 发起人'}</a>
-          <button type="button" class="saig-qr-btn" data-action="qr">${icon('qr',15)}扫码</button>
-        </div>
-      </div>`;
-    }
+    const title=isPhoneRole?(urlRole==='a'?'发单人':'接单人')+' · '+people[seat.target.actorId]:linked.length?'正在接力 · '+linked.map(x=>({a:'发单人',b:'接单人',gov:'复核人'})[x]).join('、'):'互助订单 · 仅双方可评价';
     return `<div class="saig-role-bar" role="region" aria-label="双端协同角色栏">
-      <div class="role-pills">
-        <a class="role-link ${isDualMode && page==='orders'?'is-active':''}" href="${base}?view=dual#orders/${orderId}" style="${isDualMode && page==='orders'?'background:#fff;font-weight:600;box-shadow:0 1px 3px rgba(15,23,42,.12)':''}">双机协同台</a>
-        <a class="role-link" href="${base}?role=a&order=${orderId}" target="_blank">A 同学手机（发起人）↗</a>
-        <a class="role-link" href="${base}?role=b&order=${orderId}" target="_blank">B 同学手机（接单人）↗</a>
-        <a class="role-link ${isGovRole?'is-active':''}" href="${base}?role=gov#audit" style="${isGovRole?'background:#fff;font-weight:600;box-shadow:0 1px 3px rgba(15,23,42,.12)':''}">信用治理台 ↗</a>
-      </div>
-      <div class="role-meta">
-        ${ssePill}
-        <button type="button" class="btn outline saig-qr-btn" data-action="qr">${icon('qr',15)}真机扫码联调</button>
-      </div>
+      <div class="role-meta"><strong>${title}</strong><span class="saig-sse-pill ${sseConnected?'':'off'}"><i></i>${sseConnected?'实时同步':'正在连接'}</span></div>
+      ${isPhoneRole?'':`<div class="role-pills"><a class="role-link" href="#rules">公开规则</a><button type="button" class="saig-qr-btn" data-action="qr" hidden>扫码接力</button></div>`}
     </div>`;
   }
 
@@ -359,21 +385,41 @@
         <button data-action="step" data-n="1" aria-label="下一页" ${state.page+1<totalPages?'':'disabled'}>${icon('right',16)}</button>
       </div></div>`;
   }
+  function myReview() {
+    const o=selected();
+    if(!o)return '<div class="panel empty">暂无互助记录</div>';
+    const me=studentSide==='a'?o.from:o.to, other=peer(o,me);
+    const sent=isSubmitted(o,me), revealed=isRevealed(o), delegated=linked.includes(studentSide);
+    const description=!finished(o)?'互助完成后，双方才能评价。':revealed
+      ?people[other]+'给了你 '+o.ratings[other]+' 星。'
+      :sent?'你已提交。对方独立打分后，一起揭晓。':isSubmitted(o,other)
+        ?'对方已封存评价，提交后一起揭晓。':'独立打分，双方提交后才会看到彼此的评价。';
+    return `${orderHeroHtml(o)}
+      <section class="panel my-review" aria-label="我的评价">
+        <div class="my-sides" role="group" aria-label="选择评价身份">
+          <button type="button" data-action="student-a" aria-pressed="${studentSide==='a'}">我是发单人</button>
+          <button type="button" data-action="student-b" aria-pressed="${studentSide==='b'}">我是接单人</button>
+        </div>
+        ${delegated?`<div class="sent-away">${icon('lock',21)}请在${people[me]}的手机上完成评价</div>`:review(o,me)}
+        <p class="my-review-status" aria-live="polite">${icon(revealed?'check':'lock',17)}${description}</p>
+      </section>
+      ${flags.byId.has(o.id)?`<button class="panel inspect alert" data-action="inspect">本单暂不计分，查看复核原因 ${icon('right',17)}</button>`:''}
+      <div class="personal-links"><a href="#credit/${me}">我的信用</a><a href="#rules">互评规则</a><button type="button" data-action="student-dual">双端详情与复核 ${icon('right',15)}</button></div>`;
+  }
+
   function orderView() {
     const add=`<button class="btn solid new-task" data-action="new" aria-haspopup="dialog">${icon('plus',17)}新增任务</button>`;
     if (isPhoneRole) {
       return `${roleBarHtml()}
         <div class="phone-immersive-wrap">
           <div id="detail">${phoneOrderContent()}</div>
-          <details class="panel phone-picker-box">
-            <summary>切换订单（当前 ${code(state.chosen)} · 共 ${orders.length} 笔）</summary>
-            <div style="margin-top:10px;display:flex;justify-content:flex-end">${add}</div>
-            <label class="search">${icon('search')}<input type="search" aria-label="搜索订单" id="search" placeholder="搜索订单号、同学或互助内容" autocomplete="off"></label>
-            <div id="list">${listContent()}</div>
-          </details>
         </div>`;
     }
+    if(studentView())return `<div class="personal-review">
+      <div class="personal-heading"><h2>我的互评</h2><button class="btn outline" data-action="student-dual">切换订单 ${icon('down',16)}</button></div>
+      <div id="detail">${myReview()}</div></div>`;
     return `${roleBarHtml()}
+      ${seat.role==='desk'?'<button type="button" class="back-student" data-action="student-a">回到我的互评</button>':''}
       <div class="workspace dual-workspace">
         <div class="mobile-tools"><button class="switcher btn" data-action="drawer" aria-expanded="${state.drawer}">${icon('orders')} 切换订单<span>${orders.length} 笔 ${icon('down',16)}</span></button>${add}</div>
         <aside class="panel picker ${state.drawer?'open':''}">
@@ -400,7 +446,7 @@
       ${sealed?`<div class="sealed">${icon('lock',27)}<b>评价已封存</b><span>等待${other}独立打分</span></div>`:
         `<div class="stars" ${enabled?'role="group" aria-label="选择星级"':''}>${stars}</div>
          <div class="hint ${done||draftMatch?'scored':''}" aria-live="polite">${auto&&enabled?'等待提交':finished(o)?feedback[given]:'完成后才可评价'}</div>`}
-      ${done?`<a class="btn result" href="#credit/${peer(o,p)}">查看${other}的信用 ${icon('right',15)}</a>`:
+      ${done&&isPhoneRole?`<span class="btn result">已共同揭晓</span>`:done?`<a class="btn result" href="#credit/${peer(o,p)}">查看${other}的信用 ${icon('right',15)}</a>`:
        `<button class="btn submit" data-action="submit" data-n="${p}" aria-label="${name}提交评价" ${enabled&&draftMatch?'':'disabled'}>${sealed?icon('check')+' 已提交':enabled?'提交评价':'暂不可评'}</button>`}
     </section>`;
   }
@@ -410,7 +456,7 @@
       <div class="hero-content"><div class="eyeline"><span>${icon(finished(o)?'check':'clock',15)}${status(o)}</span>${code(o.id)}</div>
       <h1>${escapeText(o.title)}</h1>
       <div class="meta"><span>${icon('pin',16)}${escapeText(o.place)}</span><span>${icon('clock',16)}${time(o.at)} ${({done:'完成',active:'接单',breach:'违约',cancel:'取消'})[o.status]}</span><span>${icon('coin',17)}${o.points} 互助分</span></div>
-      ${o.status==='active'?`<div class="task-actions">
+      ${!isPhoneRole && o.status==='active'?`<div class="task-actions">
         <button class="btn solid" data-action="finish">${icon('check',17)}确认完成</button>
         <button class="text-btn" data-action="cancel-task">取消任务</button></div>`:''}
       </div><img src="river.svg" alt=""></section>`;
@@ -424,33 +470,33 @@
     const lockBadge = !finished(o) ? ['未到互评', 'gray'] : rev ? ['双盲已揭晓', 'green'] : voteCount(o) ? ['单方封存中', 'orange'] : ['待双方盲评', 'blue'];
     const vaultLabel = p => {
       if (!finished(o)) return '未完成';
-      if (rev) return `${o.ratings[p]} 星（已公开）`;
+      if (rev) return `${o.ratings[p]} 星（已揭晓）`;
       return isSubmitted(o, p) ? '已封存（保密）' : '待提交';
     };
     const matchingCase = flags.cases.find(c => c.items.some(x => x.id === o.id));
     const caseAppeals = matchingCase ? appeals.filter(a => a.key === matchingCase.key) : [];
-    const probeBadge = held ? ['已隔离', 'warn'] : flags.released.has(o.id) ? ['申诉释放', 'blue'] : ['探针正常', 'green'];
-    return `<section class="panel dual-center-probe" aria-label="双盲保险锁与 AI 反刷分探针">
+    const probeBadge = held ? ['已隔离', 'warn'] : flags.released.has(o.id) ? ['申诉释放', 'blue'] : ['暂未发现异常', 'green'];
+    return `<section class="panel dual-center-probe" aria-label="双盲互评与 异常互评核查">
       <div class="probe-block">
-        <div class="probe-head"><span>${icon(rev?'check':'lock',16)}双盲保险锁</span><span class="badge ${lockBadge[1]}">${lockBadge[0]}</span></div>
+        <div class="probe-head"><span>${icon(rev?'check':'lock',16)}双盲互评</span><span class="badge ${lockBadge[1]}">${lockBadge[0]}</span></div>
         <div class="vault-rows">
-          <div class="vault-row"><span>A · ${people[o.from]}</span><b>${vaultLabel(o.from)}</b></div>
-          <div class="vault-row"><span>B · ${people[o.to]}</span><b>${vaultLabel(o.to)}</b></div>
+          <div class="vault-row"><span>${people[o.from]}</span><b>${vaultLabel(o.from)}</b></div>
+          <div class="vault-row"><span>${people[o.to]}</span><b>${vaultLabel(o.to)}</b></div>
         </div>
-        <p class="probe-note">${rev ? '双方均已评价，星级已同时揭晓。' : (aSub||bSub) ? '单方提交后对方暂时看不到评分为 null（sealed: true），抓包不可偷看。' : '双方在各自手机独立打分，双方提交后才会公布星级。'}</p>
+        <p class="probe-note">${rev ? '双方已齐评，两份评价同时揭晓。' : (aSub||bSub) ? '一方已经提交。双方都完成后，星级才会同时揭晓。' : '双方在各自手机独立打分，只有双方提交后才显示星级。'}</p>
       </div>
       <div class="probe-block">
-        <div class="probe-head"><span>${icon(held?'audit':'spark',16)}AI 反刷分探针</span><span class="badge ${probeBadge[1]}">${probeBadge[0]}</span></div>
+        <div class="probe-head"><span>${icon(held?'audit':'spark',16)}异常互评核查</span><span class="badge ${probeBadge[1]}">${probeBadge[0]}</span></div>
         <p class="probe-note">${held
           ? `命中规则「${Array.from(held,i=>Q.checks[i][0]).join('、')}」，整组已隔离不计入信用分。`
           : flags.released.has(o.id)
             ? '申诉复核已通过，该单恢复计入履约与收星。'
             : finished(o) && !rev
-              ? '四条规则实时布防：同伴高频 / 跨点闪单 / 三人闭环 / 星型集中，双方齐评后即时核查。'
+              ? '双方提交后，系统会核查高频互评、跨点闪单、三人闭环和星型集中。'
               : '未命中四条异常规则，履约与互评正常计分。'}</p>
         ${caseAppeals.length ? `<div class="saig-appeals-list">${caseAppeals.slice(-2).map(a=>`<div class="saig-appeal-item"><div class="saig-appeal-item-head"><b>${escapeText(a.actorName)} 申诉</b><span>${time(a.at)}</span></div><span>${escapeText(a.appealText)}</span></div>`).join('')}</div>` : ''}
         <div class="probe-actions">
-          ${matchingCase ? `<a class="btn solid" href="#audit/${matchingCase.rule}/${matchingCase.index}">${icon('spark',14)}去 AI 仲裁台</a>` : `<a class="btn outline" href="#audit">${icon('audit',14)}异常复核台</a>`}
+          ${matchingCase ? `<a class="btn solid" href="#audit/${matchingCase.rule}/${matchingCase.index}">${icon('spark',14)}核对异常订单</a>` : `<a class="btn outline" href="#audit">${icon('audit',14)}异常复核台</a>`}
           <button type="button" class="btn outline" data-action="inspect">本单核查</button>
         </div>
       </div>
@@ -468,16 +514,16 @@
       <section class="dual-stage" aria-label="双端协同互评工作区">
         <div class="saig-phone-shell dual-phone-a">
           <div class="saig-phone-notch">
-            <span>A 同学手机 · 发起人</span>
-            <a href="${base}?role=a&order=${o.id}" target="_blank">真机打开 ↗</a>
+            <span>发单人</span>
+            
           </div>
           ${review(o, o.from)}
         </div>
         ${centerProbeHtml(o)}
         <div class="saig-phone-shell dual-phone-b">
           <div class="saig-phone-notch">
-            <span>B 同学手机 · 接单人</span>
-            <a href="${base}?role=b&order=${o.id}" target="_blank">真机打开 ↗</a>
+            <span>接单人</span>
+            
           </div>
           ${review(o, o.to)}
         </div>
@@ -499,12 +545,12 @@
     const held = flags.byId.get(o.id);
     const matchingCase = flags.cases.find(c => c.items.some(x => x.id === o.id));
     const caseAppeals = matchingCase ? appeals.filter(a => a.key === matchingCase.key) : [];
-    const myCredit = Q.compute(orders, flags, myId);
-    const note = held ? '本单已被反刷分规则隔离，可在下方提交申诉' : flags.released.has(o.id) ? '申诉已通过，本单恢复计分' : !finished(o) ? '仅已完成订单可互评' : rev ? '双方齐评已揭晓' : '提交后立即封存，防抓包偷看';
+    const myCredit = {score:ownScore};
+    const note = held ? '本单已被反刷分规则隔离，可在下方提交申诉' : flags.released.has(o.id) ? '申诉已通过，本单恢复计分' : !finished(o) ? '仅已完成订单可互评' : rev ? '双方齐评已揭晓' : '星级只在双方提交后揭晓';
     return `${orderHeroHtml(o)}
       <section class="saig-phone-shell phone-immersive" aria-label="我的双盲互评">
         <div class="saig-phone-notch">
-          <span>${urlRole==='a'?'A 同学手机 · 发起人':'B 同学手机 · 接单人'}</span>
+          <span>${urlRole==='a'?'发单人':'接单人'}</span>
           <span>${people[myId]} · 信用 ${myCredit.score}</span>
         </div>
         ${review(o, myId)}
@@ -513,19 +559,19 @@
           <span>${!finished(o)
             ? '订单尚未完成，双方均无法提前评分。'
             : rev
-              ? `双方均已提交，互评同时公开：${people[otherId]} 给你打了 ${o.ratings[otherId]} 星，你当前信用分为 ${myCredit.score}。`
+              ? `双方已提交。${people[otherId]} 给你打了 ${o.ratings[otherId]} 星，你当前信用分为 ${myCredit.score}。`
               : peerSub
-                ? `对方已提交评价，星级已由服务端掩码封存（sealed: true），待你提交后同时揭晓。`
+                ? `对方的评价已封存，等你提交后一起揭晓。`
                 : `对方尚未提交评价，请各自独立打分。`}</span>
         </div>
       </section>
       ${(held || flags.released.has(o.id)) ? `<section class="panel phone-appeal-card">
         <h3>${icon(held?'audit':'shield',18)}${held ? `异常隔离提示：${Array.from(held,i=>Q.checks[i][0]).join('、')}` : '申诉复核已释放'}</h3>
-        <p class="probe-note">${held ? '本单命中反刷分核查规则，暂不计入履约与平均星级。同学手机端请填写申诉理由，由信用治理台复核。' : '本组订单经复核已释放并恢复计分。'}</p>
-        ${held && matchingCase ? `<form class="appeal-form" data-key="${matchingCase.key}" data-order="${o.id}">
+        <p class="probe-note">${held ? '本单命中反刷分核查规则，暂不计入履约与平均星级。如有异议，可填写说明并提交人工复核。' : '本组订单经复核已释放并恢复计分。'}</p>
+        ${held && matchingCase ? `<form class="appeal-form" data-web-ai-button="private" data-key="${matchingCase.key}" data-order="${o.id}">
           <textarea name="appealText" rows="2" maxlength="120" placeholder="填写申诉说明（4–120 字，如：已核实为社团集中搬运物资，有现场老师证明）" required></textarea>
           <p class="task-error" role="alert">${escapeText(state.appealError)}</p>
-          <button type="submit" class="btn solid">${icon('shield',15)}提交申诉至信用治理台</button>
+          <button type="submit" class="btn solid">${icon('shield',15)}提交申诉</button>
         </form>` : ''}
         ${caseAppeals.length ? `<div class="saig-appeals-list">${caseAppeals.slice().reverse().map(a=>`<div class="saig-appeal-item"><div class="saig-appeal-item-head"><b>${escapeText(a.actorName)} · 已提交申诉</b><span>${time(a.at)}</span></div><span>${escapeText(a.appealText)}</span></div>`).join('')}</div>` : ''}
       </section>` : ''}
@@ -557,13 +603,15 @@
   }
   async function submit(p) {
     const o=selected(), d=state.draft;
-    if (!d || d.id!==o.id || d.p!==p) return;
+    if (!d || d.id!==o.id || d.p!==p||isSubmitted(o,p)||state.ratingBusy) return;
+    if(isPhoneRole&&p!==seat.target.actorId)return;
+    state.ratingBusy=true;
     try {
       await record([o.id,p,d.n], p);
     } catch(e) {
       toast(e.message);
       return;
-    }
+    }finally{state.ratingBusy=false}
     state.draft=null;
     const latest = selected();
     if (state.filter===1 && latest && isRevealed(latest)) showInList(latest.id);
@@ -644,7 +692,7 @@
     const i=state.rule, groups=flags.groups[i];
     const pending=flags.cases.filter(c=>c.status==='pending').length;
     const head=`${isGovRole?roleBarHtml():''}<div class="titlebar">
-      <div><h1>异常复核 ${isGovRole?'<span class="h1-tag">信用治理与 AI 反刷分仲裁台</span>':''}</h1></div>
+      <div><h1>异常复核 ${isGovRole?'<span class="h1-tag">人工复核台</span>':''}</h1></div>
       <span class="audit-total">已核查 <b>${orders.filter(finished).length}</b> 笔 <i></i> 已隔离 <b>${flags.byId.size}</b> 笔 <i></i> 待复核 <b>${pending}</b> 组</span>
       </div>
       <div class="check-cards">${Q.checks.map(([label],idx)=>{
@@ -684,7 +732,7 @@
             <h3>为什么被隔离</h3><p>${ev.why}</p>
             <h3>处置效果</h3><p>${effect}</p>
           </div>
-          <div class="proof"><h3>订单证据 <small>${c.key} · 发起人 → 接单人</small></h3>
+          <div class="proof"><h3>订单证据 <small>${c.items.length} 笔 · 发起人 → 接单人</small></h3>
           ${caseTimeline(c)}
           ${c.items.map(o=>`<a class="evidence-order" href="#orders/${o.id}">
             <span><b>${code(o.id)}</b><small>${time(o.at)} 完成</small></span>
@@ -692,7 +740,7 @@
             <span class="evidence-stars">${isRevealed(o)?`${o.ratings[o.from]} / ${o.ratings[o.to]} ${icon('star',16)}`:'未公开'}</span>
             ${icon('right',16)}</a>`).join('')}
           ${aiCard(c)}
-          <form class="review-box" id="human-review" data-key="${c.key}">
+          <form data-web-ai-button="private" class="review-box" id="human-review" data-key="${c.key}">
             <h3>${icon('person',18)}人工复核与申诉</h3>
             <p>确认隔离：维持剔除。申诉通过：释放本组，恢复计分，并立即复算 ${ev.people.length} 位同学。理由和前后分数写入服务端审计日志。</p>
             <div class="form-row"><label>复核角色<select name="reviewer">${Q.reviewers.map(r=>`<option>${r}</option>`).join('')}</select></label></div>
@@ -726,40 +774,41 @@
     REJECT_MALICIOUS:['屏蔽恶评','hold'],ESCALATE_REVIEW:['建议人工复核','escalate'],ACCEPT_NORMAL:['正常计分','release']};
   function aiCard(c) {
     const v=aiVerdicts[c.key];
-    const [label,kind]=v?(aiTones[v.decision]||[v.decision||'已裁决','hold']):['待 AI 仲裁','idle'];
-    const conf=v?Math.max(0,Math.min(1,Number(v.confidence)||0)):0;
-    const pct=Math.round(conf*100);
+    const [label,kind]=v?(aiTones[v.decision]||['待核查','hold']):['待核查','idle'];
+    const checks=Object.entries(v?.checks||{});
+    const ok=checks.filter(([,pass])=>pass).length;
+    const conf=checks.length?ok/checks.length:0;
     const applied=v?.appliedDecision?Q.verdicts[v.appliedDecision]||v.appliedDecision:'';
     const ms=Date.parse(v?.adjudicatedAt||''), stamp=Number.isFinite(ms)?time(Math.floor(ms/60000)+480):'';
     const caseAppeals = appeals.filter(a=>a.key===c.key).slice().reverse();
     return `<div class="ai-judge-box ${kind}" data-key="${c.key}">
       <div class="ai-judge-head">
-        <h3><span class="ai-mark">${icon('spark',16)}</span>AI 自动仲裁</h3>
-        <span class="ai-chip verdict ${kind==='hold'?'warn':kind==='idle'?'muted':''}" title="${escapeText(v?.decision||'')}">${icon(kind==='release'?'shield':kind==='escalate'?'person':kind==='idle'?'scale':'lock',14)}${escapeText(label)}</span>
+        <h3><span class="ai-mark">${icon('spark',16)}</span>核查建议</h3>
+        <span class="ai-chip verdict ${kind==='hold'?'warn':kind==='idle'?'muted':''}" title="${escapeText(label)}">${icon(kind==='release'?'shield':kind==='escalate'?'person':kind==='idle'?'scale':'lock',14)}${escapeText(label)}</span>
       </div>
       ${v?`
-        <p class="ai-judge-reason"><b>${escapeText(v.verdict_label||label)}</b>${escapeText(v.reasoning||'')}</p>
-        <div class="ai-conf" aria-label="置信度 ${pct}%">
-          <span>置信度</span>
-          <div class="ai-conf-bar"><span style="transform:scaleX(${conf})"></span><i title="自动执行阈值 75%"></i></div>
-          <b>${pct}%</b>
-        </div>
-        ${(v.evidence||[]).length?`<ul class="ai-judge-ev">${v.evidence.map(item=>`<li>${escapeText(item)}</li>`).join('')}</ul>`:''}
+        <p class="ai-judge-reason"><b>${escapeText(label)}</b>${escapeText(adviceText(v.reasoning))}</p>
+        ${checks.length?`<div class="ai-conf" aria-label="核对条件 ${ok} 项，共 ${checks.length} 项">
+          <span>核对条件</span>
+          <div class="ai-conf-bar"><span style="transform:scaleX(${conf})"></span></div>
+          <b>${ok}/${checks.length}</b>
+        </div>`:''}
+        ${(v.evidence||[]).length?`<ul class="ai-judge-ev">${v.evidence.map(item=>`<li>${escapeText(adviceText(item))}</li>`).join('')}</ul>`:''}
         <div class="ai-judge-meta">
-          <span class="ai-chip muted">${icon('spark',12)}${v.model_source&&!/^local/.test(v.model_source)?'AI 建议':'规则核对'}</span>
+          <span class="ai-chip muted">${icon('spark',12)}仅供人工复核</span>
           ${stamp?`<span class="ai-chip muted">${icon('clock',12)}${stamp}</span>`:''}
-          ${applied?`<span class="ai-chip">${icon('check',12)}已自动执行 · ${escapeText(applied)}</span>`:`<span class="ai-chip muted">${pct<75?'低于 75% 阈值，未自动执行':'未改变案件状态'}</span>`}
+          ${applied?`<span class="ai-chip">${icon('check',12)}历史决定 · ${escapeText(applied)}</span>`:`<span class="ai-chip muted">未改变案件状态</span>`}
         </div>
-      `:`<p class="ai-judge-reason idle">综合阈值命中、耗时密度与申诉说明给出裁决，置信度 ≥ 75% 时自动执行。</p>`}
+      `:`<p class="ai-judge-reason idle">系统根据时间、订单关系和申诉材料提供建议。是否恢复计分，由复核人决定。</p>`}
       ${caseAppeals.length ? `<div class="saig-appeals-list">${caseAppeals.slice(0,3).map(a=>`<div class="saig-appeal-item">
-        <div class="saig-appeal-item-head"><b>手机端申诉 · ${escapeText(a.actorName)}</b><button type="button" class="text-btn" data-action="use-appeal" data-text="${escapeText(a.appealText)}">引用到仲裁框</button></div>
+        <div class="saig-appeal-item-head"><b>手机端申诉 · ${escapeText(a.actorName)}</b><button type="button" class="text-btn" data-action="use-appeal" data-text="${escapeText(a.appealText)}">引用这份说明</button></div>
         <span>${escapeText(a.appealText)}</span>
       </div>`).join('')}</div>` : ''}
       <label class="ai-appeal"><span>申诉说明<small>可选</small></span>
         <textarea name="aiAppealText" rows="2" maxlength="120" placeholder="例如，已核实为社团集中搬运志愿活动"></textarea></label>
       <div class="dialog-actions">
-        <button type="button" class="text-btn" data-action="ai-override">${icon('person',16)}人工一键覆写</button>
-        <button type="button" class="btn solid" data-action="ai-adjudicate" data-key="${c.key}" ${aiBusy?'disabled aria-busy="true"':''}>${aiBusy?'<i class="spin" aria-hidden="true"></i>AI 仲裁中…':icon('spark',16)+(v?'重新仲裁并执行':'AI 自动仲裁并执行')}</button>
+        <button type="button" class="text-btn" data-action="ai-override">${icon('person',16)}填写复核意见</button>
+        <button type="button" class="btn solid" data-action="ai-adjudicate" data-web-ai-button="private" data-key="${c.key}" ${aiBusy?'disabled aria-busy="true"':''}>${aiBusy?'<i class="spin" aria-hidden="true"></i>核对材料中…':icon('spark',16)+(v?'更新核查建议':'生成核查建议')}</button>
       </div>
     </div>`;
   }
@@ -778,7 +827,13 @@
     const key=form.dataset.key;
     try {
       const payload={key,decision,reason:form.elements.reason.value,reviewer:form.elements.reviewer.value};
-      const res=await api('./api/cases/decision',{method:'POST',headers:actorHeaders(),body:JSON.stringify(payload)});
+      if(payload.reason.trim().length<4||!payload.reviewer)throw Error('请选择复核身份，填写至少四个字的理由。');
+      const version=versions[key];
+      const group=flags.cases.find(c=>c.key===key);
+      if(!group||!version)throw Error('复核材料已变化，请重新核对。');
+      const details=group.items.map(o=>code(o.id)).join('、')+'。'+payload.reviewer+' · '+payload.reason+'。'+(decision==='release'?'符合条件的记录恢复计分。':'相关记录继续隔离，不纳入信用分。');
+      if(!await sign('确认'+Q.verdicts[decision]+'？',details,'确认决定'))return;
+      const res=await api('./api/cases/decision',{method:'POST',headers:{...actorHeaders(),'X-Confirm-Case':version},body:JSON.stringify(payload)});
       applyServerState(res.state);
       state.reviewError='';
       render();
@@ -798,9 +853,9 @@
     const appealText=box?.querySelector('textarea[name="aiAppealText"]')?.value||'';
     render();
     try {
-      const res=await api('./api/cases/ai-adjudicate',{method:'POST',headers:actorHeaders(),body:JSON.stringify({key,appealText,autoApply:true})});
+      const res=await api('./api/cases/ai-adjudicate',{method:'POST',headers:actorHeaders(),body:JSON.stringify({key,appealText,autoApply:false})});
       applyServerState(res.state);
-      toast(`仲裁完成，${res.verdict.verdict_label}`);
+      toast('建议已生成，等待复核人确认。');
     } catch (err) {
       toast(err.message);
     } finally {
@@ -859,16 +914,16 @@
         <div class="dialog-body">
           <div class="sample-row"><button class="text-btn" data-action="sample" data-kind="csv">载入示例 CSV</button>
             <button class="text-btn" data-action="sample" data-kind="json">载入示例 JSON</button>
-            <button class="text-btn warn-text" data-action="sample" data-kind="redline">载入红线违规样例</button>
+            <button class="text-btn warn-text" data-action="sample" data-kind="redline" hidden disabled>载入红线违规样例</button>
             <label class="text-btn file-btn">选择本地文件<input type="file" id="batch-file" accept=".csv,.json,text/csv,application/json"></label></div>
-          <textarea id="batch" rows="9" spellcheck="false" aria-label="批次内容" placeholder="${escapeText(Q.fields.join(','))}">${escapeText(state.importText)}</textarea>
+          <textarea id="batch" rows="9" spellcheck="false" aria-label="批次内容" placeholder="请粘贴虚拟订单，或先下载表格模板">${escapeText(state.importText)}</textarea>
           <div class="dialog-actions"><select id="batch-format" aria-label="格式">${[['auto','自动识别'],['csv','CSV'],['json','JSON']].map(([k,v])=>`<option value="${k}" ${state.importFormat===k?'selected':''}>${v}</option>`).join('')}</select>
             <button class="btn outline" data-action="validate">校验</button>
             <button class="btn solid" data-action="import" ${r?.ok&&!r.done?'':'disabled'}>确认导入</button></div>
           ${result}
           <details class="spec"><summary>字段规范与红线</summary>
-            <p><b>允许字段</b>　${Q.fields.join('、')}。必填 from、to、title、place、points、start、status；非进行中须填 end。</p>
-            <p><b>同学</b>　只能是虚拟名册姓名或 V01–V26。<b>时间</b>　YYYY-MM-DD HH:mm（北京时间）。<b>互助分</b>　1–50 整数虚拟分。<b>星级</b>　仅已完成订单，1–5 整星，可只填一方（封存）。</p>
+            <p><b>允许字段</b>　任务号、发单人、接单人、内容、地点、互助分、开始与结束时间、状态、违约方和双方评分。请保留模板的原始列名。</p>
+            <p><b>同学</b>　只能是虚拟名册姓名或 V01–V26。<b>时间</b>　如 2026-12-18 11:30（北京时间）。<b>互助分</b>　1–50 整数虚拟分。<b>星级</b>　仅已完成订单，1–5 整星，可只填一方（封存）。</p>
             <p><b>红线</b>　${Q.policy.import}</p></details>
         </div>
       </section>
@@ -895,11 +950,11 @@
         <div class="panel-h"><h2>服务端审计日志 <span>${log.length}</span></h2><small>${icon('lock',15)}仅存于服务端内部账本，不导出个人隐私</small></div>
         ${log.slice().reverse().map(e=>`<div class="log-line"><span class="badge ${e.type==='review'?(e.decision==='release'?'blue':'gray'):e.type==='import'?'green':'orange'}">${labels[e.type]}</span>
           <span class="log-time">${time(e.at)}</span>
-          <span class="log-body">${e.type==='review'?`<b>${e.key} · ${Q.checks[e.rule][0]} · ${Q.statusText[e.from]} → ${Q.verdicts[e.decision]}</b>
+          <span class="log-body">${e.type==='review'?`<b>${Q.checks[e.rule][0]} · ${Q.statusText[e.from]} → ${Q.verdicts[e.decision]}</b>
             <small>${e.reviewer}：${escapeText(e.reason)}</small>
             <small>${e.impact.map(x=>`${people[x.p]} 履约 ${x.before.rate}→${x.after.rate}，信用 ${x.before.score}→${x.after.score}`).join('；')}</small>`:
             e.type==='import'?`<b>导入 ${e.kind.toUpperCase()} 批次 ${e.rows} 行</b><small>${code(e.ids[0])} 至 ${code(e.ids[1])}</small>`:
-            `<b>复原为默认 260 笔模拟订单</b><small>新增任务、导入与复核决定已清除</small>`}</span></div>`).join('')||'<div class="empty">暂无审计记录。复核、导入与复原操作都会记在这里。</div>'}
+            `<b>复原为默认 260 笔模拟订单</b><small>新增任务、导入与复核决定已清除</small>`}</span></div>`).join('')||'<div class="empty">暂无审计记录。复核和导入操作会记在这里。</div>'}
       </section>`;
   }
   function download(name,text,type) {
@@ -909,8 +964,9 @@
     document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  function exportReport() {
-    const rep=Q.report(orders,flags,log);
+  async function exportReport() {
+    let rep;
+    try{rep=await api('./api/report')}catch{return toast('核查服务暂不可用，请稍后再试。')}
     if (!Q.personalFree(rep)) { toast('报告中检测到个人信息，已阻止导出');return; }
     download('青渡-规则自检聚合报告.json',JSON.stringify(rep,null,2),'application/json');
     toast('已导出脱敏聚合报告，不含任何个人信用分');
@@ -977,25 +1033,22 @@
     popup.innerHTML=`<div class="panel-h"><h2 id="dialogTitle">${title}</h2><button aria-label="关闭" data-action="close">${icon('close',23)}</button></div>${html}`;
     popup.showModal();
   }
-  function showQrModal() {
-    const base = location.origin + location.pathname;
-    const oid = selected()?.id || state.chosen;
-    const entries = [
-      {title:'A 同学手机（发起人）', desc:`对应当前订单 ${code(oid)} 发起人`, url:`${base}?role=a&order=${oid}`},
-      {title:'B 同学手机（接单人）', desc:`对应当前订单 ${code(oid)} 接单人`, url:`${base}?role=b&order=${oid}`},
-      {title:'信用治理台', desc:'异常复核与 AI 反刷分仲裁', url:`${base}?role=gov#audit`}
-    ];
-    const svgFn = window.SAIG_QR_SVG;
-    const cards = entries.map(item=>`<div class="saig-qr-card">
-      <strong>${item.title}</strong>
-      <p class="probe-note">${item.desc}</p>
-      ${typeof svgFn === 'function' ? svgFn(item.url, {border:3, label:item.title}) : '<p class="note">二维码模块未就绪</p>'}
-      <a class="go" href="${escapeText(item.url)}" target="_blank">新窗口打开 ↗</a>
-      <code>${escapeText(item.url)}</code>
-    </div>`).join('');
-    openDialog('真机扫码双端联调 · '+code(oid),
-      `<p class="saig-qr-tip">评价结果在双方都提交后同时揭晓，提交前互相不可见。</p>
-      <div class="saig-qr-grid">${cards}</div>`);
+  async function showQrModal() {
+    if(seat.role!=='desk'||linked.length)return;
+    const oid=selected()?.id;
+    if(!oid)return;
+    try{
+      const tickets=await relay.invite([{role:'a',target:oid},{role:'b',target:oid},{role:'gov'}]);
+      const order=orders[oid-1];
+      const roles=[['a','发单人 · '+people[order.from],'仅评价本单接单人'],['b','接单人 · '+people[order.to],'仅评价本单发单人'],['gov','复核人','仅交给值班复核人员']];
+      const cards=roles.map(([key,title,desc])=>{
+        const url=location.origin+location.pathname+'?role='+key+'&order='+oid+'#join='+tickets[key];
+        return `<div class="saig-qr-card"><strong>${title}</strong><p class="probe-note">${desc}</p>${window.SAIG_QR_SVG(url,{border:4,label:title})}</div>`;
+      }).join('');
+      openDialog('扫码接力 · '+code(oid),
+        `<p class="saig-qr-tip">每个码 10 分钟内限用一次。请分别扫码，双方提交后同时揭晓星级。</p>
+         <div id="qrGrid" class="saig-qr-grid">${cards}</div>`);
+    }catch(e){toast(e.message)}
   }
   function newTask() {
     const personField=(key,label,current)=>`<label>${label}
@@ -1053,9 +1106,9 @@
         const freed=!hit&&g>=0;
         const result= !finished(o)?'未核查':hit?'命中，已隔离':freed?'命中，申诉释放':i!==1&&!isRevealed(o)?'待双方提交':'未命中';
         return `<div class="check-line"><h3>${title}<span class="badge ${hit?'warn':'gray'}">${result}</span></h3>
-          <p>${txt}</p>${g>=0?`<a class="go" href="#audit/${i}/${g}">查看本组证据与复核 ${icon('arrow')}</a>`:''}</div>`;
+          <p>${txt}</p>${!isPhoneRole&&g>=0?`<a class="go" href="#audit/${i}/${g}">查看本组证据与复核 ${icon('arrow')}</a>`:''}</div>`;
       }).join('')}
-      <a class="btn outline" href="#audit">查看全部异常复核 ${icon('right',16)}</a></div>`);
+      ${isPhoneRole?'':`<a class="btn outline" href="#audit">查看全部异常复核 ${icon('right',16)}</a>`}</div>`);
   }
   async function reset(clearLog) {
     try {
@@ -1091,7 +1144,7 @@
       state.appealError='';
       applyServerState(res.state);
       render();
-      toast('申诉已提交至信用治理台，等待管理员 / AI 仲裁');
+      toast('申诉已提交，请等待人工复核。');
     } catch (err) {
       state.appealError=err.message;
       const errEl = appealForm.querySelector('.task-error');
@@ -1135,6 +1188,16 @@
     if (!btn||btn.disabled) return;
     const n=Number(btn.dataset.n);
     switch (btn.dataset.action) {
+      case 'student-a':
+      case 'student-b':
+      case 'student-dual':
+        if(seat.role!=='desk'||isGovRole||state.ratingBusy||page!=='orders')break;
+        studentSide=btn.dataset.action.slice('student-'.length);
+        state.draft=null;
+        state.drawer=studentSide==='dual'&&matchMedia('(max-width: 960px)').matches;
+        render();
+        if(state.drawer)window.scrollTo(0,0);
+        break;
       case 'qr': showQrModal();break;
       case 'new': newTask();break;
       case 'example': {
@@ -1340,12 +1403,15 @@
       }
     };
   }
-  setupDemo();
+  $('#unlink').onclick=async()=>{
+    if(await sign('结束接力？','已保存的评价和复核记录将保留，所有手机权限和邀请将失效。','结束接力'))await relay.end();
+  };
   window.addEventListener('hashchange',route);
   $('#reset').innerHTML=icon('reset',16)+'一键复原';
   $('#footer').innerHTML=icon('lock',15)+'<span>'+policy.redline+policy.scope+'</span><small>插画由 AI 辅助绘制</small>';
-  route();
-  syncFromServer();
+  updateLocalBadge();
+  await syncFromServer();
+  if(!isPhoneRole||ownScore!=='')route();
 })();
 
 // 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。

@@ -3,6 +3,7 @@ export const CAMPUS_NAME = '豚豚大学（虚构校园）';
 
 export const BUILDINGS = [
   { id: 'MH1', name: '薄荷苑1栋', zone: '北区宿舍', x: 0, y: 0 },
+  { id: 'MH3', name: '薄荷苑3栋', zone: '北区宿舍', x: 85, y: 42 },
   { id: 'MH4', name: '薄荷苑4栋', zone: '北区宿舍', x: 140, y: 70 },
   { id: 'MH7', name: '薄荷苑7栋', zone: '北区宿舍', x: 240, y: -60 },
   { id: 'QY2', name: '青柚苑2栋', zone: '东区宿舍', x: 860, y: 60 },
@@ -18,6 +19,8 @@ export const BUILDINGS = [
   { id: 'KD', name: '快递驿站', zone: '中心区', x: 300, y: 320 },
   { id: 'TYG', name: '体育馆', zone: '西区', x: -320, y: 820 },
   { id: 'CKL', name: '创客楼', zone: '东区', x: 1120, y: 640 },
+  { id: 'GATE', name: '校门口', zone: '中心区', x: 275, y: 845 },
+  { id: 'CENTRE', name: '校园服务台', zone: '中心区', x: 390, y: 477 },
   { id: 'XYS', name: '校医务室', zone: '西区', x: -220, y: 200 }
 ];
 
@@ -28,21 +31,19 @@ export function getBuilding(id) {
 }
 
 export function findBuildingInText(text = '') {
-  // 先全名，再简称（去掉「苑」字，如「薄荷4栋」）
-  for (const b of BUILDINGS) if (text.includes(b.name)) return b;
-  for (const b of BUILDINGS) {
-    const short = b.name.replace('苑', '');
-    if (short !== b.name && text.includes(short)) return b;
+  // Prefer the stated destination over the pickup landmark.
+  const destination=String(text).split(/送至|带至|送到|带到|拿到|放到|归还到|运到/).at(-1);
+  if(destination!==text){
+    const end=findBuildingInText(destination);
+    if(end)return end;
   }
-  for (const b of BUILDINGS) {
-    const prefix = b.name.replace(/\d+栋$/, '');
-    if (prefix !== b.name && text.includes(prefix.replace('苑', ''))) return b;
-  }
+  for(const b of BUILDINGS)if(text.includes(b.name)||text.includes(b.name.replace('苑','')))return b;
+  if(/(?:薄荷|云杉|青柚|星湖)苑?\s*\d+栋/.test(text))return null;
   const landmarks = [
-    ['图书馆', 'LIB'], ['驿站', 'KD'], ['快递', 'KD'], ['医务室', 'XYS'],
+    ['校门','GATE'],['学校门口','GATE'],['校园服务','CENTRE'],['图书馆', 'LIB'], ['驿站', 'KD'], ['快递', 'KD'], ['医务室', 'XYS'],
     ['校医院', 'XYS'], ['体育馆', 'TYG'], ['操场', 'TYG'], ['创客', 'CKL'],
     ['东区', 'QY2'], ['南区', 'YS3'], ['西区', 'XH6'], ['北区', 'MH1'],
-    ['教学楼', 'JX1'], ['食堂', 'BHST']
+    ['教学楼', 'JX1'], ['薄荷苑','MH1'],['青柚苑','QY2'],['云杉苑','YS3'],['星湖苑','XH6'], ['食堂', 'BHST']
   ];
   for (const [kw, id] of landmarks) {
     if (text.includes(kw)) return byId.get(id) || null;

@@ -96,7 +96,7 @@
     add(15,14,9,minute(47,19,30),17);
     add(24,3,14,minute(48,7,40),23,[],'breach',24);
     add(0,16,4,minute(48,8,5),10,[],'cancel');
-    add(2,3,1,minute(48,8,30),14,[null,4]);
+    add(2,3,1,minute(48,8,30),14,[null,typeof module!=='undefined'&&module.exports?require('../lib/private-star.cjs'):null]);
     add(17,18,7,minute(48,9,12),32,[5,4]);
     add(25,12,8,minute(48,9,24),null,[],'active');
     add(0,1,0,minute(48,9,40),26);

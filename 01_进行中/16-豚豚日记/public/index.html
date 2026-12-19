@@ -11,8 +11,10 @@
 <link rel="stylesheet" href="./dual-shell.css">
 <script src="./qr.js"></script>
 <script type="module" src="./app.mjs"></script>
+  <link rel="stylesheet" href="./demo-autoplay.css">
+  <script defer src="./demo-autoplay.js"></script>
 </head>
-<body data-view="dual" data-facts="open">
+<body data-view="owner" data-facts="closed">
 <header class="topbar"><div class="bar">
  <div class="brand">
   <img class="codex-brand-icon" src="./img/brand-logo.webp" width="34" height="34" alt="">
@@ -20,7 +22,7 @@
  </div>
  <div id="roleBar" class="saig-role-bar" role="toolbar" aria-label="视图切换"></div>
  <div class="user">
-  <button id="storage" class="conn-pill" title="日记空间与连接状态">日记本</button>
+  <button id="storage" class="conn-pill" title="日记空间与连接状态">日记空间</button>
   <span class="actor"><span class="face" aria-hidden="true"></span><span class="actor-text"><span id="actorBadge">小禾</span><small id="actorSub">虚拟同学</small></span></span>
   <button id="new" class="primary new-btn" data-open-new="1">记新互助</button>
  </div>
@@ -29,7 +31,7 @@
  <section id="list" class="diary-strip" aria-label="日记目录"></section>
  <div id="dualGrid" class="dual-grid">
   <section class="pane saig-phone-shell phone-owner" id="ownerShell" aria-label="发单人小禾">
-   <div class="saig-phone-notch device-brow"><span class="brow-who"><i class="brow-dot" aria-hidden="true"></i>小禾 · 发单人</span><small>设性格 · 发起 · 拍板</small></div>
+   <div class="saig-phone-notch device-brow"><span class="brow-who"><i class="brow-dot" aria-hidden="true"></i>小禾 · 发单人</span><small>发起互助 · 核对结果</small></div>
    <div class="phone-body">
     <section id="hero" class="persona-console" aria-label="豚豚性格"></section>
     <article id="page" class="paper" aria-live="polite">正在翻开日记…</article>
@@ -39,9 +41,9 @@
    <div class="saig-phone-notch device-brow"><span class="brow-who"><i class="brow-dot" aria-hidden="true"></i><span id="peerNotchTitle">互助伙伴</span></span><small id="peerNotchSub">伙伴视角</small></div>
    <div id="peerBody" class="phone-body"></div>
   </section>
-  <aside class="pane facts-panel" id="factsShell" aria-label="同源事实核验">
-   <div class="saig-phone-notch device-brow"><span class="brow-who"><i class="brow-dot" aria-hidden="true"></i>同源事实核验</span><button type="button" class="brow-btn" data-facts-toggle="1" aria-expanded="true" aria-controls="factsScroll">收起</button></div>
-   <button type="button" class="facts-rail" data-facts-toggle="1" aria-label="展开同源事实核验"><span class="rail-dot" id="railDot"></span><span class="rail-text">核验</span></button>
+  <aside class="pane facts-panel" id="factsShell" aria-label="核对原始记录">
+   <div class="saig-phone-notch device-brow"><span class="brow-who"><i class="brow-dot" aria-hidden="true"></i>核对原始记录</span><button type="button" class="brow-btn" data-facts-toggle="1" aria-expanded="false" aria-controls="factsScroll">展开</button></div>
+   <button type="button" class="facts-rail" data-facts-toggle="1" aria-label="展开核对原始记录"><span class="rail-dot" id="railDot"></span><span class="rail-text">核验</span></button>
    <div class="facts-scroll" id="factsScroll">
     <div class="judge" id="aiJudge" aria-live="polite"></div>
     <div id="factsBody"></div>

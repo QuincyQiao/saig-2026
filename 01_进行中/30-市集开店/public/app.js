@@ -657,6 +657,7 @@ function setupVendorControls(){
     story.focus()
   }
   $('reset').onclick=()=>{fill(current.sentences);$('clear').textContent='清空输入'}
+  $('scanPrice').disabled=$('pricePhoto').disabled=false
   $('scanPrice').onclick=()=>$('pricePhoto').click()
   $('pricePhoto').onchange=async event=>{
     const file=event.target.files[0]
@@ -964,6 +965,7 @@ async function init(){
       storyDrafts.set(initial.slug,$('shop-story').value||read().join('\n'))
     }
     render(initial)
+    $('go').disabled=$('reset').disabled=false
     await loadIntents(false)
     setInterval(()=>{if(!asking)void pollSync()},2500)
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)void pollSync()})

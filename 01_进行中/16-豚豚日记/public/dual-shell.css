@@ -84,3 +84,129 @@ body[data-facts=closed] .facts-rail:hover{color:var(--brand)}
 @media (prefers-reduced-motion:reduce){
  .saig-role-bar button{transition:none}
 }
+/* Keep the site's single streaming assistant in the header, clear of action buttons. */
+body:has(#saig-ai-hub)>header.topbar{padding-right:124px}
+body #saig-ai-hub .saig-ai-dock{top:7px;right:16px;bottom:auto!important;padding:0;box-shadow:none;border:0;background:transparent;height:42px;width:auto;border-radius:13px}
+body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main{display:flex!important;min-height:42px;align-items:center;padding-inline:12px;gap:6px;border-radius:12px}
+body #saig-ai-hub .saig-ai-dock :is(.saig-ai-dock-app,.saig-ai-dock-toggle,.saig-ai-online-dot){display:none!important}
+body #saig-ai-hub :is(.saig-ai-mic-btn,.saig-ai-quick-call-btn,.saig-ai-send-btn){min-height:40px;min-width:40px}
+body #saig-ai-hub .saig-ai-input-shell{min-width:0}
+body #saig-ai-hub .saig-ai-input{min-width:0}
+@media(max-width:760px){
+ body:has(#saig-ai-hub)>header.topbar{padding-right:66px!important}
+ body #saig-ai-hub .saig-ai-dock{right:10px;top:6px}
+ body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main{width:42px;justify-content:center}
+ body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main span{display:none!important}
+ body:has(#saig-ai-hub) .top .sync span{display:none}
+}
+@media print{body #saig-ai-hub,body .ex-ai-btn,body #ex-ai-sheet{display:none!important}}
+[hidden]{display:none!important}
+#qrGrid small{display:block;font-size:13px;color:#48676c}
+#qrGrid [data-role-mode]{display:none}
+#qrGrid svg[role=img]{width:min(240px,100%);height:auto}
+.link-locked{max-width:480px;margin:12vh auto;background:white;padding:28px;border-radius:22px}
+.receipt-box{padding:15px;border-radius:18px;background:#e6f6f4;margin-top:14px}
+.receipt-box>small{display:block;margin:4px 0 8px;color:#4a676a}
+.decide button,.receipt-box button{min-height:44px}
+.verify{font-size:13px;margin-top:12px}.verify summary{cursor:pointer}
+.verify code{display:block;overflow-wrap:anywhere;padding-top:8px}
+body[data-paired=phone] #list,body[data-paired=phone] #share+.await,body[data-paired=phone] #storage .conn-sub{display:none}
+body[data-paired=phone] #storage{opacity:1;cursor:default}
+body[data-paired=phone] .wide-seg{display:none}
+body[data-paired=phone] .phone-body{padding-top:4px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.persona-detail summary{cursor:pointer;display:flex;align-items:center;min-height:48px;gap:9px;font-size:13px;border-radius:12px;background:#f0f7f7;color:#284f56;padding:5px 9px 5px 5px}
+.persona-detail summary span{display:inline-flex;align-items:center;margin-left:auto;color:#176a79;white-space:nowrap;gap:4px}
+.persona-detail summary img{width:40px;height:40px;object-fit:cover;border-radius:9px}
+.persona-detail[open] .pc-stage{margin:16px 0 12px;grid-template-columns:minmax(90px,.78fr) 1.22fr}
+.persona-detail[open] summary img{display:none}
+.pc-portrait .tuntun-real{width:100%;height:100%;object-fit:cover;max-width:none;aspect-ratio:auto}
+.pc-stage .pc-portrait{aspect-ratio:4/5}
+.verify summary{min-height:44px;line-height:44px}
+.diary-scene img{max-height:144px}
+body[data-paired=phone] .phone-body{padding-top:12px}
+body[data-paired=phone] .facts-panel,body[data-paired=phone] .facts-rail{display:none}
+@media(max-width:650px){
+ .persona-detail[open] .pc-stage{grid-template-columns:1fr}
+ .pc-stage .pc-portrait{aspect-ratio:2.3;max-width:none}
+ .diary-scene img{max-height:115px}
+ .topbar .actor,.topbar #storage .conn-sub{display:none}
+ .topbar .role-pills:has([data-end-link]){grid-template-columns:repeat(4,minmax(0,1fr));font-size:12px}
+}
+@media print{
+ @page{size:A4;margin:16mm}
+ body,main,.dual-grid,body[data-view] .dual-grid,body[data-view][data-facts] .dual-grid{display:block!important;margin:0!important;padding:0!important;background:#fff!important;width:100%!important;max-width:none!important}
+ body .topbar,#list,#hero,#factsShell,.saig-phone-notch,.paper-actions,.tabs,.peer-hero,.peer-notify,.peer-judge-mini,button,.stepper,.ai-note,dialog,[role=alert],.decide,.role-guard,.receipt-box,.waiting,.paper-head button,.event.ghost,.messages,.event details,.verify,.ex-ai-btn{display:none!important}
+ #ownerShell,#peerShell,.phone-body,.paper{overflow:visible;max-height:none;background:#fff;border:0;box-shadow:none;padding:0;margin:0}
+ body:not([data-view=peer]) #peerShell{display:none!important}
+ .diary-scene img{max-height:114px}
+ .event,.gain,.signature,footer{break-inside:avoid}
+ body>footer{display:block!important;text-align:center;font-size:12px;color:#456269;line-height:1.5;margin-top:18px}
+ body>footer span{display:block}
+}
+
+.agree-line,.automatic-terms>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.agree-line{background:#eef7f5;border-radius:13px;padding:11px 14px}
+.agree-line b,.automatic-terms b{font-weight:600;font-size:15px;color:#123c41}
+.agree-line small,.automatic-terms+small{display:block;color:#416465;line-height:1.6;font-size:13px}
+.agree-line .switch{flex:none;min-width:44px}
+.automatic-terms{margin:15px 0;border:1px solid #cde6e2;background:#f4faf9;border-radius:14px;padding:15px}
+.automatic-terms>div:first-child{flex-wrap:wrap}
+.automatic-terms [data-remaining]{font-variant-numeric:tabular-nums;font-weight:600;color:#067567}
+.automatic-terms .decide button{min-height:46px;flex:1;font-size:14px;white-space:normal}
+.automatic-terms .decide [data-answer=no]{color:#984234}
+dialog.agreeing{max-width:min(460px,94vw)}
+dialog.agreeing .dlg-body{padding-block:15px}
+@media screen and (min-width:900px){
+ body:is([data-view=owner],[data-view=peer])[data-facts=closed] main{max-width:1056px;margin-inline:auto}
+}
+@media print{.agree-line,.automatic-terms .decide{display:none}}
+/* 三种性格要能看清完整的面部表情，宽卡片把名称放到画面右侧。 */
+.persona-seg{container-type:inline-size}
+.persona-seg .thumb{height:auto;aspect-ratio:360/220;width:100%;align-self:center}
+.persona-seg .thumb svg{transform:none}
+@container (min-width:630px){
+ .persona-seg button{display:grid;grid-template-columns:minmax(0,1fr) minmax(98px,.91fr);align-items:center}
+ .persona-seg .ps-text{padding-inline:13px}
+}
+#personaOptions{display:flex;flex-direction:column;gap:12px;min-width:0}
+.my-voice{display:none}
+@media screen{
+ body[data-view] .dual-grid{width:100%}
+}
+@media screen and (min-width:960px){
+ body[data-view=owner][data-paired=none][data-facts=closed] #ownerShell .phone-body{display:grid;grid-template-columns:278px minmax(0,1fr);align-items:start;gap:20px}
+ body[data-view=owner][data-paired=none][data-facts=closed] #personaOptions .persona-seg{grid-template-columns:1fr;gap:10px}
+ body[data-view=owner][data-paired=none][data-facts=closed] #personaOptions .persona-seg button{display:grid;grid-template-columns:122px 1fr;align-items:center}
+ body[data-view=owner][data-paired=none][data-facts=closed] #personaOptions .ps-text{padding:10px 14px;gap:5px}
+ body[data-view=owner][data-paired=none][data-facts=closed] #personaOptions .ps-text b{font-size:15px}
+ body[data-view=owner][data-paired=none][data-facts=closed] #personaOptions .ps-text small{font-size:13px}
+ body[data-view=owner][data-paired=none][data-facts=closed] .pc-stage{grid-template-columns:1fr;padding:12px}
+ body[data-view=owner][data-paired=none][data-facts=closed] .pc-portrait{aspect-ratio:2.1}
+}
+@media screen and (max-width:959px){
+ .my-voice{display:flex;width:100%;gap:10px;min-height:52px;border:none;border-radius:12px;background:#eef7f5;padding:8px 12px;align-items:center;color:var(--ink)}
+ .my-voice img{border-radius:9px}
+ .my-voice span{margin-left:auto;display:flex;align-items:center;gap:4px;color:var(--brand);font-size:14px}
+ .my-voice[aria-expanded=true] svg{transform:rotate(180deg)}
+ .my-voice[aria-expanded=false]+#personaOptions{display:none}
+ .saig-phone-notch{min-height:40px}
+ .phone-body #page{scroll-margin-top:120px}
+}
+@media screen and (max-width:560px){
+ .new-btn{width:auto;padding-inline:11px;gap:4px}
+ .new-btn span{display:inline;font-size:13px}
+ .user{gap:7px}
+ .brand{gap:7px}
+ .diary-strip{gap:8px;padding:10px 12px}
+ .strip-head{row-gap:8px}
+ .phone-body{gap:10px}
+}
+@media screen and (max-width:368px){
+ .user .conn-main{display:none}
+ .user .conn-pill{padding-inline:12px}
+}
+/* 在说明框失焦时保留语音工具行，避免按下提交与松手之间按钮跳位。 */
+@media screen{
+ html[data-saig-id="16"] body .saig-field.saig-secondary:not([data-mode]):has(> :is(textarea,input)) > .saig-tools:not([hidden]){display:flex}
+}

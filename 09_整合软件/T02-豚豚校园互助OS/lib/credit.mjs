@@ -2,8 +2,8 @@ import { check, integer, phase, safe, sum } from './common.mjs';
 import { publicProfile } from './students.mjs';
 import { emit } from './a2a.mjs';
 
-const scope='仅限校园互助场景内使用，不对外提供';
-const formula='信用分 = 四舍五入(60 × 履约率 + 8 × 加权平均星级)。履约率 = 已确认完成数 ÷ 已有结果的约定数。无记录时履约率取 1、星级取 3。仅双方揭示后计星，异常组隔离后星级权重为 0，含辱骂的低星权重为 0.25，其余为 1。';
+export const scope='仅限校园互助场景内使用，不对外提供';
+export const formula='信用分 = 四舍五入(60 × 履约率 + 8 × 加权平均星级)。履约率 = 已确认完成数 ÷ 已有结果的约定数。无记录时履约率取 1、星级取 3。仅双方揭示后计星，异常组隔离后星级权重为 0，含辱骂的低星权重为 0.25，其余为 1。';
 export function seedHistory(students) {
   const rows=[];
   function add(a,b,minute,duration,stars=5,done=true) {

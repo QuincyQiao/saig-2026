@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -6,7 +7,19 @@ import { judgeWithAI } from './ai-judge-client.mjs';
 const require = createRequire(import.meta.url);
 const Q = require('../public/engine.js');
 
-export function localCreditReasoner({ scenario, input, context = {} }) {
+export function localCreditReasoner(args) {
+  const v=classify(args);
+  const group=args.context?.caseData;
+  const items=Array.isArray(group?.items)?group.items:[];
+  const checks=group ? {
+    '检测条件明确':[1,2,3].includes(Number(group.rule)),
+    '履约耗时齐备':!!items.length&&items.every(o=>Number.isFinite(o.duration)&&o.duration>=0),
+    '证据有明确指向':!v.needs_human_review,
+    '双向评分已公开':!!items.length&&items.every(o=>o.ratings&&Object.keys(o.ratings).length===2)
+  } : {'已提供陈述':!!args.input,'已对应风险依据':v.decision!=='AUTO_ACCEPT'&&!v.needs_human_review};
+  return {...v,checks,confidence:Object.values(checks).filter(Boolean).length/Object.keys(checks).length};
+}
+function classify({ scenario, input, context = {} }) {
   const text = typeof input === 'string' ? input : JSON.stringify(input || {});
   const lower = text.toLowerCase();
   const caseData = context.caseData || null;
@@ -18,18 +31,24 @@ export function localCreditReasoner({ scenario, input, context = {} }) {
     const rule = Number(caseData.rule);
     const minDuration = items.length ? Math.min(...items.map((o) => Number(o.duration || 0))) : 99;
     const avgDuration = items.length ? items.reduce((s, o) => s + Number(o.duration || 0), 0) / items.length : 0;
-    const allFiveStars = items.length > 0 && items.every((o) => o.ratings && Object.values(o.ratings).every((v) => Number(v) === 5));
-    const hasReasonableAppeal =
-      appealText.length >= 6 &&
-      /社团|搬运|集中|活动|核实|真实|现场|志愿|老师|证明/.test(appealText) &&
-      !/刷分|互刷|返现|买星|删评/.test(appealText);
-
+    const allFiveStars = items.length > 0 && items.every((o) => o.ratings && Object.keys(o.ratings).length===2 && Object.values(o.ratings).every((v) => Number(v) === 5));
+    const activity=/社团|志愿|校运会|活动|集中搬运/.test(appealText);
+    const corroboration=/已核实|经核实|查验过|签到表|交接记录|现场.{0,8}证明|有.{0,6}凭证/.test(appealText);
+    const disputed=/未核实|没核实|尚未|未能|无法|没有|不属实|不确定|不清楚|无(?:法)?证明|口头|假如|虚假|伪造|如果|自称|说是|刷分|互刷|返现|买星|删评/.test(appealText);
+    const hasReasonableAppeal=activity&&corroboration&&!disputed;
+    if (appealText && (!hasReasonableAppeal || rule===2 || minDuration<2)){
+      const missing=[!activity&&'活动与任务的对应关系',!corroboration&&'交接或签到记录',disputed&&'说明中的矛盾',
+        rule===2&&'闭环订单的真实分工',minDuration<2&&'实际交接时间'].filter(Boolean);
+      return {decision:'ESCALATE_REVIEW',verdict_label:'申诉待补证',needs_human_review:true,auto_executed:false,
+        risk_flags:['appeal_pending'],reasoning:'已保留申诉，需核对'+missing.join('、')+'。暂不变更积分。',
+        evidence:[`相关订单 ${items.length} 笔`,...missing.map(t=>'待核对 · '+t)],suggested_action:'核对履约记录和双方说明后再决定是否计分'};
+    }
     // 规则1（跨点闪单 ≤5min）与规则2（三人闭环）与规则3（星型集中）且无合法集中活动凭证 -> 自动维持隔离
     if (hasReasonableAppeal && rule !== 2 && minDuration >= 2) {
       return {
         decision: 'UPHOLD_APPEAL',
         verdict_label: 'AI 采信合理申诉，自动释放并恢复计分',
-        confidence: 0.87,
+
         reasoning: `申诉说明符合校内集中活动/社团互助特征（${appealText.slice(0, 48)}），且未发现刷分返现关键词，AI 自动裁决释放本组恢复计分。`,
         evidence: [
           `命中规则：${Q.checks[rule]?.[0] || '异常检测'}（${items.length} 笔）`,
@@ -46,7 +65,7 @@ export function localCreditReasoner({ scenario, input, context = {} }) {
       return {
         decision: 'CONFIRM_ISOLATION',
         verdict_label: `AI 裁决：${Q.checks[rule]?.[0] || '异常互刷'}特征成立，维持隔离`,
-        confidence: rule === 2 ? 0.95 : 0.91,
+
         reasoning: `本组 ${items.length} 笔订单存在明显集中互刷/闪单闭环信号（最短耗时 ${minDuration} 分钟，${allFiveStars ? '全员互给五星' : '高密度同向评价'}），且无充分合理凭证，AI 自动确认隔离。`,
         evidence: [
           `规则：${Q.checks[rule]?.[0] || '异常规则'}`,
@@ -63,7 +82,7 @@ export function localCreditReasoner({ scenario, input, context = {} }) {
     return {
       decision: 'ESCALATE_REVIEW',
       verdict_label: 'AI 判定为边界案例，建议人工复核',
-      confidence: 0.72,
+
       reasoning: `本组命中「${Q.checks[rule]?.[0] || '同伴高频'}」，但平均耗时 ${avgDuration.toFixed(1)} 分钟且存在申诉/正常互助可能，建议管理员核对后确认。`,
       evidence: [`命中规则：${Q.checks[rule]?.[0] || rule}`, `订单数：${items.length}`],
       risk_flags: ['borderline_case'],
@@ -74,11 +93,15 @@ export function localCreditReasoner({ scenario, input, context = {} }) {
   }
 
   // 2. 独立文本/场景裁决（互刷/恶意差评/申诉）
+  if(/(?:并非|并不|不是|没有|未见|不存在|未发现|无法确认|不能证明).{0,8}(?:互刷|刷分|返现|恶意差评|辱骂|敲诈)|(?:是否|假设|如果|例如|举例|听说|尚未核实)/.test(lower)){
+    return {decision:'ESCALATE_REVIEW',verdict_label:'需核实原始记录',needs_human_review:true,auto_executed:false,
+      risk_flags:['unverified'],reasoning:'当前描述包含否定、疑问或假设，不能据此判断互刷。',evidence:['未提供可验证的履约结论'],suggested_action:'请核对时间、任务记录与双方说明。'};
+  }
   if (/互刷|闪单|闭环|星型|15分钟.*3单|刷好评|返现|买星/.test(lower)) {
     return {
       decision: 'DOWNWEIGHT_SPAM',
       verdict_label: 'AI 识别互刷/异常好评，自动降权隔离',
-      confidence: 0.93,
+
       reasoning: '检测到短时间高频互评/异常闭环特征，缺乏正常时间间隔与随机分布支撑，自动剔除计分不计入信用分。',
       evidence: ['短时高频集中互评', '违反独立互评与反刷分规则'],
       risk_flags: ['suspected_brush_ring'],
@@ -92,7 +115,7 @@ export function localCreditReasoner({ scenario, input, context = {} }) {
     return {
       decision: 'REJECT_MALICIOUS',
       verdict_label: 'AI 识别恶意报复差评，自动屏蔽不计负分',
-      confidence: 0.9,
+
       reasoning: '评价星级与客观履约事实（按时完成/无违约记录）严重矛盾，且含情绪化/报复特征，AI 自动裁决不计入平均星级。',
       evidence: ['主观差评与客观履约记录相悖', '疑似情绪化报复性评分'],
       risk_flags: ['malicious_negative_review'],
@@ -106,7 +129,7 @@ export function localCreditReasoner({ scenario, input, context = {} }) {
     return {
       decision: 'UPHOLD_APPEAL',
       verdict_label: 'AI 核验申诉理由充分，建议释放计分',
-      confidence: 0.86,
+
       reasoning: '结合集中互助场景与履约事实，未发现互刷闭环或真实利益输送，支持释放该组订单恢复计分。',
       evidence: ['具备合理集中互助背景', '无刷分或资金违规证据'],
       risk_flags: [],
@@ -119,7 +142,7 @@ export function localCreditReasoner({ scenario, input, context = {} }) {
   return {
     decision: 'AUTO_ACCEPT',
     verdict_label: 'AI 核验为正常双盲互评，计入有效信用',
-    confidence: 0.92,
+
     reasoning: '满足双盲提交、虚拟积分边界及时间间隔要求，未触发任何反刷分或恶意评价特征。',
     evidence: ['双盲互评合规', '未命中四条异常规则'],
     risk_flags: [],
@@ -168,8 +191,9 @@ export class CreditLedgerStore {
           };
         }
       } catch {
-        // Fallback to clean state
+        throw new Error("互评账本读取失败，已保留原始记录。");
       }
+      throw new Error("互评账本格式异常，已保留原始记录。");
     }
     const init = this._defaultData();
     this._save(init);
@@ -249,6 +273,52 @@ export class CreditLedgerStore {
       base.sealedStatus = this._collectSealedStatus(orders);
     }
     return base;
+  }
+
+  // A paired student receives one order and their own score. Both HTTP and
+  // streamed updates use this same projection, including write responses.
+  caseVersion(key) {
+    const {flags}=this._computeDerived();
+    const group=flags.cases.find(c=>c.key===key);
+    if(!group)throw Object.assign(Error('异常组已变化，请重新选择。'),{status:409});
+    return this._caseVersion(group);
+  }
+
+  _caseVersion(group) {
+    const key=group.key;
+    return createHash('sha256').update(JSON.stringify([group.items,group.status,
+      this.state.decisions.filter(d=>d.key===key),this.state.appeals.filter(a=>a.key===key),
+      this.state.aiVerdicts[key]?.adjudicatedAt])).digest('hex');
+  }
+
+  roomState(seat,linked) {
+    const {orders,flags}=this._computeDerived();
+    if(seat.role==='a'||seat.role==='b'){
+      const {actorId,orderId}=seat.target,o=orders[orderId-1];
+      if(!o||!Q.pair(o).includes(actorId))throw Object.assign(Error('订单身份已改变，请重新扫码。'),{status:403});
+      const c=flags.cases.find(x=>x.items.some(y=>y.id===o.id));
+      const revealed=Q.revealed(o);
+      const own=Q.compute(orders,flags,actorId);
+      return {
+        history:[],decisions:[],log:[],maskedForActor:actorId,
+        order:{...o,ratings:revealed?o.ratings:{}},ownScore:own.score,ownRate:own.rate,
+        heldRules:[...(flags.byId.get(o.id)||[])],released:flags.released.has(o.id),
+        caseKey:c?.key||null,appeals:this.state.appeals.filter(a=>a.actorId===actorId&&a.key===c?.key&&a.orderId===o.id),
+        sealedStatus:this._collectSealedStatus([o])
+      };
+    }
+    const state=this.getPublicState({role:'actor',actorId:-1});
+    // One synthetic order already has a sealed vote at first boot.
+    if(Q.revealed(orders[256]))state.history.unshift([257,3,orders[256].ratings[3]]);
+    state.caseVersions=Object.fromEntries(flags.cases.map(c=>[c.key,this._caseVersion(c)]));
+    state.linked=seat.role==='desk'?linked:[];
+    return state;
+  }
+
+  checkInput(value) {
+    const text=String(value||'').normalize('NFKC').replace(/[\s\u200b-\u200f]/g,'');
+    if(Q.sensitive(text)||/学号|住址|邮箱|身份证|手机号码|[\w.-]+@[\w.-]+\.[a-z]+|\d{7,}/i.test(text))
+      throw Object.assign(Error('请去掉真实身份信息、联系方式和支付信息。'),{status:422});
   }
 
   applyEntry(entry, stateOpts = {}) {
@@ -362,12 +432,13 @@ export class CreditLedgerStore {
     return { ok: true, ...verdict, state: this.getPublicState() };
   }
 
-  async adjudicateCase({ key, appealText = '', autoApply = true, skipRemote = false }) {
+  async adjudicateCase({ key, appealText = '', autoApply = true, skipRemote = false,reviewVersion }) {
     const { orders, decisions, flags } = this._computeDerived();
     const targetCase = flags.cases.find((c) => c.key === key);
     if (!targetCase) {
       throw Object.assign(new Error('未找到对应的异常复核组'), { status: 404 });
     }
+    const version=reviewVersion||this._caseVersion(targetCase);
     const ev = Q.evidence(targetCase);
     const compactInput = {
       caseKey: targetCase.key,
@@ -379,15 +450,20 @@ export class CreditLedgerStore {
       appealText: appealText.slice(0, 120)
     };
 
+    let checked;
     const verdict = await judgeWithAI({
       orderId: '14',
-      scenario: '异常组自动复核与申诉仲裁',
+      scenario: '异常组核查与申诉建议',
       input: compactInput,
-      context: { caseData: targetCase, appealText },
+      // Never send an unpaired rating, a credit score or an identity to the assistant.
+      context: { caseData: {rule:targetCase.rule,items:targetCase.items.map(o=>({
+        duration:o.duration,ratings:Q.revealed(o)?{a:o.ratings[o.from],b:o.ratings[o.to]}:null
+      }))}, appealText },
       skipRemote,
-      fallbackJudge: localCreditReasoner
+      fallbackJudge: args=>(checked=localCreditReasoner(args))
     });
 
+    if(version!==this.caseVersion(key))throw Object.assign(Error('复核期间材料已更新，请重新核对。'),{status:409});
     this.state.aiStats.totalJudged += 1;
     if (verdict.model_source && verdict.model_source !== 'local-reasoning-engine') this.state.aiStats.remoteModelCalls += 1;
     else this.state.aiStats.localFallbackCalls += 1;
@@ -400,7 +476,9 @@ export class CreditLedgerStore {
           ? 'confirm'
           : null;
 
-    if (autoApply && mappedDecision && targetCase.status !== (mappedDecision === 'release' ? 'released' : 'confirmed') && verdict.confidence >= 0.75) {
+    const canApply=!reviewVersion && !checked.needs_human_review && !verdict.needs_human_review &&
+      checked.decision===verdict.decision && checked.checks['履约耗时齐备'];
+    if (autoApply && canApply && mappedDecision && targetCase.status !== (mappedDecision === 'release' ? 'released' : 'confirmed') && verdict.confidence >= 0.75) {
       const safeReason = (`AI自动仲裁：${verdict.reasoning || verdict.verdict_label}`).replace(/[\r\n]+/g, ' ').slice(0, 110);
       try {
         const res = Q.review(orders, decisions, {
@@ -424,6 +502,17 @@ export class CreditLedgerStore {
 
     const stored = {
       ...verdict,
+      checks:checked.checks,
+      ...(!appliedEntry&&{
+        auto_executed:false,needs_human_review:true,
+        suggested_action:'请核对履约证据，由复核人确认是否恢复计分。',
+        reasoning:checked.needs_human_review ? checked.reasoning :
+          checked.decision!==verdict.decision?'陈述含义与原始订单记录存在分歧，保留现状，交复核人决定。':
+          verdict.fallback_used||verdict.model_source==='local-reasoning-engine'?
+          (mappedDecision==='release'?'申诉提到集中活动。请比对活动时间、任务清单和交接记录，再决定是否恢复计分。':
+          mappedDecision==='confirm'?'短时集中完成或相互高评触发核查。请核实交接地点、完成时间和双方说明。':
+          '现有材料不足以判断，请与双方核对履约经过。'):verdict.reasoning
+      }),
       caseKey: targetCase.key,
       appliedDecision: appliedEntry ? appliedEntry.decision : null,
       adjudicatedAt: new Date().toISOString()

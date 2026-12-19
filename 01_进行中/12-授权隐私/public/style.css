@@ -79,7 +79,7 @@ nav .active{background:var(--surface);color:var(--primary);font-weight:650;box-s
 .saig-qr-btn{min-height:34px;padding:0 12px;font-size:13px}
 .saig-qr-btn .ico{width:15px;height:15px}
 
-.qr-dialog{max-width:min(94vw,660px);width:100%;padding:22px}
+.qr-dialog{max-width:min(94vw,706px);width:100%;padding:22px}
 .qrHead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
 .qrHead p{margin-top:4px}
 .outline.sm{min-height:32px;padding:0 11px;font-size:12.5px}

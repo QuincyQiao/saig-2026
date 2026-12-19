@@ -58,13 +58,13 @@ function infer(f) {
   const evidence = [`冻结 ${fmt(amountCents)} 积分，当前单笔上限 ${fmt(singleLimitCents)}`,
     `双方涉及的其他争议 ${otherDisputes} 笔`];
   const flags = [];
-  let decision = 'FREEZE_REVIEW', confidence = 0.5, percent = 50;
+  let decision = 'FREEZE_REVIEW', percent = null, confirmed = false;
   let reasoning = '尚无争议材料，继续按订单状态等待接单或确认。';
   if (f.expired) {
     decision = 'REFUND_REQUESTER';
     reasoning = '系统接单期限已过，无人接单，退回全部冻结积分。';
     evidence.push('服务器核验接单超时');
-    confidence = 1;
+    confirmed = true;
   } else if (status !== STATUS.DISPUTED) {
     flags.push('未进入仲裁');
   } else {
@@ -73,13 +73,14 @@ function infer(f) {
     for (const m of materials) {
       const text = [m.reason, ...m.tags].join('，').normalize('NFKC');
       evidence.push(`${m.role} · ${text.slice(0, 120)}`);
-      if (/伪造|造假|不实|无法核实|存疑|不确定|疑似|证据不足|否认|未确认|没有签收|未收到全|未送齐|没送齐|未全部|空包|虚假|拒收|不认可|无法确认|未按时|争议未解决|冒签|未核实|并未|并非|不是|没说|未能确认|[?？]/.test(text)) uncertain = true;
+      if (/如果|假如|假设|要是|可能|据说|自称|声称|对方说|对方写|对方让|他说|她说|让我|要求我|并没有|没说过|不代表|不算|撤回|写着|请点|误点|误按|点错|搞错|说错|实际上|实际没|实际未|拒绝|没法确认|仍未|未核对|不确认|不属实|没拿到|但(?:是)?(?:没|未|少|只)|[“”「」]|伪造|造假|不实|无法核实|存疑|不确定|疑似|证据不足|否认|未确认|没有签收|未收到全|未送齐|没送齐|未全部|空包|虚假|拒收|不认可|无法确认|未按时|争议未解决|冒签|未核实|并未|并非|不是|没说|未能确认|[?？]/.test(text)) uncertain = true;
       if (/已送达|已签收|确认收到|已收到|送达凭证|签收单|签收记录|签收照片|交接完成|已完成/.test(text)) delivered.push(m);
       if (/未送达|没有送达|没送到|未送到|未收到|没收到|未履约|未完成|未取件|未接单|爽约|放鸽子|拒绝履约|丢失|送错|未签收/.test(text)) failed.push(m);
-      if (/部分(?:完成|履约|送达|收到)|只(?:送|完成|收到)|少送|漏送|缺件|少一|数量不符|破损|损坏|一半|迟到|延迟送达|超时送达/.test(text)) partial.push(m);
+      if (/部分(?:完成|履约|送达|收到)|只(?:送|完成|收到)|少送|漏送|少了|漏了|缺了|缺件|少一|数量不符|破损|损坏|一半|迟到|延迟送达|超时送达/.test(text)) partial.push(m);
       for (const [, n] of text.matchAll(/(?:完成|履约|送达)\s*(\d{1,3})\s*[%％]/g)) {
         ratios.add(Number(n));
-        ratioRoles.add(m.role);
+        // 证据标签只描述材料，不能代替当事人正文中明确给出的比例。
+        if (m.reason.normalize('NFKC').match(/(?:完成|履约|送达)\s*\d{1,3}\s*%/)) ratioRoles.add(m.role);
         if (Number(n) > 0 && Number(n) < 100) partial.push(m);
         else uncertain = true;
       }
@@ -88,12 +89,16 @@ function infer(f) {
       flags.push('陈述冲突或真实性待核');
       reasoning = '材料存在矛盾或无法核实，保留冻结并请双方补证。';
     } else if (partial.length && amountCents > 1) {
-      decision = 'PARTIAL_SPLIT';
-      percent = ratios.values().next().value ?? 50;
-      const agreement = ratioRoles.size === 2 && ratios.size === 1;
-      confidence = agreement ? 0.94 : 0.73;
-      if (!agreement) flags.push('分账比例待确认');
-      reasoning = ratios.size ? `按材料中的履约比例 ${percent}% 分给跑腿人，余数退回。` : '存在部分履约或质量损失，比例不明，暂建议各半并复核。';
+      if (ratios.size && ratioRoles.size) {
+        decision = 'PARTIAL_SPLIT';
+        percent = ratios.values().next().value;
+        confirmed = ratioRoles.size === 2;
+        if (!confirmed) flags.push('分账比例待确认');
+        reasoning = `${confirmed?'双方一致':'仅单方说明'}履约 ${percent}%，按该比例试算，余数退回发起人。`;
+      } else {
+        flags.push('缺少双方认可的履约比例');
+        reasoning = '材料只能证明部分履约。请双方在陈述中明确实际完成比例，或请仲裁员核定金额。';
+      }
     } else if (!partial.length && (delivered.length || failed.length)) {
       const release = delivered.length > 0;
       const hits = release ? delivered : failed;
@@ -102,9 +107,8 @@ function infer(f) {
         (release ? /^(?:本人|我|发起人)?(?:已签收|确认收到|已收到)(?:[，。！、\s]|$)/ : /^(?:本人|我|跑腿人)?(?:承认|确认)?(?:未送达|没送到|未履约|未完成|未取件)/).test(m.reason));
       const confirmation = release ? /已送达|已签收|确认收到|已收到|交接完成|已完成/ : /未送达|没送到|未收到|没收到|未履约|未完成|未取件/;
       const corroborated = new Set(hits.filter(m => confirmation.test(m.reason)).map(m => m.role)).size === 2;
-      const proof = hits.some(m => m.tags.some(t => /签收|照片|凭证|回执|记录|截图/.test(t)));
       decision = release ? 'RELEASE_TO_HELPER' : 'REFUND_REQUESTER';
-      confidence = admission || corroborated ? (proof ? 0.98 : 0.93) : (proof ? 0.8 : 0.64);
+      confirmed = admission || corroborated;
       if (!admission && !corroborated) flags.push('仅单方主张');
       reasoning = (corroborated ? '双方陈述一致' : admission ? '当事人确认' : '单方材料显示') +
         (release ? '已完成交付，建议全额放款。' : '未按约交付，建议全额退回。');
@@ -115,21 +119,32 @@ function infer(f) {
     if (otherDisputes >= 2) flags.push('多次争议');
     if (amountCents > singleLimitCents) flags.push('超当前风控限额');
     if (amountCents === HARD_SINGLE_CAP_CENTS) flags.push('达到单笔硬顶');
-    confidence = Math.max(0.3, confidence - Math.min(otherDisputes, 3) * 0.03);
   }
-  return { decision, confidence: Number(confidence.toFixed(2)), reasoning, evidence, risk_flags: flags, percent };
+  // 给出可审计的条件覆盖数。本地判断不估计裁决正确率。
+  const checks = f.expired ? {'接单已超时':true,'无人接单':true} : {
+    '已进入争议':status===STATUS.DISPUTED,
+    '履约事实与比例明确':decision!=='FREEZE_REVIEW',
+    '有当事人自认或双方一致陈述':confirmed,
+    '无待核风险':flags.length===0
+  };
+  const confidence=Object.values(checks).filter(Boolean).length/Object.keys(checks).length;
+  return { decision, confidence, reasoning, evidence, checks, risk_flags:flags, percent };
 }
 
 function resultFor(source, local, facts) {
   const remote = Boolean(source.model_source && source.model_source !== 'local-reasoning-engine');
-  const decision = source.decision;
+  const noRatio = source.decision==='PARTIAL_SPLIT' && !local.percent;
+  const decision = noRatio?'FREEZE_REVIEW':source.decision;
   const flags = new Set([...local.risk_flags, ...source.risk_flags]);
   if (decision !== local.decision) flags.add('模型与本地判断不一致');
-  if (Math.min(source.confidence, local.confidence) < 0.9) flags.add('置信度不足');
+  if (noRatio) flags.add('履约比例未核实');
+  if (remote && source.confidence < 0.9) flags.add('模型建议需复核');
+  if (!Object.values(local.checks).every(Boolean)) flags.add('结算条件未齐');
   const review = flags.size > 0 || source.needs_human_review || decision === 'FREEZE_REVIEW';
   return {
     ok: true, judgment_id: randomUUID(), decision, verdict_label: labels[decision],
-    confidence: source.confidence, reasoning: source.reasoning.slice(0, 500),
+    confidence: source.confidence, checks:local.checks,
+    reasoning: (noRatio ? local.reasoning : source.reasoning).slice(0,500),
     evidence: [...new Set([...local.evidence, ...(remote ? source.evidence : [])])].slice(0, 12),
     risk_flags: [...flags], suggested_action: review ? '保持冻结，补证或由仲裁员复核' : '可按建议结算，终局后不可更改',
     recommended_split: allocate(decision, facts.amountCents, local.percent),

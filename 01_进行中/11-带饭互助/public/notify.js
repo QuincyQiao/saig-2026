@@ -4,8 +4,8 @@ self.addEventListener('push',event=>{
   let payload={}
   try{payload=event.data?.json()||{}}catch{}
   const test=payload.kind==='test'
-  await self.registration.showNotification(test?'豚豚互助 · 测试通知':'豚豚互助 · 顺路带饭',{
-   body:test?'通知已送到，请点开查看测试结果。':'收到一份新邀请，点开看看是否方便接单。',
+  await self.registration.showNotification(test?'豚豚互助 · 提醒已送达':'豚豚互助 · 顺路带饭',{
+   body:test?'轻点这里，确认可以回到接单页。':'收到一份新邀请，点开看看是否方便接单。',
    icon:new URL('./tuntun-192.png',self.location.href).href,
    tag:test?'campus-check':'campus-meal',data:{receipt:payload.receipt}
   })

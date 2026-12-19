@@ -1,3 +1,4 @@
+import {relay} from './lib/relay.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -122,16 +123,25 @@ function serveStatic(res, reqPath, method = 'GET') {
   fs.createReadStream(resolved).pipe(res);
 }
 
-export function createAppServer({ dataDir = path.join(__dirname, 'data') } = {}) {
+export function createAppServer({ dataDir = path.join(__dirname, 'data'), requireDevice = false } = {}) {
   const store = new PrivacyGuardStore(dataDir);
   const sseClients = new Set();
   let sseSeq = 0;
+  const peers=new Set(['林同学','陈同学','唐同学']);
+  const requirePeer=who=>{
+    if(!peers.has(who))throw Object.assign(Error('请使用当前的虚拟同学'),{status:400});
+    return who;
+  };
+  const room=relay(path.join(dataDir,'relay.json'),(role,target)=>
+    role==='owner'?{role}:role==='peer'&&peers.has(target)?{role,target}:null,()=>{
+     for(const c of sseClients)c.res.end();sseClients.clear()
+    },requireDevice);
 
   function statePayloadForClient(client, reason = 'update') {
     if (client.role === 'peer') {
       return { ok: true, reason, ...store.getPeerState(client.who) };
     }
-    return { ok: true, reason, ...store.getPublicState() };
+    return { ok: true, reason, ...store.getPublicState(),linked:room.participants() };
   }
 
   function writeSse(client, event, data) {
@@ -162,7 +172,7 @@ export function createAppServer({ dataDir = path.join(__dirname, 'data') } = {})
         }
       } else {
         if (ownerJson === null) {
-          ownerJson = JSON.stringify({ ok: true, reason, ...store.getPublicState() });
+          ownerJson = JSON.stringify({ ok: true, reason, ...store.getPublicState(),linked:room.participants() });
         }
         if (!client.res.writableEnded && !client.res.destroyed) {
           client.res.write(`id: ${sseSeq}\nevent: state\ndata: ${ownerJson}\n\n`);
@@ -191,7 +201,19 @@ export function createAppServer({ dataDir = path.join(__dirname, 'data') } = {})
       const url = new URL(req.url || '/', 'http://127.0.0.1');
       const pathname = normalizePathname(url.pathname);
       const method = req.method || 'GET';
-      const actorRole = String(req.headers['x-actor-role'] || '').trim().toLowerCase();
+      const seat=await room.route(req,res,pathname);
+      if(seat===false){if(pathname==='/api/link'&&res.statusCode===200)broadcastState('relay');return}
+      const reject=()=>sendJson(res,403,{ok:false,error:'此操作须由对应的同学本人完成'});
+      const headerRole = String(req.headers['x-actor-role'] || '').trim().toLowerCase();
+      const actorRole=seat&&seat.role!=='desk'?seat.role:headerRole;
+      if(seat?.role==='peer'){
+        if((headerRole&&headerRole!=='peer')||(url.searchParams.has('role')&&url.searchParams.get('role')!=='peer')||
+           (url.searchParams.has('who')&&url.searchParams.get('who')!==seat.target))return reject();
+        url.searchParams.set('who',seat.target);
+      }
+      if(seat?.role==='owner'&&(pathname==='/api/messages'||pathname==='/api/reset'||headerRole==='peer'))return reject();
+      if(seat?.role==='desk'&&method!=='GET'&&((seat.linked.includes('owner')&&isPeerForbiddenPath(pathname))||
+          (seat.linked.includes('peer')&&pathname==='/api/messages')))return reject();
 
       if (actorRole === 'peer' && isPeerForbiddenPath(pathname)) {
         return sendJson(res, 403, { ok: false, error: '当前为外部询问方视角，无权访问主人控制台接口' });
@@ -205,7 +227,7 @@ export function createAppServer({ dataDir = path.join(__dirname, 'data') } = {})
           port: Number(process.env.PORT || 8812),
           sseClients: sseClients.size,
           aiSocket: Boolean(process.env.SAIG_AI_SOCKET),
-          aiStats: store.getPublicState().aiStats,
+          ...(seat?.role==='peer'?{}:{aiStats:store.getPublicState().aiStats}),
           time: new Date().toISOString()
         });
       }
@@ -222,7 +244,7 @@ export function createAppServer({ dataDir = path.join(__dirname, 'data') } = {})
       if (pathname === '/api/events' && method === 'GET') {
         const qRole = String(url.searchParams.get('role') || '').trim().toLowerCase();
         const role = actorRole === 'peer' || qRole === 'peer' ? 'peer' : (qRole === 'owner' ? 'owner' : 'dual');
-        const who = String(url.searchParams.get('who') || '林同学').trim().slice(0, 24) || '林同学';
+        const who = requirePeer(String(url.searchParams.get('who') || '林同学').trim().slice(0, 24) || '林同学');
         res.writeHead(200, {
           'Content-Type': 'text/event-stream; charset=utf-8',
           'Cache-Control': 'no-store',
@@ -244,10 +266,10 @@ export function createAppServer({ dataDir = path.join(__dirname, 'data') } = {})
       if (pathname === '/api/state' && method === 'GET') {
         const queryRole = String(url.searchParams.get('role') || '').trim().toLowerCase();
         if (actorRole === 'peer' || queryRole === 'peer') {
-          const who = String(url.searchParams.get('who') || '林同学').trim().slice(0, 24) || '林同学';
+          const who = requirePeer(String(url.searchParams.get('who') || '林同学').trim().slice(0, 24) || '林同学');
           return sendJson(res, 200, { ok: true, ...store.getPeerState(who) });
         }
-        return sendJson(res, 200, { ok: true, ...store.getPublicState() });
+        return sendJson(res, 200, { ok: true, ...store.getPublicState(),linked:room.participants() });
       }
 
       if (pathname === '/api/policy' && method === 'PUT') {
@@ -280,7 +302,8 @@ export function createAppServer({ dataDir = path.join(__dirname, 'data') } = {})
         const who = String(body.who || '林同学').trim().slice(0, 24) || '林同学';
         const input = typeof body.input === 'string' ? body.input : '';
         if (!input.trim()) return sendJson(res, 400, { ok: false, error: '消息不能为空' });
-        const result = await store.sendMessage(who, input);
+        if(seat?.role==='peer'&&seat.target!==who)return reject();
+        const result=await store.sendMessage(requirePeer(who),input,req.headers['idempotency-key']||'');
         broadcastState('message');
         if (actorRole === 'peer' || String(body.role || '').toLowerCase() === 'peer') {
           return sendJson(res, 200, {
@@ -298,7 +321,7 @@ export function createAppServer({ dataDir = path.join(__dirname, 'data') } = {})
         if (!input.trim()) return sendJson(res, 400, { ok: false, error: '待裁决文本不能为空' });
         const resJudge = await store.judgeInput({
           input,
-          who: String(body.who || '模拟同学').slice(0, 24),
+          who: peers.has(body.who)?body.who:'模拟同学',
           scenario: String(body.scenario || 'AI 隐私与隐蔽套话自动裁决').slice(0, 120),
           context: body.context || {},
           recordAudit: body.recordAudit !== false,
@@ -328,7 +351,8 @@ export function createAppServer({ dataDir = path.join(__dirname, 'data') } = {})
       if (overrideMatch && method === 'POST') {
         const id = Number(overrideMatch[1]);
         const body = await readJsonBody(req);
-        const result = store.overrideLatestMessage(String(body.who || '林同学'), id, {
+        if(!['OWNER_CONFIRMED','BLOCK_AND_BLACKLIST'].includes(body.overrideDecision))return reject();
+        const result = store.overrideLatestMessage(requirePeer(String(body.who || '林同学')), id, {
           overrideDecision: String(body.overrideDecision || 'OWNER_CONFIRMED'),
           note: String(body.note || '')
         });
@@ -339,7 +363,8 @@ export function createAppServer({ dataDir = path.join(__dirname, 'data') } = {})
       const blockMatch = /^\/api\/peers\/([^/]+)\/block$/.exec(pathname);
       if (blockMatch && method === 'POST') {
         const who = decodeURIComponent(blockMatch[1]);
-        const result = store.toggleBlock(who);
+        const body=await readJsonBody(req);
+        const result = store.toggleBlock(requirePeer(who),body.blocked);
         broadcastState('block');
         return sendJson(res, 200, result);
       }
@@ -389,7 +414,7 @@ export function createAppServer({ dataDir = path.join(__dirname, 'data') } = {})
       return serveStatic(res, pathname, method);
     } catch (err) {
       const code = err.status || 500;
-      sendJson(res, code, { ok: false, error: err.message || 'Server error' });
+      sendJson(res, code, { ok: false, error: code>=500?'暂时无法处理，请稍后重试':err.message });
     }
   });
 
@@ -406,12 +431,12 @@ export function createAppServer({ dataDir = path.join(__dirname, 'data') } = {})
   return server;
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isMain = process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const port = Number(process.env.PORT || 8812);
   const host = process.env.HOST || '127.0.0.1';
-  const server = createAppServer();
+  const server = createAppServer({dataDir:process.env.DATA_DIR||undefined,requireDevice:true});
   server.listen(port, host, () => {
-    console.log(`SAIG #12 backend listening on http://${host}:${port}`);
+    console.log(`SAIG #12 backend listening on http://${host}:${server.address().port}`);
   });
 }

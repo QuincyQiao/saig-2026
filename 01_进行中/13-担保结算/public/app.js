@@ -1,7 +1,35 @@
+import {offerFromTitle,validateOffer} from './offer.mjs';
 // 豚豚互助 · 互助单担保结算（沙盒）双机协同前端 —— 纯本地，无任何外部依赖与外部请求
 // 仅虚拟校园互助积分沙盒 · 不接真实支付
 
 const $ = (sel) => document.querySelector(sel);
+// 共享向导只接收固定主题，日记、账目和本人确认留在业务页面。
+function protectGuide() {
+  const guide=window.SAIG_CHAT_PROFILES;
+  if(guide){
+    guide.readSafePageContext=()=>({title:'互助担保',activeTab:'使用帮助',summary:'仅介绍冻结、放款与争议处理。',urlPath:''});
+    guide.executeSafeAction=async()=>({ok:false,message:'请回到互助担保页面，由本人操作。'});
+  }
+  document.querySelectorAll('#saig-ai-hub option').forEach(el=>{if(el.textContent.trim()==='English')el.textContent='英语';});
+}
+if(typeof document!=='undefined'&&typeof window!=='undefined'&&document.addEventListener){
+  if(window.SAIG_CHAT_PROFILES)protectGuide();
+  document.addEventListener('DOMContentLoaded',protectGuide,{once:true});
+  window.addEventListener('load',protectGuide,{once:true});
+}
+
+const relay=window.SAIGRelay;
+let seat;
+const handheld=()=>['requester','runner'].includes(seat?.role);
+const roleText=v=>({requester:'发单人',runner:'接单人',arb:'仲裁员',system:'平台',SYSTEM:'平台',ROLE_GUARD:'角色核验',IDEMPOTENT_REPLAY:'重复提交',GUARD:'操作拦截',REPLAY:'重复提交',BLOCKED:'操作拦截',REJECTED:'未受理',STATE_GUARD:'状态核验',LIMIT_GUARD:'限额核验',IDEMPOTENCY_CONFLICT:'重复提交',ESCROW_POOL:'托管账户',MINT:'积分发行方'}[v]||(/^[A-Z_]+$/.test(v)?'操作核验':v));
+const readable=v=>String(v||'').replace(/跑腿费/g,'感谢积分').replace(/跑腿人/g,'接单人').replace(/ESCROW_POOL/g,'平台').replace(/X-Demo-Role/g,'角色').replace(/\b(?:[A-Z]{2,}_)+[A-Z_]+\b/g,x=>STEP_NAMES[x]||roleText(x)).replace(/\b(?:sha-?256|deepseek|gemini|qwen|gpt|astra)(?:[\w.-]*)\b|\b\d+(?:\.\d+)?\s*ms\b/gi,'').trim();
+function confirmAction(title,copy,cta){
+ const d=$('#reviewAction');
+ if(d.open)return Promise.resolve(false);
+ $('#reviewTitle').textContent=title;$('#reviewCopy').textContent=copy;$('#reviewConfirm').textContent=cta;
+ d.returnValue='';d.showModal();
+ return new Promise(resolve=>d.addEventListener('close',()=>resolve(d.returnValue==='yes'),{once:true}));
+}
 const NONCE = Math.random().toString(36).slice(2, 8);
 let S = null; // 最近一次 /api/state 快照
 let clockOffset = 0; // 服务器时间 - 本地时间
@@ -16,7 +44,7 @@ const releaseKeys = new Map(); // 每个订单一个稳定的放款幂等键：�
 // 角色模式与默认虚拟同学
 const initParams = new URLSearchParams(location.search);
 const initRole = initParams.get('role');
-let activeRole = ['requester', 'runner', 'arb'].includes(initRole) ? initRole : 'dual';
+let activeRole = ['requester', 'runner', 'arb'].includes(initRole) ? initRole : initParams.get('view')==='dual'||location.hash.startsWith('#order=') ? 'dual' : 'requester';
 let reqStudentId = /^S\d{2,}$/.test(initParams.get('student') || '') && activeRole === 'requester'
   ? initParams.get('student')
   : 'S01';
@@ -31,8 +59,6 @@ function fmt(c) {
   const a = Math.abs(Math.trunc(n));
   return `${sign}${Math.floor(a / 100)}.${String(a % 100).padStart(2, '0')}`;
 }
-function ledgerName(value) {return String(value ?? '').replace('蒋豆包(S20)', '蒋同学(S20)').replace('MINT_ISSUER','发行账户').replace('ESCROW_POOL','托管账户');}
-function displayName(a) { return a?.id==='S20' && a?.name==='蒋豆包' ? '蒋同学' : a?.name; }
 function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 }
@@ -63,6 +89,10 @@ function time(isoStr) {
 }
 function toast(text, isErr = false) {
   const t = $('#toast');
+  if(handheld()){
+    const spot=$(seat.role==='requester'?'#reqMyOrdersCard':'#runnerTasksCard');
+    spot.querySelector('h2').after(t);
+  }
   t.textContent = text;
   t.className = `toast show${isErr ? ' err' : ''}`;
   clearTimeout(toast._t);
@@ -74,13 +104,14 @@ function defaultRoleHeader() {
   if (activeRole === 'arb') return 'arb';
   return 'dual';
 }
-async function api(method, path, body, roleHeader) {
+async function api(method, path, body, roleHeader,version) {
   const token = $('#token')?.value.trim() || '';
   const headers = {};
+  if(version)headers['X-Confirm-Case']=version;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = 'Bearer ' + token;
   if (body !== undefined) headers['X-Demo-Role'] = roleHeader || defaultRoleHeader();
-  const res = await fetch(path, {
+  const res = await relay.request(path, {
     redirect: 'error',
     method,
     headers,
@@ -92,14 +123,15 @@ async function api(method, path, body, roleHeader) {
   return { status: res.status, data };
 }
 function errText(r) {
-  return r.data?.error?.message || `请求失败（HTTP ${r.status}）`;
+  return readable(r.data?.error?.message || (typeof r.data?.error==='string' ? r.data.error : '请求未完成，请重新核对。'));
 }
 function student(id) {
   return S?.accounts.find((a) => a.id === id);
 }
 function sName(id) {
+  if (typeof id === 'string' && id.startsWith('ARBITRATOR:')) return '仲裁员 · ' + id.slice('ARBITRATOR:'.length);
   const a = student(id);
-  return a ? `${displayName(a)}(${a.id})` : id || '—';
+  return a?.name || roleText(id||'—');
 }
 
 // ───────── 角色切换与身份同步 ─────────
@@ -107,19 +139,14 @@ function applyRoleMode(pushUrl = false) {
   document.body.dataset.role = activeRole;
   document.querySelectorAll('[data-role-switch]').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.roleSwitch === activeRole);
+    btn.setAttribute('aria-pressed',String(btn.dataset.roleSwitch === activeRole));
   });
   const chip = $('#roleIdentityChip');
   if (chip) {
-    chip.textContent = activeRole === 'dual'
-      ? `双机协同 · 左发单 ${reqStudentId} / 右跑腿 ${runnerStudentId}`
-      : activeRole === 'requester'
-        ? `真机发单端 · 当前身份 ${reqStudentId}（隔离）`
-        : activeRole === 'runner'
-          ? `真机跑腿端 · 当前身份 ${runnerStudentId}（绝不可放款）`
-          : '平台仲裁与风控台 · X-Demo-Role: arb';
+    chip.textContent = activeRole==='dual' ? '发单与履约' : activeRole==='arb' ? '仲裁与对账' : (activeRole==='runner'?'接单人 · '+sName(runnerStudentId):'发单人 · '+sName(reqStudentId));
   }
   const reqBadge = $('#reqHeaderBadge');
-  if (reqBadge) reqBadge.textContent = reqStudentId;
+  if (reqBadge) reqBadge.textContent = sName(reqStudentId);
   if (pushUrl) {
     const u = new URL(location.href);
     u.search = '';
@@ -145,6 +172,7 @@ async function refresh() {
   const r = await api('GET', './api/state');
   if (seq !== refreshSeq) return;
   if (!r.data?.ok) {
+    if(r.status===403){relay.locked('接力已结束，请重新扫码。');return}
     $('#reconBadge').className = 'badge bad';
     $('#reconBadge').textContent = '连接异常 · 数据可能过期';
     return;
@@ -161,13 +189,20 @@ async function refresh() {
 
 function renderAll() {
   applyRoleMode(false);
-  renderRecon();
   renderConfig();
-  renderRequesters();
-  renderRunners();
-  renderQuota();
-  renderRequesterPhone();
-  renderRunnerPhone();
+  if (!handheld()) {
+    renderRecon();
+    const linked=S.linked||[];
+    $('#qrBtn').disabled=linked.length===3;
+    $('#endLink').hidden=!linked.length;
+    for(const [role,selector] of [['requester','#requesterPhone'],['runner','#runnerPhone'],['arb','#actionPanel'],['arb','#riskCard'],['arb','#aiJudge'],['arb','#aiActions']]){
+      const el=$(selector);el.inert=linked.includes(role);el.classList.toggle('delegated',el.inert);
+    }
+    if(linked.length)$('#roleIdentityChip').textContent=linked.map(roleText).join('、')+' · 请在手机操作';
+  }
+  if(seat.role!=='runner'){renderRequesters();renderQuota();renderRequesterPhone()}
+  if(seat.role!=='requester'){renderRunners();renderRunnerPhone()}
+  if(handheld())return;
   renderOrders();
   renderDiagram();
   renderDetail();
@@ -192,16 +227,16 @@ function renderRecon() {
   const t = rec.totals;
   const metric = (k, v, cls = '') => `<span class="metric${cls ? ' ' + cls : ''}"><span class="mk">${k}</span><span class="mv">${esc(v)}</span></span>`;
   $('#reconMeta').innerHTML = [
-    metric('发行总积分', t.totalIssued), metric('∑可用', t.sumAvailable), metric('∑冻结', t.sumFrozen, 'm-amber'),
-    metric('托管余额', t.escrowBalance, 'm-amber'), metric('未终局单', `${t.openOrders} 笔`), metric('流水', `${t.ledgerRows} 行`),
+    metric('发行总积分', t.totalIssued), metric('可用', t.sumAvailable), metric('冻结', t.sumFrozen, 'm-amber'),
+    metric('托管余额', t.escrowBalance, 'm-amber'), metric('待结算', `${t.openOrders} 笔`), metric('流水', `${t.ledgerRows} 行`),
     metric('校验于', time(rec.checkedAt), 'm-time'),
   ].join('');
   $('#reconChecks').innerHTML = rec.checks.map((c) => `
-    <div class="check ${c.ok ? 'ok' : 'bad'}" title="${esc(c.formula)}">
-      <div class="cid">${icon(c.ok ? 'check' : 'x')}${esc(c.id)} · ${c.ok ? '通过' : '不平'}</div>
-      <div class="cname">${esc(c.name)}</div>
-      <div class="formula">${esc(c.formula)}</div>
-      <div class="vals">${esc(c.leftText)} vs ${esc(c.rightText)}</div>
+    <div class="check ${c.ok ? 'ok' : 'bad'}" title="${esc(readable(c.formula))}">
+      <div class="cid">${icon(c.ok ? 'check' : 'x')}${c.ok ? '通过' : '不平'}</div>
+      <div class="cname">${esc(readable(c.name))}</div>
+      <div class="formula">${esc(readable(c.formula))}</div>
+      <div class="vals">${esc(c.leftText)} 对比 ${esc(c.rightText)}</div>
       <div class="diff">差额 ${esc(c.diffText)}</div>
     </div>`).join('');
 }
@@ -213,8 +248,10 @@ function renderReport() {
   for (const type of ['json', 'csv']) $('#' + type + 'Report').href = `./api/report.${type}?date=${r.date}`;
   const table = (labels, rows) => `<div class="table-wrap"><table><thead><tr>${labels.map(l => `<th>${l}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(row => `<tr>${row.map((v, i) => `<td class="${i ? 'num' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  $('#reportBox').classList.toggle('history',r.date!==S.report.date);
+  $('#reportBox>summary').textContent=`${r.date} · 日终对账核验报告`;
   $('#reportBody').innerHTML = `<p class="report-line ${r.ok ? '' : 'bad'}">
-    <strong>${r.ok ? '核验通过' : '核验异常'} · 差额 ${fmt(t.difference)} · 异常订单 ${r.mismatches} 笔</strong>　截至 ${time(r.asOf)}（北京）<br>
+    <strong>${esc(r.date)} · ${r.ok ? '核验通过' : '核验异常'} · 差额 ${fmt(t.difference)} · 异常订单 ${r.mismatches} 笔</strong>　截至 ${time(r.asOf)}（北京）<br>
     发行 ${fmt(t.issued)} = 其他可用 ${fmt(t.otherAvailable)} + 冻结 ${fmt(t.frozen)} + 已结算留存 ${fmt(t.settled)}<br>
     可用合计 ${fmt(t.available)} 已含放款和退回的留存，重新冻结时优先扣留存。<br>
     当日冻结 ${fmt(d.frozen)}　放款 ${fmt(d.released)}　退回 ${fmt(d.refunded)}　｜　累计下单 ${fmt(t.opened)}　放款 ${fmt(t.released)}　退回 ${fmt(t.refunded)}</p>
@@ -266,7 +303,7 @@ function renderRequesters() {
   const list = activeRole === 'requester' ? S.accounts.filter((a) => a.id === reqStudentId) : S.accounts;
   const sig = list.map((a) => `${a.id}:${a.available}`).join(',');
   if (sel.dataset.sig !== sig) {
-    sel.innerHTML = list.map((a) => `<option value="${a.id}">${esc(displayName(a))}(${a.id}) · 可用 ${fmt(a.available)}</option>`).join('');
+    sel.innerHTML = list.map((a) => `<option value="${a.id}">${esc(a.name)} · 可用 ${fmt(a.available)}</option>`).join('');
     sel.dataset.sig = sig;
   }
   sel.value = reqStudentId;
@@ -279,20 +316,43 @@ function renderRunners() {
   const list = activeRole === 'runner' ? S.accounts.filter((a) => a.id === runnerStudentId) : S.accounts;
   const sig = list.map((a) => `${a.id}:${a.available}`).join(',');
   if (sel.dataset.sig !== sig) {
-    sel.innerHTML = list.map((a) => `<option value="${a.id}">${esc(displayName(a))}(${a.id})</option>`).join('');
+    sel.innerHTML = list.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
     sel.dataset.sig = sig;
   }
   sel.value = runnerStudentId;
   sel.disabled = activeRole === 'runner';
 }
 
+function draftOffer(message=$('#crTitle').value){
+  const qty=$('#crAmount'), raw=qty.value.trim();
+  const offer=offerFromTitle(message);
+  const budget=Number(raw)*100;
+  const conflict=raw?validateOffer(offer,Math.round(budget)):offer.error;
+  const quota=S&&student($('#crRequester').value || reqStudentId)?.maxAllowedNow;
+  const cap=Number.isInteger(quota)?quota:S?.config?.singleLimitCents;
+  const note=offer.cents?'原话'+(offer.ceiling?'最多':'为')+fmt(offer.cents)+' 积分。':'';
+  const limit=Number.isInteger(cap)?'本次最多可用 '+fmt(cap)+' 积分。':'';
+  const box=$('#crOffer');
+  box.hidden=!message.trim()&&!raw;
+  const over=Number.isInteger(cap)&&raw&&budget>cap+0.001;
+  box.textContent=note+(conflict||'')+(over?'请减少本次积分。':'')+limit;
+  if(offer.cents&&(!raw||Math.abs(budget-offer.cents)>.001)&&(!Number.isInteger(cap)||cap>=offer.cents)){
+    const button=document.createElement('button');button.type='button';button.className='btn ghost';
+    button.textContent=(raw?'改为 ':'填入 ')+fmt(offer.cents)+' 积分';
+    button.onclick=()=>{qty.value=(offer.cents/100).toFixed(2);qty.dispatchEvent(new Event('input',{bubbles:true}));};
+    box.append(button);
+  }
+  return note+(conflict||'')+limit+'核对后再发布，尚未冻结积分。';
+}
 function renderQuota() {
   const a = student($('#crRequester').value || reqStudentId);
   if (!a) return;
   reqStudentId = a.id;
+  draftOffer();
   const reqBadge = $('#reqHeaderBadge');
-  if (reqBadge) reqBadge.textContent = a.id;
+  if (reqBadge) reqBadge.textContent = a.name;
   const used = Math.min(100, Math.max(0, (a.dailyUsedToday / (S.config.dailyLimitCents || 1)) * 100));
+  $('[data-quick="50.00"]').textContent='填入上限 '+fmt(a.maxAllowedNow);
   $('#crQuota').innerHTML = `
     <div class="q-grid">
       <span><i>单笔上限</i><b>${esc(S.config.singleLimit)}</b></span>
@@ -302,39 +362,50 @@ function renderQuota() {
     </div>
     <div class="q-bar" aria-hidden="true"><span style="transform:scaleX(${(used / 100).toFixed(4)})"></span></div>`;
   $('#reqWalletSummary').innerHTML = `
-    <div class="ws-cell"><span class="ws-k">当前身份</span><span class="ws-v">${esc(displayName(a))} ${esc(a.id)}</span></div>
+    <div class="ws-cell"><span class="ws-k">当前身份</span><span class="ws-v">${esc(a.name)}</span></div>
     <div class="ws-cell"><span class="ws-k">可用积分</span><span class="ws-v green">${fmt(a.available)}</span></div>
     <div class="ws-cell"><span class="ws-k">托管冻结</span><span class="ws-v amber">${fmt(a.frozen)}</span></div>`;
 }
 
 // ───────── 左手机：发单人订单与放款（只看本人订单，无接单/仲裁） ─────────
 function renderRequesterPhone() {
-  const mine = S.orders.filter((o) => o.requesterId === reqStudentId);
+  const mine = S.orders.filter((o) => o.requesterId === reqStudentId).sort((a,b)=>Number(a.final)-Number(b.final));
+  const msg=$('#crMsg');
+  if (msg.dataset.order) {
+    const recent=mine.find(o=>o.id===msg.dataset.order);
+    const state=recent?.final
+      ? `${recent.statusLabel} · 放款 ${fmt(recent.settlement.releasedCents)}，退回 ${fmt(recent.settlement.refundedCents)} 积分`
+      : recent?.deliveryProof && recent.status==='IN_PROGRESS' ? '已提交送达凭证，请核对后确认收货'
+      : recent ? `${recent.statusLabel} · 冻结 ${fmt(recent.amountCents)} 积分` : '';
+    msg.textContent=recent ? `${recent.id} · ${state}` : '';
+  }
+  $('#reqMyOrdersCard').classList.toggle('attention',mine.some(o=>!o.final));
   $('#reqOrderCount').textContent = `${mine.length} 笔`;
   const sig = JSON.stringify([activeRole, reqStudentId, selectedId, mine]);
   if (sig === reqSig) return;
   reqSig = sig;
   const box = $('#reqOrdersPanel');
+  queueMicrotask(updateHoldTime);
   if (!mine.length) {
-    box.innerHTML = `<div class="empty-state"><p class="muted">${esc(sName(reqStudentId))} 暂无发出的互助单。可在上方填写跑腿费下单冻结。</p></div>`;
+    box.innerHTML = `<div class="empty-state"><p class="muted">${esc(sName(reqStudentId))} 还没有发出求助。</p></div>`;
     return;
   }
-  box.innerHTML = mine.slice(0, 10).map((o) => {
+  box.innerHTML = mine.map((o) => {
     const proof = o.deliveryProof
-      ? `<div class="po-proof"><b>${icon('check')} 跑腿已提交送达凭证</b><br>${esc(o.deliveryProof.note)}<br><small>${esc(time(o.deliveryProof.at))}</small></div>`
+      ? `<div class="po-proof"><b>${icon('check')} 对方已提交送达凭证</b><br>${esc(o.deliveryProof.note)}<br><small>${esc(time(o.deliveryProof.at))}</small></div>`
       : o.status === 'IN_PROGRESS'
-        ? '<div class="po-proof wait">跑腿人履约中 · 尚未上传送达凭证</div>'
+        ? '<div class="po-proof wait">同学正在帮忙，请等待交接</div>'
         : '';
-    let actions = '';
+    let actions = o.pendingTake ? holdNotice(o,'requester') : '';
     if (o.status === 'IN_PROGRESS') {
       actions = `
         <div class="po-actions">
-          <button type="button" class="btn ok" data-req-release="${esc(o.id)}">${icon('check')}确认收到并放款</button>
-          <button type="button" class="btn warn" data-req-replay="${esc(o.id)}">${icon('bolt')}连点防重放</button>
+          <button type="button" class="btn ok" data-req-release="${esc(o.id)}" ${o.deliveryProof?"":"disabled"}>${icon('check')}确认收到并放款</button>
+          <button type="button" class="btn warn" disabled hidden data-req-replay="${esc(o.id)}">${icon('bolt')}连点防重放</button>
         </div>
-        <details class="po-dispute-box"><summary>遇到问题？发起争议（资金锁定）</summary>
+        <details class="po-dispute-box"><summary>遇到问题？发起争议（积分锁定）</summary>
           <div class="po-subform">
-            <input type="text" data-req-dreason="${esc(o.id)}" maxlength="200" value="未按约定送达（发单端示例）" placeholder="填写争议理由">
+            <input type="text" data-req-dreason="${esc(o.id)}" maxlength="200"  placeholder="填写争议理由">
             <input type="text" data-req-dtags="${esc(o.id)}" placeholder="证据标签，如：超时未到，联系记录">
             <button type="button" class="btn danger" data-req-dispute="${esc(o.id)}">提交争议并锁定托管积分</button>
           </div>
@@ -357,7 +428,7 @@ function renderRequesterPhone() {
           <div class="po-amt">${fmt(o.amountCents)}</div>
         </div>
         <div class="po-meta">
-          <span>跑腿人：${esc(o.runnerId ? sName(o.runnerId) : '待抢单')}</span>
+          <span>接单人：${esc(o.runnerId ? sName(o.runnerId) : o.final?'无人接单':'待接单')}</span>
           ${o.status === 'FROZEN_WAITING' ? `<span>剩余 <b class="countdown" data-cd="${esc(o.id)}">${remainingText(o)}</b></span>` : ''}
           ${o.final ? `<span>放款 ${fmt(o.settlement.releasedCents)} / 退回 ${fmt(o.settlement.refundedCents)}</span>` : ''}
         </div>
@@ -367,33 +438,88 @@ function renderRequesterPhone() {
   }).join('');
 }
 
-// ───────── 右手机：跑腿人端（抢单、送达凭证、争议、越权 403 测试） ─────────
+// ───────── 右手机：接单人端（接单、送达凭证、争议、越权 403 测试） ─────────
+function holdNotice(o,role){
+  return `<div class="hold-notice"><strong data-take-until="${o.pendingTake.until}">即将自动接单</strong>
+    <button type="button" class="btn" data-undo-take="${esc(o.id)}" data-side="${role}">撤销自动接单</button></div>`;
+}
+let pendingReserve=false, savingPrefs=false;
+const currentPrefs=me=>me?.receiving||{automatic:true,minimumCents:400,revision:0,since:0};
+function showReceiving(me,hall,tasks){
+  const pref=currentPrefs(me);
+  const floor=$('#takeFloor'), stamp=me.id+'-'+pref.revision;
+  if(floor.dataset.stamp!==stamp){
+    floor.value=fmt(pref.minimumCents);
+    floor.dataset.stamp=stamp;
+  }
+  if(!savingPrefs)$('#autoTake').checked=pref.automatic;
+  const busy=tasks.some(o=>!o.final);
+  $('#takeHint').textContent=!pref.automatic?'每单都由你亲自决定。':busy?'先完成手上的互助，空闲后继续自动接单。':
+    `停留在接单页，满 ${fmt(pref.minimumCents)} 积分就接。3 秒内可撤销。`;
+  queueMicrotask(updateHoldTime);
+  if(!['runner','dual'].includes(activeRole) || !['desk','runner'].includes(seat.role) || (S.linked||[]).includes('runner')
+      || !pref.automatic || busy || pendingReserve || savingPrefs || document.hidden || hall.some(o=>o.pendingTake) || S.authRequired&&!$('#token').value.trim())return;
+  const o=hall.find(o=>o.automatic===true && o.offerSeq>=pref.since && o.amountCents>=pref.minimumCents && o.expiresAtMs>S.serverTime+3000);
+  if(o) reserveTake(o,me.id);
+}
+async function reserveTake(o,id){
+  pendingReserve=true;
+  try{
+    const r=await api('POST','./api/orders/'+o.id+'/reserve',{runnerId:id,idempotencyKey:'reserve-'+o.id+'-'+id},'runner:'+id);
+    if(!r.data.ok){
+      if(r.status!==409)$('#takeResult').textContent=errText(r);
+      return;
+    }
+    selectedId=o.id;
+    await refresh();
+  }finally{pendingReserve=false}
+}
+async function saveReceiving(changeSwitch){
+  if(savingPrefs || !S)return;
+  const me=student(runnerStudentId);
+  if(!me)return;
+  const pref=currentPrefs(me);
+  const minimum=changeSwitch?fmt(pref.minimumCents):$('#takeFloor').value.trim();
+  savingPrefs=true;
+  const toggle=$('#autoTake'),msg=$('#takeResult');
+  toggle.disabled=true;
+  const r=await api('POST','./api/receiving',{runnerId:me.id,minimum,automatic:toggle.checked,revision:pref.revision},'runner:'+me.id);
+  savingPrefs=false;
+  toggle.disabled=false;
+  msg.textContent=r.data.ok?(r.data.receiving.automatic?'已保存，放宽条件只适用于新单。':'已关闭，接下来由你选择。'):errText(r);
+  msg.className=r.data.ok?'msg ok':'msg err';
+  if(r.data.ok&&!changeSwitch)$('.floor-fold').open=false;
+  await refresh();
+}
 function renderRunnerPhone() {
   const me = student(runnerStudentId);
-  const hall = S.orders.filter((o) => o.status === 'FROZEN_WAITING' && o.requesterId !== runnerStudentId);
-  const tasks = S.orders.filter((o) => o.runnerId === runnerStudentId);
+  const hall = S.orders.filter((o) => o.status === 'FROZEN_WAITING' && o.requesterId !== runnerStudentId && (!o.pendingTake || o.pendingTake.runnerId===runnerStudentId));
+  const tasks = S.orders.filter((o) => o.runnerId === runnerStudentId).sort((a,b)=>Number(a.final)-Number(b.final));
+  $('#runnerTasksCard').classList.toggle('attention',tasks.some(o=>!o.final));
   const inProgCount = tasks.filter((o) => o.status === 'IN_PROGRESS').length;
   const earnedCents = tasks.reduce((sum, o) => sum + (o.settlement?.releasedCents || 0), 0);
   if (me) {
     $('#runnerWalletSummary').innerHTML = `
-      <div class="ws-cell"><span class="ws-k">当前跑腿人</span><span class="ws-v">${esc(displayName(me))} ${esc(me.id)}</span></div>
+      <div class="ws-cell"><span class="ws-k">当前接单人</span><span class="ws-v">${esc(me.name)}</span></div>
       <div class="ws-cell"><span class="ws-k">可用积分</span><span class="ws-v green">${fmt(me.available)}</span></div>
       <div class="ws-cell"><span class="ws-k">履约中 / 已赚</span><span class="ws-v amber">${inProgCount} 单 / ${fmt(earnedCents)}</span></div>`;
   }
+  $('#runnerHallCard').classList.toggle('attention',hall.some(o=>o.pendingTake));
+  if(me)showReceiving(me,hall,tasks);
   $('#hallCount').textContent = `${hall.length} 待接`;
   $('#runnerTaskCount').textContent = `${tasks.length} 笔`;
   const roleGuards = S.guardLog.filter((g) => g.type === 'ROLE_GUARD').slice(0, 4);
   $('#runnerGuardFeed').innerHTML = roleGuards.map((g) => `
-    <div class="mini-guard-item"><b>[${esc(g.code)}]</b> ${esc(g.message)}</div>`).join('');
+    <div class="mini-guard-item"><b>[操作已拦截]</b> ${esc(g.type==='IDEMPOTENT_REPLAY'?'同一笔操作已经处理，未重复记账。':readable(g.message))}</div>`).join('');
 
   const sig = JSON.stringify([activeRole, runnerStudentId, selectedId, hall, tasks]);
   if (sig === runnerSig) return;
   runnerSig = sig;
 
   if (!hall.length) {
-    $('#runnerHall').innerHTML = '<div class="empty-state"><p class="muted">抢单大厅暂无待接互助单。发单人下单冻结后，此处会实时出现可抢订单。</p></div>';
+    $('#runnerHall').innerHTML = '<div class="empty-state"><p class="muted">还没有新的求助。有同学发单时，会出现在这里。</p></div>';
   } else {
-    $('#runnerHall').innerHTML = hall.slice(0, 8).map((o) => `
+    $('#runnerHall').innerHTML = hall.map((o) => `
       <article class="phone-order ${o.id === selectedId ? 'is-sel' : ''}">
         <div class="po-head">
           <div>
@@ -407,15 +533,15 @@ function renderRunnerPhone() {
           <span>倒计时：<b class="countdown" data-cd="${esc(o.id)}">${remainingText(o)}</b></span>
         </div>
         <div class="po-actions">
-          <button type="button" class="btn primary" data-run-accept="${esc(o.id)}">立即抢单接单</button>
+          ${o.pendingTake?holdNotice(o,'runner'):`<button type="button" class="btn primary" data-run-accept="${esc(o.id)}">我来帮忙</button>`}
         </div>
       </article>`).join('');
   }
 
   if (!tasks.length) {
-    $('#runnerTasks').innerHTML = '<div class="empty-state"><p class="muted">当前暂无我接下的跑腿单。抢单后可在此提交送达凭证或发起争议。</p></div>';
+    $('#runnerTasks').innerHTML = '<div class="empty-state"><p class="muted">接单后，在这里记录交接情况。</p></div>';
   } else {
-    $('#runnerTasks').innerHTML = tasks.slice(0, 8).map((o) => {
+    $('#runnerTasks').innerHTML = tasks.map((o) => {
       const proof = o.deliveryProof
         ? `<div class="po-proof"><b>${icon('check')} 已提交送达凭证</b><br>${esc(o.deliveryProof.note)}<br><small>${esc(time(o.deliveryProof.at))}</small></div>`
         : '';
@@ -423,15 +549,15 @@ function renderRunnerPhone() {
       if (o.status === 'IN_PROGRESS') {
         actions = `
           <div class="po-subform">
-            <input type="text" data-run-pnote="${esc(o.id)}" maxlength="200" value="${esc(o.deliveryProof?.note || '已送达宿舍楼下外卖柜，请发起人核验确认')}" placeholder="输入送达位置或交接备注">
+            <input type="text" data-run-pnote="${esc(o.id)}" maxlength="200" value="${esc(o.deliveryProof?.note || '')}" placeholder="输入送达位置或交接备注">
             <div class="po-actions">
               <button type="button" class="btn ok" data-run-deliver="${esc(o.id)}">${o.deliveryProof ? '更新送达凭证' : '提交送达凭证'}</button>
-              <button type="button" class="btn danger" data-run-forbid="${esc(o.id)}">越权放款测试(403)</button>
+              <button type="button" class="btn danger" disabled hidden data-run-forbid="${esc(o.id)}">越权放款测试(403)</button>
             </div>
           </div>
           <details class="po-dispute-box"><summary>遇到争议？发起争议</summary>
             <div class="po-subform">
-              <input type="text" data-run-dreason="${esc(o.id)}" maxlength="200" value="对方要求加带额外物品（跑腿端示例）" placeholder="填写争议理由">
+              <input type="text" data-run-dreason="${esc(o.id)}" maxlength="200"  placeholder="填写争议理由">
               <input type="text" data-run-dtags="${esc(o.id)}" placeholder="证据标签，如：送达凭证，现场沟通">
               <button type="button" class="btn danger" data-run-dispute="${esc(o.id)}">提交争议并锁定</button>
             </div>
@@ -439,9 +565,9 @@ function renderRunnerPhone() {
       } else if (o.status === 'DISPUTED') {
         actions = `
           <div class="po-subform">
-            <input type="text" data-run-ereason="${esc(o.id)}" maxlength="500" placeholder="跑腿人补充证据说明">
+            <input type="text" data-run-ereason="${esc(o.id)}" maxlength="500" placeholder="接单人补充证据说明">
             <input type="text" data-run-etags="${esc(o.id)}" placeholder="证据标签，逗号分隔">
-            <button type="button" class="btn" data-run-evidence="${esc(o.id)}">作为跑腿人追加证据</button>
+            <button type="button" class="btn" data-run-evidence="${esc(o.id)}">作为接单人追加证据</button>
           </div>`;
       }
       return `
@@ -485,7 +611,7 @@ function renderOrders() {
     [o.id, o.title, o.requesterId, o.requesterName, o.runnerId, o.runnerName].some(v => v?.toLowerCase().includes(term)));
   $('#orderCount').textContent = `${orders.length} / ${S.orders.length} 笔`;
   if (!S.orders.length) {
-    $('#orderRows').innerHTML = '<tr><td colspan="7" class="empty">暂无担保单，可在左侧发单人手机下单或点「一键剧本演示」</td></tr>';
+    $('#orderRows').innerHTML = '<tr><td colspan="7" class="empty">暂无担保单，可在左侧发单人手机下单</td></tr>';
     return;
   }
   if (!orders.length) {
@@ -504,6 +630,12 @@ function renderOrders() {
     </tr>`).join('');
 }
 
+function updateHoldTime(){
+  for(const el of document.querySelectorAll('[data-take-until]')){
+    const seconds=Math.max(0,Math.ceil((Number(el.dataset.takeUntil)-Date.now()-clockOffset)/1000));
+    el.textContent=seconds ? seconds+' 秒后自动接单' : '正在接单…';
+  }
+}
 function tickCountdowns() {
   if (!S) return;
   for (const td of document.querySelectorAll('[data-cd]')) {
@@ -519,10 +651,6 @@ function tickCountdowns() {
 async function loadDiagram() {
   const res = await fetch('./state-diagram.svg');
   $('#diagram').innerHTML = await res.text();
-  // 原始流程图与状态字段保留给导出，页面用业务说明。
-  const notes = {CREATED:'核对订单',FROZEN_WAITING:'积分已冻结',IN_PROGRESS:'等待交付',TIMEOUT_REFUNDED:'积分原路退回',RELEASED:'已结算',DISPUTED:'暂停结算',ARBITRATED_REFUND:'退回发单人',ARBITRATED_RELEASE:'付给接单人',ARBITRATED_SPLIT:'按比例结算'};
-  $('#diagram').querySelectorAll('text').forEach(n=>{if(n.textContent.includes('ESCROW_POOL'))n.textContent=n.textContent.replaceAll('ESCROW_POOL','托管池')});
-  $('#diagram').querySelectorAll('.sd-code').forEach(n=>{ if(notes[n.textContent])n.textContent=notes[n.textContent] });
 }
 
 const STEP_NAMES = {
@@ -584,13 +712,13 @@ function renderDetail() {
   if (!o) {
     $('#actionPanel').dataset.panelKey = '';
     $('#orderDetail').innerHTML = `<div class="empty-state">${icon('inbox')}<p class="muted">选择一笔担保单，查看流转与复式记账</p></div>`;
-    $('#actionPanel').innerHTML = `<div class="empty-state">${icon('scale')}<p class="muted">平台风控 · 快进超时 · AI 仲裁 · 人工终局</p></div>`;
+    $('#actionPanel').innerHTML = `<div class="empty-state">${icon('scale')}<p class="muted">有争议的订单在这里核对证据、作出裁决</p></div>`;
     return;
   }
   const st = o.settlement;
   const rows = S.ledger.filter(r => r.orderId === o.id);
   const eventLabel = (h) => {
-    if (h.event === 'DELIVERED_PROOF') return '跑腿人送达凭证';
+    if (h.event === 'DELIVERED_PROOF') return '接单人送达凭证';
     if (h.event) return '补充证据';
     return S.statusLabels[h.status];
   };
@@ -599,12 +727,12 @@ function renderDetail() {
       : (!h.event && S.finalStatuses.includes(h.status)) ? rows.slice(1) : [];
     const tags = h.evidenceTags || (!h.event && h.status === 'DISPUTED' ? o.dispute?.evidenceTags : []);
     return `<li class="tl-${h.event ? 'EVENT' : esc(h.status)}"><div class="tl-head"><b>${esc(eventLabel(h))}</b><span class="tl-by">${esc(sName(h.by))}</span></div>
-      <span class="tl-time">${time(h.at)}</span>${h.note ? `<div class="tl-note">${esc(h.note)}</div>` : ''}
+      <span class="tl-time">${time(h.at)}</span>${h.note ? `<div class="tl-note">${esc(readable(h.note))}</div>` : ''}
       ${(tags || []).length ? `<div class="chips">${tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
       ${entries.map(r => `<div class="posting"><b>${esc(r.txId)} · ${esc(r.actionLabel)} <span class="amt">${fmt(r.amountCents)}</span></b>
-        <span class="pl"><i>贷方（转出）</i>${esc(ledgerName(r.creditName))}<em>${fmt(r.creditBefore)} → ${fmt(r.creditAfter)}</em></span>
-        <span class="pl"><i>借方（转入）</i>${esc(ledgerName(r.debitName))}<em>${fmt(r.debitBefore)} → ${fmt(r.debitAfter)}</em></span>
-        <span class="pl"><i>冻结</i>${esc(r.frozenAccount)}<em>${fmt(r.frozenBefore)} → ${fmt(r.frozenAfter)}</em></span></div>`).join('')}</li>`;
+        <span class="pl"><i>贷方（转出）</i>${esc(r.creditName)}<em>${fmt(r.creditBefore)} → ${fmt(r.creditAfter)}</em></span>
+        <span class="pl"><i>借方（转入）</i>${esc(r.debitName)}<em>${fmt(r.debitBefore)} → ${fmt(r.debitAfter)}</em></span>
+        <span class="pl"><i>冻结</i>${esc(sName(r.frozenAccount))}<em>${fmt(r.frozenBefore)} → ${fmt(r.frozenAfter)}</em></span></div>`).join('')}</li>`;
   };
   $('#orderDetail').innerHTML = `
     <div class="od-hero">
@@ -613,20 +741,20 @@ function renderDetail() {
     </div>
     <dl>
       <dt>发起人</dt><dd>${esc(sName(o.requesterId))}</dd>
-      <dt>跑腿人</dt><dd>${esc(o.runnerId ? sName(o.runnerId) : '—')}</dd>
-      <dt>状态</dt><dd><span class="chip st-${o.status}">${esc(o.statusLabel)}</span> </dd>
+      <dt>接单人</dt><dd>${esc(o.runnerId ? sName(o.runnerId) : '—')}</dd>
+      <dt>状态</dt><dd><span class="chip st-${o.status}">${esc(o.statusLabel)}</span></dd>
       <dt>送达凭证</dt><dd>${o.deliveryProof ? `${esc(o.deliveryProof.note)}（${esc(time(o.deliveryProof.at))}）` : '尚未提交'}</dd>
       <dt>结算</dt><dd class="num-l">放款 ${fmt(st.releasedCents)} ｜ 退回 ${fmt(st.refundedCents)}</dd>
-      ${o.dispute ? `<dt>争议</dt><dd>${esc(o.dispute.role)} ${esc(o.dispute.byName)}：${esc(o.dispute.reason)}</dd>` : ''}
-      ${o.arbitration ? `<dt>仲裁</dt><dd>${esc(o.arbitration.arbitrator)} · ${esc(o.arbitration.basis)}<br>${esc(o.arbitration.opinion)}</dd>` : ''}
+      ${o.dispute ? `<dt>争议</dt><dd>${esc(roleText(o.dispute.role))} ${esc(o.dispute.byName)}：${esc(o.dispute.reason)}</dd>` : ''}
+      ${o.arbitration ? `<dt>仲裁</dt><dd>${esc(o.arbitration.arbitrator)} · ${esc(readable(o.arbitration.basis))}<br>${esc(o.arbitration.opinion)}</dd>` : ''}
       <dt>交易号</dt><dd class="mono">${esc(o.txIds.join(', ') || '—')}</dd>
     </dl>
     <ul class="timeline">${o.history.map(eventHtml).join('')}</ul>`;
-  if ($('#actionPanel').dataset.panelKey === o.id + o.status && o.status === 'DISPUTED') {
-    $('#arbSubmit').textContent = o.aiJudgment ? '人工一键覆写并留痕' : '提交仲裁 · 终局结算';
+  if ($('#actionPanel').dataset.panelKey === o.id + o.status + (o.caseVersion||'') && o.status === 'DISPUTED') {
+    $('#arbSubmit').textContent = o.aiJudgment ? '核对并提交人工裁决' : '提交仲裁 · 终局结算';
     return;
   }
-  $('#actionPanel').dataset.panelKey = o.id + o.status;
+  $('#actionPanel').dataset.panelKey = o.id + o.status + (o.caseVersion||'');
   $('#actionPanel').innerHTML = actionHtml(o);
   bindActions(o);
 }
@@ -641,9 +769,9 @@ function evidenceOf(o) {
 }
 function splitBar(runnerCents, total) {
   const r = total ? (runnerCents / total) * 100 : 0;
-  return `<div class="split-bar" role="img" aria-label="跑腿人 ${pct(r)}，退回发起人 ${pct(100 - r)}">
+  return `<div class="split-bar" role="img" aria-label="接单人 ${pct(r)}，退回发起人 ${pct(100 - r)}">
       <span class="sb-run" style="flex-grow:${r.toFixed(2)}"></span><span class="sb-ref" style="flex-grow:${(100 - r).toFixed(2)}"></span></div>
-    <div class="split-legend"><span><i class="lg-run"></i>跑腿人 <b>${fmt(runnerCents)}</b> · ${pct(r)}</span><span><i class="lg-ref"></i>退回发起人 <b>${fmt(total - runnerCents)}</b> · ${pct(100 - r)}</span></div>`;
+    <div class="split-legend"><span><i class="lg-run"></i>接单人 <b>${fmt(runnerCents)}</b> · ${pct(r)}</span><span><i class="lg-ref"></i>退回发起人 <b>${fmt(total - runnerCents)}</b> · ${pct(100 - r)}</span></div>`;
 }
 function chipsHtml(ev) {
   return ev.length ? `<div class="chips">${ev.map((e) => `<span class="ev-chip ev-${e.side}"><i>${e.side === 'runner' ? '跑' : '发'}</i>${esc(e.t)}</span>`).join('')}</div>`
@@ -655,7 +783,7 @@ function verdictHtml(o) {
   return `<article class="verdict final tone-${STEP_TONE[o.status] || 'brand'}">
       <header class="v-head">
         <span class="v-icon">${icon('scale')}</span>
-        <div class="v-title"><span class="v-kicker">仲裁终局</span><strong class="v-label">${esc(o.statusLabel)} · ${esc(a.basis)}</strong></div>
+        <div class="v-title"><span class="v-kicker">仲裁终局</span><strong class="v-label">${esc(o.statusLabel)} · ${esc(readable(a.basis))}</strong></div>
         <span class="v-source">人工仲裁 · ${esc(a.arbitrator)}</span>
       </header>
       ${splitBar(a.runnerCents, o.amountCents)}
@@ -670,39 +798,39 @@ function actionHtml(o) {
     case 'FROZEN_WAITING':
       return `
         <div class="block"><h3>托管等待接单</h3>
-          <p class="hint">跑腿人请在右侧「跑腿人手机」抢单大厅接单。如无人接单，平台可快进至超时。</p></div>
-        <div class="block"><h3>超时退回（平台风控）</h3>
+          <p class="hint">接单人可在待接列表中接单。到期无人接单，冻结的积分将自动全额退回发单人。</p></div>
+        <div class="block" hidden inert><h3>超时退回（平台风控）</h3>
           <p class="hint">到期由服务器自动退回，演示可快进</p>
-          <button class="btn warn" id="acTimeout">${icon('forward')}快进至超时（全额退回发起人）</button></div>`;
+          <button class="btn warn" hidden disabled id="acTimeout">${icon('forward')}快进至超时（全额退回发起人）</button></div>`;
     case 'IN_PROGRESS':
       return `
-        <div class="block"><h3>托管履约中（已冻结 ${fmt(o.amountCents)}）</h3>
-          <p class="hint">· 跑腿人请在右侧手机提交「送达凭证」；<br>· 发单人核验后请在左侧手机「确认收到并放款」；<br>· 如发生纠纷，任一方可在各自手机端发起争议并锁定资金。</p>
+        <div class="block"><h3>履约中（已冻结 ${fmt(o.amountCents)}）</h3>
+          <p class="hint">· 接单人请在右侧手机提交「送达凭证」；<br>· 发单人核验后请在左侧手机「确认收到并放款」；<br>· 如发生纠纷，任一方可在各自手机端发起争议并锁定资金。</p>
           ${o.deliveryProof ? `<div class="po-proof"><b>${icon('check')} 已收跑腿送达凭证</b><br>${esc(o.deliveryProof.note)}</div>` : ''}
         </div>`;
     case 'DISPUTED':
       return `
-        <div class="lock">${icon('lock')}<span>争议中 · 托管资金已锁定，自动放款被禁止<br><small>争议方：${esc(o.dispute?.role)} ${esc(o.dispute?.byName)}</small></span></div>
-        <div class="block"><button class="btn" id="acTryRelease">尝试自动放款（演示：将被拦截）</button></div>
+        <div class="lock">${icon('lock')}<span>争议中 · 托管积分已锁定，自动放款被禁止<br><small>争议方：${esc(roleText(o.dispute?.role))} ${esc(o.dispute?.byName)}</small></span></div>
+        <div hidden inert class="block"><button class="btn" hidden disabled id="acTryRelease">尝试自动放款（演示：将被拦截）</button></div>
         <div class="block arb-panel" id="arbPanel"><h3>人工仲裁面板</h3>
-          <label>仲裁员<input id="arbName" maxlength="40" value="值班仲裁员·演示"></label>
+          <label>仲裁员<input id="arbName" maxlength="40" required placeholder="填写本人值班代号"></label>
           <div class="radio-row">
             <label><input type="radio" name="arbDecision" value="REFUND" checked>全额退回发起人</label>
-            <label><input type="radio" name="arbDecision" value="RELEASE">全额放款跑腿人</label>
+            <label><input type="radio" name="arbDecision" value="RELEASE">全额放款接单人</label>
             <label><input type="radio" name="arbDecision" value="SPLIT">按比例分账</label><label><input type="radio" name="arbDecision" value="AMOUNT">精确分账</label>
           </div>
-          <label>跑腿人分得比例（%）<input id="arbPct" type="number" min="0.01" max="99.99" step="0.01" value="60"></label>
-          <label>跑腿人分得积分<input id="arbAmount" inputmode="decimal" placeholder="精确到 0.01"></label>
+          <label>接单人分得比例（%）<input id="arbPct" type="number" min="0.01" max="99.99" step="0.01" value="60"></label>
+          <label>接单人分得积分<input id="arbAmount" inputmode="decimal" placeholder="精确到 0.01"></label>
           <div class="split-preview" id="arbPreview"></div>
           <label>裁决依据<textarea id="arbOpinion" rows="2" maxlength="500" placeholder="必填，请注明采信材料及分配理由"></textarea></label>
-          <button class="btn primary" id="arbSubmit">${o.aiJudgment ? '人工一键覆写并留痕' : '提交仲裁 · 终局结算'}</button></div>`;
+          <button class="btn primary" id="arbSubmit">${o.aiJudgment ? '核对并提交人工裁决' : '提交仲裁 · 终局结算'}</button></div>`;
     default:
       return `
         ${o.arbitration ? `<div id="aiVerdict" class="verdict-slot">${verdictHtml(o)}</div>` : ''}
         <div class="block"><h3>已终局：${esc(o.statusLabel)}</h3>
           ${o.arbitration ? '' : splitBar(o.settlement.releasedCents, o.amountCents)}
-          <p class="hint">终局单不可再迁移，可再次放款验证状态闸门</p>
-          <button class="btn" id="acTryRelease">再次放款（演示：将被拦截）</button></div>`;
+          <p class="hint">积分已结清，本单不能再次放款。</p>
+          <button class="btn" hidden disabled id="acTryRelease">再次放款（演示：将被拦截）</button></div>`;
   }
 }
 
@@ -711,14 +839,6 @@ function bindActions(o) {
     const btn = e.currentTarget;
     btn.disabled = true;
     try { await fn(); } finally { btn.disabled = false; await refresh(); }
-  });
-  on('#acTimeout', async () => {
-    const r = await api('POST', `./api/orders/${o.id}/timeout`, { idempotencyKey: key('to') }, 'arb');
-    r.data.ok ? toast(`已快进超时：${fmt(o.amountCents)} 积分全额退回 ${o.requesterName}`) : toast(errText(r), true);
-  });
-  on('#acTryRelease', async () => {
-    const r = await api('POST', `./api/orders/${o.id}/release`, { actorId: o.requesterId, idempotencyKey: key('rel-try') }, 'dual');
-    r.data.ok ? toast('（异常）放款竟然成功了', true) : toast(`已拦截：${errText(r)}`);
   });
   const preview = () => {
     const el = $('#arbPreview');
@@ -732,7 +852,7 @@ function bindActions(o) {
       : ($('#arbPct').checkValidity() ? Math.floor((o.amountCents * Math.round(Number(p) * 100) + 5000) / 10000) : NaN);
     const valid = ['REFUND', 'RELEASE'].includes(d) || (runner > 0 && runner < o.amountCents);
     $('#arbSubmit').disabled = !valid;
-    el.textContent = !valid ? '分账双方至少各得 0.01 积分' : `预览：跑腿人 ${fmt(runner)} ｜ 退回发起人 ${fmt(o.amountCents - runner)} ｜ 合计 ${fmt(o.amountCents)}`;
+    el.textContent = !valid ? '分账双方至少各得 0.01 积分' : `预览：接单人 ${fmt(runner)} ｜ 退回发起人 ${fmt(o.amountCents - runner)} ｜ 合计 ${fmt(o.amountCents)}`;
     $('#arbPct').disabled = d !== 'SPLIT';
   };
   document.querySelectorAll('input[name="arbDecision"]').forEach((x) => x.addEventListener('change', preview));
@@ -741,15 +861,19 @@ function bindActions(o) {
   preview();
   on('#arbSubmit', async () => {
     const decision = document.querySelector('input[name="arbDecision"]:checked').value;
-    const saved = S.orders.find(x => x.id === o.id)?.aiJudgment;
+    const saved = o.aiJudgment;
+    if(!$('#arbName').value.trim()||!$('#arbOpinion').value.trim())return toast('请填写值班代号和裁决依据。',true);
     const endpoint = saved ? './api/ai/judge/override' : `./api/orders/${o.id}/resolve`;
-    const r = await api('POST', endpoint, {
+    const data = {
       ...(saved && { orderId: o.id, judgment_id: saved.judgment_id }),
       decision: decision === 'AMOUNT' ? 'SPLIT' : decision,
       runnerAmount: decision === 'AMOUNT' ? $('#arbAmount').value.trim() : undefined,
       arbitrator: $('#arbName').value, opinion: $('#arbOpinion').value,
       runnerPercent: decision === 'SPLIT' ? Number($('#arbPct').value) : undefined, idempotencyKey: key('arb'),
-    }, 'arb');
+    };
+    const summary=$('#arbPreview').textContent+'。'+data.arbitrator+' · '+data.opinion;
+    if(!await confirmAction('确认裁决并结算这笔担保单？',summary,'确认裁决'))return;
+    const r=await api('POST',endpoint,data,'arb',o.caseVersion);
     r.data.ok ? toast(`仲裁终局：${r.data.order.statusLabel}`) : toast(errText(r), true);
   });
 }
@@ -782,179 +906,38 @@ function renderLedger() {
       <td class="num t-time">${time(r.time)}</td>
       <td class="act-${r.action}" title="${esc(r.memo)}"><span class="act-dot"></span>${esc(r.actionLabel)}</td>
       <td>${r.orderId ? orderLink(r.orderId) : '—'}</td>
-      <td class="mono" title="${esc(r.idempotencyKey)}">${r.idempotencyKey==='GENESIS'?'初始发行':esc((r.idempotencyKey || '—').slice(0, 22))}</td>
-      <td>${esc(ledgerName(r.debitName))}</td><td class="num">${fmt(r.debitBefore)}→${fmt(r.debitAfter)}</td>
-      <td>${esc(ledgerName(r.creditName))}</td><td class="num">${fmt(r.creditBefore)}→${fmt(r.creditAfter)}</td>
+      <td class="mono" >${esc(r.txId||"—")}</td>
+      <td>${esc(r.debitName)}</td><td class="num">${fmt(r.debitBefore)}→${fmt(r.debitAfter)}</td>
+      <td>${esc(r.creditName)}</td><td class="num">${fmt(r.creditBefore)}→${fmt(r.creditAfter)}</td>
       <td class="num"><b>${fmt(r.amountCents)}</b></td>
-      <td class="frz">${r.frozenAccount ? `<span class="mono">${esc(r.frozenAccount)}</span> <span class="tn">${fmt(r.frozenBefore)}→${fmt(r.frozenAfter)}</span>` : '—'}</td>
+      <td class="frz">${r.frozenAccount ? `<span class="mono">${esc(sName(r.frozenAccount))}</span> <span class="tn">${fmt(r.frozenBefore)}→${fmt(r.frozenAfter)}</span>` : '—'}</td>
     </tr>`).join('');
 }
 
 function renderGuard() {
   const list = S.guardLog;
   $('#guardLog').innerHTML = list.length ? list.slice(0, 80).map((g) => `
-    <li><span class="gtime">${time(g.time)}</span> <span class="gtype g-${g.type}">${esc(g.type)}</span>
-      ${g.orderId ? `${orderLink(g.orderId)} ` : ''}${esc(g.message)}
-      ${g.idempotencyKey ? `<div class="muted mono">key=${esc(g.idempotencyKey)}</div>` : ''}</li>`).join('')
-    : '<li class="muted">暂无拦截。试试「一键模拟重复点击防重放」、下单 50.01 或跑腿人越权放款测试。</li>';
+    <li><span class="gtime">${time(g.time)}</span> <span class="gtype g-${g.type}">${esc(roleText(g.type))}</span>
+      ${g.orderId ? `${orderLink(g.orderId)} ` : ''}${esc(g.type==='IDEMPOTENT_REPLAY'?'同一笔操作已经处理，未重复记账。':readable(g.message))}
+      </li>`).join('')
+    : '<li class="muted">暂无拦截记录。重复提交、超出限额或权限不足的操作会在这里列出。</li>';
 }
 
 function renderAccounts() {
   const rows = S.accounts.map((a) => `
-    <tr><td>${esc(displayName(a))} <span class="muted mono">${a.id}</span><br><span class="muted">${esc(a.dorm)}</span></td>
+    <tr><td>${esc(a.name)}<br><span class="muted">${esc(a.dorm)}</span></td>
       <td class="num">${fmt(a.available)}</td><td class="num">${fmt(a.frozen)}</td>
       <td class="num">${fmt(a.dailyUsedToday)}</td><td class="num">${fmt(a.dailyRemaining)}</td>
       <td>${a.frozenOrders.map(x => orderLink(x.id, ' · ' + fmt(x.amountCents) + ' · ' + S.statusLabels[x.status])).join('') || '—'}</td></tr>`).join('');
   $('#accountRows').innerHTML = `
-    <tr class="escrow"><td>${esc(S.escrow.name)}<br><span class="mono">托管账户</span></td><td class="num">${fmt(S.escrow.balance)}</td><td class="num">—</td><td colspan="3"></td></tr>
+    <tr class="escrow"><td>${esc(S.escrow.name)}</td><td class="num">${fmt(S.escrow.balance)}</td><td class="num">—</td><td colspan="3"></td></tr>
     ${rows}
-    <tr class="mint"><td>${esc(S.mint.name)}<br><span class="mono">发行账户</span></td><td class="num">${fmt(S.mint.balance)}</td><td class="num">—</td><td colspan="3"></td></tr>`;
+    <tr class="mint"><td>${esc(S.mint.name)}</td><td class="num">${fmt(S.mint.balance)}</td><td class="num">—</td><td colspan="3"></td></tr>`;
 }
 
 // ───────── 演示：重复点击防重放 ─────────
-async function replayBurst(orderId, log, roleHeader = 'dual') {
-  const o = S.orders.find((x) => x.id === orderId);
-  const relKey = releaseKeys.get(orderId) || `rel-${orderId}-${NONCE}`;
-  releaseKeys.set(orderId, relKey);
-  if (!o?.runnerId) return log('请先核查接单状态', 'err');
-  const runnerBefore = student(o.runnerId).available;
-  log(`同一幂等键 ${relKey} 并发连点 5 次「确认放款」…`);
-  const results = await Promise.all(Array.from({ length: 5 }, () => api('POST', `./api/orders/${orderId}/release`, { actorId: o.requesterId, idempotencyKey: relKey }, roleHeader)));
-  const first = results.filter((r) => r.data.ok && !r.data.replayed).length;
-  const replays = results.filter((r) => r.data.ok && r.data.replayed).length;
-  log(`结果：真正放款 ${first} 次，幂等重放拦截 ${replays} 次`, first === 1 ? 'ok' : 'err');
-  log('再换一个新幂等键重复放款（模拟绕过前端的恶意重放）…');
-  const again = await api('POST', `./api/orders/${orderId}/release`, { actorId: o.requesterId, idempotencyKey: key('rel-new') }, roleHeader);
-  log(again.data.ok ? '（异常）新键竟然放款成功' : `状态闸门拦截：${errText(again)}`, again.data.ok ? 'err' : 'ok');
-  await refresh();
-  const rows = S.ledger.filter((r) => r.orderId === orderId && r.action === 'RELEASE');
-  const runnerAfter = student(o.runnerId).available;
-  log(`核对：该单 RELEASE 流水 ${rows.length} 行；跑腿人余额 ${fmt(runnerBefore)} → ${fmt(runnerAfter)}（+${fmt(runnerAfter - runnerBefore)}，应为 +${fmt(o.amountCents)}）`, rows.length === 1 && runnerAfter - runnerBefore === o.amountCents ? 'ok' : 'err');
-}
-
-async function replayDemo() {
-  clearLog();
-  scriptLog('一键模拟重复点击防重放', 'head');
-  await refresh();
-  const req = pickStudent(600);
-  const runner = pickStudent(0, [req.id]);
-  const c = await api('POST', './api/orders', { requesterId: req.id, amount: '6.00', title: '帮取快递（防重放演示）', idempotencyKey: key('cr') }, 'dual');
-  if (!c.data.ok) return scriptLog(errText(c), 'err');
-  const accepted = await api('POST', `./api/orders/${c.data.order.id}/accept`, { runnerId: runner.id, idempotencyKey: key('acc') }, 'dual');
-  if (!accepted.data.ok) return scriptLog(errText(accepted), 'err');
-  await refresh();
-  const o = S.orders.find((x) => x.id === c.data.order.id);
-  scriptLog(`已准备演示单 ${o.id}：${o.requesterName} → ${o.runnerName}，${fmt(o.amountCents)} 积分`);
-  select(o.id);
-  await replayBurst(o.id, scriptLog, 'dual');
-  scriptLog(`对账：${S.reconciliation.ok ? '全部守恒，差额 0.00' : '异常！'}`, S.reconciliation.ok ? 'ok' : 'err');
-}
-
-// ───────── 演示：一键剧本 ─────────
-function clearLog() { $('#scriptLog').innerHTML = ''; }
-function scriptLog(text, cls = '') {
-  const li = document.createElement('li');
-  li.textContent = text;
-  if (cls) li.className = cls;
-  $('#scriptLog').appendChild(li);
-  li.scrollIntoView({ block: 'nearest' });
-}
-function pickStudent(minAvailable, exclude = []) {
-  const list = S.accounts.filter((a) => !exclude.includes(a.id) && a.available >= minAvailable && a.dailyRemaining >= 2000);
-  return list.sort((a, b) => b.dailyRemaining - a.dailyRemaining || b.available - a.available)[0] || S.accounts.find((a) => !exclude.includes(a.id));
-}
-async function must(r, label) {
-  if (!r.data.ok) throw new Error(`${label}失败：${errText(r)}`);
-  await refresh();
-  return r.data;
-}
-
-async function runScript() {
-  clearLog();
-  const pause = () => sleep(600);
-  try {
-    await refresh();
-    scriptLog('A. 正常流：冻结 → 接单 → 送达凭证 → 确认放款', 'head');
-    let req = pickStudent(2000);
-    let run = pickStudent(0, [req.id]);
-    let d = await must(await api('POST', './api/orders', { requesterId: req.id, amount: '12.50', title: '帮带二食堂热干面', idempotencyKey: key('cr') }, 'dual'), '下单');
-    let id = d.order.id; select(id);
-    scriptLog(`${req.name} 下单 ${id}，冻结 12.50 → 托管账户，等待接单`, 'ok'); await pause();
-    await must(await api('POST', `./api/orders/${id}/accept`, { runnerId: run.id, idempotencyKey: key('acc') }, 'dual'), '接单');
-    scriptLog(`${run.name} 接单（IN_PROGRESS）`, 'ok'); await pause();
-    await must(await api('POST', `./api/orders/${id}/deliver`, { actorId: run.id, note: '已送达南二舍楼下外卖架', idempotencyKey: key('dlv') }, 'dual'), '提交送达凭证');
-    scriptLog(`${run.name} 提交送达凭证（DELIVERED_PROOF）`, 'ok'); await pause();
-    await must(await api('POST', `./api/orders/${id}/release`, { actorId: req.id, idempotencyKey: `rel-${id}-${NONCE}` }, 'dual'), '放款');
-    releaseKeys.set(id, `rel-${id}-${NONCE}`);
-    scriptLog(`${req.name} 确认收到 → 12.50 放款给 ${run.name}（RELEASED）`, 'ok'); await pause();
-
-    scriptLog('B. 幂等防重放 + 越权放款拦截', 'head');
-    req = pickStudent(2000, [req.id, run.id]);
-    run = pickStudent(0, [req.id]);
-    d = await must(await api('POST', './api/orders', { requesterId: req.id, amount: '6.00', title: '帮取快递', idempotencyKey: key('cr') }, 'dual'), '下单');
-    id = d.order.id; select(id);
-    await must(await api('POST', `./api/orders/${id}/accept`, { runnerId: run.id, idempotencyKey: key('acc') }, 'dual'), '接单');
-    const forbid = await api('POST', `./api/orders/${id}/release`, { actorId: req.id, idempotencyKey: key('forbid') }, `runner:${run.id}`);
-    scriptLog(forbid.status === 403 ? `越权放款拦截（403）：${errText(forbid)}` : '（异常）越权未拦截', forbid.status === 403 ? 'ok' : 'err');
-    await replayBurst(id, scriptLog, 'dual'); await pause();
-
-    scriptLog('C. 超时退回：无人接单 → 快进至超时', 'head');
-    req = pickStudent(2000, [req.id, run.id]);
-    const before = student(req.id).available;
-    d = await must(await api('POST', './api/orders', { requesterId: req.id, amount: '9.90', title: '帮占图书馆座位', idempotencyKey: key('cr') }, 'dual'), '下单');
-    id = d.order.id; select(id);
-    scriptLog(`${req.name} 下单 ${id} 冻结 9.90，可用 ${fmt(before)} → ${fmt(student(req.id).available)}；倒计时 ${S.config.timeoutSeconds} 秒`); await pause();
-    await must(await api('POST', `./api/orders/${id}/timeout`, { idempotencyKey: key('to') }, 'dual'), '快进超时');
-    scriptLog(`快进至超时 → TIMEOUT_REFUNDED，可用余额恢复为 ${fmt(student(req.id).available)}`, student(req.id).available === before ? 'ok' : 'err'); await pause();
-
-    scriptLog('D. 争议锁定 → AI 分账与人工复核', 'head');
-    req = pickStudent(3000, [req.id]);
-    run = pickStudent(0, [req.id]);
-    d = await must(await api('POST', './api/orders', { requesterId: req.id, amount: '20.00', title: '帮买奶茶两杯', idempotencyKey: key('cr') }, 'dual'), '下单');
-    id = d.order.id; select(id);
-    await must(await api('POST', `./api/orders/${id}/accept`, { runnerId: run.id, idempotencyKey: key('acc') }, 'dual'), '接单');
-    await must(await api('POST', `./api/orders/${id}/dispute`, { actorId: run.id, reason: '部分完成，履约60%（虚拟示例）', evidenceTags: ['交接记录'], idempotencyKey: key('dsp') }, 'dual'), '发起争议');
-    scriptLog(`${run.name}（跑腿人）发起争议 → DISPUTED，资金锁定`, 'ok'); await pause();
-    const locked = await api('POST', `./api/orders/${id}/release`, { actorId: req.id, idempotencyKey: key('rel') }, 'dual');
-    scriptLog(locked.data.ok ? '（异常）争议中竟可放款' : `尝试自动放款被拦截：${errText(locked)}`, locked.data.ok ? 'err' : 'ok'); await refresh(); await pause();
-    const advice = await must(await api('POST', './api/ai/judge', { orderId: id }, 'dual'), 'AI 仲裁');
-    scriptLog(`${advice.verdict_label} · 置信度 ${Math.round(advice.confidence * 100)}%`); await pause();
-    d = await must(await api('POST', './api/ai/judge/override', { orderId: id, judgment_id: advice.judgment_id,
-      decision: 'SPLIT', runnerPercent: 60, arbitrator: '值班仲裁员·演示', reason: '复核交接记录，按实际履约比例 60% 分账', idempotencyKey: key('arb') }, 'dual'), '人工复核');
-    scriptLog(`仲裁终局 ARBITRATED_SPLIT：跑腿人 ${fmt(d.order.settlement.releasedCents)} / 退回 ${fmt(d.order.settlement.refundedCents)}`, 'ok'); await pause();
-
-    scriptLog('E. 单笔上限与每日累计上限', 'head');
-    const over = (S.config.singleLimitCents + 1);
-    const r1 = await api('POST', './api/orders', { requesterId: req.id, amount: fmt(over), title: '超单笔上限测试', idempotencyKey: key('cr') }, 'dual');
-    scriptLog(r1.data.ok ? '（异常）超单笔上限竟下单成功' : `下单 ${fmt(over)} → ${r1.data.error.code}：${errText(r1)}`, r1.data.ok ? 'err' : 'ok'); await refresh(); await pause();
-    const heavy = pickStudent(S.config.dailyLimitCents, [req.id, run.id]);
-    const made = [];
-    let rem = student(heavy.id).dailyRemaining;
-    if (Math.ceil(rem / S.config.singleLimitCents) > 20 || rem > heavy.available) {
-      scriptLog('当前配置下演示需大量下单或余额不足，已跳过累计限额演示。');
-      return;
-    }
-    while (rem > 0) {
-      const amt = Math.min(S.config.singleLimitCents, rem);
-      const r = await api('POST', './api/orders', { requesterId: heavy.id, amount: fmt(amt), title: '日限额测试', idempotencyKey: key('cr') }, 'dual');
-      if (!r.data.ok) { scriptLog(errText(r), 'err'); break; }
-      made.push(r.data.order.id); rem -= amt;
-    }
-    await refresh();
-    scriptLog(`${heavy.name} 今日连下 ${made.length} 笔，累计已用 ${fmt(student(heavy.id).dailyUsedToday)} / ${S.config.dailyLimit}`);
-    const r2 = await api('POST', './api/orders', { requesterId: heavy.id, amount: '1.00', title: '超日限额测试', idempotencyKey: key('cr') }, 'dual');
-    scriptLog(r2.data.ok ? '（异常）超日限额竟下单成功' : `再下 1.00 → ${r2.data.error.code}：今日剩余 ${r2.data.error.details?.dailyRemaining}`, r2.data.ok ? 'err' : 'ok');
-    for (const oid of made) await api('POST', `./api/orders/${oid}/timeout`, { idempotencyKey: key('to') }, 'dual');
-    scriptLog(`清理：${made.length} 笔测试单快进超时全额退回（已用额度保留，防止刷单绕限）`);
-    await refresh();
-    scriptLog(`全局对账：${S.reconciliation.ok ? '五项校验全部通过，差额恒为 0.00' : '异常！'}`, S.reconciliation.ok ? 'ok' : 'err');
-  } catch (err) {
-    scriptLog(String(err.message || err), 'err');
-    await refresh();
-  }
-}
-
 function select(id) {
+  if(handheld())return;
   selectedId = id;
   detailSig = '';
   reqSig = '';
@@ -969,79 +952,51 @@ function select(id) {
 }
 
 // ───────── 二维码真机联调弹窗 ─────────
-let lanOrigins = [];
-async function openQrDialog() {
-  const dlg = $('#qrDialog');
-  if (!lanOrigins.length) {
-    const r = await api('GET', './api/lan');
-    lanOrigins = r.data?.urls || [];
+let tickets;
+async function openQrDialog(){
+  if(reqStudentId===runnerStudentId)return toast('请选择不同的发单人与接单人。',true);
+  const opts=[location.origin];
+  if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)){
+    const res=await api('GET','./api/lan');
+    opts.push(...(res.data?.urls||[]).filter(s=>/^https?:\/\/[\w.:-]+$/.test(s)&&!opts.includes(s)));
   }
-  const sel = $('#qrOriginSelect');
-  const opts = [...new Set([location.origin, ...lanOrigins])];
-  sel.innerHTML = opts.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
-  renderQrCards(sel.value);
-  if (typeof dlg.showModal === 'function') dlg.showModal();
-  else dlg.setAttribute('open', '');
+  try{
+    const seats=[{role:'requester',target:reqStudentId},{role:'runner',target:runnerStudentId},{role:'arb'}];
+    tickets=await relay.invite(seats.filter(s=>!S.linked?.includes(s.role)));
+    const sel=$('#qrOriginSelect');
+    sel.innerHTML=opts.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('');
+    sel.closest('.qr-origin-bar').hidden=opts.length<2;
+    renderQrCards(sel.value);
+    $('#qrDialog').showModal();
+  }catch(e){toast(e.message,true)}
 }
-function renderQrCards(originBase) {
-  const basePath = location.pathname.endsWith('/') ? location.pathname : location.pathname.replace(/[^/]*$/, '');
-  const roles = [
-    { title: '发单人手机（S01）', desc: '仅看自己订单 · 下单冻结 · 确认放款', query: '?role=requester&student=S01' },
-    { title: '跑腿人手机（S02）', desc: '抢单大厅 · 送达凭证 · 越权403演练', query: '?role=runner&student=S02' },
-    { title: '仲裁 / 风控台', desc: '限额风控 · AI 仲裁 · 终局覆写', query: '?role=arb' },
-  ];
-  const mkQr = typeof window.SAIG_QR_SVG === 'function' ? window.SAIG_QR_SVG : () => '';
-  $('#qrGrid').innerHTML = roles.map((item) => {
-    const fullUrl = `${originBase}${basePath}${item.query}`;
-    return `
-      <div class="saig-qr-card">
-        <strong>${esc(item.title)}</strong>
-        <span>${esc(item.desc)}</span>
-        ${mkQr(fullUrl, { label: item.title })}
-        <code>${esc(fullUrl)}</code>
-      </div>`;
+function renderQrCards(originBase){
+  const path=new URL('./',location.href).pathname;
+  const roles=[['requester',sName(reqStudentId),'发单、核验送达、确认放款'],['runner',sName(runnerStudentId),'接单、提交送达凭证'],['arb','值班员','仅授权给仲裁员本人']];
+  $('#qrGrid').innerHTML=roles.filter(([role])=>tickets[role]).map(([role,name,desc])=>{
+    const title=roleText(role)+' · '+name;
+    const query='?role='+role+(role==='arb'?'':'&student='+(role==='requester'?reqStudentId:runnerStudentId));
+    const url=originBase+path+query+'#join='+tickets[role];
+    return `<div class="saig-qr-card"><strong>${esc(title)}</strong><span>${desc}</span>${window.SAIG_QR_SVG(url,{border:4,label:title})}</div>`;
   }).join('');
 }
 
-// ───────── 越权放款测试（触发 403 写入风控日志） ─────────
-async function triggerForbiddenRelease(orderId) {
-  const targetOrder = S?.orders.find((x) => x.id === orderId)
-    || S?.orders.find((x) => x.runnerId === runnerStudentId && !x.final)
-    || S?.orders[0];
-  const id = targetOrder?.id || 'M13-0001';
-  const r = await api('POST', `./api/orders/${id}/release`, {
-    actorId: targetOrder?.requesterId || 'S01',
-    idempotencyKey: key('forbid-rel'),
-  }, `runner:${runnerStudentId}`);
-  const msgEl = $('#runnerDrillMsg');
-  if (r.status === 403) {
-    msgEl.className = 'msg err';
-    msgEl.textContent = `已拦截（HTTP 403 · ${r.data?.error?.code || 'FORBIDDEN_ROLE'}）：${errText(r)}`;
-    toast('已拦截跑腿人越权放款（403），并写入风控日志');
-  } else {
-    msgEl.className = 'msg ok';
-    msgEl.textContent = errText(r);
-  }
-  await refresh();
-}
-
-// ───────── SSE 实时事件流 ─────────
 let lastSyncAt = Date.now();
 function connectSse() {
   const pill = $('#sseStatus');
   let es;
   const open = () => {
     es?.close();
-    es = new EventSource('./api/events');
+    es = relay.events('./api/events');
     es.addEventListener('hello', () => {
       lastSyncAt = Date.now();
       pill.className = 'sse-pill is-live';
-      pill.textContent = '实时同步';
+      pill.textContent = '已同步';
     });
     es.addEventListener('state', () => {
       lastSyncAt = Date.now();
       pill.className = 'sse-pill is-live';
-      pill.textContent = '实时同步';
+      pill.textContent = '已同步';
       refresh();
     });
     es.addEventListener('ping', () => {
@@ -1049,7 +1004,7 @@ function connectSse() {
     });
     es.onerror = () => {
       pill.className = 'sse-pill is-err';
-      pill.textContent = '正在重新连接…';
+      pill.textContent = '正在重连…';
       if (es.readyState === EventSource.CLOSED) setTimeout(open, 2000);
     };
   };
@@ -1058,9 +1013,27 @@ function connectSse() {
 
 // ───────── 事件绑定 ─────────
 function bind() {
+  $('#autoTake').onchange=()=>saveReceiving(true);
+  $('#floorForm').onsubmit=e=>{e.preventDefault();saveReceiving(false)};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S)refresh()});
+  document.addEventListener('click',async e=>{
+    if(!e.target.closest('.more-roles'))$('.more-roles').open=false;
+    const btn=e.target.closest('[data-undo-take]');
+    if(!btn || btn.disabled)return;
+    const {side,undoTake}=btn.dataset;
+    const actorId=side==='runner'?runnerStudentId:reqStudentId;
+    btn.disabled=true;
+    const r=await api('POST','./api/orders/'+undoTake+'/withdraw',{actorId,idempotencyKey:'withdraw-'+undoTake+'-'+actorId},side+':'+actorId);
+    btn.disabled=false;
+    toast(r.data.ok?'已撤销自动接单。仍可手动接单，超时会退回积分。':errText(r),!r.data.ok);
+    await refresh();
+  });
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')$('.more-roles').open=false});
   document.querySelectorAll('[data-role-switch]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if(seat.role!=='desk')return;
       activeRole = btn.dataset.roleSwitch;
+      $('.more-roles').open=false;
       applyRoleMode(true);
       reqSig = '';
       runnerSig = '';
@@ -1068,6 +1041,23 @@ function bind() {
     });
   });
 
+  $('#endLink').onclick=async()=>{
+    if(await confirmAction('结束所有手机接力？','保留担保单与账本，收回手机操作权限，已发出的二维码随即失效。','结束接力'))await relay.end();
+  };
+  for(const id of ['csvLink','csvReport','jsonReport']){
+    const el=$('#'+id);
+    el.addEventListener('click',async e=>{
+      e.preventDefault();
+      try {
+        const response=await relay.request(el.href);
+        if(!response.ok)throw Error('请在有对账权限的设备上重试。');
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(await response.blob());
+        a.download=id==='csvLink'?'担保流水.csv':('日终对账-'+(historical||S.report).date+(id==='csvReport'?'.csv':'.json'));
+        a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+      }catch(e){toast('导出失败，请稍后再试。',true)}
+    });
+  }
   $('#qrBtn').addEventListener('click', openQrDialog);
   $('#qrClose').addEventListener('click', () => {
     const dlg = $('#qrDialog');
@@ -1083,7 +1073,7 @@ function bind() {
     if (S) { renderRunnerPhone(); renderRunners(); }
   });
 
-  $('#runnerForbiddenBtn')?.addEventListener('click', () => triggerForbiddenRelease());
+
 
   // 委托发单人手机操作
   $('#reqOrdersPanel').addEventListener('click', async (e) => {
@@ -1091,22 +1081,16 @@ function bind() {
     const relBtn = e.target.closest('[data-req-release]');
     if (relBtn) {
       const id = relBtn.dataset.reqRelease;
+      const o=S.orders.find(x=>x.id===id);
+      if(!o?.deliveryProof)return toast('请先等待送达凭证。',true);
+      if(!await confirmAction('我已收到，确认放款？',o.title+' · '+o.deliveryProof.note+'。确认后，'+fmt(o.amountCents)+' 虚拟积分将转给'+sName(o.runnerId)+'，本单结清。','确认放款'))return;
       const k = releaseKeys.get(id) || `rel-${id}-${NONCE}`;
       releaseKeys.set(id, k);
       relBtn.disabled = true;
-      const r = await api('POST', `./api/orders/${id}/release`, { actorId: reqStudentId, idempotencyKey: k }, `requester:${reqStudentId}`);
+      const r = await api('POST', `./api/orders/${id}/release`, { actorId: reqStudentId, idempotencyKey: k }, `requester:${reqStudentId}`,o.caseVersion);
       relBtn.disabled = false;
-      r.data.ok ? toast(r.data.replayed ? '幂等拦截：未重复放款' : `放款成功：已向跑腿人放款 ${r.data.order.amount} 积分`) : toast(errText(r), true);
+      r.data.ok ? toast(r.data.replayed ? '已记账，未重复放款' : `放款成功：已向接单人放款 ${r.data.order.amount} 积分`) : toast(errText(r), true);
       await refresh();
-      return;
-    }
-    const repBtn = e.target.closest('[data-req-replay]');
-    if (repBtn) {
-      const id = repBtn.dataset.reqReplay;
-      repBtn.disabled = true;
-      await replayBurst(id, (t, cls) => scriptLog(t, cls), `requester:${reqStudentId}`);
-      repBtn.disabled = false;
-      toast('防重放连点测试完成，详见风控日志');
       return;
     }
     const dspBtn = e.target.closest('[data-req-dispute]');
@@ -1117,7 +1101,7 @@ function bind() {
       dspBtn.disabled = true;
       const r = await api('POST', `./api/orders/${id}/dispute`, { actorId: reqStudentId, reason, evidenceTags: evTags, idempotencyKey: key('dsp') }, `requester:${reqStudentId}`);
       dspBtn.disabled = false;
-      r.data.ok ? toast('已发起争议，托管资金已锁定') : toast(errText(r), true);
+      r.data.ok ? toast('已发起争议，托管积分已锁定') : toast(errText(r), true);
       await refresh();
       return;
     }
@@ -1134,7 +1118,7 @@ function bind() {
     }
   });
 
-  // 委托跑腿人手机操作
+  // 委托接单人手机操作
   const handleRunnerClick = async (e) => {
     const tagsOf = (str) => String(str || '').split(/[,，]/).map((t) => t.trim()).filter(Boolean);
     const accBtn = e.target.closest('[data-run-accept]');
@@ -1143,7 +1127,7 @@ function bind() {
       accBtn.disabled = true;
       const r = await api('POST', `./api/orders/${id}/accept`, { runnerId: runnerStudentId, idempotencyKey: key('acc') }, `runner:${runnerStudentId}`);
       accBtn.disabled = false;
-      r.data.ok ? toast(`抢单成功：${sName(runnerStudentId)} 接下 ${id}`) : toast(errText(r), true);
+      r.data.ok ? toast(`接单成功：${sName(runnerStudentId)} 接下 ${id}`) : toast(errText(r), true);
       if (r.data.ok) selectedId = id;
       await refresh();
       return;
@@ -1152,19 +1136,12 @@ function bind() {
     if (dlvBtn) {
       const id = dlvBtn.dataset.runDeliver;
       const note = $(`[data-run-pnote="${id}"]`)?.value || '';
+      if(!note.trim())return toast('请填写实际交接情况。',true);
       dlvBtn.disabled = true;
       const r = await api('POST', `./api/orders/${id}/deliver`, { actorId: runnerStudentId, note, idempotencyKey: key('dlv') }, `runner:${runnerStudentId}`);
       dlvBtn.disabled = false;
       r.data.ok ? toast(`送达凭证已提交并同步至发单人`) : toast(errText(r), true);
       await refresh();
-      return;
-    }
-    const fbdBtn = e.target.closest('[data-run-forbid]');
-    if (fbdBtn) {
-      const id = fbdBtn.dataset.runForbid;
-      fbdBtn.disabled = true;
-      await triggerForbiddenRelease(id);
-      fbdBtn.disabled = false;
       return;
     }
     const dspBtn = e.target.closest('[data-run-dispute]');
@@ -1175,7 +1152,7 @@ function bind() {
       dspBtn.disabled = true;
       const r = await api('POST', `./api/orders/${id}/dispute`, { actorId: runnerStudentId, reason, evidenceTags: evTags, idempotencyKey: key('dsp') }, `runner:${runnerStudentId}`);
       dspBtn.disabled = false;
-      r.data.ok ? toast('已发起争议，托管资金已锁定') : toast(errText(r), true);
+      r.data.ok ? toast('已发起争议，托管积分已锁定') : toast(errText(r), true);
       await refresh();
       return;
     }
@@ -1187,7 +1164,7 @@ function bind() {
       evBtn.disabled = true;
       const r = await api('POST', `./api/orders/${id}/evidence`, { actorId: runnerStudentId, reason, evidenceTags: evTags, idempotencyKey: key('ev') }, `runner:${runnerStudentId}`);
       evBtn.disabled = false;
-      r.data.ok ? toast('跑腿人补充材料已写入时间轴') : toast(errText(r), true);
+      r.data.ok ? toast('接单人补充材料已写入时间轴') : toast(errText(r), true);
       await refresh();
     }
   };
@@ -1217,19 +1194,38 @@ function bind() {
     renderQuota();
     renderRequesterPhone();
   });
+  $('#crTitle').saigAnswer=text=>draftOffer(text);
+  $('#createForm').addEventListener('input', () => {
+    draftOffer();
+    const msg=$('#crMsg');
+    delete msg.dataset.order;
+    msg.textContent='';
+  });
   $('#createForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = $('#crMsg');
     if (e.currentTarget.dataset.pending) return;
+    const conflict=validateOffer(offerFromTitle($('#crTitle').value),Math.round(Number($('#crAmount').value)*100));
+    if(conflict){draftOffer();$('#crAmount').focus();return;}
     e.currentTarget.dataset.pending = '1';
-    const r = await api('POST', './api/orders', { requesterId: $('#crRequester').value, amount: $('#crAmount').value.trim(), title: $('#crTitle').value, idempotencyKey: key('cr') }, `requester:${$('#crRequester').value}`);
+    const draft={automatic:$('#autoOffer').checked,requesterId:$('#crRequester').value,amount:$('#crAmount').value.trim(),title:$('#crTitle').value.trim()};
+    const storage='escrow-post:'+location.pathname+draft.requesterId;
+    const previous=JSON.parse(sessionStorage.getItem(storage)||'null');
+    const stamp=JSON.stringify(draft);
+    const idempotencyKey=previous?.stamp===stamp?previous.id:key('cr');
+    sessionStorage.setItem(storage,JSON.stringify({stamp,id:idempotencyKey}));
+    const r = await api('POST','./api/orders',{...draft,idempotencyKey},'requester:'+draft.requesterId);
+    if(r.status&&r.status<500)sessionStorage.removeItem(storage);
     delete $('#createForm').dataset.pending;
     if (r.data.ok) {
-      $('#clearFilters').click();
+      if(!handheld())$('#clearFilters').click();
+      $('#crTitle').value='';$('#crAmount').value='';draftOffer();
       msg.className = 'msg ok';
+      msg.dataset.order=r.data.order.id;
       msg.textContent = `下单成功 ${r.data.order.id}：已冻结 ${r.data.order.amount} 积分至托管账户，等待接单。`;
       select(r.data.order.id);
     } else {
+      delete msg.dataset.order;
       const d = r.data.error?.details;
       msg.className = 'msg err';
       msg.textContent = `${errText(r)}${d?.dailyRemaining ? `\n当前单笔上限 ${d.singleLimit} ｜ 今日已用 ${d.dailyUsed} ｜ 今日剩余额度 ${d.dailyRemaining} ｜ 本次最多可下 ${d.maxAllowedNow}` : ''}`;
@@ -1237,8 +1233,10 @@ function bind() {
     await refresh();
   });
   document.querySelectorAll('[data-quick]').forEach((b) => b.addEventListener('click', () => {
-    $('#crAmount').value = b.dataset.quick;
-    $('#createForm').requestSubmit();
+    
+    const quota=student($('#crRequester').value || reqStudentId)?.maxAllowedNow;
+    $('#crAmount').value=Number.isInteger(quota)?(quota/100).toFixed(2):S.config.singleLimit;
+    $('#crAmount').dispatchEvent(new Event('input',{bubbles:true}));$('#crAmount').focus();
   }));
   $('#configForm').addEventListener('input', e => { e.currentTarget.dataset.edited = '1'; });
   $('#configForm').addEventListener('submit', async (e) => {
@@ -1259,42 +1257,29 @@ function bind() {
     await refresh();
   });
   $('#ledgerFilter').addEventListener('change', renderLedger);
-  $('#btnScript').addEventListener('click', () => guarded(runScript));
-  $('#btnReplay').addEventListener('click', () => guarded(replayDemo));
-  $('#btnReset').addEventListener('click', () => guarded(async () => {
-    if (!window.confirm('确认重置沙盒？将清空当前账期的担保单与流水，保留审计链，恢复 20 名虚拟同学初始余额与默认风控（50 / 200）。')) return;
-    const r = await api('POST', './api/reset', {}, 'dual');
-    toast(r.data.ok ? r.data.message : errText(r), !r.data.ok);
-    if (!r.data.ok) return;
-    historical = null;
-    $('#clearFilters').click();
-    selectedId = ''; detailSig = ''; reqSig = ''; runnerSig = ''; cfgFilled = false; clearLog();
-    releaseKeys.clear();
-    await refresh();
-  }));
 }
 
-async function guarded(fn) {
-  if (busy) return toast('演示进行中，请稍候…');
-  busy = true;
-  document.querySelectorAll('.demo-buttons .btn').forEach((b) => { b.disabled = true; });
-  try { await fn(); } finally {
-    busy = false;
-    document.querySelectorAll('.demo-buttons .btn').forEach((b) => { b.disabled = false; });
+async function start(){
+  try{seat=await relay.enter()}catch(e){return relay.locked(e.message)}
+  if(seat.role!=='desk'){
+    activeRole=seat.role;
+    if(activeRole==='requester')reqStudentId=seat.target;
+    if(activeRole==='runner')runnerStudentId=seat.target;
+    $('#qrBtn').hidden=$('#rolePills').hidden=true;
+    document.body.classList.add('paired');
   }
+  applyRoleMode(false);bind();
+  if(!handheld())await loadDiagram();
+  const hashSel=location.hash.match(/^#order=([A-Za-z0-9-]+)$/);
+  if(hashSel)selectedId=hashSel[1];
+  await refresh();
+  if(!S)return;
+  connectSse();
+  setInterval(tickCountdowns,1000);
+  setInterval(updateHoldTime,250);
+  setInterval(()=>{if(!document.hidden && Date.now()-lastSyncAt>4000)refresh()},3000);
 }
-
-applyRoleMode(false);
-bind();
-await loadDiagram();
-const hashSel = location.hash.match(/^#order=([A-Za-z0-9-]+)$/);
-if (hashSel) selectedId = hashSel[1];
-await refresh();
-connectSse();
-setInterval(tickCountdowns, 1000);
-setInterval(() => {
-  if (!document.hidden && Date.now() - lastSyncAt > 4000) refresh();
-}, 3000);
+await start();
 
 function renderJudgment(o, result = o?.aiJudgment) {
   const canSettle = o?.status === 'DISPUTED' && !!result;
@@ -1305,34 +1290,47 @@ function renderJudgment(o, result = o?.aiJudgment) {
   const box = $('#aiResult');
   if (!result) {
     box.textContent = !o ? '选中担保单，核对履约材料与冻结积分。' : o.final ? '本单已终局，结算明细见下方。' :
-      o.status === 'DISPUTED' ? '核对双方陈述、证据标签和争议历史。先生成建议，采纳后才结算。' :
+      o.status === 'DISPUTED' ? '核对双方陈述、证据标签和争议历史。可先生成建议，最终分配由仲裁员签署。' :
       '可检查订单状态。履约发生争议时，请在各自手机端发起争议并提交材料。';
     return;
   }
   const s = result.recommended_split;
-  const state = o.arbitration?.overrides ? '人工已覆写 · 原建议' : result.auto_executed ? '已落盘结算' :
+  const rules = Object.entries(result.checks||{});
+  const found = rules.filter(([,ok])=>ok).length;
+  const pending = rules.filter(([,ok])=>!ok).map(([label])=>label);
+  const source = result.model_source === 'local-reasoning-engine'?'按材料核验':'AI 建议 · 已核对结算条件';
+  const state = o.arbitration?.overrides ? '人工已覆写 · 原建议' : result.auto_executed ? '已记账结算' :
     result.needs_human_review ? '需人工复核' : '待采纳';
   box.innerHTML = `
     <div class="row ai-verdict"><strong>${esc(result.verdict_label)}</strong>
       <span class="tag${result.needs_human_review ? ' tag-amber' : ''}">${state}</span>
-      <span class="ai-conf-tag">置信度 ${Math.round(result.confidence * 100)}%</span></div>
-    <div class="ai-split">${[['跑腿人', s.helper_cents], ['退回发起人', s.requester_cents], ['继续冻结', s.held_cents]]
+      <span class="ai-conf-tag">${source}</span></div>
+    ${rules.length?`<p><meter min="0" max="${rules.length}" value="${found}" aria-label="结算条件已满足"></meter> 结算条件 ${found}/${rules.length}${pending.length?' · 需核对 '+esc(pending.join('、')):''}</p>`:''}
+    <div class="ai-split">${[['接单人', s.helper_cents], ['退回发起人', s.requester_cents], ['继续冻结', s.held_cents]]
       .map(([label, cents]) => `<div>${label}<b>${fmt(cents)}</b>积分</div>`).join('')}</div>
-    <p>${esc(result.reasoning)}</p>
-    <ul>${result.evidence.map(e => `<li>${esc(e)}</li>`).join('')}</ul>
-    <p class="ai-risk${result.risk_flags.length ? '' : ' ok'}">风险标记 · ${esc(result.risk_flags.join('、') || '无')}</p>
-    <p>${o.arbitration?.overrides ? '覆写依据 · ' + esc(o.arbitration.opinion) : esc(result.suggested_action)}</p>
-    <small class="mono">${result.overridden?"已人工复核":"AI 建议 · 请核对"}</small>`;
+    <p>${esc(readable(result.reasoning))}</p>
+    <ul>${result.evidence.map(e => `<li>${esc(readable(e))}</li>`).join('')}</ul>
+    <p class="ai-risk${result.risk_flags.length ? '' : ' ok'}">风险标记 · ${esc(readable(result.risk_flags.join('、') || '无'))}</p>
+    <p>${o.arbitration?.overrides ? '覆写依据 · ' + esc(o.arbitration.opinion) : esc(readable(result.suggested_action))}</p>
+    `;
 }
 
 async function requestJudgment(adopt) {
   const order = S?.orders.find(x => x.id === selectedId);
   if (!order || order.final || (adopt && !order.aiJudgment)) return;
+  if(adopt){
+    const j=order.aiJudgment;
+    const d=({REFUND_REQUESTER:'REFUND',RELEASE_TO_HELPER:'RELEASE',PARTIAL_SPLIT:'AMOUNT'})[j.decision];
+    if(!d||j.needs_human_review||!$('#arbPanel'))return;
+    const input=document.querySelector(`input[name="arbDecision"][value="${d}"]`);
+    if(d==='AMOUNT')$('#arbAmount').value=fmt(j.recommended_split.helper_cents);
+    input.checked=true;input.dispatchEvent(new Event('change'));$('#arbOpinion').focus();
+    return;
+  }
   $('#aiJudge').disabled = $('#aiAdopt').disabled = true;
-  $('#aiResult').textContent = adopt ? '正在核对证据版本并记账…' : '正在核对履约材料、争议历史与风控规则…';
+  $('#aiResult').textContent = '正在核对履约材料、争议历史与风控规则…';
   const r = await api('POST', './api/ai/judge', {
-    orderId: order.id, auto_execute: adopt,
-    ...(adopt && { judgment_id: order.aiJudgment.judgment_id, idempotencyKey: key('ai') }),
+    orderId: order.id, auto_execute: false,
   }, 'arb');
   await refresh();
   if (selectedId !== order.id) return;
@@ -1344,7 +1342,7 @@ async function requestJudgment(adopt) {
     renderJudgment(current, r.data);
   } else {
     renderJudgment(current);
-    if (r.data.auto_executed) toast('AI 裁决已结算，交易号 ' + r.data.txId);
+
   }
 }
 

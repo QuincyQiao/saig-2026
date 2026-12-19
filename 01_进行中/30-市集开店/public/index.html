@@ -35,7 +35,7 @@
 <main id="workspace">
   <div id="vendorPane">
     <section id="desk">
-      <div class="row"><h1>介绍一下你的摊位</h1><button type="button" id="scanPrice" class="plain">拍价签识别</button></div>
+      <div class="row"><h1>介绍一下你的摊位</h1><button type="button" id="scanPrice" disabled class="plain">拍价签识别</button></div>
       <form id="build">
         <textarea id="shop-story" rows="5" maxlength="1800" required aria-label="店铺介绍、商品和价格、地点和时间" placeholder="说说店名、卖什么、多少钱，以及摆摊的时间和地点。也可以分三行粘贴。"></textarea>
         <details id="itemize">
@@ -43,15 +43,15 @@
         <label for="who"><b>01</b>我是谁，卖什么</label>
         <textarea id="who" maxlength="600" required placeholder="我是小乔，在汉口做手工陶器。"></textarea>
         <div class="row price-input"><label for="what"><b>02</b>招牌好物与价格</label>
-          <input id="pricePhoto" type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/avif" hidden>
+          <input id="pricePhoto" disabled type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/avif" hidden>
         </div>
         <textarea id="what" maxlength="600" required placeholder="陶杯 68 元、闻香皿 36 元、茶托 42 元"></textarea>
         <label for="where"><b>03</b>摊位、时间与小贴士</label>
         <textarea id="where" maxlength="600" required placeholder="黎黄陂路 A07，周六 14:00–20:00，自备布袋。"></textarea>
         </details>
         <details class="copy-check"><summary id="check" class="check" aria-live="polite"></summary><div id="checkItems"></div></details>
-        <button class="primary" id="go">预览店铺<span data-icon="arrow"></span></button>
-        <div class="row tools"><button type="button" id="reset" class="plain"><span data-icon="undo"></span>重新填入本店</button><button type="button" class="plain" id="clear">清空输入</button></div>
+        <button class="primary" id="go" disabled>预览店铺<span data-icon="arrow"></span></button>
+        <div class="row tools"><button type="button" id="reset" disabled class="plain"><span data-icon="undo"></span>重新填入本店</button><button type="button" class="plain" id="clear">清空输入</button></div>
       </form>
       <details id="supervisorPanel" class="supervisor-fold">
         <summary>

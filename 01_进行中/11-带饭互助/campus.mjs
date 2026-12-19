@@ -43,6 +43,32 @@ export const hints={
 const fillers=('互助激励 有没有人 有没有 能不能 可不可以 谁可以 谁有空 谁能 有谁 有人 哪位 小伙伴 同学 顺路 顺手 顺便 激励 劳驾 加急 急求 尽快 尽量 准时 左右 以内 帮忙带 豚豚 麻烦 拜托 求求 请问 可以 今天 希望 最好 之前 以前 送达 送到 送至 送过来 送来 带到 带过来 拿过来 拿回来 带回来 回来 过来 帮忙 帮帮 帮我 帮带 带回 带上 带份 带个 捎带 捎 来一份 一份 一碗 一盒 一笼 一屉 一个 一下下 一下 愿意 愿付 出价 奖励 预算 跑腿费 辛苦费 感谢费 跑腿 互助 感谢 谢谢 多谢 谢啦 辛苦 不超过 截止 备注 取餐 楼下 门口 打包 外带 好饿 饿了 过早 大家 一起 早上 上午 中午 下午 傍晚 晚上 今晚 夜里').split(' ').sort((a,b)=>b.length-a.length)
 const fillerPattern=new RegExp(fillers.join('|')+'|[谁急快请从去在取带捎买份碗盒个回到至前送付愿给出我想要能吗啦吧呀哦的有了和吃你饿嗯呃哈嘿诶哎呢嘛啊,.。!?、:;~…"\'“”‘’()（）【】「」《》·→|]','g')
 
+const deliveryTime=new RegExp(`(早上|上午|中午|下午|傍晚|晚上|今晚|夜里)?(${CN}{1,3})(?::(\\d{2})|[点时]钟?(半|[一二三两]刻|${CN}{1,3})?分?)`)
+const price=new RegExp(`(${CN}{1,3})个?(?:虚拟)?积分`)
+function asBudget(digits){
+  const budget=Number(num(digits))
+  check(Number.isInteger(budget)&&budget>=1&&budget<=50,'单笔互助激励限 1 至 50 虚拟积分')
+  return budget
+}
+// 只合并原文里同一项的明确更正。未表明最终选择或遗漏单位时保持原文，交给本人核对。
+function revise(s,re,label,validate){
+  const hits=[...s.matchAll(new RegExp(re.source,'g'))]
+  if(hits.length<2)return s
+  const edits=[]
+  for(let i=0;i<hits.length;i++){
+    const h=hits[i]
+    validate?.(h)
+    if(!i)continue
+    const left=hits[i-1].index+hits[i-1][0].length
+    const before=s.slice(left,h.index)
+    const change=before.match(/(?:[，,。!！]?(?:不对|说错了|不)[,，。]?)?(?:时间|积分|预算|楼栋|餐食)?(?:改成|改为|改到|换成|换到|调整到|更正为|还是要|最后定在)(?:最多|最晚|上限)?$/)
+    check(change,`请明确最终${label}，只写一个或用“改成”说明`)
+    edits.push([hits[i-1].index,left],[h.index-change[0].length,h.index])
+  }
+  for(const [from,to] of edits.reverse())s=s.slice(0,from)+'|'+s.slice(to)
+  return s
+}
+
 export function parseTask(text) {
   check(typeof text==='string' && text.trim().length>0 && text.length<=140,'请输入 140 字以内的一句话')
   let s=text.normalize('NFKC').replace(/\s/g,'')
@@ -53,6 +79,14 @@ export function parseTask(text) {
   const found=new Set()
   for(const n of noteList) while(s.includes(n)){found.add(n);s=s.replace(n,'|')}
   const remarks=notes.filter(n=>found.has(n))
+  for(const group of [['两份','三份'],['带餐具','不用餐具'],['少辣','微辣','不辣','不要辣','不加辣','加辣','不要辣椒']])
+    check(remarks.filter(n=>group.includes(n)).length<=1,'备注有冲突，请确认份数、餐具和辣度')
+  s=revise(s,price,'积分',h=>asBudget(h[1]))
+  s=revise(s,deliveryTime,'截止时间')
+  s=revise(s,hallPattern,'取餐点')
+  s=revise(s,/([桂梅竹桃樱枫兰松]园)([0-9一二三四五六七八九十两]{1,3})[栋号幢](?:楼(?!下))?/,'交接楼栋')
+  if(/改成|改为|换成|还是要/.test(s)&&!/[和及与或]/.test(s))s=revise(s,specificMeal,'餐食')
+  s=s.replace(/不超过|最多|最迟|最晚|上限(?:为)?|封顶/g,'|')
   function take(re) {
     const match=s.match(re)
     if(match) s=s.replace(match[0],'|')
@@ -63,9 +97,9 @@ export function parseTask(text) {
   if(!pickup) missing.push('pickup')
   const place=take(/([桂梅竹桃樱枫兰松]园)([0-9一二三四五六七八九十两]{1,3})[栋号幢](?:楼(?!下))?/)
   if(!place) missing.push('destination')
-  const time=take(new RegExp(`(早上|上午|中午|下午|傍晚|晚上|今晚|夜里)?(${CN}{1,3})(?::(\\d{2})|[点时]钟?(半|[一二三两]刻|${CN}{1,3})?分?)`))
+  const time=take(deliveryTime)
   if(!time) missing.push('deadline')
-  const pay=take(new RegExp(`(${CN}{1,3})个?(?:虚拟)?积分`))||take(new RegExp(`积分(?:给|是|为)?(${CN}{1,3})个?`))
+  const pay=take(price)||take(new RegExp(`积分(?:给|是|为)?(${CN}{1,3})个?`))
   if(!pay) missing.push('budget')
   let meal=take(specificMeal)?.[0]
   if(meal){
@@ -84,8 +118,7 @@ export function parseTask(text) {
   else if(!period&&h>=1&&h<=6) h+=12 // 校园用餐语境：未写时段的 1–6 点按下午理解
   check(Number.isInteger(h)&&Number.isInteger(m)&&h<24&&m<60,'截止时间无效，请写 00:00–23:59 之间的当天时间')
   const deadline=clock(60*h+m)
-  const budget=Number(num(pay[1]))
-  check(Number.isInteger(budget)&&budget>=1&&budget<=50,'单笔互助激励限 1 至 50 虚拟积分')
+  const budget=asBudget(pay[1])
   check(remarks.length<=3,'最多三项备注')
   const rest=s.replace(fillerPattern,'')
   check(!rest,`无法识别「${rest.slice(0,10)}」：仅支持虚拟菜单、园区、时间、积分和预设备注，请移除私人信息或其他内容`)

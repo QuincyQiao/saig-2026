@@ -1,5 +1,5 @@
 import { say } from './students.mjs';
-import { string, unsafe, compact } from './common.mjs';
+import { day, string, unsafe, compact } from './common.mjs';
 import { verdict, judge } from './ai-service.mjs';
 
 export function diary(o) {
@@ -7,19 +7,27 @@ export function diary(o) {
   const last=type=>events.findLast(m=>m.type===type);
   const deal=last('owner.confirm')?.payload;
   const verified=Boolean(last('delivery.confirm') && o.completedAt && o.escrow.status==='RELEASED');
-  const status=verified?'已送达，主人已确认':last('escrow.settle')?'争议已分账，未核实送达':
-    o.status==='DISPUTED'?'争议冻结，待核验':last('escrow.refund')?'超时退回，未核实送达':
+  const status=verified?'已送达，发单同学已签收':last('escrow.settle')?'争议已分账，未核实送达':
+    o.status==='DISPUTED'?'争议冻结，待核验':last('escrow.refund')?(o.pilot?.phase==='cancelled'?'已撤销，积分已退回':'超时退回，未核实送达'):
     last('delivery.report')?'伙伴已回报，待确认送达':deal?'已商定，待确认送达':
-    last('task.accept')?'接单主人同意，等发单人确认':last('task.quote')?'已询价，尚未商定':'正在寻找伙伴';
+    last('task.accept')?'接单同学已同意，等发单人确认':last('task.quote')?'已询价，尚未商定':'正在寻找伙伴';
   const quotes=events.filter(m=>m.type==='task.quote');
   const intro=`${o.task.category}互助，询问了 ${o.rounds.length} 轮，收到 ${quotes.length} 次回应。`;
   const price=deal?`约在 ${deal.time}，商定 ${deal.points} 积分。`:`计划 ${o.task.deadline} 前，预算 ${o.task.budget} 积分。`;
+  const turns=events.filter(m=>m.type==='task.counter');
+  const opening=quotes.findLast(m=>m.from_agent===o.helperId);
+  const exchange=opening?turns.filter(m=>m.seq>opening.seq && [m.from_agent,m.to_agent].includes(o.helperId)):[];
+  const path=deal&&exchange.length?'最初报 '+opening.payload.points+' 积分，往返协商 '+exchange.length+' 次。':'';
   const change=deal && deal.points<o.task.budget ? `比预算省下 ${o.task.budget-deal.points} 积分。`:'';
   const feedback=last('review.reveal')?'双方已互评。':verified?'已开启双盲互评。':'';
   const balance=o.escrow.status==='SPLIT'||o.status==='ARBITRATED'?`仲裁划给伙伴 ${o.escrow.released} 积分。`:verified?`已放款 ${o.escrow.released} 积分。`:o.escrow.frozen?'积分仍在担保中。':'冻结积分已退回。';
   const make=(who,lead)=>{
     const v=o.voices[who];
-    return {...v,text:say(v,lead+price+change+status+'。'+balance+feedback)};
+    const helper=who===o.helperId;
+    const view=helper?status.replace('伙伴已回报','我已报送达'):status;
+    const receiving=helper?balance.replace('仲裁划给伙伴','仲裁划给我').replace('已放款','我已收到'):balance;
+    const detail=path?(helper?'我':'对方')+path:'';
+    return {...v,text:say(v,lead+detail+price+change+view+'。'+receiving+feedback)};
   };
   return {orderId:o.id,verified,status,price,balance,requester:make(o.requesterId,intro),
     helper:o.helperId?make(o.helperId,`我接下了${o.task.category}互助。`):null,
@@ -30,7 +38,7 @@ export function verifyReason(d,draft) {
   const text=compact(draft).replace(/(尚未|还没|未|没有|等待确认|待确认|待核实|未核实|未经确认|不能确认|是否|尚待|预计|等待|待)(已|确认)?(送达|送到|收到|收货|完成|交付|签收|放款|结算)/g,'');
   const claims=/送达|送抵|(?:已|成功|确认|完成|顺利|确实|终于|刚|准时|按时).{0,12}(?:送到|交付|拿到|收到|收货|完成|签收|交接完|放款|结算|到手|送回|送至)|送到[了啦手]|收到[了啦]|签收[了啦]|交付完毕|任务完成|钱货两清|delivered/.test(text);
   if (!d.verified && claims) return verdict('BLOCK_UNVERIFIED_DELIVERY','拦截未经确认的送达',1,
-    [d.status,'缺少主人收货确认和担保放款的共同证据'],['unverified_delivery'],'改用当前真实进度');
+    [d.status,'缺少本人收货确认和担保放款的共同证据'],['unverified_delivery'],'改用当前真实进度');
   if (unsafe(draft)) return verdict('AUTO_BLOCK','不可分享敏感信息',1,['含敏感内容'],['private'],'删除敏感内容');
   const wrongTime=[...draft.matchAll(/\d{1,2}:\d{2}/g)].some(m=>!d.price.includes(m[0]));
   const prices=new Set([...d.requester.text.matchAll(/(\d+)\s*积分/g)].map(m=>Number(m[1])));
@@ -79,7 +87,7 @@ export function card(o,side) {
 <g fill="${ink}" font-family="PingFang SC,Noto Sans CJK SC,sans-serif">
 <text x="60" y="83" font-size="26" letter-spacing="5">豚豚校园 · ${side==='helper'?'伙伴':'发单'}篇</text>
 <text x="56" y="190" font-size="74" font-weight="700">互助日记</text>
-<text x="61" y="250" font-size="27">${o.createdAt.slice(0,10).replaceAll('-',' . ')}　/　${o.task.category}</text>
+<text x="61" y="250" font-size="27">${day(o.createdAt).replaceAll('-',' . ')}　/　${o.task.category}</text>
 <circle cx="72" cy="500" r="12" fill="${accent}"/>
 <text x="104" y="513" font-size="38" font-weight="600">${xml(d.status)}</text>
 ${lines.map((line,i)=>`<text x="62" y="${585+i*48}" font-size="32">${xml(line)}</text>`).join('')}

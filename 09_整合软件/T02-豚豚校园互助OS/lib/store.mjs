@@ -10,6 +10,7 @@ import { create, quote, accept, confirm, deliver } from './orders.mjs';
 import { confirmReceipt, due, refund, ledger } from './escrow.mjs';
 import { validate, emit } from './a2a.mjs';
 
+export const replayed=Symbol('replayed');
 function upgrade(s) {
   s.limits.dailyAcceptLimit ??= 10;
   s.limits.welcomePoints ??= opening;
@@ -149,6 +150,7 @@ export function openStore({dataDir=defaultDataDir(),onChange=()=>{}}={}) {
       const draft=replace?replace(state):structuredClone(state);
       draft.revision=state.revision;
       const result=await action?.(draft);
+      if(result?.[replayed])return {...result[replayed],revision:state.revision,replayed:true};
       recalculate(draft);
       save(draft);
       return {...result,revision:draft.revision};
@@ -160,6 +162,8 @@ export function openStore({dataDir=defaultDataDir(),onChange=()=>{}}={}) {
     return write(null,()=>{
       try {
         const restored=upgrade(structuredClone(data));
+        delete restored.relay;
+        delete restored.receipts;
         valid(restored,true);
         recalculate(restored);
         return restored;

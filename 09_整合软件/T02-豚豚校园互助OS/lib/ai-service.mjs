@@ -72,6 +72,10 @@ export function override(s,auth,b) {
     pick(decision,['SPLIT','RELEASE','REFUND']);
     ratio=decision==='SPLIT'?b.ratio ?? 0.5:decision==='RELEASE'?1:0;
     split(s,o,ratio);
+    if(auth.bound){
+      dispute.final=true;
+      o.dispute.note=dispute.note=safe(b.reason||'本人复核',160);
+    }
     Object.assign(dispute,{status:'resolved',resolution:decision.toLowerCase(),resolvedAt:now(),resolvedBy:auth.staffId ?? auth.actor});
   } else if (e?.type==='cluster') {
     permit(auth.role==='steward' || (auth.actor===j.actor && auth.role===j.role));

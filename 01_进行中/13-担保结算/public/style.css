@@ -746,7 +746,7 @@ tr.mint td { background: #FAFCFD; color: var(--muted); }
 
 /* ── 扫码真机联调弹窗 ── */
 .qr-dialog {
-  width: min(760px, calc(100vw - 24px)); border: 1px solid var(--line); border-radius: 18px;
+  width: min(956px, calc(100vw - 24px)); border: 1px solid var(--line); border-radius: 18px;
   padding: 18px 20px; box-shadow: var(--shadow-pop); background: var(--card); color: var(--ink);
 }
 .qr-dialog::backdrop { background: rgba(14, 34, 51, .45); backdrop-filter: blur(4px); }
@@ -760,7 +760,7 @@ tr.mint td { background: #FAFCFD; color: var(--muted); }
 }
 .saig-qr-card strong { font-size: 13.5px; color: var(--ink); }
 .saig-qr-card span { font-size: 12px; color: var(--muted); }
-.saig-qr-card svg { width: 152px; height: 152px; display: block; border-radius: 8px; border: 1px solid var(--line-soft); }
+.saig-qr-card svg { width: min(100%, 244px); height: auto; aspect-ratio:1; display: block; background:#fff; box-shadow:0 0 0 1px var(--line-soft); }
 .saig-qr-card code { font-size: 11px; color: var(--brand); word-break: break-all; }
 
 /* ── 单角色沉浸视图隔离 ── */
@@ -883,3 +883,167 @@ details.subtle-fold.inline-fold > summary { min-height: 28px; font-size: 12px; }
 .codex-brand-icon::after, img.codex-icon::after { display: none !important; }
 img.logo.codex-brand-icon{width:40px;height:40px;border-radius:11px;}
 
+/* Keep the site's single streaming assistant in the header, clear of action buttons. */
+body:has(#saig-ai-hub)>header.banner{padding-right:124px}
+body #saig-ai-hub .saig-ai-dock{top:7px;right:16px;bottom:auto!important;padding:0;box-shadow:none;border:0;background:transparent;height:42px;width:auto;border-radius:13px}
+body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main{display:flex!important;min-height:42px;align-items:center;padding-inline:12px;gap:6px;border-radius:12px}
+body #saig-ai-hub .saig-ai-dock :is(.saig-ai-dock-app,.saig-ai-dock-toggle,.saig-ai-online-dot){display:none!important}
+body #saig-ai-hub :is(.saig-ai-mic-btn,.saig-ai-quick-call-btn,.saig-ai-send-btn){min-height:40px;min-width:40px}
+body #saig-ai-hub .saig-ai-input-shell{min-width:0}
+body #saig-ai-hub .saig-ai-input{min-width:0}
+@media(max-width:760px){
+ body:has(#saig-ai-hub)>header.banner{padding-right:66px!important}
+ body #saig-ai-hub .saig-ai-dock{right:10px;top:6px}
+ body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main{width:42px;justify-content:center}
+ body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main span{display:none!important}
+ body:has(#saig-ai-hub) .top .sync span{display:none}
+}
+@media print{body #saig-ai-hub,body .ex-ai-btn,body #ex-ai-sheet{display:none!important}}
+[hidden]{display:none!important}
+#reviewAction{background:#fff;color:#163952;border:0;box-shadow:0 20px 84px #04263735;width:min(430px,91vw);padding:24px;border-radius:22px}
+#reviewAction::backdrop{background:#0a233f52;backdrop-filter:blur(5px)}
+#reviewAction h2{font-size:21px;letter-spacing:-.02em}
+#reviewAction p{font-size:16px;line-height:1.7;margin:18px 0;overflow-wrap:anywhere}
+#reviewAction .row{justify-content:flex-end}
+#reviewAction button,.role-tools .btn,.po-actions .btn,.po-subform .btn,#createForm .btn,.arb-panel button{min-height:44px}
+#reviewAction button{min-width:106px}
+#reviewAction form{display:block}
+.delegated{opacity:.62;cursor:default}
+.verify p,.po-title,.po-proof,.po-meta,.tl-note,#crMsg,#aiResult{overflow-wrap:anywhere}
+#qrDialog{max-width:min(1040px,95vw)}
+#qrGrid{grid-template-columns:repeat(auto-fit,minmax(min(268px,100%),1fr))}
+#crTitle,#arbOpinion,.po-subform input{font-size:16px}
+body .btn:disabled{cursor:not-allowed;opacity:.55}
+body.paired .saig-role-bar{justify-content:space-between}
+body.paired .role-tools{width:100%;justify-content:space-between}
+body.paired .saig-phone-notch{display:none}
+body.paired :is(.role-only-requester,.role-only-runner){box-shadow:none}
+body.paired .saig-phone-shell{padding:0;background:none;border:0;box-shadow:none}
+body.paired .saig-phone-shell .inner-card{border-radius:18px;padding:16px}
+body.paired :is(.dual-nav,.phone-id-pill){display:none}
+body.paired .saig-phone-shell .btn{font-size:15px;min-height:46px}
+body.paired #createForm button[type=submit],body.paired .po-actions button{width:100%}
+body.paired #crRequesterLabel,body[data-role=runner].paired .phone-select{display:none}
+body.paired :is(.wallet-strip,.wallet-summary){background:#eaf6fb;border-radius:18px}
+body .arb-panel label:has(input[type=radio]){min-height:38px;padding-block:6px}
+.link-locked{max-width:540px;margin:15vh auto;padding:24px;border-radius:22px;background:white}
+@media(max-width:650px){body .btn,body button,body input,body select{min-height:42px}body input,body select{font-size:16px}body .saig-role-bar .role-pills button{font-size:13px}.saig-role-bar .role-pills{flex-wrap:wrap}.phone-order .po-actions button{flex:1}body .redline-text span{font-size:12px}.saig-phone-shell,.dual-stage,.center-col,.saig-phone-body,#qrGrid>*{min-width:0}}
+@media print{*,*::before,*::after{transition:none!important;animation:none!important;box-shadow:none!important}body{background:white!important;color:#111!important;overflow:visible}body .saig-role-bar,.dual-nav,body button:not(.order-link),.verify,body .btn,body input,body select,body textarea,.qr-dialog,body .toast,#reviewAction,#createCard,#riskCard,#actionPanel{display:none!important}body .dual-stage{display:block}body .table-wrap{overflow:visible;max-height:none;height:auto}body :is(table,.ledger-table){font-size:8pt;min-width:0!important;width:100%}body :is(td,th){white-space:normal;overflow-wrap:anywhere;font-size:8pt;padding:3px}body .phone-order,body tr,.posting,.wallet-strip{break-inside:avoid}body .saig-phone-shell{max-height:none!important;overflow:visible;position:static}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+body.paired :is(.wallet-strip,.wallet-summary){order:-2}
+body.paired .attention{order:-1}
+body.paired .phone-body{padding:0 0 16px}
+body.paired .toast{position:static;display:none;box-shadow:none;padding:9px 12px;background:#e4f6f0;color:#006648;max-width:100%;width:auto;margin-bottom:8px}
+body.paired .toast.err{background:#fff2ee;color:#a12e24}
+body.paired .toast.show{display:block}
+body.paired .attention:has(.po-proof:not(.wait)){border-color:#a6d9d1}
+body.paired .inline-fold summary,body.paired .po-dispute-box summary{min-height:44px;align-content:center}
+body .role-pills button{min-height:40px}
+@media(max-width:650px){
+ body.paired .banner .redline{margin-right:-50px;max-width:calc(100vw - 28px)}
+ body.paired .redline-text span{white-space:normal}
+ body.paired .redline-text i{display:none}
+ body .dual-nav{flex-wrap:wrap;gap:4px 14px;margin:0 12px 10px}
+}
+@media print{body .delegated{opacity:1}body .banner{padding-right:18px!important}body :is(.role-only-requester,.role-only-runner,.po-subform,details.po-dispute-box,.toast,#reportBox>div.row,.toast.show){display:none!important}body #recon,body .saig-role-bar{position:static}}
+
+#reportBox.history #reconChecks{display:none}
+@media print{
+ @page{margin:12mm}
+ body :is(.table-wrap, .table-wrap.tall, .table-wrap.mid), body .report-grid .table-wrap, body .phone-list{max-height:none!important;height:auto;overflow:visible}
+ body .table-wrap :is(thead,th){position:static}
+ body .table-wrap thead{display:table-header-group}
+ body :is(.bottom-panels,.bottom-two){display:block;padding:0}
+ body .bottom-two>section{margin-block:12px}
+ body .ledger-tools label,body .ledger-tools a,body #reportBox>summary{display:none!important}
+ body:is([data-role=dual],[data-role=arb]):has(#reportBox[open]) :is(#dualStage,#bottomPanels){display:none!important}
+ body:has(#reportBox.history[open]) .recon-head{display:none}
+ body:has(#reportBox[open]) .banner{padding:0 0 8px!important;gap:6px;flex-wrap:nowrap}
+ body:has(#reportBox[open]) .brand{gap:6px}
+ body:has(#reportBox[open]) .banner h1{font-size:13pt;gap:4px}
+ body:has(#reportBox[open]) .redline{padding:5px 8px;gap:5px}
+ body:has(#reportBox[open]) .redline-icon{display:none}
+ body:has(#reportBox[open]) #recon{margin:0;padding:10px}
+ body #reportBox[open]::before{content:"日终对账核验报告";font-size:16pt;display:block;margin:2mm 0}
+ body #reportBody .report-line{padding:8px 10px;line-height:1.6}
+ body #reportBox h3{margin:8px 0 5px}
+ body :is(#reportBody .report-line,.recon-checks .check){break-inside:avoid}
+ body #reconChecks{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ body #reconChecks .check{padding:7px}
+ body #reconChecks .check :is(.diff,.vals,.formula){font-size:8pt}
+ body #reportBody :is(td,th){font-size:9pt;padding:5px}
+ body #reportBody .report-grid{display:grid;grid-template-columns: .9fr 1.1fr;gap:10px}
+ body .ledger :is(td,th){white-space:normal!important;overflow-wrap:anywhere;padding:5px 3px}
+ body .ledger :is(td.num,th.num){white-space:nowrap!important}
+ body .ledger :is(.mono,.order-link){font-size:8pt}
+}
+
+/* Students start at the task. Balances and the full ledger are still one tap away. */
+body #rolePills[hidden],.campus-scene{display:none}
+.more-roles{position:relative}
+.more-roles summary,.floor-fold summary,.balance-fold summary{min-height:44px;line-height:44px;font-size:14px;cursor:pointer;color:#35585f;list-style:none}
+.more-roles summary::-webkit-details-marker,.floor-fold summary::-webkit-details-marker,.balance-fold summary::-webkit-details-marker{display:none}
+.more-roles summary{padding-inline:14px;font-weight:560}
+:is(.more-roles,.floor-fold,.balance-fold)>summary::after{content:'⌄';font-size:14px;margin-left:8px}
+:is(.more-roles,.floor-fold,.balance-fold)[open]>summary::after{content:'⌃'}
+.more-roles>div{position:absolute;top:100%;right:0;padding:6px;min-width:152px;background:white;border:1px solid var(--line-soft);border-radius:14px;box-shadow:0 14px 48px #1f3f5728;z-index:30}
+.more-roles>div button{width:100%;min-height:45px}
+body .saig-role-bar .role-pills button{font-size:14px;min-height:44px}
+body .simple-toggle{display:flex;flex-direction:row;align-items:center;justify-content:space-between;min-height:44px;gap:14px;font-size:15px;color:var(--ink);font-weight:600;cursor:pointer;flex-basis:100%}
+body .simple-toggle input[role=switch]{appearance:none;width:48px!important;height:29px;min-height:29px;max-width:48px;flex:0 0 48px;padding:3px;margin:0;border:0;background:#93a7ac;cursor:pointer;border-radius:30px}
+body .simple-toggle input[role=switch]:checked{background:#087e72}
+body .simple-toggle input[role=switch]::before{content:'';display:block;width:23px;height:23px;background:#fff;border-radius:50%;box-shadow:0 1px 3px #00262727}
+body .simple-toggle input[role=switch]:checked::before{transform:translateX(19px)}
+.floor-fold #floorForm{display:flex;gap:10px;align-items:end}
+.floor-fold #floorForm label{flex:1}
+.floor-fold :is(input,button){min-height:44px}
+.take-hint{line-height:1.65;font-size:14px;color:#496375}
+#takeResult:empty,#crMsg:empty{display:none}
+.balance-fold{order:3;padding:4px 16px;border-radius:16px;border:1px solid var(--line);background:#fff}
+.balance-fold[open]{padding-bottom:14px}
+.hold-notice{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin-top:10px;padding:10px;background:#e5f6f0;border-radius:14px;color:#076052;width:100%}
+.hold-notice .btn{color:#854735;width:auto!important}
+#dualStage .po-amt::after{content:' 积分';font-size:12px;font-weight:500}
+@media screen{
+ body:is([data-role=requester],[data-role=runner]) #dualStage{grid-template-columns:minmax(0,680px);padding-top:4px;margin-inline:auto}
+ body:is([data-role=requester],[data-role=runner]) .saig-role-bar{max-width:680px;margin:0 auto 10px;box-shadow:none;border:0;background:none;padding:0}
+ body:is([data-role=requester],[data-role=runner]) .saig-phone-shell{background:none;box-shadow:none;border:none;padding:0;overflow:visible}
+ body:is([data-role=requester],[data-role=runner]) .saig-phone-notch,body[data-role=requester] #crRequesterLabel{display:none}
+ body:is([data-role=requester],[data-role=runner]) .phone-body{background:transparent;padding:0 0 14px}
+ body:is([data-role=requester],[data-role=runner]) .inner-card{border-radius:20px;padding:20px;box-shadow:0 5px 21px #19463d07}
+ body:is([data-role=requester],[data-role=runner]) .role-only-requester,body:is([data-role=requester],[data-role=runner]) .role-only-runner{order:4;background:transparent;border:none;box-shadow:none}
+ body:is([data-role=requester],[data-role=runner]) .campus-scene{display:grid;align-content:end;gap:4px;min-height:156px;order:-2;color:#fff;border-radius:22px;overflow:hidden;padding:22px;font-size:14px;background:linear-gradient(65deg,#0c312edf,transparent 96%),url('./campus-delivery.webp') center 54%/cover}
+ .campus-scene strong{font-size:24px;letter-spacing:.02em}
+ .campus-scene span{opacity:.95}
+ body:is([data-role=requester],[data-role=runner]) .attention{order:-1}
+ body:is([data-role=requester],[data-role=runner]) :is(#createForm,.phone-order) input:not([type=checkbox]){font-size:16px;min-height:47px;border-radius:13px}
+ body:is([data-role=requester],[data-role=runner]) #createForm button[type=submit]{width:100%;min-height:49px;font-size:16px;border-radius:14px;background:#08776f}
+ body:is([data-role=requester],[data-role=runner]) .saig-phone-shell button.btn{min-height:44px}
+ body:is([data-role=requester],[data-role=runner]) .inner-card h2{font-size:18px;margin-bottom:12px}
+ body:is([data-role=requester],[data-role=runner]) .phone-list{max-height:none}
+ body:is([data-role=requester],[data-role=runner]) .saig-role-bar .role-pills{background:#eaf0f1;border:none;border-radius:14px}
+}
+@media screen and (max-width:730px){
+ body:is([data-role=requester],[data-role=runner]) .saig-role-bar{margin-inline:13px;gap:5px}
+ body:is([data-role=requester],[data-role=runner]) .role-tools{gap:5px}
+ body:not(.paired):is([data-role=requester],[data-role=runner]) #roleIdentityChip{display:none}
+ body:is([data-role=requester],[data-role=runner]) .sse-pill{display:none}
+ body:is([data-role=requester],[data-role=runner]) .campus-scene{padding:18px;min-height:117px;border-radius:17px;font-size:13px}
+ body:is([data-role=requester],[data-role=runner]) .campus-scene strong{font-size:21px}
+ body:is([data-role=requester],[data-role=runner]) .inner-card{padding:16px}
+ body:is([data-role=requester],[data-role=runner]) .banner .redline{margin-right:-52px;max-width:calc(100vw - 28px)}
+ body:is([data-role=requester],[data-role=runner]) .redline-text span{white-space:normal}
+ body:is([data-role=requester],[data-role=runner]) .redline-text i{display:none}
+ body:is([data-role=requester],[data-role=runner]) .role-pills{width:auto;flex:1}
+ body:is([data-role=requester],[data-role=runner]) .role-pills>button{padding-inline:6px}
+ .more-roles summary{padding-inline:7px}
+}
+@media print{.more-roles,.balance-fold:not([open]),.hold-notice,.simple-toggle,#receiveCard,.campus-scene{display:none!important}}
+
+body[data-role=requester] #createForm .inline-fold{display:none}
+body :is(.floor-fold,.balance-fold) summary::before{display:none!important}
+
+@media screen and (max-width:730px){
+ body:is([data-role=requester],[data-role=runner]) .phone-body:has(.attention) .campus-scene{display:none}
+ body .hold-notice .btn{flex:0 1 auto}
+}

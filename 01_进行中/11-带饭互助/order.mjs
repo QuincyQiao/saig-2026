@@ -1,3 +1,4 @@
+import {decide,visibleMessages} from './negotiation.mjs'
 import {randomUUID} from 'node:crypto'
 import {check,fields,students,estimate,filter,parseTask,points,comments,defaultRules,ruleLimits,heavyNotes} from './campus.mjs'
 import {emit,auditChain} from './protocol.mjs'
@@ -68,7 +69,7 @@ function release(s,decision) {
   emit(s,'OwnerConsentRequest',decision==='withdraw'?id:'home',decision==='withdraw'?'home':id,{decision})
   unfreeze(s)
   Object.assign(s.matches.find(x=>x.id===id),{declined:true,withdrawn:true})
-  s.helper=null; s.offer=null; s.route=null
+  s.helper=null; s.offer=null; s.route=null; delete s.talk; delete s.negotiator
   refilter(s)
   begin(s,'matching')
   if(!s.live)for(const m of pending(s)) emit(s,'OwnerConsentRequest','home',m.id,{decision:'ask'})
@@ -80,6 +81,7 @@ export function cancelOrder(s,by='requester') {
     unfreeze(s)
   } else for(const m of pending(s)) emit(s,'StatusSync','home',m.id,{status:'cancelled',units:s.task.budget})
   s.cancel={by,from}
+  if(s.talk){s.talk.phase='cancelled';delete s.talk.until;delete s.negotiator}
   begin(s,'cancelled')
   return s
 }
@@ -151,13 +153,13 @@ function setRule(s,body) {
   s.rules={...s.rules,[id]:{maxMeters,min,heavy}}
   if(s.matches.length&&!terminal.includes(s.stage)) refilter(s)
 }
-export function transition(state,path,request) {
+export function transition(state,path,request,now=Date.now()) {
   check(request?.revision===state.revision,'页面状态已变化，请刷新核对后再操作')
   const {revision,...body}=request
   if(path==='/api/reset'){fields(body,[]);return fresh(state.rules??defaultRules())}
   const s=structuredClone(state)
   s.revision=randomUUID()
-  if(path==='/api/student-rule'){setRule(s,body);return s}
+  if(path==='/api/student-rule'){check(!s.mandate||terminal.includes(s.stage),'进行中请保留约定条件');setRule(s,body);return s}
   if(path==='/api/parse-task'){
     fields(body,['text'])
     at(s,'idle')
@@ -179,7 +181,14 @@ export function transition(state,path,request) {
       }else fields(body,['action'])
       matchAll(s)
       break
+    case 'pause':case 'approve':decide(s,body,now);break
+    case 'undo':
+      fields(body,['action','role'])
+      check(s.stage==='negotiating'&&s.talk?.phase==='grace'&&now<s.talk.until&&['helper','requester'].includes(body.role),'已过撤销时间')
+      cancelOrder(s,body.role)
+      break
     case 'accept':
+      check(!s.mandate,'请按本次邀请的条件协商')
     case 'decline':
       fields(body,action==='accept'&&s.handoff?['action','id','units','arrival']:['action','id'])
       at(s,'matching')
@@ -193,13 +202,14 @@ export function transition(state,path,request) {
       else begin(s,'negotiating')
       break
     case 'offer': {
+      check(!s.mandate,'本单须按委托条件协商')
       fields(body,['action','units','arrival'])
       check(s.stage==='negotiating'||s.stage==='share','只能在授权公开前协商')
       agreeOffer(s,body)
       begin(s,'share')
       break
     }
-    case 'confirm':confirm(s,body);break
+    case 'confirm':check(!s.mandate||body.step==='settle','请核对本单成交方案');confirm(s,body);break
     case 'picked':
     case 'delivered':
       fields(body,['action','role'])
@@ -245,13 +255,14 @@ export function closeOut(state,reason) {
 // 历史记录不含取餐点、楼栋等位置字段；完整消息流单独保存以便审计导出。
 export function record(s,reason=null) {
   const done=s.stage==='done'||s.stage==='review'
-  const stars=Object.fromEntries(Object.entries(s.reviews).map(([k,v])=>[k,v.stars]))
+  const log=visibleMessages(s)
+  const stars=s.stage==='done'?Object.fromEntries(Object.entries(s.reviews).map(([k,v])=>[k,v.stars])):{}
   const {meal,deadline,budget,remarks}=s.task
-  return {trace:s.trace,status:done?'completed':'cancelled',reason:done?null:reason??(s.cancel?.by==='requester'?'发单方撤单':'重置演示时撤销'),
+  return {trace:s.trace,status:done?'completed':'cancelled',reason:done?null:reason??(s.cancel?.by==='requester'?'发单方撤单':s.cancel?.by==='helper'?'带饭方撤销接单':'重置演示时撤销'),
     cancelledFrom:done?null:s.cancel?.from??null,
     meal,deadline,budget,remarks,units:done?s.offer.units:0,arrival:s.offer?.arrival??null,
     helper:s.helper,stars,opened:s.opened,closed:new Date().toISOString(),
-    messageCount:s.messages.length,chainHead:auditChain(s.messages,s.trace).at(-1)?.chain??null,messages:s.messages}
+    messageCount:log.length,chainHead:auditChain(log,s.trace).at(-1)?.chain??null,messages:log}
 }
 export function stats(records) {
   const completed=records.filter(r=>r.status==='completed')

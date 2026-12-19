@@ -1,3 +1,4 @@
+import {offerFromTitle,validateOffer} from '../public/offer.mjs';
 // SAIG 2026 · 订单 #13 互助单担保结算（沙盒）核心引擎
 // 仅虚拟校园互助积分沙盒 · 不接真实支付。全部金额以整数「分」计（1.00 积分 = 100 分）。
 // 纯确定性代码：状态机 + 复式记账 + 幂等防重放 + 单笔/每日限额，零外部依赖。
@@ -554,13 +555,16 @@ export class EscrowEngine {
   }
 
   /** 发起人下单：校验单笔上限 → 当日累计上限 → 可用余额，然后冻结跑腿费至 ESCROW_POOL。 */
-  createOrder({ requesterId, amount, title, idempotencyKey } = {}) {
+  createOrder({ requesterId, amount, title, automatic, idempotencyKey } = {}) {
+    if (automatic !== undefined && typeof automatic !== 'boolean') throw new EscrowError('INVALID_INPUT','请设置本单接单方式');
     if (!['string','number'].includes(typeof amount)) throw new EscrowError('INVALID_AMOUNT', '跑腿费必须是积分数值');
-    const payload = { requesterId, amount: String(amount), title: title ?? '' };
+    const payload = { requesterId, amount: String(amount), title: title ?? '', automatic };
     return this._tx('create', { key: idempotencyKey, payload }, () => {
       const acc = this._mustStudent(requesterId, '发起人');
       const cents = toCents(amount, '跑腿费');
       const t = cleanText(title, '互助单标题', { max: 40 }) || '帮带饭（虚拟示例）';
+      const conflict=validateOffer(offerFromTitle(t),cents);
+      if(conflict)throw new EscrowError('INVALID_AMOUNT',conflict,422);
       const today = cnDate(this.now());
       if (acc.dailyDate !== today) {
         acc.dailyDate = today;
@@ -585,6 +589,7 @@ export class EscrowEngine {
         requesterName: acc.name,
         runnerId: null,
         runnerName: null,
+        ...(automatic === undefined ? {} : { automatic, offerSeq: seq }),
         amountCents: cents,
         status: STATUS.CREATED,
         final: false,
@@ -611,7 +616,77 @@ export class EscrowEngine {
     });
   }
 
-  acceptOrder(orderId, { runnerId, idempotencyKey } = {}) {
+  // Only a runner's own session can request a hold. The requester cannot pick or sign for a runner.
+  setReceiving({runnerId, automatic, minimum, revision} = {}) {
+    const runner = this._mustStudent(runnerId);
+    const floor = toCents(minimum, '自动接单起点');
+    if (floor > HARD_SINGLE_CAP_CENTS || typeof automatic !== 'boolean') throw new EscrowError('INVALID_INPUT','自动接单起点须在 0.01 至 50 积分之间',422);
+    const old = runner.receiving || { automatic:true, minimumCents:400, revision:0, since:0 };
+    if (old.automatic===automatic && old.minimumCents===floor) return old;
+    if (old.revision!==revision) throw new EscrowError('STALE_SETTING','接单偏好已更新，请核对后再保存',409);
+    const backup=structuredClone(this.state);
+    try {
+      const since=(!old.automatic && automatic || floor<old.minimumCents) ? this.state.meta.nextOrderSeq : old.since;
+      runner.receiving={automatic, minimumCents:floor, revision:revision+1, since};
+      for(const o of this.state.orders) {
+        if(o.pendingTake?.runnerId===runnerId && (!automatic || o.amountCents<floor)) this._stopTake(o,runnerId);
+      }
+      this._commit('receiving',{runnerId,...runner.receiving});
+      return runner.receiving;
+    } catch(e){this.state=backup;throw e}
+  }
+
+  reserveOrder(orderId, {runnerId, idempotencyKey} = {}) {
+    return this._tx('reserve',{orderId,key:idempotencyKey,payload:{runnerId}},()=>{
+      const order=this._order(orderId);
+      this._assertStatus(order,STATUS.FROZEN_WAITING,'自动接单');
+      const runner=this._mustStudent(runnerId);
+      if(runner.id===order.requesterId)throw new EscrowError('SELF_ACCEPT_FORBIDDEN','不能接自己的互助单',422);
+      const prefs=runner.receiving;
+      if(order.automatic!==true || prefs?.automatic===false || order.offerSeq<(prefs?.since??0) || order.amountCents<(prefs?.minimumCents??400))
+        throw new EscrowError('MANUAL_REQUIRED','这单需要本人决定是否接单',409);
+      const until=this.now()+3000;
+      if(order.pendingTake || until>=order.expiresAtMs || this.state.orders.some(o=>o.pendingTake?.runnerId===runnerId || o.runnerId===runnerId&&!o.final))
+        throw new EscrowError('OFFER_BUSY','当前无法自动接单，请核对互助进展',409);
+      order.pendingTake={runnerId,until};
+      order.history.push({status:order.status,at:iso(this.now()),by:runnerId,event:'RESERVED',note:'符合接单偏好，3 秒内可以撤销'});
+      return {order,txId:''};
+    });
+  }
+
+  _stopTake(order,by) {
+    delete order.pendingTake;
+    order.automatic=false;
+    order.history.push({status:order.status,at:iso(this.now()),by,event:'WITHDRAW',note:'已取消自动接单，仍可亲自接单'});
+  }
+
+  withdrawOrder(orderId,{actorId,idempotencyKey}={}) {
+    return this._tx('withdraw',{orderId,key:idempotencyKey,payload:{actorId}},()=>{
+      const order=this._order(orderId);
+      this._assertStatus(order,STATUS.FROZEN_WAITING,'撤销自动接单');
+      if(!order.pendingTake || ![order.requesterId,order.pendingTake.runnerId].includes(actorId))
+        throw new EscrowError('FORBIDDEN_ACTOR','仅本单双方可撤销自动接单',403);
+      this._stopTake(order,actorId);
+      return {order,txId:''};
+    });
+  }
+
+  sweepReservations() {
+    const now=this.now();
+    const due=this.state.orders.filter(o=>o.status===STATUS.FROZEN_WAITING && o.pendingTake?.until<=now && now<o.expiresAtMs);
+    if(due.length && !this.reconcile().ok)throw new EscrowError('INTEGRITY_ERROR','账本核验异常，已暂停接单',409);
+    for(const o of due){
+      const {runnerId}=o.pendingTake;
+      const prefs=this._mustStudent(runnerId).receiving;
+      if(!o.automatic || prefs?.automatic===false || o.amountCents<(prefs?.minimumCents??400) || this.state.orders.some(other=>!other.final&&other.runnerId===runnerId)){
+        this.withdrawOrder(o.id,{actorId:runnerId});
+      }else{
+        this.acceptOrder(o.id,{runnerId},true);
+      }
+    }
+  }
+
+  acceptOrder(orderId, { runnerId, idempotencyKey } = {}, fromReservation=false) {
     return this._tx('accept', { orderId, key: idempotencyKey, payload: { runnerId } }, () => {
       const order = this._order(orderId);
       this._assertStatus(order, STATUS.FROZEN_WAITING, '接单');
@@ -620,10 +695,13 @@ export class EscrowEngine {
       if (this.now() >= order.expiresAtMs) {
         throw new EscrowError('ORDER_EXPIRED', `担保单 ${order.id} 已超过接单时限，将自动退回`, 409);
       }
+      if (fromReservation ? order.pendingTake?.runnerId!==runnerId || order.pendingTake.until>this.now() : !!order.pendingTake)
+        throw new EscrowError('OFFER_BUSY','可撤销时间内不能提前接单',409);
+      if(fromReservation){delete order.pendingTake;order.acceptedBy='mandate'}
       order.runnerId = runner.id;
       order.runnerName = runner.name;
       order.acceptedAt = iso(this.now());
-      this._transition(order, STATUS.IN_PROGRESS, runner.id, `${runner.name} 接单`);
+      this._transition(order, STATUS.IN_PROGRESS, runner.id, `${runner.name}${fromReservation ? "按接单偏好自动接单" : " 接单"}`);
       return { order, txId: '' };
     });
   }
@@ -663,6 +741,7 @@ export class EscrowEngine {
   }
 
   _refundTimeout(order, by, key, note) {
+    delete order.pendingTake;
     const txId = this._nextTxId();
     this._post({ txId, action: 'TIMEOUT_REFUND', orderId: order.id, key, debit: order.requesterId, credit: ESCROW_ID, amount: order.amountCents, memo: note, frozen: { id: order.requesterId, delta: -order.amountCents } });
     order.txIds.push(txId);

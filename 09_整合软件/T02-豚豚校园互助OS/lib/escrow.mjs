@@ -44,7 +44,10 @@ export function ledger(s,auth) {
     ...(auth?.role==='helper'?{}:{limits:s.limits})};
 }
 export function resetDeadline(s,o) {
-  o.expiresAt=new Date(Date.now()+s.limits.timeoutSeconds*1000).toISOString();
+  // 邀约按接单时限过期。约定了日期的互助须等交接时刻过后再计算未履约的宽限期。
+  const handoff=o.status==='IN_PROGRESS'&&o.task.deliveryDay&&o.deal ?
+    Date.parse(o.task.deliveryDay+'T'+o.deal.time+':00+08:00'):0;
+  o.expiresAt=new Date(Math.max(Date.now(),handoff||0)+s.limits.timeoutSeconds*1000).toISOString();
 }
 export function freeze(s,o) {
   const n=integer(o.task.budget,1,s.limits.singleLimit);
@@ -63,7 +66,6 @@ export function reduce(s,o,points) {
   transfer(s,o,'CHANGE',diff,o.requesterId,o.requesterId);
   o.escrow.refunded+=diff;
   o.escrow.frozen=points;
-  resetDeadline(s,o);
 }
 export function confirmReceipt(s,o) {
   phase(o,'DELIVERY_REPORTED');
@@ -76,11 +78,24 @@ export function confirmReceipt(s,o) {
 export function due(o) {
   return o.expiresAt && Date.parse(o.expiresAt)<=Date.now() && o.escrow.status==='FROZEN';
 }
+export function cancel(s,o) {
+  phase(o,'MATCHING','NEGOTIATING');
+  closeFrozen(s,o,'CANCEL_REFUND');
+}
 export function refund(s,o) {
   if (o.status==='REFUNDED') return;
   check(due(o),'尚未超时或正在核验、仲裁',409);
+  closeFrozen(s,o,'TIMEOUT_REFUND');
+}
+function closeFrozen(s,o,type) {
   const e=o.escrow;
-  transfer(s,o,'TIMEOUT_REFUND',e.frozen,o.requesterId,o.requesterId);
+  if (o.pilot) {
+    for (const a of s.approvals.filter(a=>a.orderId===o.id && a.status==='PENDING'))
+      Object.assign(a,{status:'REJECTED',display:'邀约已结束',resolvedAt:now()});
+    o.pilot.phase=type==='CANCEL_REFUND'?'cancelled':'expired';
+    delete o.pilot.plan;delete o.pilot.nextAt;delete o.pilot.undoUntil;
+  }
+  transfer(s,o,type,e.frozen,o.requesterId,o.requesterId);
   for (const dest of o.helperId?[o.helperId]:o.rounds.at(-1).candidates.map(c=>c.id))
     emit(o,'escrow.refund',o.requesterId,dest,{points:e.frozen});
   Object.assign(e,{status:'REFUNDED',refunded:e.refunded+e.frozen,frozen:0});

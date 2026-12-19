@@ -23,7 +23,7 @@ export function string(v, limit = 300) {
   return v.normalize('NFKC').trim();
 }
 export const compact = v => String(v).normalize('NFKC').toLowerCase().replace(/[\s\p{Cf}\p{P}_]/gu, '');
-export const payment = /微[信芯]|加微|加v|wx|wechat|weixin|支付宝|alipay|现金|信用卡|储蓄卡|银行|扫码付|转[账帐]|红包|收款|付款码|二维码|私下付|人民币|块钱|[\d十百两一二三四五六七八九](?:块|元|角)|rmb|cny|paypal|[$¥€]/i;
+export const payment = /微[信芯]|加微|加v|wx|wechat|weixin|支付宝|alipay|现金|信用卡|储蓄卡|银行|扫码付|转[账帐]|红包|收款|付款码|二维码|私下付|人民币|块钱|[\d十百两一二三四五六七八九](?:块|元|角)|rmb|cny|paypal|cash|bankcard|wiretransfer|venmo|dollars?|usd|realmoney|[$¥€]/i;
 export const privateData = /手机|电话|座机|联系(方式|号码)|号码|尾号|学号|证件|身份证|真实(姓名|身份)|实名|姓名|我叫|邮箱|邮件地址|qq|课表|房号|寝室号|门牌|[宿寝]舍号|住址|班级|[0-9]{7,}|[一二三四五六七八九零〇幺]{7,}|\d{3,4}(室|号房|寝)|[栋楼层]\d{3,4}(?!\d)/iu;
 export const unsafe = v => /[<>\\/@]|sk[-_]|bearer\s|(?:token|secret|api[_-]?key|password|密钥|密码)\s*[:=]/i.test(v) ||
   payment.test(compact(v)) || privateData.test(compact(v.normalize('NFKC').replace(/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/g,'时刻')));

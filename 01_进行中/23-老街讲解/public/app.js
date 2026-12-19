@@ -1270,6 +1270,7 @@ const UI = {
       state.speech.supported=Boolean(window.T04VoicePlayer)||state.speech.supported;
       bindGuide();
       applyLangUI();
+      $('askSubmitBtn').disabled=false;
     }
 
     init().catch(() => {

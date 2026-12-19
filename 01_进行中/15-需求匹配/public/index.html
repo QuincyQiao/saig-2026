@@ -3,37 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>豚豚需求匹配 · 派给最合适的几个豚豚</title>
+<title>豚豚需求匹配 · 找位顺路的同学</title>
 <link rel="icon" type="image/png" href="./brand-logo.png">
 <link rel="stylesheet" href="./style.css">
 </head>
-<body data-mode="dual">
+<body data-mode="requester">
 <header class="top">
   <div class="brand">
     <img class="logo codex-brand-icon" src="./brand-logo.png" width="38" height="38" alt="">
     <div>
-      <h1>豚豚需求匹配</h1>
+      <h1>豚豚互助</h1>
     </div>
   </div>
   <div class="pills">
-    <span class="pill">每轮 ≤ 3 只</span>
+    <span class="pill">每轮最多 3 人</span>
     <span class="pill">虚拟积分 ≤ 50</span>
     <span class="pill" id="weightPill">权重：默认</span>
     <span class="pill" id="auditPill">合规核验…</span>
-    <button class="ghost" id="resetBtn" title="恢复 24 名虚拟同学、默认权重，清空现场工单">恢复初始</button>
+    <button class="ghost" id="resetBtn" disabled hidden title="恢复 24 名虚拟同学、默认权重，清空现场工单">恢复初始</button>
   </div>
 </header>
 
 <nav class="saig-role-bar" aria-label="双端协同角色切换">
   <div class="role-pills" id="rolePills">
-    <button type="button" data-role-mode="dual" class="is-active">三端同屏</button>
-    <button type="button" data-role-mode="requester">发单手机</button>
-    <button type="button" data-role-mode="dispatcher">AI 调度雷达</button>
-    <button type="button" data-role-mode="candidate">候选接单手机</button>
+    <button type="button" data-role-mode="requester" class="is-active">发单求助</button>
+    <button type="button" data-role-mode="candidate">顺路接单</button>
+    <details class="role-more">
+      <summary>更多</summary><div>
+        <button type="button" data-role-mode="dual">互助工作台</button>
+        <button type="button" data-role-mode="dispatcher">匹配雷达</button>
+      </div>
+    </details>
   </div>
   <div class="role-right">
     <span class="sse-badge" id="sseBadge"><i class="dot"></i>实时同步中</span>
-    <button type="button" id="qrBtn" class="saig-qr-btn" data-do="qr">扫码真机联调</button>
+    <button type="button" id="qrBtn" class="saig-qr-btn" data-do="qr">扫码接力</button>
+    <button type="button" id="endLink" hidden>结束接力</button>
   </div>
 </nav>
 
@@ -41,20 +46,28 @@
   <!-- 左：发单人手机壳 -->
   <aside class="col col-requester saig-phone-shell">
     <div class="saig-phone-notch">
-      <span>发单人手机 · 求助端</span>
+      <span>发起互助</span>
       <span class="phone-sub" id="reqPhoneStatus">待发单</span>
     </div>
     <div class="phone-body">
-      <section class="card">
+      <div class="scenery"><h2>找位顺路的同学</h2><p>每轮只问最合适的 1 到 3 人</p></div>
+      <div id="ownRequest" aria-live="polite" hidden></div>
+      <section class="card" id="requestEditor">
         <div class="row between">
-          <h2>发求助</h2>
+          <h2>今天需要什么帮助？</h2>
           <div class="quick-fills">
-            <button type="button" class="mini-btn" id="fillDemoBtn" title="填入常规互助样例">填入样例</button>
-            <button type="button" class="mini-btn" id="fillRedlineBtn" title="填入边界拦截样例">边界样例</button>
+            <button type="button" class="mini-btn" id="fillDemoBtn" title="填入常规互助样例">试试示例</button>
+            <button type="button" class="mini-btn" id="fillRedlineBtn" hidden disabled title="填入边界拦截样例">边界样例</button>
           </div>
         </div>
         <textarea id="reqText" rows="3" maxlength="200" placeholder="中午12:00-13:00帮我从薄荷食堂带份饭到薄荷苑4栋，10积分"></textarea>
         <div class="guard" id="guardHint"></div>
+        <div class="request-preview">
+          <button type="button" id="previewTerms">先核对需求</button>
+          <button type="button" id="fillTerms" hidden>按建议填写</button>
+          <p id="suggestTerms" role="status" hidden></p>
+        </div>
+        <details class="edit-fields"><summary>时间、地点和积分<span>从描述中提取</span></summary>
         <div class="row">
           <label>类别<select id="reqCat"><option value="">自动识别</option></select></label>
           <label>地点<select id="reqBld"><option value="">自动识别</option></select></label>
@@ -62,23 +75,36 @@
         <div class="row">
           <label>开始<input type="time" id="reqStart"></label>
           <label>结束<input type="time" id="reqEnd"></label>
-          <label class="narrow">积分<input type="number" id="reqPts" min="1" max="50" value="" placeholder="AI / 10" title="留空自动解析积分，未识别时默认 10 积分"></label>
         </div>
         <div class="row">
-          <label>发起人<select id="reqFrom"><option value="">校园访客</option></select></label>
+          <label>虚拟积分<input type="number" id="reqPts" min="1" max="50" value="" placeholder="留空由 AI 识别，默认 10" title="留空自动解析积分，未识别时默认 10 积分"></label>
         </div>
-        <button class="primary wide" id="createBtn">发出求助</button>
-        <div class="err" id="createErr"></div>
+        </details>
+        <div class="entrust">
+          <div id="moreStrict"><div><b>自动匹配接单</b><p id="terms"></p></div>
+            <input type="checkbox" id="manual" hidden>
+            <button type="button" id="reqAuto" role="switch" class="receive" aria-label="自动匹配接单" aria-checked="true"><i></i></button>
+          </div>
+        </div>
+        <details class="edit-fields"><summary>我的匹配偏好</summary>
+          <div class="row"><label>发起人<select id="reqFrom"><option value="">校园访客</option></select></label></div>
+          <label id="limitRule">自动接单最低匹配分<input type="number" min="0" max="100" step="1" id="minFit" value="60"></label>
+        </details>
+        <p class="points-note">默认 10 虚拟积分，最多 50 积分。接单不扣分。</p>
+        <button class="primary wide" id="createBtn" data-web-ai-button="private">发出求助</button>
+        <div id="linkedHint" hidden>发单权已交给手机</div>
+        <div class="err" id="createErr" role="alert"></div>
+        
       </section>
 
       <section class="card">
-        <h2>我的历史单 <small id="liveSummary"></small></h2>
+        <h2>我的求助 <small id="liveSummary"></small></h2>
         <div class="row filter">
           <select id="histStatus" aria-label="状态筛选">
             <option value="all">全部状态</option><option value="open">派单中</option><option value="matched">已成交</option>
             <option value="exhausted">无人可派</option><option value="cancelled">已撤回</option>
           </select>
-          <input id="histQ" placeholder="搜索内容 / 编号 / 地点">
+          <input id="histQ" placeholder="搜索内容或地点">
         </div>
         <div class="reqlist" id="reqList"></div>
       </section>
@@ -91,17 +117,18 @@
       <div class="empty">发一条求助，或在左侧选一条历史工单</div>
     </section>
 
+    <section id="mandate" class="card" hidden aria-live="polite"></section>
     <section class="card aiCard" id="aiCard" hidden></section>
 
     <section class="card">
       <div class="row between">
         <h2>分轮精准派单雷达</h2>
         <div class="controls">
-          <label class="mini">本轮请求人数<input type="number" id="maxCand" min="1" max="10" value="3"></label>
+          <label class="mini">新单每轮人数<input type="number" id="maxCand" min="1" max="3" value="3"></label>
           <button class="primary" id="dispatchBtn" disabled>派出第 1 轮</button>
-          <button id="aiBtn" disabled title="AI 判断该不该派 / 是否扩圈 / 是否需要人工，并自动执行">AI 裁决派单</button>
-          <button id="simBtn" disabled>豚豚问主人</button>
-          <button id="autoBtn" disabled>一键到成交</button>
+          <button id="aiBtn" data-web-ai-button="private" disabled title="核对派单意愿、距离、时段和信用">核对匹配依据</button>
+          <button id="simBtn" hidden disabled>查看邀请</button>
+          <button id="autoBtn" disabled>转本人回复</button>
           <button class="ghost" id="cancelBtn" disabled>撤回</button>
         </div>
       </div>
@@ -130,14 +157,14 @@
 
     <section class="card lab">
       <div class="row between">
-        <h2>权重实验台 <small id="labTarget">实时重排 Top-3</small></h2>
+        <h2>权重实验台 <small id="labTarget">实时重排 前三名</small></h2>
         <div class="controls">
           <button id="applyW">应用到派单</button>
           <button class="ghost" id="resetW">恢复默认</button>
         </div>
       </div>
       <div class="sliders" id="sliders"></div>
-      <div class="labOut" id="labOut"><div class="empty">拖动滑块即可实时对比默认权重与自定义权重下的 Top-3</div></div>
+      <div class="labOut" id="labOut"><div class="empty">拖动滑块即可实时对比默认权重与自定义权重下的 前三名</div></div>
     </section>
 
     <details class="card stressCard subtle-fold" id="stressCard">
@@ -166,11 +193,11 @@
   <!-- 右：本轮 ≤3 位候选接单人联排手机卡 + 同学池 -->
   <aside class="col col-candidates saig-phone-shell">
     <div class="saig-phone-notch">
-      <span>候选接单手机 · 本轮 ≤3 台</span>
+      <span>本轮候选人</span>
       <span class="phone-sub" id="candPhoneStatus">等待派单</span>
     </div>
     <div class="phone-body">
-      <div class="cands-banner" id="candsBanner">派单后，仅向本轮选出的 ≤3 位候选手机推单；1 人接单，其余同学不再收到提醒</div>
+      <div class="cands-banner" id="candsBanner">每轮最多问 3 位同学。一人接单，其他人无需再回复。</div>
       <section class="cands cands-phones" id="cands"></section>
       <section class="card poolCard">
         <h2>虚拟同学池 <small id="poolCount"></small></h2>
@@ -184,14 +211,15 @@
 <main class="cand-solo-wrap" id="candidateApp" hidden>
   <div class="saig-phone-shell cand-solo-shell">
     <div class="saig-phone-notch">
-      <span>候选人抢单手机端</span>
+      <span>我的互助邀请</span>
       <span class="phone-sub" id="candSoloBadge">连接中…</span>
     </div>
     <div class="phone-body">
+      <div class="scenery"><h2>空闲时，帮个忙</h2><p>只收适合你行程的互助邀请</p></div>
       <section class="card cand-profile" id="candProfile"></section>
       <div class="cand-toast" id="candToast" hidden></div>
       <section class="cand-inbox" id="candInbox"></section>
-      <div class="cand-privacy-note">仅接收发给本人的任务卡，看不到其他同学的个人资料</div>
+      <div class="cand-privacy-note">仅使用虚拟同学和积分，接单后不会自动结算。</div>
     </div>
   </div>
 </main>
@@ -200,12 +228,13 @@
 <div class="qr-backdrop" id="qrModal" hidden>
   <div class="qr-dialog" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
     <div class="row between">
-      <h2 id="qrModalTitle">扫码真机联调 <small>同一局域网下手机扫码即开各端</small></h2>
+      <h2 id="qrModalTitle">扫码接力 <small>每个码限用一次，10 分钟内有效</small></h2>
       <button type="button" class="ghost" id="closeQrBtn">关闭</button>
     </div>
     <div class="qr-origin-row">
-      <label>扫码基地址<select id="qrOriginSelect"></select></label>
+      <label>访问地址<select id="qrOriginSelect"></select></label>
     </div>
+    <p id="qrNote" hidden>自动匹配仍在进行。想请接单人用手机回复，可以先选「改为手动」，再打开扫码接力。</p>
     <div class="saig-qr-grid" id="qrGrid"></div>
   </div>
 </div>

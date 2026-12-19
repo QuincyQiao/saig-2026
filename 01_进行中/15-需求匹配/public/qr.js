@@ -216,3 +216,71 @@
   }
   root.SAIG_QR_SVG = qrSvg;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* Use a separate room credential for each device. Never put it in a URL. */
+if(typeof window!=='undefined'&&typeof document!=='undefined')window.SAIGRelay=(()=>{
+ const slot='campus-link:'+new URL('./',document.baseURI).pathname;
+ const ticket=location.hash.match(/^#join=([\w-]{32})$/)?.[1];
+ if(ticket)history.replaceState(null,'',location.pathname+location.search);
+ const generate=()=>Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('');
+ let key=ticket?generate():sessionStorage.getItem(slot)||localStorage.getItem(slot)||generate();
+ let identity;
+ async function link(data){
+  const response=await fetch('./api/link',{method:'POST',headers:{'Content-Type':'application/json','X-Room-Key':key},body:JSON.stringify(data)});
+  const result=await response.json();
+  if(!response.ok)throw Error(typeof result.error==='string'?result.error:'无法连接，请重新打开邀请。');
+  return result;
+ }
+ function locked(message){
+  const box=document.createElement('main'),h=document.createElement('h2'),p=document.createElement('p');
+  h.textContent='请使用有效邀请';p.textContent=message||'当前设备没有访问权限。';
+  box.className='link-locked';box.append(h,p);document.body.replaceChildren(box);
+ }
+ async function enter(){
+  identity=await link(ticket?{action:'join',ticket}:{action:'open'});
+  if(identity.role==='desk')localStorage.setItem(slot,key);else sessionStorage.setItem(slot,key);
+  return identity;
+ }
+ async function request(path,options={}){
+  const u=new URL(path,document.baseURI);
+  if(u.origin!==location.origin)throw Error('只支持本房间操作');
+  const headers=new Headers(options.headers||{});
+  headers.set('X-Room-Key',key);
+  return fetch(u,{...options,headers,redirect:'error'});
+ }
+ // EventSource 不支持自定义请求头，使用相同事件格式读取流，不把手机凭据暴露给网关日志。
+ function events(path){
+  const bus=new EventTarget(),controller=new AbortController();
+  let retry;
+  bus.close=()=>{clearTimeout(retry);controller.abort();bus.readyState=2};
+  async function run(){
+   bus.readyState=0;
+   try{
+    const r=await request(path,{signal:controller.signal,headers:{Accept:'text/event-stream'}});
+    if(r.status===403){bus.close();locked('接力已结束或已在其他设备接续。');return}
+    if(!r.ok||!r.headers.get('content-type')?.includes('text/event-stream'))throw Error();
+    bus.readyState=1;const e=new Event('open');bus.dispatchEvent(e);bus.onopen?.(e);
+    const reader=r.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer='';
+    while(!controller.signal.aborted){
+     const {done,value}=await reader.read();if(done)break;
+     buffer+=value;
+     let boundary;
+     while((boundary=/\r?\n\r?\n/.exec(buffer))){
+      const packet=buffer.slice(0,boundary.index);buffer=buffer.slice(boundary.index+boundary[0].length);
+      const lines=packet.split(/\r?\n/),data=lines.filter(x=>x.startsWith('data:')).map(x=>x.slice(5).trimStart()).join('\n');
+      if(!data)continue;
+      const type=lines.find(x=>x.startsWith('event:'))?.slice(6).trim()||'message';
+      const ev=new MessageEvent(type,{data,lastEventId:lines.find(x=>x.startsWith('id:'))?.slice(3).trim()||''});
+      bus.dispatchEvent(ev);if(type==='message')bus.onmessage?.(ev);
+     }
+    }
+   }catch{}
+   if(!controller.signal.aborted){bus.readyState=0;const e=new Event('error');bus.dispatchEvent(e);bus.onerror?.(e);if(!controller.signal.aborted)retry=setTimeout(run,1450)}
+  }
+  run();return bus;
+ }
+ const invite=async seats=>(await link({action:'issue',seats})).tickets;
+ async function end(){await link({action:'end'});location.reload()}
+ return {request,events,enter,invite,end,locked,get identity(){return identity}};
+})();

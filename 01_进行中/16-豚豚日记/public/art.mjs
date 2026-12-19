@@ -128,7 +128,7 @@ export function card(d,{perspective='owner'}={}){
  }).join('')}
  <rect x="69" y="866" width="660" height="90" rx="18" fill="#fff0c7"/>
  <g transform="translate(84 873) scale(.63)">${draw(d.task)}</g>
- ${text(184,902,21,cardOutcome,'#855217',700)}${text(700,936,Math.min(22,Math.floor(508/width(cardSign))),cardSign,'#815427',600,'end')}
+ ${text(184,902,Math.min(21,Math.floor(530/width(cardOutcome))),cardOutcome,'#855217',700)}${text(700,936,Math.min(22,Math.floor(508/width(cardSign))),cardSign,'#815427',600,'end')}
  ${text(400,982,17,declaration+' · '+ai,'#456b72',500,'middle')}
  ${text(400,1008,19,credit,'#214a50',700,'middle')}
  ${text(400,1032,16,notice,'#456b72',500,'middle')}`)

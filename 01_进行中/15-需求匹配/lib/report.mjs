@@ -1,5 +1,5 @@
 // 压测报告导出：JSON（完整可复核）/ CSV（Excel 直开，UTF-8 BOM，防公式注入）
-import { MAX_CANDIDATES_PER_ROUND } from './domain.mjs';
+import { MAX_CANDIDATES_PER_ROUND, WEIGHT_LABELS } from './domain.mjs';
 
 // 单元格以 = + - @ 制表符开头时前置单引号，防止 CSV 公式注入
 export function csvCell(v) {
@@ -32,7 +32,7 @@ export function reportToCsv(rep) {
   rows.push(['单轮最多人数', rep.maxPerRound, c.allRoundsLe3 ? '每轮≤3 通过' : '违规']);
   rows.push(['同一求助重复询问', c.noRepeatAsk ? '0 次' : '存在', c.noRepeatAsk ? '通过' : '违规']);
   rows.push(['总防骚扰率', `${rep.antiSpamPct}%`, `群发需${rep.broadcastWould}次，实际${rep.asked}次`]);
-  rows.push(['权重', Object.entries(rep.weights).map(([k, v]) => `${k}=${Math.round(v * 1000) / 10}%`).join(' ')]);
+  rows.push(['权重', Object.entries(rep.weights).map(([k, v]) => `${WEIGHT_LABELS[k]} ${Math.round(v * 1000) / 10}%`).join(' ')]);
   return '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 

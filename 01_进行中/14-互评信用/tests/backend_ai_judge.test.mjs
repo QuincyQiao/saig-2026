@@ -243,3 +243,18 @@ test('写隔离与手机端申诉：越权提交与越权裁决返回 403，合�
     assert.ok(okAppeal.state.appeals.some((a) => a.key === 'R1:241-242-243-244' && a.actorId === 4));
   });
 });
+
+test('集中活动需要交接依据，否认和假设不能被当成互刷事实',async()=>{
+  await withServer(async({baseUrl})=>{
+    const run=async(action,body)=> (await fetch(baseUrl+'/api/'+action,{method:'POST',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,skipRemote:true})})).json();
+    for (const input of ['并没有互刷，只是同路','如何判断是否属于互刷？']){
+      const r=await run('ai/judge',{input});
+      assert.equal(r.decision,'ESCALATE_REVIEW');assert.equal(r.auto_executed,false);
+    }
+    const r=await run('cases/ai-adjudicate',{key:'R1:241-242-243-244',appealText:'自称社团集中活动，未核实，没有证明',autoApply:true});
+    assert.equal(r.verdict.decision,'ESCALATE_REVIEW');
+    assert.equal(r.verdict.appliedDecision,null);assert.equal(r.verdict.auto_executed,false);
+    assert.match(r.verdict.reasoning,/矛盾/);
+  });
+});

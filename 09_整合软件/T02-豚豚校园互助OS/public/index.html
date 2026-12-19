@@ -18,22 +18,27 @@
   <div class="brand">
     <span class="brand-mark" id="brandLogo"></span>
     <b class="brand-name">豚豚校园</b>
-    <span class="scene">虚拟同学 · 单笔 ≤50 积分</span>
+    
   </div>
-  <button id="campusMenu" type="button" aria-label="切换视角和更多操作" aria-expanded="false" aria-controls="viewSeg campusTools"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
-  <nav class="seg view-seg" id="viewSeg" role="tablist" aria-label="视角切换"></nav>
-  <div class="top-act" id="campusTools">
+  <nav id="studentTabs" aria-label="校园互助" hidden>
+    <button type="button" data-act="view" data-v="requester">发单求助</button>
+    <button type="button" data-act="view" data-v="helper">顺路接单</button>
+  </nav>
+  <details class="views" id="viewPicker" hidden><summary id="viewLabel">校园总览</summary>
+  <nav class="seg view-seg" id="viewSeg" role="tablist" aria-label="视角切换"></nav></details>
+  <div class="top-act">
     <span class="sync" id="sync" data-state="wait"><i></i><span>连接中</span></span>
-    <button class="btn ghost sm" type="button" data-act="qr" id="qrBtn"></button>
+    <button class="btn ghost sm" type="button" data-act="qr" id="qrBtn" aria-label="扫码接力"></button>
   </div>
 </header>
 <nav class="rail" id="rail" aria-label="互助流程"></nav>
-<main class="work" id="work" data-view="all">
+<main class="work" id="work" data-view="requester">
   <section class="pane phone" id="paneReq" aria-label="发单同学手机"></section>
-  <section class="pane hub" id="paneHub" aria-label="豚豚管家风控中枢"></section>
-  <section class="pane phone" id="paneHelp" aria-label="接单豚豚手机"></section>
+  <section class="pane hub" id="paneHub" aria-label="互助管家"></section>
+  <section class="pane phone" id="paneHelp" aria-label="接单同学手机"></section>
 </main>
-<dialog class="dlg" id="qrDlg" aria-label="真机扫码"></dialog>
+<dialog class="dlg personal-dlg" id="creditDlg" aria-label="我的积分和信用"></dialog>
+<dialog class="dlg" id="qrDlg" aria-label="双端接力"></dialog>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 </body>
 </html>
