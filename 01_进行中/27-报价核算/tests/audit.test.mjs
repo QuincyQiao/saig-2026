@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {toCents, yuan, lineCents, totals} from '../lib/calc.mjs'
-import {rmbUpper, matchesUpper} from '../lib/rmb.mjs'
+import {rmbUpper, matchesUpper, equivalentUpper, upperToCents} from '../lib/rmb.mjs'
 import {audit, editable, immutable, simulate, detectedDemo, snapshot, categories} from '../lib/audit.mjs'
 import {fromCSV,toCSV} from '../lib/csv.mjs'
 const base=immutable(JSON.parse(readFileSync(new URL('../data/baseline.json',import.meta.url))))
@@ -93,4 +93,39 @@ test('无效数值阻断合计和导出',()=>{
   q.rows[0].qty=''
   assert.equal(audit(base,q).computed,null)
   assert.throws(()=>snapshot(base,q))
+})
+
+test('大写等价写法不误报：人民币前缀、圆、正、元位为零时可加零',()=>{
+  for(const upper of ['人民币'+base.quote.uppercase,'人民币：'+base.quote.uppercase.replace('元','圆'),' '+base.quote.uppercase+' ']) {
+    const q=editable(base); q.uppercase=upper
+    assert.ok(audit(base,q).ok,upper)
+  }
+  assert.ok(equivalentUpper('壹万元零壹角',1000010))
+  assert.ok(equivalentUpper('壹拾万圆正',10000000))
+  assert.ok(!equivalentUpper('壹万伍佰元整',1050000),'中间缺零仍算错')
+  assert.ok(!equivalentUpper('壹万捌仟伍佰捌拾叁元捌角陆分整',1858386))
+})
+test('大写可回读为金额，用于解释差额',()=>{
+  for(const c of [0,1,56,101,100100,1005000,10001000105,100000000000000,123456789012,1858386])
+    assert.equal(upperToCents(rmbUpper(c)),c)
+  for(const invalid of ['一万八千','壹贰叁元整','壹佰壹佰元整','壹亿万元整']) assert.equal(upperToCents(invalid),null)
+  const q=editable(base); q.totalCents=1859386; q.uppercase='壹万捌仟伍佰玖拾叁元捌角陆分'
+  const msg=audit(base,q).issues.find(x=>x.field==='uppercase').message
+  assert.match(msg,/大写读作 ¥18593\.86，比含税总计多 ¥10\.00；与填报的小写总计一致/)
+  assert.ok(msg.includes(base.quote.uppercase))
+})
+test('税率带 % 号时提示去掉 %，不出现 6%%',()=>{
+  const q=editable(base); q.taxRate='6%'
+  const [issue]=audit(base,q).issues
+  assert.equal(issue.field,'taxRate')
+  assert.ok(issue.message.includes('不带 % 号')&&!issue.message.includes('%%'))
+})
+
+test('大写缺格式符号不误报少收零元，超长文字不推算金额',()=>{
+  const q=editable(base); q.uppercase=base.quote.uppercase+'整'
+  const issue=audit(base,q).issues.find(x=>x.field==='uppercase')
+  assert.ok(issue && !issue.message.includes('少 ¥0.00'))
+  q.uppercase=base.quote.uppercase.replace('元','元零')
+  assert.match(audit(base,q).issues.find(x=>x.field==='uppercase').message,/金额一致，大写格式不规范/)
+  assert.equal(upperToCents('亿'.repeat(90)+'元整'),null)
 })

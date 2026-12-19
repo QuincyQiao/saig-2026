@@ -71,3 +71,38 @@ test('本地附件只参与结构化选项判定，不将原文夹带到企业�
   assert.ok(a.answers.pains.includes('schedule'))
   assert.doesNotMatch(JSON.stringify(a.answers),/附件字串|某某金属厂/)
 })
+
+test('小店一句话口述可识别店名与“几个人”的规模，少问重复问题',()=>{
+  const said='我们是一家3个人的奶茶店，叫小满茶铺，顾客评价回不过来，用微信记账，没有IT，预算5000元，希望一个月内上线';
+  const a=E.parseNaturalText(said).answers;
+  assert.equal(a.company.name,'小满茶铺');
+  assert.equal(a.company.industry,'food');
+  assert.equal(a.size,'xs');
+  assert.equal(a.budget.custom,0.5);
+  assert.ok(E.firstUnanswered(a)>=4,'名称、规模、痛点、工具均已从口述中取得');
+  for(const t of ['我们店3个人','小满茶铺，3名店员','店里就我和老婆两个人','店里一共三名店员','5个店员'])
+    assert.equal(E.parseNaturalText(t).answers.size,'xs',t);
+  assert.equal(offline.applyEdit({size:'m'},'我们店3个人').answers.size,'xs');
+  for(const t of ['店名是小满茶铺','我们叫小满茶铺'])assert.equal(E.parseNaturalText(t).answers.company.name,'小满茶铺',t);
+  assert.equal(E.parseNaturalText('顾客经常叫外卖，单子太多').answers.company?.name,undefined);
+  assert.equal(E.parseNaturalText('有两个人专门做报价').answers.size,undefined);
+  assert.equal(E.parseNaturalText('需要20个人天').answers.size,undefined);
+});
+
+test('口述规模按完整数字识别，不把分工、客户数或企业形态当作规模和店名',()=>{
+  for(const [text,size] of [['全店三十人','s'],['公司有两百三十人','m'],['我们一共三百零一名员工','l'],['我们店里有３个人','xs'],['我们几十人','s']])
+    assert.equal(E.parseNaturalText(text).answers.size,size,text);
+  for(const text of ['我们是夫妻店','我们是小团队','我们是3个人'])
+    assert.equal(E.parseNaturalText(text).answers.company?.name,undefined,text);
+  for(const text of ['我们有3个人负责做报价','店里两个人专门做报价','每天有30名顾客'])
+    assert.equal(E.parseNaturalText(text).answers.size,undefined,text);
+  assert.equal(offline.applyEdit({size:'xs'},'每天有30名顾客').answers.size,'xs');
+});
+test('首期最低费用超过预算时，先给现有工具试做与验收方法，保留真实估算',()=>{
+  for(const engine of [E,offline]){
+    const r=engine.diagnose({...engine.data.SAMPLES[1].answers,size:'xs',budget:{tier:null,custom:0.5}});
+    assert.ok(r.plan.phases[0].lo>r.budget.max);
+    assert.match(r.summary,/超过预算.*暂缓采购.*10 条脱敏样本.*7 天.*人工复核/);
+    assert.doesNotMatch(r.summary,/按预算分/);
+  }
+});

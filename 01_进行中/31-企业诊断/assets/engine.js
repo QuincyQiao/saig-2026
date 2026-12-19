@@ -751,6 +751,12 @@
       '建议以「' + plan.phases[0].items[0].name + '」为切入点，' +
       (phased ? '按预算分 ' + plan.phases.length + ' 期推进' : (t.totalHi > bmax ? '同一期推进存在超预算风险，先锁定报价' : '三项在预算内可于同一期推进')) + '。';
 
+    var first = plan.phases[0];
+    if (first.lo > bmax) {
+      summary = a.company.name + '的首期估算最低为' + money(Math.ceil(first.lo)) + '，已超过预算' + money(bmax) + '。暂缓采购。' +
+        '先用现有工具试做「' + first.items[0].name + '」，取 10 条脱敏样本，连续 7 天记录耗时、错漏和人工复核结果，再决定是否立项。';
+    }
+
     var answersView = [
       ['企业', a.company.name],
       ['行业', ctx.indLabel + (a.company.industry === 'other' && a.company.industryText ? '（' + a.company.industryText + '）' : '')],
@@ -970,7 +976,7 @@
       if (hit) ind = hit.id;
     }
     if (ind !== 'other' && ind !== a.company.industry) { a.company.industry = ind; changed.push('行业'); }
-    var mN = /(?<!\d)(\d{1,5})\s*(?:多|余|来|左右)?\s*(?:[个名位]\s*员工|名|人(?!民币|天|时|次|工|月))/.exec(text.normalize('NFKC'));
+    var mN = /(?<!\d)(\d{1,5})\s*(?:多|余|来|左右)?\s*(?:[个名位]\s*(?:员工|店员|伙计|同事|职员|人(?!民币|天|时|次|工|月|负责|专门|做|管|在做))|名同事|名职员|员工|店员|人(?!民币|天|时|次|工|月|负责|专门|做|管|在做))/.exec(text.normalize('NFKC'));
     var size = null;
     if (mN && Number(mN[1]) > 0) { var n = Number(mN[1]); size = n <= 20 ? 'xs' : n <= 100 ? 's' : n <= 300 ? 'm' : 'l'; }
     else if (/十几个?人|小团队|夫妻店/.test(text)) size = 'xs';
