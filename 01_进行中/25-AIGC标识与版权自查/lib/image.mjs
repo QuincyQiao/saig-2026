@@ -1,3 +1,4 @@
+import {visualKey,gradients} from './visual.mjs'
 import {inflateSync} from 'node:zlib'
 import {signature,chunk,pngParts,pngGray} from './png.mjs'
 import {jpegParts,jpegGray,segment} from './jpeg.mjs'
@@ -222,11 +223,11 @@ export function classifyArtwork(info,meta={}){
     return {
       code:'ORIGINAL_VERIFIED',
       category:'ORIGINAL_NON_AI',
-      label:info.visible===null?'角标待复核，尚不能确认来源':'未检出生成标识，须保留来源凭据',
-      risk_level:'LOW',
+      label:info.historyMatch?'与已登记的带标作品相似，须核对原件':info.visible===null?'角标待复核，尚不能确认来源':'未检出生成标识，须保留来源凭据',
+      risk_level:info.historyMatch?'MEDIUM':'LOW',
       is_ai_suspected:false,
       needs_label:false,
-      risk_flags:[],
+      risk_flags:info.historyMatch?['similar_marked_artwork']:[],
       copyright_details:[],
       ai_signals:[],
       non_ai_signals:[...new Set(nonAiSignals)]
@@ -362,12 +363,15 @@ function container(buf){
 export function inspect(buf,fallback,forWrite=false,meta={}){
   const {parts,png,svg,svgParsed,w,h,info}=container(buf)
   if(forWrite&&info.protected)throw new Denied('检测到原有 Producer 或 AIGC 标识，禁止覆盖')
-  let box
+  let box,pattern
   if(svg){
     box=svgParsed.visible===null ? null : svgParsed.box||false
   }else{
     let gray=png?pngGray(parts,w,h):jpegGray(parts,w,h)
-    if(gray)box=corner(gray,w,h)
+    if(gray){
+      box=corner(gray,w,h)
+      pattern=gradients(gray,w,h)
+    }
     else if(fallback){
       const {width,height,gray:data}=fallback
       if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width*height>4e6||typeof data!=='string')throw Error('预览尺寸异常')
@@ -380,7 +384,7 @@ export function inspect(buf,fallback,forWrite=false,meta={}){
   const conclusion=visible===null?'角标待复核':visible?(info.implicit?(info.complete?'双标齐全':'隐式字段待核'):'缺隐式标识'):(info.implicit?'缺显式角标':'显隐均未检出')
   const base={...info,visible,box:box||null,conclusion}
   const classification=classifyArtwork(base,meta)
-  return {
+  const result={
     ...base,
     ai_signals:classification.ai_signals,
     non_ai_signals:classification.non_ai_signals,
@@ -388,6 +392,8 @@ export function inspect(buf,fallback,forWrite=false,meta={}){
     classification,
     compliance_conclusion:classification.label
   }
+  if(pattern)Object.defineProperty(result,visualKey,{value:pattern})
+  return result
 }
 
 export function appendMark(buf,record,placement){

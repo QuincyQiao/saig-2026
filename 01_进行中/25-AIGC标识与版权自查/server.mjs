@@ -1,3 +1,4 @@
+import {closest,visualKey} from './lib/visual.mjs'
 import { SqlLog, batch, dbPath } from './sqlite-store.mjs';
 import {workOrders} from './lib/work-order.mjs';
 import {staffAccess} from './lib/staff-access.mjs';
@@ -219,6 +220,11 @@ export function makeServer(dir=join(root,'data'),options={}){
     disclosures.set(entry.id,entry)
   }
   const records=new Map(read('records').map(row=>[row.id,row]))
+  const file=dbPath(dir)
+  batch(file,[],{setup:[
+    'CREATE TABLE IF NOT EXISTS marked_artwork(id TEXT PRIMARY KEY, ratio REAL NOT NULL, pattern TEXT NOT NULL)',
+    'CREATE INDEX IF NOT EXISTS by_ratio ON marked_artwork(ratio)'
+  ],write:true})
   const judgeStore=createJudgeAuditStore(options.judgeAuditPath||join(dir,'judge-audit.json'))
 
   const disclosures=new Map(read('disclosures').map(item=>[item.id,item]))
@@ -268,7 +274,28 @@ export function makeServer(dir=join(root,'data'),options={}){
     const existing=records.get(id)
     const row={id,name:clean(input.name,'未命名'),sha256:sha(b),type:clean(input.type,'数字图像'),source:clean(input.source),license:clean(input.license),declaration:clean(input.declaration,''),...info,action,parent,time:now()}
     if(sample&&existing?.sha256===row.sha256&&existing.conclusion===row.conclusion)return existing
-    save('records',row)
+    const pattern=!sample&&info[visualKey]
+    if(pattern && (row.implicit||row.visible===true)){
+      batch(file,[
+        {sql:'INSERT INTO events(stream,value) VALUES(?,?)',args:[stream('records').name,JSON.stringify(row)]},
+        {sql:'INSERT INTO marked_artwork VALUES(?,?,?)',args:[id,info.width/info.height,pattern.toString('hex')]}
+      ],{write:true})
+    }else{
+      if(pattern){
+        const ratio=info.width/info.height
+        const [matches]=batch(file,[{sql:'SELECT id,pattern FROM marked_artwork WHERE ratio BETWEEN ? AND ? ORDER BY rowid DESC',
+          args:[ratio*.98,ratio*1.02],read:true}])
+        const previous=closest(pattern,matches)
+        if(previous){
+          // This comparison is a private lead, not a recovered label or proof of ownership.
+          row.historyMatch=previous
+          row.classification=classifyArtwork({...info,historyMatch:previous},input)
+          row.compliance_conclusion=row.classification.label
+          row.copyright_flags=row.classification.risk_flags
+        }
+      }
+      save('records',row)
+    }
     records.set(id,row)
     return row
   }

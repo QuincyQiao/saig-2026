@@ -191,3 +191,64 @@ test('保留无关 XMP 和版权块，拒绝另写冲突 APP1',()=>{
   }
   assert.throws(()=>appendMark(jpeg,metadata('studio','5678'),'APP1'),Denied)
 })
+
+import {samplePNG} from '../lib/png.mjs'
+import {sampleJPEG} from '../lib/jpeg.mjs'
+import {batch,dbPath} from '../sqlite-store.mjs'
+import {registeredInput,runLocalSingleJudge} from '../lib/judge.mjs'
+function texture(n,flip=false){
+  const rgb=Buffer.alloc(n*n*3)
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const px=(flip?n-1-x:x)/n,py=y/n
+    const v=Math.round(121+45*Math.sin(px*25+py*2)+47*Math.sin(py*19+px*5))
+    rgb.fill(v,3*(x+y*n),3*(x+y*n)+3)
+  }
+  return rgb
+}
+test('缩放和转换格式的带标原作仅作历史线索，不推断 AI 来源，不向公众附带私有记录',async t=>{
+  const {call,dir}=setup(t)
+  const source=samplePNG(texture(320),320,320)
+  const marked=await call('/api/mark',{...own,image:encode(source)})
+  assert.equal(marked.status,200,marked.data.error)
+  const prior=marked.data.row
+  assert.equal(prior.implicit,true)
+  const {call:other}=setup(t)
+  const inspectPath='/api/inspect'
+  const input={name:'缩略图.jpg',image:encode(sampleJPEG(texture(160),160,160)),source:'原创设计',license:'自有版权'}
+  const saved=client(makeServer(dir))
+  const current=(await saved(inspectPath,input)).data
+  assert.equal(current.historyMatch,prior.id)
+  assert.equal(current.implicit,false)
+  assert.equal(current.visible,false)
+  assert.equal(current.classification.is_ai_suspected,false)
+  assert.equal(current.classification.needs_label,false)
+  assert.ok(current.copyright_flags.includes('similar_marked_artwork'))
+  const result=runLocalSingleJudge(registeredInput(current))
+  assert.ok(result.needs_human_review&&!result.auto_executed)
+  assert.match(result.reasoning,/相似/)
+  assert.equal((await other(inspectPath,{...input,historyMatch:prior.id})).data.historyMatch,undefined)
+  for(const rgb of [texture(160,true),Buffer.alloc(160*160*3,130)]){
+    const another=await saved(inspectPath,{...input,image:encode(samplePNG(rgb,160,160))})
+    assert.equal(another.data.historyMatch,undefined)
+  }
+  const ref='/api/records/'+current.id
+  const patch=await saved(ref,{type:'数字图像'},'PATCH')
+  assert.ok(patch.data.copyright_flags.includes('similar_marked_artwork'))
+  const grant=await saved(ref+'/publication')
+  const approved=await saved(ref+'/publish',{confirmed:true,version:grant.data.version})
+  assert.equal(approved.status,200)
+  const pub=await saved('/api/public/verify/'+current.id)
+  assert.equal(pub.status,200)
+  assert.ok(!pub.content.includes(prior.id))
+  assert.doesNotMatch(pub.content,/historyMatch|pattern|visualKey/)
+  const [[indexed]]=batch(dbPath(dir),[{sql:'SELECT pattern FROM marked_artwork WHERE id=?',args:[prior.id],read:true}])
+  assert.equal(indexed.pattern.length,240)
+  assert.ok(!(await saved('/api/export.json')).content.includes(indexed.pattern))
+})
+test('带标图片的索引写入失败时登记一并回滚',async t=>{
+  const {dir,call}=setup(t)
+  batch(dbPath(dir),[{sql:"CREATE TRIGGER reject_index BEFORE INSERT ON marked_artwork BEGIN SELECT RAISE(ABORT,'check'); END"}],{write:true})
+  const attempted=await call('/api/inspect',{image:encode(sample(12))})
+  assert.ok(attempted.status>=400)
+  assert.equal((await client(makeServer(dir))('/api/records')).data.length,0)
+})
