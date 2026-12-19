@@ -1,3 +1,4 @@
+import {sentences as splitText} from './sentence-stream.mjs';
 import { answerQuestion, getBuildings } from './qa.mjs';
 
 const normalize = text => text.normalize('NFKC').toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
@@ -67,7 +68,7 @@ export function narrate(local,input,selection,sites=getBuildings()){
   // A new angle is a whole existing sentence. Never paraphrase dates
   // or move an excerpt to a different building's list of sources.
   if(chapter && broad && out.answer.includes(chapter) && (n||Number.isInteger(selection?.highlight))){
-    const sentences=Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(chapter),s=>s.segment.trim()).filter(Boolean);
+    const sentences=splitText(chapter).map(s=>s.trim()).filter(Boolean);
     if(sentences.length>1){
       const selected=selection?.highlight;
       const index=(Number.isInteger(selected)&&selected>=0&&selected<sentences.length?selected:seed);
