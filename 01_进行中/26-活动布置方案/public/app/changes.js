@@ -9,7 +9,7 @@ const mergeGuards = (a,b) => uniq([...(a||[]),...(b||[])])
 
 export function parseRequest(text, scene, context={}, asVariant=false) {
   const request = parseIntent(text,{...scene, ...context,briefMode:false})
-  const repeat = context.preview && /^(?:请|那就|就)?(?:按(?:刚才|刚刚|上面|这个|这次|上次|这版)(?:的)?(?:试算|预览|方案|结果)?(?:来|改|执行|应用|另存|另建(?:一版|方案))|确认(?:应用|执行)(?:刚才的)?(?:试算|预览)?|apply (?:it|the preview|those changes))(?:吧|了)?[。.!！]?$/i.test(text)
+  const repeat = context.preview && /^(?:请|那就|就)?(?:这么办|这样办|这么做|按(?:刚才|刚刚|上面|这个|这次|上次|这版)(?:的)?(?:试算|预览|方案|结果)?(?:来|改|执行|应用|另存|另建(?:一版|方案))|确认(?:应用|执行)(?:刚才的)?(?:试算|预览)?|apply (?:it|the preview|those changes))(?:吧|了)?[。.!！]?$/i.test(text)
   if (repeat) {
     Object.assign(request,clone(context.preview))
     request.confirmedPreview=true
@@ -91,7 +91,7 @@ export function differences(s,next) {
   return diff
 }
 
-function describeDiff(s,next,diff) {
+export function describeDiff(s,next,diff) {
   const notes=[]
   for (const type of uniq(diff.map(x=>x.type).filter(Boolean))) {
     const points=diff.filter(d=>d.type===type)
@@ -124,6 +124,13 @@ export function quoteText(q) {
 
 function currentQuote(s,b,intent) {
   const notes = new Set()
+  if (intent.capacity) {
+    const chairs=countType(s,'seating')
+    const seats=s.pt.reduce((n,p)=>n+(kinds[p.type]?.[8]||0)*p.qty,0)
+    const delta=seats-intent.capacity
+    return '现有座椅 '+chairs+' 把，其他座位 '+(seats-chairs)+' 个，合计 '+seats+' 个。按 '+intent.capacity+' 人计算，'+
+      (delta<0?'还差 '+(-delta)+' 个座位。':delta===0?'刚好坐满。':'还余 '+delta+' 个座位。')
+  }
   for (const obj of intent.subjects) {
     const rows=b.rows.filter(r=>r.type===obj.type && (!obj.pointId || obj.pointId===r.id))
     const n=pointCount(s,obj)
@@ -175,14 +182,17 @@ export function planChange(scene, intent, {letter='B',context={},paintPreview}={
     }
     const previous=new Set(errors(s))
     const problem=errors(next).find(v=>!previous.has(v))
-    if (problem) return unchanged('clarify',problem+'，请调整数量或先手动安排点位。')
+    if (problem) {
+      const seats=spec.actions.some(a=>a.type==='seating')?'目标座椅 '+countType(next,'seating')+' 把。':''
+      return unchanged('clarify',seats+problem+'，请调整数量或先手动安排点位。本次未修改。')
+    }
     const after=bill(next)
     const quote=quoteDelta(s,before,next,after)
     const notes=describeDiff(s,next,diff)
     const shortfall=plan?.overCents ? '保留必要用量和受保护项后，距目标还差 '+cash(plan.overCents)+'。' : ''
     const reduction=plan && {targetCents:plan.targetCents,overCents:plan.overCents,reached:plan.reached,actions:plan.actions}
     if (!diff.length && !variant) return unchanged(preview?'preview':'keep','当前方案无需变更。含税报价 '+cash(before.totalCents)+'。'+shortfall,{quote,reduction})
-    const message=(preview?'仅试算，当前方案未改。':variant?'另建'+next.name+'。':'')+
+    const message=(preview?(intent.confirmReason || '')+(context.preview?'本轮从当前方案重新试算，未叠加上轮试算。':'仅试算，当前方案未改。'):variant?'另建'+next.name+'。':'')+
       (notes.length?notes.join('，')+'。':'')+quoteText(quote)+shortfall
     if(preview && diff.length)paintPreview?.(clone(next))
     return {mode:intent.mode,changed:!preview,diff,quote,reduction,message,...(!preview && {next})}
@@ -200,17 +210,26 @@ export function nextContext(before,intent,result,prior={}) {
     protectedTypes:mergeGuards(prior.protectedTypes,retain?intent.protectedTypes:[]),
     protectedIds:mergeGuards(prior.protectedIds,retain?intent.protectedIds:[])
   }
+  if (result.mode==='keep' && intent.replaceHold?.held) {
+    const {type,pointId}=intent.replaceHold
+    if(pointId && !intent.protectedIds.includes(pointId))context.protectedIds=context.protectedIds.filter(id=>id!==pointId)
+    if(!pointId && !intent.protectedTypes.includes(type))context.protectedTypes=context.protectedTypes.filter(t=>t!==type)
+  }
   if (result.pending) context.pending=clone(result.pending)
   if (result.mode==='preview' && result.diff.length && intent.preview) {
     context.preview={...clone(intent.preview),protectedTypes:intent.protectedTypes,protectedIds:intent.protectedIds}
     for(const a of context.preview.actions) delete a.evidence
   }
-  if (['keep','query'].includes(result.mode) && intent.subjects.length===1) context.reference={...intent.subjects[0]}
+  if (['keep','query'].includes(result.mode) && intent.subjects.length===1) context.reference={...intent.subjects[0],held:result.mode==='keep'}
   const latest=(intent.preview || intent).actions.at(-1)
   if (latest && (result.changed || context.preview)) {
     const {type,pointId,op,qty}=latest
     context.lastChange={type,pointId,op,qty,applied:result.changed,before:pointCount(before,latest),after:result.changed ? pointCount(result.next,latest) : pointCount(before,latest),...latest.correction}
     if (result.changed) {
+      if(intent.actions.length>1)context.lastChange.multiple=true
+      const added=result.diff.filter(d=>d.type===type && d.after>d.before)
+      if (added.length===1 && !pointId && added[0].after-added[0].before===context.lastChange.after-context.lastChange.before)
+        context.lastChange.addedAt=added[0].pointId
       for(const a of intent.actions.filter(a=>a.op!=='remove')) {
         if (a.pointId) context.protectedIds=mergeGuards(context.protectedIds,[a.pointId])
         else context.protectedTypes=mergeGuards(context.protectedTypes,[a.type])

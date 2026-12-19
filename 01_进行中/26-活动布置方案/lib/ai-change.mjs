@@ -75,6 +75,7 @@ function followup(v) {
   if (!known(v?.type)) return undefined
   return {type:v.type,op:v.op,pointId:validId(v.pointId)?v.pointId:undefined,
     qty:quantity(v.qty)?v.qty:null,unit,applied:v.applied===true,...flags,
+    addedAt:validId(v.addedAt)?v.addedAt:undefined,multiple:v.multiple===true,held:v.held===true,
     before:quantity(v.before)?v.before:undefined,after:quantity(v.after)?v.after:undefined}
 }
 

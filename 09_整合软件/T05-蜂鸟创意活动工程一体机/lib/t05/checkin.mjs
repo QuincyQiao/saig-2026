@@ -62,7 +62,13 @@ export function assess(body) {
   if (manualStatus != null && (typeof manualStatus !== 'string' || !Object.hasOwn(statusLabels, manualStatus))) invalid('现场状态无效');
   if (realPhoto === true && !body.photo) invalid('请上传现场照片');
   let analysis;
-  if (photo160 !== undefined || ref160 !== undefined || !realPhoto || !manualStatus) {
+  if (realPhoto && manualStatus && ref160 == null) {
+    // 仅现场图可供人工自评，未取得参考图时不声称自动比对通过。
+    if (photo160 != null) {
+      try { decodePNG(dataUrlToBuffer(photo160)); }
+      catch { invalid('请提供有效的现场缩略图'); }
+    }
+  } else {
     try { analysis = analyzeCheckin(photo160, ref160); }
     catch { invalid('请提供有效且尺寸一致的 PNG 比对图'); }
   }

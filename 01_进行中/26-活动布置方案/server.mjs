@@ -707,9 +707,8 @@ export function createAppServer({ dataDir = process.env.DATA_DIR || DEFAULT_DATA
           }
           rec.fingerprint=digest(body)
         }
-        const list = [rec, ...checkinFile.read()];
-        checkinFile.write(list.slice(0, 300));
-        for (const r of list.slice(300)) space.assets.remove(r.assetId);
+        // 每次补拍都属于现场记录。不能因另一点位补拍而丢掉已完工点位及其照片。
+        checkinFile.write([rec, ...checkinFile.read()]);
         progress('create', rec);
         appendAudit({ type: 'checkin', point: pointId, decision: verdict.decision, model_source: verdict.model_source });
         return json(res, 200, { ok: true, record: withPhoto(rec), verdict, notice });

@@ -1,7 +1,7 @@
 // 预览共用正式渲染和计价方法，画面只在浏览器内生成。
 import {cash, WATERMARK} from './design.js'
 import {renderScene, drawPlan} from './draw.js'
-export function trialView(host,{scenes,quote,photo,accept,close,extra,current,alternate}){
+export function trialView(host,{scenes,quote,photo,accept,close,extra,current,alternate,labels}){
   if(!host || !document.createElement)return
   const el=(tag,text,cls)=>{
     const n=document.createElement(tag)
@@ -19,7 +19,7 @@ export function trialView(host,{scenes,quote,photo,accept,close,extra,current,al
   const canvases=scenes.map((scene,i)=>{
     const fig=el('figure'), c=el('canvas')
     c.width=900;c.height=600
-    const label=(i?'试算方案':'当前方案')+' · '+cash(i?quote.afterCents:quote.beforeCents)
+    const label=(labels?.[i] || (i?'试算方案':'当前方案'))+' · '+cash(i?quote.afterCents:quote.beforeCents)
     c.setAttribute('aria-label',label+'，'+WATERMARK)
     fig.append(c,el('figcaption',label))
     figures.append(fig)
@@ -47,9 +47,9 @@ export function trialView(host,{scenes,quote,photo,accept,close,extra,current,al
     try{await accept(variant)}
     finally{for(const b of actions.children)b.disabled=false}
   }
-  actions.append(button('保留当前',close))
+  actions.append(button(accept?'保留当前':'关闭对比',close))
   if(alternate)actions.append(button('另存方案',()=>apply(true)))
-  actions.append(button('采用试算',()=>apply(false),'btn small primary'))
+  if(accept)actions.append(button('采用试算',()=>apply(false),'btn small primary'))
   host.replaceChildren(controls,figures,caption)
   if(extra)host.append(el('p',extra))
   host.append(actions)
