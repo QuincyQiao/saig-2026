@@ -41,7 +41,7 @@ export function normalize(text) {
     // 「3000 × 2000 mm」的尾部单位同时修饰长和宽。保留分别标注的混合单位。
     .replace(/(\d+(?:\.\d+)?)\s*(?:[×x*✕]|乘以?)\s*(\d+(?:\.\d+)?)\s*(毫米|厘米|公分|mm|cm)/gi,'$1$3×$2$3')
     .replace(/(\d+(?:\.\d+)?)\s*(毫米|厘米|公分|mm|cm)/gi,(_,n,u)=>String(Number(n)/(/毫米|^mm$/i.test(u)?1000:100))+'米')
-    .replace(/(\d+)块(\d)毛?(?!\d)/g,'$1.$2元')
+    .replace(/(\d+)块(\d)(?!\s*(?:[\d.米厘毫宽长高×x*✕乘]|m\b))毛?/gi,'$1.$2元')
     .replace(/百分之(\d+(?:\.\d+)?)/g,'$1%').replace(/平方米|平米|m2(?![\d个套组块张件条面])/gi,'㎡')
     .replace(/(\d+(?:\.\d+)?)\s*(?:米|m)?[宽长][ ,、]*(\d+(?:\.\d+)?)\s*(?:米|m)?[高宽]/gi,'$1×$2米')
     .replace(/宽\s*(\d+(?:\.\d+)?)\s*(?:米|m)?[ ,、]*高\s*(\d+(?:\.\d+)?)/gi,'$1×$2')
@@ -211,4 +211,150 @@ export function statedQuantity(text,value){
   if(!Number.isFinite(n)||n<=0)return null
   const source=normalize(String(text))
   return [...source.matchAll(/(?:数量|共计?|合计|来|订|做|加|要)\s*[:为]?\s*(\d+(?:\.\d+)?)(?![\d.]|\s*[米元㎡mx×*乘])|(\d+(?:\.\d+)?)\s*(?:个|套|组|块(?!钱)|张|件|条|面|桌|把|台|支|幅|座|盏|根|片|份|排|只|副|对|辆|本|箱)/ig)].some(m=>Number(m[1]||m[2])===n)?n:null
+}
+
+// 与当前报价有关的改动留在页面内。先按点位定位，再在对应字段内解释数字。
+// 传入上一轮仍有效的单项试算可承接“那改成六个呢”，不把它当成已写入的数量。
+const keep = /(?:别动|别改|先不(?:改|动)|不改|不变|保留|保持|照旧|还是原|不要(?:改|动|删|减|取消|撤)|不用(?:改|动|删|减|取消|撤)|不(?:用)?(?:动|调整|取消|撤掉))/
+const drop = /撤掉|撤下|拿掉|去掉|移除|取消|删掉|删除|不要了/
+const adjust = /改(?=\s*\d)|改[为成到]|改下|改(?:一下)?数量|换成|调整?到|调整?为|涨到|降到|减到|加到|压到|变[成为]|减少?|少[做用要订]|增加|加上|加(?=\s*\d)|多[做用要订]|下调|上调|降价|涨价|只[留要]|改用/
+const queryChange = /如果|假如|假设|先别改|先不改|先别动|不写入|别写入|不要写入|只算|试算|能省|会省|能少|差多少|会多|便宜多少|加多少钱/
+const quantityUnits = /(?:个|套|组|块(?!钱)|张|件|条|面|桌|把|台|支|幅|座|盏|根|片|份|排|只|副|对|辆|本|箱)/
+function locateRow(base,rows,text) {
+  const tokens=rows.flatMap((r,i)=>[r.id,r.name,...(base.event?aliases[r.id]||[]:[])]
+    .filter(Boolean).map(s=>({i,word:String(s).toLowerCase()})))
+  const found=new Set(), used=[]
+  const source=text.toLowerCase()
+  for(const {i,word} of tokens.sort((a,b)=>b.word.length-a.word.length)) {
+    const at=source.indexOf(word)
+    if(at<0 || used.some(([a,b])=>at>=a && at+word.length<=b)) continue
+    if(word===rows[i].id.toLowerCase() && /[a-z0-9]/.test(source[at+word.length]||'')) continue
+    found.add(i); used.push([at,at+word.length])
+  }
+  if(found.size>1)throw Error('一句涉及多个点位，请用逗号分开写明各自的改动')
+  if(!found.size)return null
+  const row=rows[[...found][0]]
+  if(rows.filter(r=>r.name===row.name).length>1 && !source.includes(row.id.toLowerCase()))
+    throw Error('有多个同名点位，请用点位编号核对')
+  if(!row.id || rows.filter(x=>x.id===row.id).length!==1) throw Error('点位编号重复或缺失，请先核实原表')
+  return row
+}
+
+export function previewChange(base,q,input,previous) {
+  const s=normalize(input.trim()).replace(/([零〇一二两三四五六七八九十百千]+)(?=改|调|增|减|降|涨)/g,chinese)
+  if(![keep,drop,adjust,queryChange,/不对|说错|改口/].some(r=>r.test(s)))return null
+  const readOnly=queryChange.test(s)
+  if(!s || s.length>8000 || /[-−]\s*\d/.test(s))throw Error('请核实修改范围和正数金额')
+  const next=structuredClone(q), changes=[], protectedIds=new Set(), changed=new Set()
+  const before=audit(base,q).computed
+  if(!before)throw Error('请先补全当前报价的数量、尺寸、单价和税率')
+  const getNumbers=part=>[...part.matchAll(/\d+(?:\.\d+)?/g)].map(m=>m[0])
+  let last=previous?.id, field=previous?.field
+  const pieces=s.replace(/(?:[，,。; ]*(?:先别改|先不改|先别动|不写入|别写入|不要写入|原表不动|先不写)(?:原表|报价|原单)?)(?=[,;。!?？]|$)/g,'')
+    .replace(/[,;。]?\s*(?:不对|说错了?|改口)[,;。]?\s*/g,'改为')
+    .split(/[,;。\n]|(?:以及|同时|然后|再把|并把)/).map(x=>x.trim()).filter(Boolean)
+  for(const part of pieces) {
+    if(!/\d/.test(part)&&!drop.test(part)&&!keep.test(part)&&!adjust.test(part))continue
+    const tax=/税率|税点/.test(part)
+    const explicit=tax?null:locateRow(base,q.rows,part)
+    const follow=!explicit && !tax && last && /^(?:(?:如果|那|再|还|就|只|把|它|这个|这项|还是|改为|改成|换成|调整为|减到|降到|加到|数量|单价|长度|宽度|尺寸|减少|增加|少|多)\s*)+[\d]/.test(part)
+    const row=explicit || (follow && q.rows.find(r=>r.id===last))
+    if(/(?:不要|别|不用|不需|先不|不能|不打算)(?:把|将)?.{0,10}(?:改|调|加|减|拿掉|删除|撤)/.test(part) && !keep.test(part))throw Error('请明确要保留的点位与改动项，报价未改')
+    if(/(?:减|加|少|增|降|涨).*(?:还是|或者|或是|还是说|或改)/.test(part))throw Error('请明确一个目标值再试算')
+    if(keep.test(part)) {
+      if(!row && !tax) {
+        if(/\d/.test(part) || adjust.test(part.replace(keep,'')))throw Error('请把保留项和改动项分开说明')
+        continue
+      }
+      const key=tax?'taxRate':row.id
+      if(changed.has(key) || adjust.test(part.replace(keep,'')) || drop.test(part.replace(keep,'')))throw Error('同一项同时要求保留和修改，请确认')
+      protectedIds.add(key)
+      continue
+    }
+    if(!row && !tax && !changes.length && !readOnly && /(?:另外|再加|增加|加上|添加)/.test(part) && !drop.test(part) && !keep.test(part))return null
+    if(!row && !tax) throw Error('请写明当前表里的点位编号或完整名称，再说明改多少')
+    const key=tax?'taxRate':row.id
+    if(protectedIds.has(key))throw Error('保留的点位又出现改动，请确认')
+    const target=tax?next:next.rows.find(r=>r.id===key)
+    if(!target)throw Error('同一项既要移除又要修改，请确认')
+    const id=tax?'整单':key, name=tax?'税率':row.name
+    const clause=tax?part:part.replace(/(?:^|(?<=[^a-z0-9]))[PX]\d+(?![a-z0-9])/gi,code=>code.toLowerCase()===row.id.toLowerCase()?'':code)
+    const numbers=getNumbers(clause)
+    const action=drop.test(part)?'remove':tax?'taxRate':/单价|每(?:个|件|块|张|平)|元|降价|涨价|价格/.test(clause)?'unitCents':
+      /\d\s*(?:米|m)?\s*[×x*乘]\s*\d/i.test(clause)?'size':
+      /长度|长改|长从/.test(clause)?'length':/宽度|高改|宽改|宽从/.test(clause)?'width':
+      /数量/.test(clause)||quantityUnits.test(clause)?'qty':follow&&field?field:'qty'
+    if(changed.has(key+':'+action) || (changed.has(key)&&action==='remove'))throw Error('同一项有多种说法，请只保留最后一次修改')
+    let from,to
+    if(action==='remove') {
+      if(numbers.length) throw Error('请确认整行移除，或明确要减少的件数')
+      from=String(row.qty);to='移除整行'
+      next.rows.splice(next.rows.indexOf(target),1)
+    } else if(action==='size') {
+      if(row.mode!=='area'||numbers.length!==2) throw Error('请单独写明新的长和宽，单位用米')
+      from=row.length+' × '+row.width+' 米';to=numbers.join(' × ')+' 米'
+      ;[target.length,target.width]=numbers.map(Number)
+    } else {
+      const unit=action==='unitCents'?' 元':tax?'%':action==='qty'?'':' 米'
+      const price=action==='unitCents', old=Number(target[action])
+      const convert=n=>price?toCents(n):Number(n)
+      const desc=n=>(price?yuan(n):String(n))+unit
+      if(!adjust.test(clause) && !/(?:由|从)|只剩|改为/.test(clause) && !follow)throw Error('请说明是要改成这个数，还是增减这么多')
+      if(!numbers.length||numbers.length>2) throw Error('请分别说清每一项的原数和目标数')
+      if(numbers.length===2 && (!/(?:从|由|原来|改为|改成|改到|降到|调到|减到|加到)/.test(clause) || convert(numbers[0])!==old))
+        throw Error(name+' 当前为 '+desc(old)+'，与口述起点不一致，请核实')
+      const n=convert(numbers.at(-1))
+      const absolute=/改(?=\s*\d)|[调涨降增加减压改]到|改[成用为]|调整?为|换成|变[成为]|只[留要剩]/.test(clause)
+      const delta=absolute?0:/减少?|少[做用要订]|下调|降价/.test(clause)?-1:/增加|加上|加(?=\s*\d)|多[做用要订]|上调|涨价/.test(clause)?1:0
+      if(!delta&&!absolute&&!follow)throw Error('请说明调整后的数量、尺寸或单价')
+      if(action==='qty'&&/米|㎡|%/.test(clause))throw Error('请说明要改长度、宽度还是数量')
+      if((action==='length'||action==='width')&&row.mode!=='area')throw Error('该行按件计价，没有长宽字段')
+      const value=delta?Number((old+delta*n).toFixed(4)):n
+      if(!Number.isFinite(value)||value<0||(action==='qty'&&(!Number.isSafeInteger(value)||!value)))
+        throw Error('修改后数量须为正整数。整行删除请明确说移除')
+      if(tax)rateUnits(value)
+      from=desc(old);to=desc(value)
+      target[action]=value
+    }
+    changed.add(key);changed.add(key+':'+action)
+    if(from!==to)changes.push({id,name,field:action,from,to})
+    if(!tax){last=row.id;field=action}
+  }
+  if(!changes.length) throw Error('报价未改。请说明需要试算的点位与改动')
+  const report=audit(base,next),after=report.computed
+  if(!after)throw Error('修改后的数量、尺寸或金额无效，请重新核对')
+  return {quote:next,changes,before,after,delta:after.totalCents-before.totalCents,readOnly,
+    issues:report.issues.length,context:changes.length===1&&last?{id:last,field}:null}
+}
+
+// 模型只负责识别名称和匹配材质。一项的尺寸、件数和单价要能在该项原句中找到。
+// 即使同一句出现多项，也不允许拿另一行的数字作证。
+export function materialEvidence(base,raw,items) {
+  const source=normalize(String(raw)).toLowerCase()
+  const compact=s=>normalize(String(s||'')).toLowerCase().trim()
+  const spans=items.map(item=>{
+    const id=String(item?.id||'').toUpperCase()
+    const point=base.points.find(p=>p.id===id)
+    const named=compact(item?.name||item?.spoken_name||item?.title)
+    const options=[named,point?.name,id,...(base.event?aliases[id]||[]:[])]
+      .map(compact).filter(word=>word&&source.includes(word)).sort((a,b)=>b.length-a.length)
+    const token=options[0]
+    if(!token)return null
+    const start=source.indexOf(token)
+    if(source.indexOf(token,start+token.length)!==-1)return null
+    return {start,end:start+token.length,point,token}
+  })
+  return spans.map(span=>{
+    if(!span)return ''
+    const {start,end,point,token}=span
+    if(spans.some(s=>s&&s!==span&&s.start<end&&s.end>start))return ''
+    const assigned=base.points.find(p=>p.name.toLowerCase()===token || base.event&&aliases[p.id]?.some(s=>s===token))
+    if(point && assigned && point.id!==assigned.id)return ''
+    const left=Math.max(0,...spans.filter(s=>s&&s.end<=start).map(s=>s.end))
+    const right=Math.min(source.length,...spans.filter(s=>s&&s.start>=end).map(s=>s.start))
+    const lead=source.slice(left,start).split(/[,;、。\n]|再加|以及|还有|另加|和/).at(-1)
+    const tail=source.slice(end,right).split(/[;。\n]|再加|以及|还有|另加/)[0]
+      .split(/[,、]|和(?=[^\d])/).filter((s,i)=>!i||/^(?:\s*(?:每|单价|价格|长|宽|高|数量|共|合计|税率|税点|尺寸|规格|[\d.]+\s*(?:元|米|[x×*])))/.test(s)).join(',')
+    return lead+token+tail
+  })
 }
