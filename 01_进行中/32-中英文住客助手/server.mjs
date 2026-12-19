@@ -107,7 +107,7 @@ async function judge(message, qa, preview = false) {
     timeoutMs: local.ticket_priority === 'P1' ? 650 : qa.matchedIds?.length===1 ? 400 : 1250,
   });
   const { decision, reasoning, evidence, risk_flags, confidence, latency_ms } = result;
-  if (decision === 'REDLINE_BLOCKED') return { ...privacyVerdict(), model_source: 'deepseek-flash', latency_ms };
+  if (decision === 'REDLINE_BLOCKED') return { ...privacyVerdict(), model_source: result.model_source, latency_ms };
   // The gateway can escalate. It cannot suppress a local hazard or invent an FAQ answer.
   if (result.model_source !== 'local-reasoning-engine' &&
       (dispatch.includes(decision) || decision === 'AUTO_ANSWER') &&
@@ -116,9 +116,10 @@ async function judge(message, qa, preview = false) {
       !(decision === 'AUTO_ANSWER' && local.decision !== decision) &&
       !inspectPrivacyPayload([reasoning, evidence, risk_flags], true).blocked) {
     return {
-      ...local, ok: true, decision, confidence, latency_ms,
-      needs_human_review: result.needs_human_review || confidence < 0.7,
-      model_source: 'deepseek-flash', ...routing(decision, local.category),
+      ...local, ok: true, decision, confidence, confidence_available:result.confidence_available, latency_ms,
+      needs_human_review: local.needs_human_review || result.needs_human_review ||
+        (result.confidence_available ? confidence < 0.7 : decision !== local.decision),
+      model_source: result.model_source, ...routing(decision, local.category),
     };
   }
   return { ...local, ok: true, model_source: 'local-reasoning-engine', latency_ms };
@@ -612,7 +613,7 @@ export function createAppServer({ env = process.env, request = fetch, dataDir = 
               room: room || (qa.lang === 'en' ? 'Lobby / Unspecified' : '大堂/未填房号'),
               guestNote: redactNote(message).slice(0, 500), contextSummary, replies: [], overrides: [],
               decision, ...routing(decision, verdict.category), model_source: verdict.model_source,
-              needs_human_review: verdict.needs_human_review, confidence: verdict.confidence,
+              needs_human_review: verdict.needs_human_review, confidence: verdict.confidence, confidence_available:verdict.confidence_available===true,
             };
             if (demo && !session) t.sessionId = field('sessionId', 64);
             if (override) applyOverride(t, next);

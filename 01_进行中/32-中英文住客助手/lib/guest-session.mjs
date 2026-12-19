@@ -195,7 +195,7 @@ function progressReply(lang, ticket) {
   const zh = state ? '本次会话的相关工单' + state[0] + '。' + (reply?'前台回复：'+reply:'') : '本次会话没有找到相关工单。';
   const en = state ? 'Request in this session: ' + state[1] + '.' + (reply?' Reception: '+reply:'') : 'No matching request in this session.';
   return {matched:true, matchedIds:[], lang, answer:lang==='en'?en:zh, answerZh:zh,answerEn:en,
-    confidence:state?1:0,category:'service',title:lang==='en'?'Request status':'工单进度', sourceType:'service',
+    confidence:0,confidence_available:false,category:'service',title:lang==='en'?'Request status':'工单进度', sourceType:'service',
     source:lang==='en'?'Your reception requests':'本次会话前台工单', handoffRecommended:false,
     needHandoff:false, handoffSummary:null, progress:ticket?{id:ticket.id,status:ticket.status}:null};
 }
@@ -226,7 +226,7 @@ export function resolveGuest(message, {kb, lang:preferred, previous={}, ticket, 
     return {readOnly:true, next:{...prior,focus:prior.items[0]?.id},qa:{
       matched:true, matchedIds:[], lang, answerZh:zh,answerEn:en,answer:lang==='en'?en:zh, sourceType:'service',
       title:lang==='en'?'Draft':'待发送事项',source:lang==='en'?'Current session':'本次会话',category:'service',
-      handoffRecommended:false,needHandoff:false,handoffSummary:summary(prior.items,room,lang),confidence:1}};
+      handoffRecommended:false,needHandoff:false,handoffSummary:summary(prior.items,room,lang),confidence:0,confidence_available:false}};
   }
   // In a progress question, mentioning the earlier repair does not request another visit.
   const statusOnly = status.test(text) && !/请送|再送|另请|再帮我|请再|bring|deliver (?:more|another)/i.test(text);

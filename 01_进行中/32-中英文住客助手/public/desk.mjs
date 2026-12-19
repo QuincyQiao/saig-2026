@@ -61,7 +61,8 @@ export function initDesk() {
     byId('judgePrivacy').textContent = v.blocked ? '证件信息 · 未保存' : '隐私检查通过';
     byId('judgePrivacy').dataset.ok = v.blocked ? '0' : '1';
 
-    const conf = v.model_source && v.model_source!=='local-reasoning-engine' && v.confidence != null && Number.isFinite(Number(v.confidence)) ? Math.max(0, Math.min(1, Number(v.confidence))) : null;
+    const conf = !v.overridden && !v.blocked && v.confidence_available===true && Number.isFinite(v.confidence)
+      && v.confidence>=0 && v.confidence<=1 ? v.confidence : null;
     const confWrap = byId('judgeConf');
     confWrap.hidden = conf == null;
     if (conf != null) {
@@ -109,7 +110,7 @@ export function initDesk() {
     const overrides = t.overrides || [];
     return {
       verdict_label: t.ticket_priority === 'P1' ? '紧急分派 · Urgent' : '前台协助 · Reception',
-      confidence: t.confidence,
+      confidence: t.confidence, confidence_available: !overrides.length && t.confidence_available===true,
       blocked: false,
       category: t.category,
       ticket_priority: t.ticket_priority,

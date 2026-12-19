@@ -150,7 +150,7 @@ function buildOutOfKbResponse(lang, reason = 'out_of_kb') {
     entryId: null,
     matchedIds: [],
     category: 'unknown',
-    confidence: 0,
+    confidence: 0, confidence_available:false,
     answer: lang === 'en' ? answerEn : answerZh,
     answerZh,
     answerEn,
@@ -307,47 +307,46 @@ export function answerQuestion(query, options = {}) {
   if (!chosen.length) return buildOutOfKbResponse(lang);
   const directHandoffHit = has('stay_front_desk_24h', 'service_complaint_emergency') ||
     /连不上|断网|won.t connect|can.t connect|not working|人工|转前台|联系前台|speak to|talk to/.test(text);
-  return answerFromEntries(chosen.map(c => c.entry), lang, directHandoffHit, chosen[0].score);
+  return answerFromEntries(chosen.map(c => c.entry), lang, directHandoffHit);
 }
 
 // Recompose only from current guide entries, including when a follow-up supplied no title.
-export function answerFromEntries(entries, lang, directHandoffHit = false, score = 0) {
+export function answerFromEntries(entries, lang, directHandoffHit = false) {
   if (!entries.length) return buildOutOfKbResponse(lang);
-  const chosen = entries.map(entry => ({ entry, score }));
-  const primary = chosen[0];
-  const answerZh = chosen.map((c) => c.entry.answerZh).join('\n\n---\n\n');
-  const answerEn = chosen.map((c) => c.entry.answerEn).join('\n\n---\n\n');
+  const primary = entries[0];
+  const answerZh = entries.map((c) => c.answerZh).join('\n\n---\n\n');
+  const answerEn = entries.map((c) => c.answerEn).join('\n\n---\n\n');
 
   const sources = [];
   const seenSources = new Set();
-  for (const c of chosen) {
-    const key = `${c.entry.sourceType}:${c.entry.sourceZh}`;
+  for (const c of entries) {
+    const key = `${c.sourceType}:${c.sourceZh}`;
     if (!seenSources.has(key)) {
       seenSources.add(key);
       sources.push({
-        type: c.entry.sourceType,
-        zh: c.entry.sourceZh,
-        en: c.entry.sourceEn,
+        type: c.sourceType,
+        zh: c.sourceZh,
+        en: c.sourceEn,
       });
     }
   }
 
-  const handoffRecommended = directHandoffHit || chosen.some((c) => Boolean(c.entry.handoffRecommended));
-  const handoffEntry = chosen.find((c) => c.entry.handoffRecommended)?.entry || primary.entry;
+  const handoffRecommended = directHandoffHit || entries.some((c) => Boolean(c.handoffRecommended));
+  const handoffEntry = entries.find((c) => c.handoffRecommended) || primary;
 
   return {
     matched: true,
     fallbackReason: null,
     lang,
-    entryId: primary.entry.id,
-    matchedIds: chosen.map((c) => c.entry.id),
-    category: primary.entry.category,
-    title: lang === 'en' ? primary.entry.titleEn : primary.entry.titleZh,
-    confidence: Number(Math.min(0.99, 0.72 + primary.score / 40).toFixed(2)),
+    entryId: primary.id,
+    matchedIds: entries.map((c) => c.id),
+    category: primary.category,
+    title: lang === 'en' ? primary.titleEn : primary.titleZh,
+    confidence: 0, confidence_available:false,
     answer: lang === 'en' ? answerEn : answerZh,
     answerZh,
     answerEn,
-    sourceType: primary.entry.sourceType,
+    sourceType: primary.sourceType,
     source: sources.map((s) => (lang === 'en' ? s.en : s.zh)).join(' ｜ '),
     sources,
     handoffRecommended,
@@ -514,10 +513,8 @@ export function inferIntent(message, qa) {
     qa.matched ? '指南 / Guide · ' + qa.title : '指南无确切答案 / No verified answer',
   ].filter(Boolean);
   const uncertain = (!qa.matched && !request || qa.partial) && !p1;
-  const confidence = p1 ? (medical || danger || broken ? 0.98 : 0.92)
-    : uncertain ? 0.6 : request ? Math.min(0.97, 0.83 + evidence.length * 0.04) : qa.confidence;
   return {
-    decision, category, confidence, evidence,
+    decision, category, confidence:0, confidence_available:false, evidence,
     reasoning: p1 ? '存在紧急风险，优先处理 / Immediate attention required'
       : request ? '需要工作人员处理 / Staff action needed'
       : uncertain ? '信息不足，请前台核实 / Reception needs to verify'

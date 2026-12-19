@@ -448,9 +448,6 @@ export function initGuest({ embed }) {
         </div>`
       : '';
 
-    const conf = Number(data.confidence);
-    const showConf = false;
-    const confPct = Math.round(Math.min(1, Math.max(0, conf)) * 100);
 
     row.innerHTML = `
       <div class="avatar" aria-hidden="true">巴</div>
@@ -460,7 +457,6 @@ export function initGuest({ embed }) {
           <span class="model-badge">${data.polished ? icon('sparkle', 'ic-xs') + (isEn ? 'Guide · AI polished' : '指南 · AI 润色') : icon('db', 'ic-xs') + (isEn ? 'Concierge guide' : '礼宾指南')}</span>
         </div>
         <div class="bubble-content">${formatRichText(data.answer)}</div>
-        ${showConf ? `<div class="confidence"><span>${isEn ? 'Match' : '匹配度'}</span><span class="conf-track"><span class="conf-fill"></span></span><span class="conf-val">${confPct}%</span></div>` : ''}
         ${autoHandoffHtml}
         <div class="badge-bar">
           <span class="source-badge ${escapeHtml(badgeClass)}">${icon(vIcon, 'ic-xs')}<span>${sourcePrefix}${escapeHtml(D.plain(data.source,isEn))}</span></span>
@@ -473,7 +469,6 @@ export function initGuest({ embed }) {
         </div>
       </div>`;
 
-    if (showConf) row.querySelector('.conf-fill').style.setProperty('--conf', String(confPct / 100));
     row.querySelector('.btn-speak').addEventListener('click', () => toggleSpeak(data.answer, replyLang, owner));
     row.querySelector('.btn-instant-dispatch')?.addEventListener('click', (e) => {
       const btn = e.currentTarget;

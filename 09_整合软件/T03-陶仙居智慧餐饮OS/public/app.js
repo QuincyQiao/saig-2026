@@ -312,7 +312,7 @@ function renderLive() {
 /* ================= AI 裁决卡 ================= */
 function verdict(j, { key, targetType, targetId, role = 'owner', onDismiss } = {}) {
   if (!j) return '';
-  const conf = Number.isFinite(j.confidence) ? Math.max(0, Math.min(1, j.confidence)) : null;
+  const conf = !S.overridden[key] && !j.overridden && j.confidence_available===true && Number.isFinite(j.confidence) ? Math.max(0, Math.min(1, j.confidence)) : null;
   const remote = j.model_source && j.model_source !== 'local-reasoning-engine';
   const ov = S.overridden[key];
   const flags = (j.risk_flags || []).map(f => `<span class="risk">${esc(RISK[f] || '需要关注')}</span>`).join('');
@@ -338,7 +338,7 @@ function verdict(j, { key, targetType, targetId, role = 'owner', onDismiss } = {
   }
   return `<div class="vd${ov && !ov.accept ? ' overridden' : ''}"><div class="vd-h">${icon('spark')}<b>${esc(j.verdict_label || 'AI 裁决')}</b>
     <span class="src${remote ? ' remote' : ''}">${remote?'在线建议':'店内分析'}</span></div>
-    <div class="vd-b">${conf==null?"":`<div class="conf"><span>置信度</span><div class="bar"><i style="transform:scaleX(${conf.toFixed(3)})"></i></div><b class="num">${Math.round(conf * 100)}%</b></div>`}
+    <div class="vd-b">${conf==null?"":`<div class="conf"><span>模型自评</span><div class="bar"><i style="transform:scaleX(${conf.toFixed(3)})"></i></div><b class="num">${Math.round(conf * 100)}%</b></div>`}
     ${j.reasoning ? `<p>${esc(j.reasoning)}</p>` : ''}<div class="ev">${flags}${ev}</div>
     ${j.suggested_action ? `<p class="reason">建议：${esc(j.suggested_action)}</p>` : ''}</div>
     <div class="vd-f">${foot}</div>${form}</div>`;

@@ -14,7 +14,7 @@ function socketReview(input) {
         try {
           const result=JSON.parse(data);
           if(res.statusCode!==200 || result.ok===false || !['PROOF','REVIEW'].includes(result.decision) ||
-            !Number.isFinite(result.confidence) || typeof result.reasoning!=='string') throw Error('invalid review');
+            typeof result.reasoning!=='string' || !result.reasoning.trim()) throw Error('invalid review');
           resolve(result);
         } catch(e) {reject(e);}
       });
@@ -42,17 +42,18 @@ export async function review(project,spec,pattern) {
   if(spec.id==='fridge_magnet') risks.push('小幅面细线及小字需实样确认');
   if(spec.id==='tote_bag' && pattern.styleId==='woodcut_engraving') risks.push('帆布纹理可能吞没排线');
   const evidence=[t.architecturalNote,pattern.styleName,spec.material,spec.safeNote,`主底色对比 ${contrast.toFixed(2)}:1`];
-  let confidence=risks.length?0.78:0.93, model_source='local-reasoning-engine';
+  let confidence=null, model_source='local-reasoning-engine';
   let reasoning=risks.join('、') || '地标已匹配，主底色可辨，构图在安全区内。请先按实物尺寸试印。';
   if(!risks.length && process.env.SAIG_AI_SOCKET && process.env.SAIG_AI_OFFLINE!=='1') {
     try {
       const response=await socketReview({landmark:t.shortName,product:spec.name,evidence});
       if(response.decision==='REVIEW'||response.needs_human_review) risks.push('工艺需复核');
       if(risks.length) reasoning='印前检查提示仍需核对，请以材料、尺寸与实物打样结果为准。';
-      confidence=Math.max(0,Math.min(1,response.confidence));
-      model_source='deepseek-flash';
+      const score=response.confidence;
+      if (response.confidence_available===true && Number.isFinite(score) && score>=0 && score<=1) confidence=score;
+      model_source=response.model || 'gateway';
     } catch { /* Use local assessment when socket is unavailable. */ }
   }
   return {ok:true,decision:risks.length?'REVIEW':'PROOF',verdict_label:risks.length?'建议复核':'建议打小样',
-    confidence,reasoning,evidence,risk_flags:risks,model_source,needs_human_review:!!risks.length,auto_executed:true};
+    confidence:confidence??0,confidence_available:confidence!==null,reasoning,evidence,risk_flags:risks,model_source,needs_human_review:!!risks.length,auto_executed:true};
 }
