@@ -157,7 +157,8 @@ function mount(name,opts){
       let previous='';
       t.rtc=sdk.openBusinessCall({
         status:message=>{t.tip.textContent=message;},
-        present:()=>t.live&&t.tools.isConnected&&t.tools.getClientRects().length>0,
+        // The toolbar uses display:contents. Check its visible button instead.
+        present:()=>t.live&&t.call.isConnected&&t.call.getClientRects().length>0,
         busy:()=>!!t.busy?.(),
         ownsPlayback:()=>speaking===t||!!t.busy?.(),
         interrupt:()=>{if(speaking===t)stopAudio();},
