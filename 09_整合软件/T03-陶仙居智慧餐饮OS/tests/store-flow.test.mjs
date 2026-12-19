@@ -175,14 +175,14 @@ test('赛用接口只取建议，同一销量合并请求，分层去重，远�
   assert.deepEqual(forecast,other);
   assert.match(forecast.text,/冷柜/);
   assert.equal(calls.filter(([path])=>path==='/work/18').length,1);
-  const r={rating:2,orderId:order.id,content:'等了很久，馄饨送来时洒了。电话13800138000'};
+  const r={rating:2,orderId:order.id,content:'等了很久，馄饨送来时洒了。电话13800000000'};
   const key=randomUUID();
   const [one,two]=await Promise.all([a('reviews',r,200,key),a('reviews',r,200,key)]);
   assert.deepEqual(one,two);
   const {reviews}=await state();
   assert.equal(reviews.filter(x=>x.orderId===order.id).length,1);
   assert.equal(reviews[0].ownerConfirmed,false);
-  assert.doesNotMatch(reviews[0].draftReply,/退款|全城第一|13800138000/);
+  assert.doesNotMatch(reviews[0].draftReply,/退款|全城第一|13800000000/);
   const drafts=new Set([reviews[0].draftReply]);
   const path='reviews/'+one.review.id;
   for(let i=0;i<3;i++)drafts.add((await shop(path+'/draft',{tone:'sincere'})).review.draftReply);
@@ -196,7 +196,7 @@ test('赛用接口只取建议，同一销量合并请求，分层去重，远�
   assert.equal(new Set(texts).size,texts.length);
   assert.match(active.find(g=>g.segment==='new').message,/欢迎加入小店.*退订/);
   assert.equal(calls.filter(([path])=>path==='/work/21').length,1);
-  assert.doesNotMatch(JSON.stringify(calls),/13800138000|不应出现在请求内/);
+  assert.doesNotMatch(JSON.stringify(calls),/13800000000|不应出现在请求内/);
 });
 
 test('双通道同时不返回时，评价、备料和复购在 1.5 秒内各自完成本地回退',async t=>{
