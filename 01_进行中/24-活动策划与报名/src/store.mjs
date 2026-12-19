@@ -468,7 +468,7 @@ export class ActivityStore {
     if(rawName.length>48||String(payload.contact||'').length>128)throw httpError(422,'TOO_LONG','称呼或联系方式过长。');
     if(/(?:1[3-9][0-9]{9}|[\w.+-]+@[\w.-]+|[0-9]{16,}|[\r\n\t])/.test(rawName+String(payload.note||'')))
       throw httpError(422,'PRIVATE_DETAILS','请勿在称呼或备注中填写联系方式等隐私信息。');
-    const rawContact = String(payload.contact || '').trim();
+    const rawContact = String(payload.contact || '').normalize('NFKC').trim();
     const note = String(payload.note || '').trim().slice(0, 120);
     passPublicFields({title:rawName,customNotes:note});
 
@@ -495,6 +495,17 @@ export class ActivityStore {
     const activity = await this.getActivity(activityId);
     const bucket = await this._readBucket(activityId);
     if(!canJoin(activity))throw httpError(409,'REGISTRATION_CLOSED','本场报名已经结束。');
+    const contactHash = computeScopedContactHash(activityId, rawContact);
+    // 兼容旧写法存下的哈希；查重先于名额判断，已报名者满员时仍被告知用已有电子票
+    const legacyHash = computeScopedContactHash(activityId, rawContact, { legacy: true });
+    const duplicate = bucket.registrations.find((r) => r.contactHash === contactHash || r.contactHash === legacyHash);
+    if (duplicate) {
+      const err = new Error(`您已报名本场活动，请使用已保存的电子票。`);
+      err.status = 409;
+      err.code = 'DUPLICATE_REGISTRATION';
+      throw err;
+    }
+
     if (bucket.registrations.length >= Number(activity.capacity)) {
       await this.appendAudit({
         activityId,
@@ -505,15 +516,6 @@ export class ActivityStore {
         actor: 'participant'
       });
       throw httpError(409, 'CAPACITY_FULL', `本活动名额已满（上限 ${activity.capacity} 人），无法继续报名。`);
-    }
-
-    const contactHash = computeScopedContactHash(activityId, rawContact);
-    const duplicate = bucket.registrations.find((r) => r.contactHash === contactHash);
-    if (duplicate) {
-      const err = new Error(`您已报名本场活动，请使用已保存的电子票。`);
-      err.status = 409;
-      err.code = 'DUPLICATE_REGISTRATION';
-      throw err;
     }
 
     const isVirtual = activity.publication?.state==='published'?false:payload.isVirtualParticipant !== false;

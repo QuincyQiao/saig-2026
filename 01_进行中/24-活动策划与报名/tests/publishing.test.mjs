@@ -72,3 +72,17 @@ test('自动提醒逐票去重、重启可读且跳过已签到者，不允许�
   await assert.rejects(fresh.updateActivity(a.id,{location:'新场地'}),{code:'ALREADY_REGISTERED'});
 });
 
+
+test('同号换写法不能重复占位，满员后再报的已报名者被告知用已有电子票',async t=>{
+  const {store}=workspace(t);
+  const a=await store.createActivity({...plan,capacity:5},offline);
+  await store.publish(a.id,a.updatedAt);
+  const go=(name,contact)=>store.submitRegistration(a.id,{name,contact,consentCurrentActivityOnly:true});
+  await go('来客甲','13800000000');
+  for(const c of ['138-0000-0000','+86 13800000000','0086 138 0000 0000','（１３８）００００－００００'])
+    await assert.rejects(go('来客甲',c),{code:'DUPLICATE_REGISTRATION'});
+  for(const i of [2,3,4,5])await go('来客'+i,'0000000000'+i);
+  assert.equal((await store.getScopedBucket(a.id)).registrations.length,5);
+  await assert.rejects(go('来客二','000 0000 0002'),{code:'DUPLICATE_REGISTRATION'});
+  await assert.rejects(go('新来客','00000000009'),{code:'CAPACITY_FULL'});
+});

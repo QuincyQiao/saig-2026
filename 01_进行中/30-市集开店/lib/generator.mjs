@@ -48,8 +48,10 @@ function yuan(text) {
 function parseProducts(line,base){
   const result=[]
   const items=line.replace(/^(?:我的)?(?:招牌(?:好物|产品)?|主打|主营|有|售卖|卖|我卖|我们卖)(?:是|有)?\s*[:：]?/,'')
+    .replace(/分(?:大小|大中小)(?:两|三)?(?:款|种|个规格)?[，,、：:](?=[大中小](?:号|杯|份|码|瓶|盒|袋))/g,'')
     .replace(/([零一二两三四五六七八九十百千]+)(?=元|块)/g,(_,n)=>yuan(n))
     .replace(/(元|块钱?)(?:一([杯只个件份张对袋枚包套条瓶碗盒罐盘串斤支束朵根本块]))?\s+(?=[\p{L}])/gu,(_,u,c)=>u+(c?'一'+c:'')+'，')
+    .replace(/(元|块钱?)(?=\s*(?:超大|特大|大|中|小|迷你)(?:号|杯|份|码|瓶|盒|袋))/g,'$1，')
     .split(/[，,、；;。\n]|(?:还有|以及|和|及)(?=[^，,、；;。]*(?:元|块|¥|免费))/)
   let pending=[]
   for(let item of items){
@@ -67,7 +69,11 @@ function parseProducts(line,base){
     const stock=({__proto__:null,'有货':'available','现货':'available','售罄':'soldout','已售罄':'soldout','余量不多':'low'})[after]
     if(m.index&&after&&!stock)throw Error('请用逗号分隔商品、标价和其他说明')
     if(pending.length&&!/均为|都是|各|每款/.test(item))throw Error('请给每件商品标价，如粗陶杯 68 元')
-    for(const n of [...pending,name])result.push(decorate({name:n,price,spec:spec?.[1]||spec?.[2]||unitSpec,...(stock?{stock}:{})},result.length,base))
+    // 一段话多规格：“粗陶杯大号68元、小号48元”拆成同名商品的两个规格，不把“小号”当新商品。
+    const size=!spec&&!pending.length&&name.match(/^(.*?)\s*((?:超大|特大|大|中|小|迷你)(?:号|杯|份|码|瓶|盒|袋))$/)
+    if(size&&!size[1]&&!result.length)throw Error('请写明“'+size[2]+'”属于哪件商品')
+    const sized=size?{name:size[1]||result.at(-1).name,spec:size[2]}:null
+    for(const n of [...pending,sized?.name??name])result.push(decorate({name:n,price,spec:sized?.spec||spec?.[1]||spec?.[2]||unitSpec,...(stock?{stock}:{})},result.length,base))
     pending=[]
   }
   if(pending.length)throw Error('请为“'+pending[0]+'”补充价格')

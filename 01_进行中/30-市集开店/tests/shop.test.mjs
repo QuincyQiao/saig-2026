@@ -313,3 +313,24 @@ test('HTTP · 润色期间改价不能返回旧报价，未登记与疗效不交
   assert.doesNotMatch(JSON.stringify(r),/68 元/)
   assert.equal(calls,1)
 })
+
+test('一段话多规格归入同一商品，售罄答复标明规格',()=>{
+  const place='黎黄陂路 A08，周末 10-18 点'
+  for(const line of ['粗陶杯分大小两款，大号68元，小号48元，茶托18元，闻香皿35元','粗陶杯 大号68元、小号48元，茶托18元，闻香皿35元','粗陶杯大号68元小号48元，茶托18元，闻香皿35元']){
+    const {shop}=generate(['「巷口陶坊」手捏粗陶',line,place])
+    assert.deepEqual(shop.products.map(p=>[p.name,p.spec,p.price]),[['粗陶杯','大号',68],['粗陶杯','小号',48],['茶托','一份',18],['闻香皿','一份',35]])
+  }
+  assert.throws(()=>generate(['「巷口陶坊」手捏粗陶','小号48元，茶托18元，闻香皿35元',place]),/属于哪件商品/)
+  const {shop}=generate(['「巷口陶坊」手捏粗陶','粗陶杯（大号）68元，粗陶杯（小号）48元，茶托18元',place])
+  assert.match(answer(shop,'粗陶杯大号来两个'),/136 元/)
+  assert.match(answer(shop,'小号多少钱'),/小号.*48 元/)
+  const mixed={...shop,products:[...shop.products,{name:'茶壶',spec:'小号',price:88}]}
+  assert.match(answer(mixed,'小号多少钱'),/哪件商品/)
+  shop.products[0].stock='soldout'
+  const reply=answer(shop,'粗陶杯还有货吗')
+  assert.match(reply,/粗陶杯（大号） · 库存：已售罄/)
+  assert.doesNotMatch(reply,/粗陶杯 · 库存/)
+  assert.match(reply,/粗陶杯（小号） · 库存未登记/)
+  assert.match(answer(shop,'粗陶杯小号多少钱'),/小号.*48 元/)
+  assert.match(answer(shop,'有什么推荐'),/粗陶杯（小号）/)
+})
