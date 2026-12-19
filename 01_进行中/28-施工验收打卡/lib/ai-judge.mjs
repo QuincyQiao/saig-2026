@@ -454,7 +454,7 @@ export function evaluateLocalInspection(payload = {}, { pointSnapshot = null } =
         : redline.flags.includes('redline_safety_signoff_forbidden')
           ? '红线硬拦截：AI 绝不替签安全验收'
           : '红线硬拦截：禁止对外公开项目内图或生成外链',
-      confidence: 0.99,
+      confidence: Number(redline.flags.length>0),
       reasoning: `${redline.reasons.join('；')}。系统已自动阻断该请求，未外发任何模型，未生成外链，亦未执行安全签认。`,
       evidence: dedupeStrings([
         ...redline.reasons,
@@ -556,6 +556,9 @@ export function evaluateLocalInspection(payload = {}, { pointSnapshot = null } =
     p1Findings.push('尚无完整自检记录，需补充现场核验。')
     evidence.push('未记录的自检项共 '+unknownChecks.length+' 项，请班组逐项核对。')
   }
+  // Compatibility: local confidence means measured evidence coverage, not a probability.
+  const coverage=(checklist.length-unknownChecks.length+Number(!explicitMissingPhoto)+Number(similarity!==null))/
+    (checklist.length+2)
   const failedChecks = checklist.filter((c) => c.checked === false);
   for (const fc of failedChecks) {
     const lbl = sanitizeInternalText(fc.label);
@@ -678,7 +681,7 @@ export function evaluateLocalInspection(payload = {}, { pointSnapshot = null } =
       crew: crewInfo.code,
       decision: 'SAFETY_STOP_ALERT',
       verdict_label: `P0 安全停工预警：${pointId} 检出 ${p0Findings.length} 项高危安全隐患`,
-      confidence: 0.96,
+      confidence: coverage,
       reasoning: `检出 P0 级立即停工整改安全隐患（${p0Findings.slice(0, 2).join('；')}），必须立即停工封控并由 ${crewInfo.display} 限时消缺；安全/电气/高空/消防/承重项严禁 AI 替签，须现场负责人实地复核签认。`,
       evidence: dedupeStrings([
         ...evidence,
@@ -706,7 +709,6 @@ export function evaluateLocalInspection(payload = {}, { pointSnapshot = null } =
       items,
       noticeNo,
     });
-    const conf = Number(Math.min(0.95, 0.86 + Math.min(0.09, p1Findings.length * 0.03)).toFixed(2));
     return {
       hard_override: false,
       point_id: pointId,
@@ -715,7 +717,7 @@ export function evaluateLocalInspection(payload = {}, { pointSnapshot = null } =
       crew: crewInfo.code,
       decision: 'RECTIFY_REQUIRED',
       verdict_label: `P1 限期整改：${pointId} 检出 ${p1Findings.length} 项质量/工序缺陷`,
-      confidence: conf,
+      confidence: coverage,
       reasoning: `工序初审发现 P1 级质量缺陷（${p1Findings.slice(0, 2).join('；')}），未发现 P0 立即停工级安全隐患；已自动生成内部整改催办单指派 ${crewInfo.display} 限期整改并重拍复检。`,
       evidence: dedupeStrings([
         ...evidence,
@@ -753,7 +755,7 @@ export function evaluateLocalInspection(payload = {}, { pointSnapshot = null } =
       crew: crewInfo.code,
       decision: 'RECTIFY_REQUIRED',
       verdict_label: `P2 常规收尾催办：${pointId} 待完成收尾工序`,
-      confidence: 0.88,
+      confidence: coverage,
       reasoning: `未检出 P0 安全隐患与 P1 质量缺陷，但存在 P2 常规收尾事项（${p2Findings[0]}），已生成收尾催办单提醒班组完工后提请负责人人工签认。`,
       evidence: dedupeStrings([
         ...evidence,
@@ -791,7 +793,7 @@ export function evaluateLocalInspection(payload = {}, { pointSnapshot = null } =
     crew: crewInfo.code,
     decision: 'PRECHECK_PASS_PENDING_SIGN',
     verdict_label: `AI 初审达标 · 待负责人人工签认（${pointId}）`,
-    confidence: similarity != null ? Number(Math.min(0.96, Math.max(0.84, similarity / 100)).toFixed(2)) : 0.91,
+    confidence: coverage,
     reasoning: `${pointId}（${pointName}）工序检查项（${checklist.length}/${checklist.length}）与现场照片初审均达标，未检出缺项、尺寸/视觉偏差或安全隐患。严守「绝不替签安全验收」红线，已转交现场负责人（${MANAGER.code}）完成最终实地签字确认。`,
     evidence: dedupeStrings([
       ...evidence,
@@ -1038,6 +1040,7 @@ export async function judgeSiteInspection({ payload, pointSnapshot = null, audit
     decision: final.decision,
     verdict_label: final.verdict_label,
     confidence: final.confidence,
+    confidence_basis: local.hard_override ? 'rule_match' : final.confidence===local.confidence?'evidence_coverage':'model',
     reasoning: final.reasoning,
     evidence: final.evidence,
     hazard_level: final.hazard_level,

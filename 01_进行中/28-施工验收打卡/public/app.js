@@ -3,7 +3,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtTime = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-const ISSUE_TAG = { missing: '缺项', checklist: '清单', color: '色偏', tilt: '歪斜', shift: '偏移', text: '错字', global: '整体' };
+const ISSUE_TAG = { region: '局部', missing: '缺项', checklist: '清单', color: '色偏', tilt: '歪斜', shift: '偏移', text: '错字', global: '整体' };
 const VERDICT = { pass: ['v-pass', '合格完成'], missing: ['v-missing', '缺项漏装'], mismatch: ['v-mismatch', '与效果图不符'] };
 const unique=()=>crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
 const plain=v=>String(v??'').replace(/\b(?:deepseek|gpt|astra|gemini|qwen|claude|fn-diff|local-rules|local-reasoning-engine)[\w.-]*/ig,'')
@@ -14,7 +14,7 @@ const plain=v=>String(v??'').replace(/\b(?:deepseek|gpt|astra|gemini|qwen|claude
 const human=v=>esc(plain(v))
 const crewName=id=>S.meta?.crews.find(c=>c.code===id)?.name||plain(id)
 // 隐患分级（前端展示口径）：高 = 缺失/歪斜/整体不符，需停手整改；中 = 偏移/错字/清单未完成；低 = 色偏
-const GRADE = { missing: 3, tilt: 3, global: 3, shift: 2, text: 2, checklist: 2, color: 1 };
+const GRADE = { region: 2, missing: 3, tilt: 3, global: 3, shift: 2, text: 2, checklist: 2, color: 1 };
 const GRADE_TAG = { 3: ['g-h', '高'], 2: ['g-m', '中'], 1: ['g-l', '低'] };
 const topGrade = (issues = []) => issues.reduce((m, i) => Math.max(m, GRADE[i.type] || 1), 0);
 const gradeChip = (g) => (g ? `<span class="grade ${GRADE_TAG[g][0]}">隐患 ${GRADE_TAG[g][1]}</span>` : '');
@@ -669,6 +669,7 @@ async function loadBoard() {
   try{
     const latest=await api(`/api/projects/${active.pid}/progress`)
     if(active!==S.auth)return
+    if(S.prog&&boardVersion(S.prog)!==boardVersion(latest))clearBrief()
     S.prog=latest
   }catch{
     $('#updated').textContent='暂未同步，请检查连接'
@@ -725,20 +726,30 @@ $('#csvBtn').onclick = async () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   loadAudit();
 };
+function boardVersion(prog){
+  return JSON.stringify(prog?.rows?.map(r=>[r.id,r.status,r.lastId,r.signedOff,r.openRework?.id,r.review?.at]))
+}
+function clearBrief(){
+  $('#dispatchBox').hidden=true
+  $('#dispatchOut').textContent=''
+}
 $('#dispatchBtn').onclick = async () => {
   const btn = $('#dispatchBtn');
   const box = $('#dispatchBox');
   const out = $('#dispatchOut');
   btn.disabled = true;
   try {
-    const d = await api(`/api/projects/${S.auth.pid}/ai-dispatch`, { method: 'POST', body: {} });
+    const actor=S.auth,version=boardVersion(S.prog)
+    const d = await api(`/api/projects/${actor.pid}/ai-dispatch`, { method: 'POST', body: {} });
+    if(actor!==S.auth)return
+    if(version!==boardVersion(S.prog)){clearBrief();toast('进度已更新，请重新生成。');return}
     out.textContent=plain(d.brief);
     out.hidden = false;
     box.hidden = false;
     toast('已生成整改简报，供内部传阅')
     loadAudit();
-  } catch (e) { toast(e.message || '生成失败'); }
-  btn.disabled = false;
+  } catch (e) { clearBrief(); toast(e.message || '生成失败'); }
+  finally { btn.disabled = false; }
 };
 $('#dispatchCopy').onclick = async () => {
   const txt = $('#dispatchOut').textContent;
@@ -817,9 +828,16 @@ async function openDetail(id, checkinId) {
       }catch(err){ref.querySelector('label').textContent=plain(err.message)}
     }
   }
+  $('#dPhoto').style.removeProperty('aspect-ratio')
   const isLatest = cur && cur.id === d.latest?.id;
   if (cur) {
     $('#dPhoto').innerHTML = `<img alt="现场图" src="${await blobUrl(`/api/photos/${cur.photoId}`)}">`;
+    const photo=$('#dPhoto img')
+    const alignPhoto=()=>{
+      if(photo.isConnected&&photo.naturalWidth)photo.parentElement.style.aspectRatio=photo.naturalWidth+' / '+photo.naturalHeight
+    }
+    if(photo.complete)alignPhoto()
+    else photo.addEventListener('load',alignPhoto,{once:true})
     for (const i of cur.result?.issues || []) {
       if (!i.bbox) continue;
       const b = document.createElement('div');
@@ -827,6 +845,9 @@ async function openDetail(id, checkinId) {
       const [x, y, w, h] = i.bbox;
       Object.assign(b.style, { left: `${(x / 320) * 100}%`, top: `${(y / 240) * 100}%`, width: `${(w / 320) * 100}%`, height: `${(h / 240) * 100}%` });
       b.innerHTML = `<span>${ISSUE_TAG[i.type]} · ${esc(i.label)}</span>`;
+      if(y<42)b.firstElementChild.style.top='calc(100% + 1px)'
+      if(x>210)Object.assign(b.firstElementChild.style,{right:'0',left:'auto'})
+      b.setAttribute('aria-hidden','true')
       $('#dPhoto').append(b);
     }
     $('#dShotMeta').textContent = `${crewName(cur.crew)} · ${fmtTime(cur.at)}${cur.synthetic ? ' · AI合成模拟' : ' · 实拍'}`;
@@ -951,7 +972,7 @@ function renderAiJudgeResult(rec) {
   const dec = rec.decision || rec.ai_decision || 'RECTIFY_REQUIRED';
   const [dCls, dShort] = AJ_DECISION_STYLE[dec] || ['d-rectify', dec];
   const haz = rec.hazard_level || 'P2';
-  const confPct = Math.round((Number(rec.confidence) || 0) * 100);
+  const basis=rec.model_source && rec.model_source!=='local-reasoning-engine'&&!rec.fallback_used?'AI 辅助复核':'本地规则核对';
 
   const notice = rec.rectify_notice || {};
   const isRedline = dec === 'REDLINE_BLOCKED';
@@ -962,7 +983,7 @@ function renderAiJudgeResult(rec) {
       <div class="aj-badges">
         <span class="aj-code ${dCls}">${human(dShort)}</span>
         <span class="aj-haz h-${esc(haz)}">${human(AJ_HAZARD_TEXT[haz] || haz)}</span>
-        <span class="model">置信度 ${confPct}%</span>
+        <span class="model">${basis} · ${rec.evidence?.length || 0} 条依据</span>
       </div>
       <span class="st ${rec.needs_human_review ? 's-missing' : 's-done'}">${rec.needs_human_review ? '须现场负责人人工签认' : '已保存催办建议'}</span>
     </div>
@@ -1124,7 +1145,7 @@ if (typeof window !== 'undefined' && window.self === window.top &&
     new URLSearchParams(window.location.search).get('embed') !== '1') {
   const mountExhibitGuide = () => {
     if (document.querySelector('script[src*="/saig26/ai-chat.js"]')) return;
-    import('/saig26/ai-chat-profiles.js').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
   else mountExhibitGuide();

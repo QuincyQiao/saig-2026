@@ -1,6 +1,7 @@
 // 蜂鸟创意 · 施工进度与现场验收打卡 —— 零依赖 Node.js v22 ESM 服务
 // 启动：PORT=8828 node server.mjs
 import http from 'node:http';
+import {dispatchPlan,progressKey} from './lib/dispatch.mjs';
 import {digest,clean} from './lib/field.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -507,36 +508,14 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
         const alerts = prog.rows.filter((r) => r.status === 'missing' || r.status === 'mismatch');
         const pending = prog.rows.filter((r) => r.status === 'pending' || r.status === 'in_progress');
         const openReworks = store.reworks(pid, { status: 'open', crew: auth.crew }).slice(0, 12);
-        const byCrew = new Map();
-        for (const r of alerts) {
-          const list = byCrew.get(r.crew) || [];
-          list.push(`${r.id}(${r.name}): ${r.statusLabel}${r.issues?.[0]?.detail ? ' - ' + r.issues[0].detail : ''}`);
-          byCrew.set(r.crew, list);
-        }
-        const localLines = [
-          `【内部施工整改与催办简报 · ${prog.project?.name || pid}】`,
-          `总体进度：已完成 ${prog.summary.done}/${prog.summary.total}（${prog.summary.completionRate}%），缺项 ${prog.summary.missing}，不符 ${prog.summary.mismatch}，待施工/施工中 ${pending.length}。`,
-          focusNote ? `现场巡检补充说明：${focusNote}` : '',
-          alerts.length
-            ? '需优先整改点位：\n' + [...byCrew.entries()].map(([crew, items]) => `- ${crew} 班组：\n  · ` + items.join('\n  · ')).join('\n')
-            : '当前无缺项或不符点位，请各班组继续按进度打卡。',
-          pending.length ? `待收尾点位：${pending.slice(0, 8).map((r) => `${r.id}(${r.crew})`).join('、')}${pending.length > 8 ? ' 等' : ''}。` : '',
-          '安全验收边界：AI 仅做进度汇总与整改催办，绝不替签安全验收，请整改复拍后由现场负责人签认。',
-          '说明：本简报仅汇总点位状态文本，不包含任何现场照片或外部链接。'
-        ].filter(Boolean);
-        let brief = localLines.join('\n');
-        let mode = 'local';
-        let model = 'local-rules';
-        let analysis = null;
-
-        const cleanOut = (s) => String(s || '').replace(/https?:\/\/\S+|www\.\S+/gi, '').trim();
-        const isSafeBriefText = (s) => Boolean(s) && !LINK_RE.test(s) && !/(?:已代签|已替签|AI已完成安全验收签认|无需现场负责人签认)/.test(s);
+        const sourceVersion=progressKey(prog.rows)
+        let plan=dispatchPlan(prog.rows)
+        let model='local-rules'
 
         // 1) 优先直连共享 AI 网关 POST /work/28 -> deepseek-flash
-        if (isWorkAiAvailable(env)&&!field&&!/data:|base64|[a-z0-9+/]{50,}|\d{7}|@/i.test(focusNote)) {
+        if (alerts.length&&isWorkAiAvailable(env)&&!field&&!/data:|base64|[a-z0-9+/]{50,}|\d{7}|@/i.test(focusNote)) {
           try {
             const alertPayload = alerts.slice(0, 12).map((r) => {
-              const st = store.pointState(pid, r.id);
               return {
                 id: r.id,
                 zone: r.zone,
@@ -563,6 +542,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
             }));
             const ai = await callWorkAI('28', {
               action: 'site_inspection_dispatch',
+              timeoutMs:6500,
               input: {
                 projectName: prog.project?.name || pid,
                 focusNote,
@@ -579,87 +559,31 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
                   '仅基于给定点位文字统计分析，不编造不存在的点位或照片内容',
                 ],
               },
-              schema: '{"inspection_conclusion":"90字以内现场巡检分析结论","priority_actions":[{"pointId":"点位编号","crew":"班组","issue":"具体工序或缺失点位说明","rectify_step":"可执行整改与复拍要求"}],"risk_alerts":["施工与安全风控提示"],"brief":"260字以内可直接内部转达班组的完整整改催办简报正文（不含网址外链、明确须现场负责人复核签认）"}',
+              schema:{priority_actions:[{pointId:'仅列出 alerts 里需复拍或整改的点位，按当前风险、区域、负责人关注重点和开放工单排序。每个编号只写一次。'}]},
               env,
             });
-            if (ai.ok && ai.data && typeof ai.data === 'object') {
-              const conclusion = cleanOut(ai.data.inspection_conclusion || ai.data.conclusion || '');
-              const rawActions = Array.isArray(ai.data.priority_actions) ? ai.data.priority_actions : [];
-              const actions = rawActions
-                .filter((a) => a && typeof a === 'object')
-                .slice(0, 8)
-                .map((a) => ({
-                  pointId: cleanOut(a.pointId || a.point_id || '').slice(0, 16),
-                  crew: cleanOut(a.crew || '').slice(0, 24),
-                  issue: cleanOut(a.issue || '').slice(0, 120),
-                  rectify_step: cleanOut(a.rectify_step || a.action || '').slice(0, 120),
-                }))
-                .filter((a) => a.pointId || a.issue);
-              const risks = (Array.isArray(ai.data.risk_alerts) ? ai.data.risk_alerts : [])
-                .map((x) => cleanOut(x).slice(0, 120))
-                .filter(Boolean)
-                .slice(0, 6);
-              const rawBrief = cleanOut(ai.data.brief || '');
-
-              const composedParts = [`【内部施工整改与催办简报 · ${prog.project?.name || pid}】`];
-              if (rawBrief) {
-                composedParts.push(rawBrief.replace(/^【内部施工整改与催办简报[^】]*】\s*/, ''));
-              } else {
-                if (conclusion) composedParts.push(`巡检结论：${conclusion}`);
-                if (actions.length) {
-                  composedParts.push('整改任务清单：\n' + actions.map((a) => `- ${a.pointId || '现场'}（${a.crew || '施工班组'}）：${a.issue}${a.rectify_step ? ' → ' + a.rectify_step : ''}`).join('\n'));
-                }
-                if (risks.length) composedParts.push('风控提示：' + risks.join('；'));
-              }
-              if (!/现场负责人|签认|验收/.test(composedParts.join('\n'))) {
-                composedParts.push('安全边界：AI 仅做巡检分析与整改催办，绝不替签安全验收，请整改复拍后由现场负责人人工签认。');
-              }
-              composedParts.push('说明：本简报由 AI 仅基于内部点位状态文本生成，不含任何现场照片或外部链接。');
-              const candidate = composedParts.join('\n');
-              if (isSafeBriefText(candidate) && (rawBrief || conclusion || actions.length)) {
-                brief = candidate;
-                mode = 'work-ai';
-                model = ai.model || 'deepseek-flash';
-                analysis = {
-                  inspection_conclusion: conclusion,
-                  priority_actions: actions,
-                  risk_alerts: risks,
-                };
-              }
+            if(ai.ok){
+              plan=dispatchPlan(prog.rows,ai.data)
+              if(plan.ranked)model=ai.model||'work-ai'
             }
-          } catch { /* 平滑回退本地简报 */ }
-        } else {
-          // 2) 兼容旧版环境变量直连（离线或未配置 socket 时仅作可选兼容）
-          const aiUrl = env?.SAIG_AI_BASE_URL;
-          const aiKey = env?.SAIG_AI_API_KEY;
-          const aiModel = env?.SAIG_AI_MODEL || 'deepseek-chat';
-          if(!field&&!focusNote&&!isWorkAiAvailable(env)&&aiUrl&&aiKey&&env?.SAIG_AI_OFFLINE!=='1'){
-            try {
-              const resp = await fetch(aiUrl.replace(/\/+$/, '') + '/chat/completions', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${aiKey}` },
-                body: JSON.stringify({
-                  model: aiModel,
-                  temperature: 0.2,
-                  messages: [
-                    { role: 'system', content: '你是活动施工项目经理助理。仅根据点位进度文本写一段200字以内的班组整改催办通知，不得编造点位、不得替签安全验收、不得包含任何外链。' },
-                    { role: 'user', content: brief }
-                  ]
-                }),
-                signal: AbortSignal.timeout(1230)
-              });
-              if (resp.ok) {
-                const d = await resp.json();
-                const txt = cleanOut(d?.choices?.[0]?.message?.content);
-                if (isSafeBriefText(txt)) {
-                  brief = txt.startsWith('【内部施工整改与催办简报') ? txt : `【内部施工整改与催办简报 · ${prog.project?.name || pid}】\n${txt}`;
-                  mode = 'llm';
-                  model = aiModel;
-                }
-              }
-            } catch {}
-          }
+          } catch { /* 保留本地的逐点建议 */ }
         }
+        if(sourceVersion!==progressKey(store.progress(pid).rows))throw new HttpError(409,'打卡或复核记录已更新，请重新生成简报。')
+        const mode=plan.ranked?'work-ai':'local'
+        const summary=prog.summary
+        const headline=`已完成 ${summary.done}/${summary.total}（${summary.completionRate}%），缺项 ${summary.missing}，与参照不符 ${summary.mismatch}，待收尾 ${pending.length}。`
+        const analysis={
+          inspection_conclusion:headline,priority_actions:plan.work,
+          risk_alerts:plan.work.filter(a=>a.requiresOwner).map(a=>a.pointId+' 请现场负责人先核验。')
+        }
+        const brief=[
+          `【内部施工整改与催办简报 · ${prog.project?.name||pid}】`,headline,
+          plan.ranked?'AI 建议复核顺序，点位和班组取自当前清单。':'本地汇总，按现场风险和未结工单排序。',
+          ...plan.work.map((a,i)=>`${i+1}. ${a.pointId} ${a.name}（${a.crew}）${a.open?' · 整改中':''}\n${a.issue}\n${a.rectify_step}`),
+          plan.work.length?'':'当前没有缺项或不符点位。',
+          pending.length?'待收尾　'+pending.map(r=>r.id+'（'+r.crew+'）').join('、'):'',
+          '仅供项目内部复核，未发出通知。请整改复拍后由现场负责人签认，AI 绝不替签安全验收。'
+        ].filter(Boolean).join('\n')
         store.audit({ result: 'allow', method, path: p, pid, crew: auth.crew, reason: `生成整改简报(${mode}:${model})` });
         return json(res, 200, { ok: true, mode, model, brief, analysis, summary: prog.summary });
       }

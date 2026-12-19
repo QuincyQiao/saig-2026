@@ -95,6 +95,10 @@ test('SAIG_AI_WORK_URL 实时触发 /work/28 生成巡检与整改催办简报�
   assert.match(r1.body.brief, /现场负责人/);
   assert.doesNotMatch(r1.body.brief, /https?:\/\/|www\./i);
   assert.equal(r1.body.analysis.priority_actions[0].pointId, 'S04');
+  assert.equal(r1.body.analysis.priority_actions[0].crew,'TB-01','模型不能替换实际责任班组');
+  assert.match(r1.body.brief,/S04 嘉宾席背景板（TB-01）/);
+  assert.doesNotMatch(r1.body.brief,/今日 18:00|TB-02 班组优先补齐 S04/);
+  assert.match(r1.body.brief,/G03.*签到背景墙/,'模型没有列出的原始告警仍需保留');
 
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, '/work/28');
