@@ -10,6 +10,15 @@ T01_SUITE_FILE_RE=re.compile(
     r'samples/[\w./-]+\.(?:png|svg|json)|data/[\w./-]+\.json)'
 )
 
+# Only the four reviewed, labelled synthetic replay files in T01.
+# The standalone orders, arbitrary MP4s and real recordings remain excluded.
+T01_REPLAY = {
+    'public/street/clips/crowd.mp4': 'f4490fbec612a211dbad384531412fbe5a90ae416c10b07c97b232fc3c28b568',
+    'public/street/clips/fall.mp4': '07a89ca4b842355cc6aba08af5e23c51c7cf7077ad4f2f1684ba243b08e06180',
+    'public/street/clips/tie-shoe.mp4': 'cf5f9fd79877ef4299a090df541fbdb7175516fa998a88b036aee06ff5cafb8f',
+    'public/street/clips/traffic.mp4': 'b6d69857e83d3675f03d0320b23205cd9aadcdabbe82803a442b5d3003848ba7',
+}
+
 def digest(files):
     h=sha256()
     for key,p in sorted(files.items()):
@@ -46,7 +55,8 @@ def verify(folder,i,v):
             for f in (folder/'app').rglob('*'):
                 rel=f.relative_to(folder/'app').as_posix()
                 if f.is_file() and not T01_SUITE_FILE_RE.fullmatch(rel):
-                    raise ValueError('T01 整合体文件类型受限 '+rel)
+                    if rel not in T01_REPLAY or sha256(f.read_bytes()).hexdigest()!=T01_REPLAY[rel]:
+                        raise ValueError('T01 整合体仅接受已核验的合成素材 '+rel)
         return info
     entry={'node':'server.mjs','python':'启动智能版.command','static':'index.html'}[info['mode']]
     if not info['name'].startswith(i+'-') or not (folder/'app'/entry).is_file():
