@@ -4,6 +4,14 @@
  * - Ensures transient slips/falls (< threshold) reset cleanly without false alarms
  * - Emits "救助提醒 · 待人工复核" immediately once continuous fall duration > threshold
  */
+// Use only adjacent regions to check continuity. No identity matching or persistent tracking.
+function sameRegion(a, b) {
+  if (!a || !b) return false;
+  const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return w > 0 && h > 0 && w * h > .15 * Math.min(a.width * a.height, b.width * b.height);
+}
+
 export async function evaluateSequence({
   engine,
   sequenceId,
@@ -17,6 +25,9 @@ export async function evaluateSequence({
   const sorted = [...frames].sort((a, b) => Number(a.tSec) - Number(b.tSec));
 
   let fallStartSec = null;
+  let lastRegion = null;
+  let lastWasPhoto = false;
+  let continuityResets = 0;
   let maxContinuousFallSec = 0;
   let alertTriggered = false;
   let triggerInfo = null;
@@ -32,11 +43,21 @@ export async function evaluateSequence({
     let elapsedFallSec = 0;
     let frameState = 'normal';
 
+    if (isFall && fallStartSec !== null && (analysis.photoInput || lastWasPhoto)) {
+      const gap = tSec - Number(sorted[i-1].tSec);
+      if (gap <= 0 || gap > Math.max(2, threshold / 2) ||
+          !sameRegion(lastRegion, analysis.persons?.[0]?.bbox)) {
+        fallStartSec = null;
+        continuityResets++;
+      }
+    }
+    lastWasPhoto = Boolean(analysis.photoInput);
+    lastRegion = isFall ? analysis.persons?.[0]?.bbox : null;
     if (isFall) {
       if (fallStartSec === null) {
         fallStartSec = tSec;
       }
-      elapsedFallSec = Math.max(0, Number((tSec - fallStartSec).toFixed(2)));
+      elapsedFallSec = Math.max(0, Number((tSec - fallStartSec).toFixed(6)));
       if (elapsedFallSec > maxContinuousFallSec) {
         maxContinuousFallSec = elapsedFallSec;
       }
@@ -66,7 +87,7 @@ export async function evaluateSequence({
       }
     } else {
       if (fallStartSec !== null) {
-        const recoveredDuration = Number((tSec - fallStartSec).toFixed(2));
+        const recoveredDuration = Number((tSec - fallStartSec).toFixed(6));
         transientRecoveries.push({
           fallStartSec,
           recoveredAtSec: tSec,
@@ -84,6 +105,7 @@ export async function evaluateSequence({
       note: f.note || `T=${tSec}s`,
       imageUrl: f.relativePath ? `/${f.relativePath}` : f.snapshotUrl,
       isFallSuspected: isFall,
+      visibilityReview: Boolean(analysis.visibilityReview),
       elapsedFallSec,
       thresholdSec: threshold,
       progressPct: Math.min(100, Math.round((elapsedFallSec / threshold) * 100)),
@@ -106,8 +128,10 @@ export async function evaluateSequence({
     frameCount: frameResults.length,
     maxContinuousFallSec,
     alertTriggered,
-    advisoryStatus: alertTriggered ? '救助提醒 · 待人工复核' : '无倒地持续提示（正常）',
+    advisoryStatus: alertTriggered ? '救助提醒 · 待人工复核' : '未达到持续提示条件',
     autoDisposition: false,
+    continuityResets,
+    visibilityReviewCount: frameResults.filter(f=>f.visibilityReview).length,
     transientRecoveries,
     triggerInfo,
     frames: frameResults

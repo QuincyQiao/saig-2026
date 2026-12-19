@@ -142,15 +142,17 @@
     <section class="view-panel" id="view-live">
       <div class="split-grid">
         <div class="card">
-          <h2>现场上传本地图片即时核验</h2>
-          <p style="font-size:12px;color:var(--text-muted);margin-top:0;">
-            在线模拟核验（绝不上传任何云端），支持任意街区测试图或照片（JPG/PNG/HEIC/WebP），自动屏蔽面部区域，单图 1 秒内出结果。
-          </p>
+          <h2>样例复核</h2><p>选择下方合成场景，调整参数后重新分析。</p>
 
           <div class="dropzone" id="dropzone" hidden inert>
-            <div style="font-weight:700;color:var(--navy);margin-bottom:4px;">点击选择图片或拖拽到此处</div>
-            <div style="font-size:12px;color:var(--text-muted);">图片现场图片仅在本机处理。</div>
-            <input type="hidden" disabled id="file-input" accept="image/*" style="display:none;" />
+            <div style="font-weight:700;color:var(--navy);margin-bottom:4px;">选择单张照片或同一机位连续照片</div>
+            <div style="font-size:12px;color:var(--text-muted);">本机保留复核截图，请勿使用真实监控图片。</div>
+            <input type="hidden" disabled id="file-input" accept="image/*" multiple style="display:none;" />
+            <div id="photo-timing" hidden style="margin-top:12px;text-align:left;cursor:default;">
+              <label for="photo-interval">相邻照片的实际间隔（秒）</label>
+              <input id="photo-interval" type="number" min="0.001" step="any" placeholder="请按采集情况填写" style="width:100%;box-sizing:border-box;margin:6px 0;" />
+              <div id="photo-order" style="font-size:12px;overflow-wrap:anywhere;"></div>
+            </div>
           </div>
 
           <div class="form-row">
@@ -183,7 +185,7 @@
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
             <h2 style="margin:0;">即时姿态复核结果（匿名轮廓）</h2>
-            <span class="status-chip pending_review" id="live-result-chip">请选择测试图</span>
+            <span class="status-chip pending_review" id="live-result-chip">请选择样图</span>
           </div>
 
           <div class="snapshot-wrap" style="max-width:740px;">
