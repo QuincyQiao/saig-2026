@@ -130,7 +130,7 @@ export function judgeCard(j, { override = null, title = '智能研判 · 预案�
       </div>
     </div>
     ${j.reasoning ? `<p class="judge-reason">${esc(visibleMetric(j.reasoning))}</p>` : ''}
-    <details class="evidence"><summary>查看研判依据${ev ? ' · ' + j.evidence.length + ' 项' : ''}</summary><div class="conf"><span>研判置信度</span>${meter(j.confidence, tier.tone)}<b class="num">${pct(j.confidence)}%</b></div><div class="chips judge-ev">${ev}</div></details>
+    <details class="evidence"><summary>查看研判依据${ev ? ' · ' + j.evidence.length + ' 项' : ''}</summary><div class="conf"><span>研判置信度</span>${Number.isFinite(j.confidence) ? `${meter(j.confidence, tier.tone)}<b class="num">${pct(j.confidence)}%</b>` : '<b>未提供</b>'}</div><div class="chips judge-ev">${ev}</div></details>
     ${flags ? `<div class="chips judge-flags">${flags}</div>` : ''}
     ${j.suggested_action ? `<p class="judge-sug">${ic('arrow-right')}<span>${esc(j.suggested_action)}</span></p>` : ''}
     ${

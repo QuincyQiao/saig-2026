@@ -40,6 +40,7 @@ import {
   UNIT_STATUS,
   TIER,
 } from './core.js'
+import { vocabulary, readQuestion, answerQueue, clarify } from './duty-query.mjs'
 import { mountMap } from './map.js'
 import { judgeCard, viz, afterViz, facts, bars, spark, frameValues } from './widgets.js'
 
@@ -685,7 +686,36 @@ async function toggleOverlay() {
   render()
 }
 
+async function answerDutyQuestion(text, signal) {
+  if (!S.state) return '正在读取合成队列，请稍后再问。'
+  const words = vocabulary(S.state)
+  const parsed = readQuestion(text, words)
+  if (parsed.error) return parsed.error
+  const filters = () => [U.sel,U.point,U.module,U.status].join('|')
+  const start = filters()
+  let plan = parsed.plan
+  if (parsed.unresolved) {
+    try {
+      const result = await api('api/ai/filter', { method:'POST', body:{ question:text } })
+      if (signal?.aborted || !S.state || start !== filters()) return '筛选或选中项已经变化，请重新提问。'
+      if (!result.filter) return clarify
+      plan = result.filter
+    } catch { return clarify }
+  }
+  return answerQueue({ rows:filtered(), all:S.state.alerts, plan, minutes:parsed.minutes,
+    words, selected:U.sel, score:sortScore, scoped:!!(U.point || U.module || U.status!=='all') })
+}
+
 export function initCommand({ go }) {
+  const panel = $('.col-alerts')
+  if (panel) {
+    const connect = () => {
+      const field = panel.querySelector('.saig-alert-question :is(textarea,input)')
+      if (field) field.saigAnswer = answerDutyQuestion
+    }
+    new MutationObserver(connect).observe(panel, {childList:true})
+    connect()
+  }
   goView = go
   map = mountMap($('#cmdMap'), {
     id: 'cm',

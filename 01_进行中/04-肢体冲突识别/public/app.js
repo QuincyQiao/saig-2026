@@ -24,7 +24,7 @@ const state = {
   sequences: [],
   seqCache: {},          // seqId -> evalRes
   activeSeqId: null,
-  activeSeqSlot: 5,
+  activeSeqSlot: 0,
   seqPlayTimer: null,
   activeVectorTarget: null, // { label, frameData }
   livePayload: null,
@@ -100,6 +100,7 @@ function drawArrow(ctx, x1, y1, x2, y2, color, width = 3) {
  * Zero facial landmarks are ever drawn.
  */
 async function drawConflictOverlay(canvas, imageUrl, frameData, headerTag = '') {
+  const drawing = canvas.drawing = Symbol();
   const ctx = canvas.getContext('2d');
   const cw = canvas.width;
   const ch = canvas.height;
@@ -110,6 +111,7 @@ async function drawConflictOverlay(canvas, imageUrl, frameData, headerTag = '') 
   if (!imageUrl) return;
   try {
     const img = await loadImage(imageUrl);
+    if (canvas.drawing !== drawing) return;
     const scale = Math.min(cw / img.width, ch / img.height);
     const drawW = img.width * scale;
     const drawH = img.height * scale;
@@ -261,6 +263,7 @@ async function drawConflictOverlay(canvas, imageUrl, frameData, headerTag = '') 
       ctx.restore();
     }
   } catch {
+    if (canvas.drawing !== drawing) return;
     ctx.fillStyle = '#cbd5e1';
     ctx.fillText('无法加载图像', 20, 40);
   }
@@ -672,26 +675,48 @@ function renderSequenceSidebar() {
 }
 
 async function selectSequence(seqId) {
+  const seqMeta = state.sequences.find(s => s.id === seqId);
+  if (!seqMeta) return;
   stopSeqPlay();
+  const request = state.selection = Symbol();
   state.activeSeqId = seqId;
   renderSequenceSidebar();
 
-  const seqMeta = state.sequences.find(s => s.id === seqId);
   document.getElementById('seq-active-title').textContent = seqMeta?.name || seqId;
   document.getElementById('seq-active-desc').textContent = seqMeta?.description || '';
 
   let evalRes = state.seqCache[seqId];
   if (!evalRes) {
-    evalRes = await api(`./api/sequences/${seqId}/evaluate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ emitAlert: false })
-    });
-    state.seqCache[seqId] = evalRes;
+    // 切换点位时立即撤下上一段的画面和判断，不能把旧结论推送到新点位。
+    for (const id of ['btn-seq-play','btn-seq-emit']) document.getElementById(id).disabled = true;
+    for (const id of ['seq-motion-badge','seq-filmstrip','seq-summary-box']) document.getElementById(id).replaceChildren();
+    drawConflictOverlay(document.getElementById('seq-canvas'), null);
+    reviewMetrics(null);
+    const badge = document.getElementById('seq-frame-badge');
+    badge.className = 'status-chip pending_review';
+    badge.textContent = '正在读取动作序列…';
+    try {
+      evalRes = await api(`./api/sequences/${seqId}/evaluate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ emitAlert: false })
+      });
+      if (state.selection !== request) return;
+      state.seqCache[seqId] = evalRes;
+    } catch {
+      if (state.selection !== request) return;
+      badge.textContent = '暂未取得本段画面。';
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'btn sm';
+      retry.textContent = '重试';
+      retry.onclick = () => selectSequence(seqId);
+      document.getElementById('seq-motion-badge').append(retry);
+      return;
+    }
   }
-
-  if (state.activeSeqId !== seqId) return;
-  state.activeSeqSlot = 5;
+  state.activeSeqSlot = evalRes.contextFrames.findIndex(f => f.role === 'trigger' && !f.placeholder);
+  if (state.activeSeqSlot < 0) state.activeSeqSlot = evalRes.focus[0]?.slot ?? 0;
   renderActiveSequenceView(evalRes);
 }
 
@@ -717,6 +742,7 @@ function renderActiveSequenceView(evalRes) {
   badge.textContent = evalRes.conflictTriggered
     ? `待人工复核 · 前 ${evalRes.preFrameCount} 张 / 后 ${evalRes.postFrameCount} 张`
     : `未触发 · ${evalRes.sequenceLabel}`;
+  document.getElementById('btn-seq-play').disabled = !slots.length;
   if (!state.seqPlayTimer) document.getElementById('btn-seq-play').textContent=`回放 ${slots.length} 帧`;
 
   document.getElementById('seq-motion-badge').textContent =
@@ -1051,7 +1077,7 @@ async function init() {
   document.getElementById('btn-refresh-alerts').addEventListener('click', loadAlerts);
   document.getElementById('btn-seq-play').addEventListener('click', toggleSeqPlay);
   document.getElementById('btn-seq-emit').addEventListener('click', async () => {
-    if (!state.activeSeqId) return;
+    if (!state.seqCache[state.activeSeqId]?.conflictTriggered) return;
     await api(`./api/sequences/${state.activeSeqId}/evaluate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1100,6 +1126,11 @@ async function init() {
     '仅核对人与人之间的互动';
 
   renderSequenceSidebar();
+  // 弱网下用户可能在清单到达前已打开动作对照，清单就绪后补上首段。
+  if (document.getElementById('view-sequences').classList.contains('active') &&
+      !state.activeSeqId && state.sequences.length && params.get('tab') !== 'sequences') {
+    selectSequence(state.sequences[0].id);
+  }
   renderQuickSamples();
   await loadAlerts();
   startRevisionPolling();
@@ -1108,8 +1139,9 @@ async function init() {
   const seq = params.get('seq');
   const sample = params.get('sample');
   if (tab === 'sequences') {
-    switchMainView('sequences', { skipDefaultLoad: Boolean(seq) });
-    if (seq) {
+    const valid = state.sequences.some(s => s.id === seq);
+    switchMainView('sequences', { skipDefaultLoad: valid });
+    if (valid) {
       await selectSequence(seq);
       const slotParam = params.get('slot');
       if (slotParam !== null && state.seqCache[seq]) {

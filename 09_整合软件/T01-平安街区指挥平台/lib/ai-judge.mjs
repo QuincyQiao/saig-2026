@@ -16,6 +16,7 @@ import {
   nowLocal,
 } from './core.mjs'
 import { parse } from './trace-search.mjs'
+import { vocabulary, metrics, readQuestion, allowedPlan } from '../public/duty-query.mjs'
 import { runSyntheticScenario } from './synth-engine.mjs'
 
 export const active = (a) => ['confirmed', 'pending'].includes(a.status)
@@ -132,7 +133,7 @@ export function localJudge(alert, state, group) {
     cat = category(code)
   const m = scalarMetrics(alert.metrics)
   const severity = one(alert.severity ?? 'medium', Object.keys(urgency))
-  const confidence = num(alert.confidence ?? 0.75, 0, 1)
+  const confidence = alert.confidence == null ? null : num(alert.confidence, 0, 1)
   const peers = (state.alerts || []).filter((b) => b.pointId === alert.pointId && b.id !== alert.id)
   const history = peers.filter((b) => ['resolved', 'false_positive'].includes(b.status))
   const rate = history.filter((b) => b.status === 'false_positive').length / Math.max(1, history.length)
@@ -146,7 +147,8 @@ export function localJudge(alert, state, group) {
   if (duplicate) flags.push('duplicate')
   if (coupled) flags.push('crowd_gathering')
   if (rate > 0.25) flags.push('historical_false_positive')
-  if (confidence < 0.55) flags.push('low_confidence')
+  if (confidence === null) flags.push('missing_confidence')
+  else if (confidence < 0.55) flags.push('low_confidence')
   const excluded =
     m.whitelistHit ||
     m.excluded ||
@@ -164,14 +166,16 @@ export function localJudge(alert, state, group) {
       (m.highSpeed ? 0.75 : 0) +
       (m.cohesion || 0),
   )
-  let score = 100 * (0.32 * urgency[severity] + 0.28 * cat.riskWeight + 0.24 * confidence + 0.08 * signal)
+  // 缺失的观测不参与加权。零置信度仍是有效观测。
+  const base = 0.32 * urgency[severity] + 0.28 * cat.riskWeight + 0.08 * signal
+  let score = 100 * (confidence === null ? base * (0.32+0.28+0.08+0.24)/(0.32+0.28+0.08) : base + 0.24 * confidence)
   score +=
     (life ? 8 : 0) +
     (coupled ? 14 : Math.min(6, related.length * 2)) +
     Math.min(4, duplicate * 2) -
     rate * 13 -
     (excluded ? 38 : 0)
-  if (confidence < 0.55) score -= 11
+  if (confidence !== null && confidence < 0.55) score -= 11
   const priority_score = Math.max(0, Math.min(100, Math.round(score)))
   const risk_tier = tier(priority_score)
   const decision = excluded
@@ -191,7 +195,7 @@ export function localJudge(alert, state, group) {
   const place = seed.points.find(p => p.id === alert.pointId)?.name
   const evidence = [
     ...(observed ? [observed] : [cat.name]),
-    '观测置信度 ' + Math.round(100 * confidence) + '%',
+    confidence === null ? '未提供观测置信度' : '观测置信度 ' + Math.round(100 * confidence) + '%',
     '同点位 15 分钟内另有 ' + duplicate + ' 条同类提示',
     history.length
       ? '点位历史误报率 ' + Math.round(100 * rate) + '%（已结 ' + history.length + ' 条）'
@@ -205,7 +209,7 @@ export function localJudge(alert, state, group) {
     verdict_label,
     priority_score,
     risk_tier,
-    confidence: round(clamp(0.45 * confidence + 0.34 + 0.12 * cat.riskWeight - 0.08 * rate)),
+    confidence: confidence === null ? null : round(clamp(0.45 * confidence + 0.34 + 0.12 * cat.riskWeight - 0.08 * rate)),
     reasoning: (place ? place + ' · ' : '') + cat.shortName + '。' + [
       observed,
       code === '#01' && Number.isFinite(m.entryCount) && Number.isFinite(m.exitCount) && m.entryCount !== m.exitCount &&
@@ -213,7 +217,7 @@ export function localJudge(alert, state, group) {
       coupled && '客流与围聚在同一时段出现',
       duplicate && '同点位共 ' + (duplicate + 1) + ' 条同类提示，已归为一组',
       excluded && '存在干扰或未达触发条件',
-      confidence < 0.55 && '本次观测置信度偏低',
+      confidence === null ? '缺少观测置信度，请人工核实' : confidence < 0.55 && '本次观测置信度偏低',
       rate > 0.25 && '该点位历史误报较多',
       life && !excluded && '涉及人身安全，建议优先查看',
     ].filter(Boolean).join('，').concat('。').replace(/^。$/, '观测指标不足，请补充核验。'),
@@ -227,15 +231,15 @@ export function localJudge(alert, state, group) {
     model_source: 'local-reasoning-engine',
   }
 }
-function socketJudge(socketPath, payload, budget) {
+function socketJudge(socketPath, payload, budget, path = '/judge/10') {
   return new Promise((resolve, reject) => {
     const body = Buffer.from(JSON.stringify(payload))
-    const timeout = Math.min(1250, Math.max(80, Number(process.env.SAIG_AI_TIMEOUT_MS) || 1200), budget)
+    const timeout = path === '/work/T01' ? budget : Math.min(1250, Math.max(80, Number(process.env.SAIG_AI_TIMEOUT_MS) || 1200), budget)
     const req = http.request(
       {
         method: 'POST',
         socketPath,
-        path: '/judge/10',
+        path,
         agent: false,
         signal: AbortSignal.timeout(timeout),
         headers: { 'content-type': 'application/json', 'content-length': body.length },
@@ -263,6 +267,36 @@ function socketJudge(socketPath, payload, budget) {
     req.end(body)
   })
 }
+// 口语无法直接匹配时只请模型选择查询条件，不发现场记录，不接受它生成的数字、指令或文字。
+export async function suggestFilter(input, config) {
+  const question = safeText(input, 150).normalize('NFKC')
+  inspect({ note: question })
+  const words = vocabulary(seed)
+  const local = readQuestion(question, words)
+  if (local.error || !local.unresolved || !process.env.SAIG_AI_SOCKET || process.env.SAIG_AI_OFFLINE === '1') return null
+  if (!config?.module08?.enabled) {
+    if (/遮面|大件|包裹|遮挡|#0?8/.test(question)) return null
+    for (const [key,code] of Object.entries(words.module)) if (code==='#08') delete words.module[key]
+  }
+  const filters = Object.values(words).flatMap(Object.keys)
+  try {
+    const reply = await socketJudge(process.env.SAIG_AI_SOCKET, {
+      consent: true, action: 'interpret_queue_filter',
+      input: { question, syntheticOnly: true },
+      context: { metrics, filters },
+      schema: '只做合成队列条件翻译。返回 {"metric":"metrics 中一项","include":[],"exclude":[]}。两个数组只能含 filters 中完全相同的中文标签。口语按语义匹配，仅列明确要求的条件。只要查询条件，不要回答、计数、建议行动或添加字段。时间由本机处理。涉及身份、处置、无关或不明确请求返回 {}。',
+    }, 7200, '/work/T01')
+    const plan = reply?.data
+    if (!reply?.ok || !allowedPlan(plan,words)) return null
+    if (['include','exclude'].some(k=>local.plan[k].some(x=>!plan[k].includes(x)))) return null
+    if (local.plan.metric !== '统计' && local.plan.metric !== plan.metric) return null
+    if (plan.metric === '统计' && !plan.include.length && !plan.exclude.length) return null
+    return plan
+  } catch {
+    return null
+  }
+}
+
 function combine(remote, local) {
   const decisions = ['HUMAN_REVIEW_URGENT', 'HUMAN_REVIEW_PRIORITY', 'HUMAN_REVIEW_ROUTINE', 'LIKELY_FALSE_POSITIVE', 'REVIEW']
   if (!remote || remote.ok === false || !decisions.includes(remote.decision)) fail('研判格式无效')
@@ -350,7 +384,7 @@ export async function judgeScenarioResult(result, state = {}) {
     module,
     pointId,
     severity: result.severity ?? 'medium',
-    confidence: result.confidence ?? 0.75,
+    confidence: result.confidence ?? null,
     metrics: object(result.metrics ?? {}),
     triggered: bool(result.triggered ?? true),
   }

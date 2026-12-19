@@ -7,7 +7,7 @@ import { createEnterpriseKit, toCsv } from './lib/enterprise-kit.mjs'
 import { createStore, dutyCode } from './lib/store.mjs'
 import { listScenarios } from './lib/synth-engine.mjs'
 import { searchCaptures, traceByAppearance, exportClues, examples } from './lib/trace-search.mjs'
-import { judgeAlert, triageQueue, judgeScenarioResult } from './lib/ai-judge.mjs'
+import { judgeAlert, triageQueue, judgeScenarioResult, suggestFilter } from './lib/ai-judge.mjs'
 import { eventNumber } from './public/labels.mjs'
 import { renderShotSvg } from './lib/shot-svg.mjs'
 import { inspect, safeText, manual, fail, keys, object, uploadError, one, num, category, point } from './lib/core.mjs'
@@ -442,6 +442,12 @@ export function createServerApp({ dataDir, publicDir = path.join(here, 'public')
         broadcast('alert_updated', { alertId: id, action: verb })
         if (alert.dispatch) broadcast('patrol_updated', { alertId: id, unitId: alert.dispatch.unitId })
         return json(staff ? { alert: brief(alert), patrolUnits: store.state.patrolUnits.filter(u => u.id === staff.id) } : { alert, patrolUnits: store.state.patrolUnits })
+      }
+      if (pathname === '/api/ai/filter') {
+        keys(body, ['question'])
+        const filter = await suggestFilter(body.question, state.config)
+        if (!enterpriseKit.enforceRole(req, res, commander).allowed) return
+        return json({ filter })
       }
       if (pathname === '/api/ai/judge') {
         keys(body, ['alertId', 'queue', 'mode', 'scenario'])
