@@ -304,3 +304,15 @@ test('交付文案统一尊称，扫描页面、演示、服务、说明及虚�
   }
   assert.doesNotMatch(JSON.stringify(fixture().state()),banned)
 })
+
+test('可填写具体时段、岗位和交接提前量，拦截无效时间与个人信息',async()=>{
+  const examples=[
+    ['announcement','明天09:30吧台递送号设备维护。午班请提前10分钟检查网络'],
+    ['employees/1/note','周五14:00至16:00可替班。周一早班希望调班']
+  ]
+  for(const [path,text] of examples)assert.equal((await http('PUT','/api/'+path,{text})).statusCode,200)
+  for(const text of ['周五16:00至14:00可替班','周五25:00可上岗','周五14:00某某可上岗','周五09:00可上岗。另附私人联系方式','周三晚班可替班'+'1'.repeat(11)])
+    assert.equal((await http('PUT','/api/employees/1/note',{text})).statusCode,422)
+  for(const text of ['明天09:75开始交接','请提前99分钟登录','午班请提前10分钟检查网络。<script>'])
+    assert.equal((await http('PUT','/api/announcement',{text})).statusCode,422)
+})

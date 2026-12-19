@@ -1,3 +1,4 @@
+import { SqlState, batch, dbPath } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -122,7 +123,10 @@ test('隐私优先级最高，所有字段、上传、覆写均不回显且不�
         assert.doesNotMatch(JSON.stringify(v), /00000|masked|neverEcho|data:image/);
       }
     }
-    assert.deepEqual(readdirSync(dataDir), []);
+    assert.deepEqual(readdirSync(dataDir), ['saig.sqlite']);
+    const sql='SELECT (SELECT count(*) FROM documents)+(SELECT count(*) FROM records)+(SELECT count(*) FROM events) AS writes';
+    assert.equal(batch(dbPath(dataDir),[{sql,read:true}])[0][0].writes,0);
+    assert.doesNotMatch(readFileSync(dbPath(dataDir),'utf8'),/neverEcho|masked|data:image/);
     assert.equal((await call('api/tickets')).total, 0);
   }, { dataDir });
 });
@@ -143,9 +147,9 @@ test('口令值守模式仅前台可覆写，重启后工单、审计与回复�
     await guest(override, change, 403);
     assert.equal((await staff(override, change)).ticket.ticket_priority, 'P1');
     const file = join(options.dataDir, 'tickets.json');
-    const before = readFileSync(file, 'utf8');
+    const before = JSON.stringify(new SqlState(file).read());
     assert.equal((await staff(override, { ...change, decision: desk, reason: '护照 E00000000' })).blocked, true);
-    assert.equal(readFileSync(file, 'utf8'), before);
+    assert.equal(JSON.stringify(new SqlState(file).read()), before);
     assert.ok(!before.includes(token));
     await staff('api/handoff/' + id + '/reply', { reply: 'On our way.' });
   }, options);

@@ -259,9 +259,11 @@ test('前端无外部依赖，HTTP 主页和健康状态可读，允许监听时
     });
     const exited = once(child, 'exit');
     try {
-      const [line] = await Promise.race([once(child.stdout, 'data'), exited, once(child.stderr, 'data')]);
+      let diagnostic='';
+      child.stderr.on('data',chunk=>{diagnostic+=chunk});
+      const [line] = await Promise.race([once(child.stdout, 'data'), exited]);
       const address = String(line).match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
-      assert.ok(address, 'Expected a listening address');
+      assert.ok(address, 'Expected a listening address. '+diagnostic);
       assert.equal((await (await fetch(address + '/api/health')).json()).orderId, '#32');
       assert.equal((await fetch(address)).status, 200);
     } finally {

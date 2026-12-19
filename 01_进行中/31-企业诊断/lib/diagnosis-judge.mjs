@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
@@ -273,6 +274,7 @@ export class DiagnosisStore {
     this.file = path.join(dataDir, 'diagnoses.json');
     fs.mkdirSync(dataDir, { recursive: true });
     this.pending=new Map();
+    this.db = new SqlState(this.file);
     this.state = this._loadOrInit();
     for(const r of this.state.records){
       if(!r.result||!r.aiVerdict)continue
@@ -321,24 +323,21 @@ export class DiagnosisStore {
   }
 
   _loadOrInit() {
-    if (fs.existsSync(this.file)) {
-      try {
-        const parsed = JSON.parse(fs.readFileSync(this.file, 'utf8'));
-        if (parsed && Array.isArray(parsed.records)) return parsed;
-        throw Error('诊断档案格式不完整')
-      }catch{
-        throw Error('诊断档案读取失败，已保留原始文件，请核实后重试')
+    try {
+      const parsed=this.db.read();
+      if (parsed!==undefined) {
+        if (Array.isArray(parsed?.records))return parsed;
+        throw Error('诊断档案格式不完整');
       }
-    }
+    } catch(cause) { throw Error('诊断档案读取失败，已保留原始文件，请核实后重试',{cause}); }
     const init = this._seedSamples();
     this._save(init);
     return init;
   }
 
   _save(target = this.state) {
-    const tmp = `${this.file}.tmp.${process.pid}`;
-    fs.writeFileSync(tmp, JSON.stringify(target, null, 2), 'utf8');
-    fs.renameSync(tmp, this.file);
+    try { this.db.write(target); }
+    catch (e) { if (this.db.revision) this.state=this.db.read(); throw e; }
   }
 
   listRecords() {

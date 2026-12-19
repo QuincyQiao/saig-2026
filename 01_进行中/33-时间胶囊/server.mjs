@@ -291,7 +291,7 @@ export function createAppServer(options = {}) {
         const aiOffline = ['1', 'true'].includes(process.env.SAIG_AI_OFFLINE);
         return sendJson(res, 200, {
           ok: true,
-          service: 'markyin-time-capsule',
+          storage:'sqlite', service: 'markyin-time-capsule',
           version: '1.0.0',
           zeroExternalDeps: true,
           aiSocket,
