@@ -1,6 +1,6 @@
 import {itemPhrase,materials,prepareMaterial} from './material.js'
 import {trialView} from './compare.js'
-import {versionRequest,historicalChange} from './history.js'
+import {versionRequest,historicalChange,compareScenes,variantComparison} from './history.js'
 import {createRecords,verifyDrawer} from './ui/workflow.js'
 import {observe,localPlan,alignPlan,planWindow,drawingReference} from './ui/reference.js'
 // 蜂鸟活动 · 一体化工作台：同一场活动在 ① 方案 ② 报价 ③ 打卡 ④ 印刷 之间实时流转
@@ -537,9 +537,18 @@ async function adoptTrial(ticket,variant=false){
     $('said').textContent=msg;$('said').hidden=false;talk?.finish(msg)
   }finally{savingEdit=false}
 }
+function showComparison(result) {
+  clearTrial()
+  const before=snap(),key=flow.key,pid=projectId
+  const ticket={current:()=>trial===ticket && projectId===pid && flow.key===key && snap()===before}
+  trial=ticket
+  trialView($('trial'),{scenes:result.scenes,labels:result.labels,quote:result.quote,
+    photo:result.samePhoto?loadImage(photoSrc(cur())).catch(()=>null):Promise.resolve(null),
+    current:ticket.current,close:clearTrial})
+}
 async function compareHistory(request){
   if(request.error)throw Error(request.error)
-  const ids=new Set([request.layout,request.color].filter(Boolean))
+  const ids=new Set(request.compare || [request.layout,request.color].filter(Boolean))
   const versions=await Promise.all([...ids].map(async n=>(await api('./api/t05/versions/'+n)).version))
   return historicalChange(P,request,versions,activeEditContext(cur()))
 }
@@ -665,15 +674,26 @@ async function runText(text, { asVariant=false, quick=false, adjustment }={}) {
     if (text.length>300) return say('请分批说明修改要求，每次最多 300 字。',false)
     if(trial && /^(?:确认采用|采用试算|应用试算|按刚才的试算执行|确认应用预览)[。！!]?$/u.test(text)){
       if (input.value.trim()===text)input.value=''
+      if(!trial.candidate)return say('当前仅对比已保存的方案，没有待采用的试算。')
       return await adoptTrial(trial,asVariant)
     }
     clearTrial()
+    const comparison=!quick&&variantComparison(text,P)
+    if(comparison){
+      if(comparison.error)return say(comparison.error)
+      showComparison(comparison)
+      return say(comparison.message)
+    }
     const historic=!quick&&versionRequest(text,flow.revision)
     if(historic){
       form.classList.add('busy')
       output.hidden=false;output.textContent='正在核对当前项目的版本记录…'
       const restored=await compareHistory(historic)
       if(!current()||input.value!==initialInput)return say('版本或输入已变化，请重新核对。',false)
+      if(restored.mode==='compare'){
+        showComparison(restored)
+        return say(restored.message)
+      }
       editContext=null
       showTrial(restored,s,'不替换签收记录。采用后保存为新版本，须重新核对。')
       return say(restored.message)
@@ -1365,7 +1385,15 @@ function bind() {
     }
     if (e.target.closest('#addVariant')) return runText('再出一版对比方案', { quick: true })
     const t = e.target.closest('.tab'); if (!t) return
-    P.active = Number(t.dataset.i); selected = null; refresh({ fade: true })
+    const i=Number(t.dataset.i)
+    if (flow.signed && P.active!==i) {
+      const result=compareScenes([cur(),P.variants[i]])
+      showComparison(result)
+      $('said').hidden=false
+      $('said').textContent='已签收，保留当前执行方案。'+result.message
+      return
+    }
+    P.active = i; selected = null; refresh({ fade: true })
   }
   $('swatches').onclick = e => { const b = e.target.closest('[data-theme]'); if (b) commit(() => { cur().theme = Number(b.dataset.theme) }, '配色换成' + themes[b.dataset.theme][0]) }
   $('lightSeg').onclick = e => { const b = e.target.closest('[data-light]'); if (b && b.dataset.light !== cur().lighting) commit(() => { setLighting(cur(),b.dataset.light) }, '灯光换成' + lightings[b.dataset.light]) }

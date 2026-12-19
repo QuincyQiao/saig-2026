@@ -46,3 +46,26 @@ test('只读试算有可绘制的副本，原点位和返回字段不变',()=>{
  assert.equal(countType(next,'ledscreen'),0);assert.deepEqual(s,snapshot)
  assert.equal(result.quote.afterCents,bill(next).totalCents)
 })
+
+test('比较已保存版本和两个方案仅展示各自原价。恢复时优先选取同名分支',async()=>{
+  assert.equal(versionRequest('再出一版对比方案',3),null)
+  const {variantComparison}=await import('../src/history.js')
+  const a=generate(fresh(2)),b={...clone(a),id:'B',name:'方案 B',taxRate:0}
+  setQty(b,'seating',70)
+  const p={active:1,variants:[a,b]}
+  const versions=[{revision:1,project:{...clone(p),active:0}},{revision:2,project:clone(p)}]
+  const request=versionRequest('对比第1版和第2版',2)
+  assert.deepEqual(request,{compare:[1,2]})
+  const snapshot=clone(p)
+  for(const r of [historicalChange(p,request,versions),variantComparison('把A、B两个方案的报价对比一下',p),variantComparison('A方案和B方案哪个更省钱？',p)]){
+    assert.equal(r.changed,false)
+    assert.deepEqual([r.quote.beforeCents,r.quote.afterCents],[bill(a).totalCents,bill(b).totalCents])
+    assert.match(r.message,/便宜.*仅对比/)
+    assert.equal(r.next,undefined)
+  }
+  assert.deepEqual(p,snapshot)
+  assert.ok(variantComparison('对比方案A和方案C',p).error)
+  assert.equal(historicalChange(p,{layout:1},versions).changed,false)
+  setQty(b,'seating',60)
+  assert.equal(countType(historicalChange(p,{layout:1},versions).next,'seating'),70)
+})

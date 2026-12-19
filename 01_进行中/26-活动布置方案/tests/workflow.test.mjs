@@ -351,3 +351,54 @@ test('构建出的 A4 报价按实高整行分页，只有同版审批可打印�
   assert.equal((markup.match(/<tr><td>/g)||[]).length,bill(s).rows.length)
   assert.equal((markup.match(/人民币大写　<b>/g)||[]).length,1)
 })
+
+test('报价同时列长宽高时核对计费面，无法判断先提示。平米与按套正确复算',async()=>{
+  const {importQuote}=await import('../src/quote27/evaluation.mjs')
+  const read=row=>importQuote('编号,名称,计价方式,长,宽,高,数量,单价\n'+row,{prices:[],taxRate:6})
+  assert.equal(read('P01,舞台,按平米,6,4,0.6,1,100').draft.totalCents,254400)
+  assert.equal(read('P02,背景板,m2,6,0.3,3,1,100').draft.totalCents,190800)
+  assert.equal(read('P03,音响,按套,,,,2,100').draft.totalCents,21200)
+  const unknown=read('P04,展具,㎡,6,4,3,1,100')
+  assert.ok(unknown.warnings.some(s=>s.includes('宽和高')))
+  assert.equal(unknown.draft.totalCents,undefined)
+})
+
+test('签收后只打开另一个方案，签收继续有效。真正改动方案仍生成新版本',async t=>{
+  const {api}=await fixture(t)
+  const {project:{id}}=await api('projects',{name:'备选查看'})
+  const root='projects/'+id+'/',route='t05/project'
+  const a=generate(fresh(1)),b=makeVariant(a,'B','cheaper').variant
+  const project={active:0,variants:[a,b]}
+  const f=(await api(route,{project,baseKey:''})).workflow
+  const {proposalId}=await api(route)
+  const sent=await api('proposals',{id:proposalId,totalCents:f.totalCents,revisionKey:f.key,variants:[a,b].map(v=>({id:v.id,name:v.name,totalCents:bill(v).totalCents}))})
+  const {clientToken}=await api(root+'share-tokens',{})
+  const sign={company:'示例单位',signerName:'测试',proposalId:sent.id,proposalVersion:sent.version,variantId:'A',totalCents:f.totalCents,confirmed:true}
+  const {signoff}=await api(root+'client-signoff',sign,200,{'x-client-token':clientToken})
+  project.active=1
+  const view=await api(route,{project,baseKey:f.key})
+  assert.equal(view.workflow.signed.variantId,'A')
+  assert.equal(view.workflow.key,f.key)
+  assert.equal((await api(route)).project.active,0)
+  b.people++
+  const edit=await api(route,{project,baseKey:f.key,receiptId:signoff.id})
+  assert.equal(edit.workflow.revision,2)
+  assert.ok(!edit.workflow.signed)
+})
+
+test('现场自评没有参考图时不冒充自动比对。连续补拍不挤掉其他点位的完工记录',async t=>{
+  const {api}=await fixture(t)
+  const a=generate(fresh(0))
+  await api('t05/project',{project:{active:0,variants:[a]},baseKey:''})
+  const route='t05/checkins'
+  const shot={pointId:a.pt[0].id,realPhoto:true,manualStatus:'done',photo:image,variant:'A'}
+  await api(route,{...shot,photo160:'无效图片'},400)
+  await api(route,{...shot,photo160:image})
+  for(let i=0;i<300;i++)await api(route,{...shot,pointId:a.pt[1].id,manualStatus:i===299?'missing':'done'})
+  const {summary,points}=await api('t05/crew/tasks')
+  assert.deepEqual([summary.done,summary.missing],[1,1])
+  assert.equal(points[0].latestCheckin.status,'done')
+  const {records}=await api(route)
+  assert.equal(records.length,301)
+  assert.match(records.at(-1).detail,/现场自评.*未进行像素比对/)
+})

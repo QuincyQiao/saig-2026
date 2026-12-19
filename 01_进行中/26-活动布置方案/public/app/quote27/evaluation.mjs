@@ -109,7 +109,7 @@ import { areaText, lineCents, rateUnits, toCents } from './calc.mjs';
 const aliases = {
   id: '编号|点位|点位编号|序号|id|pointid|no|code', name: '名称|物料|物料名称|项目名称|name|item',
   material: '材质编码|物料编码|编码|material|materialcode', mode: '计价|计价方式|mode|pricing',
-  length: '长|长度|面宽|length|l', width: '宽|宽度|高|高度|width|w', area: '面积|计价面积|area',
+  length: '长|长度|面宽|length|l', width: '宽|宽度|width|w', height: '高|高度|height|h', area: '面积|计价面积|area',
   qty: '数量|qty|quantity|count', unitCents: '单价分|unitcents', unit: '单价|未税单价|unitprice|price',
   subtotalCents: '小计分|subtotalcents', subtotal: '小计|金额|未税小计|subtotal|amount',
   taxRate: '税率|税点|taxrate|tax', uppercase: '大写|大写金额|人民币大写|uppercase|amountinwords',
@@ -167,9 +167,20 @@ export function importQuote(text, catalog, points = []) {
       const price = catalog.prices.find(p => p.code === material);
       if (!material) warnings.push((id || name) + ' 未匹配物料编码');
       const rawMode = read('mode');
-      const mode = /面积|平方|㎡|area|m²/i.test(rawMode) ? 'area' : /数量|件|count/i.test(rawMode) ? 'count' :
+      const mode = /面积|平方|平米|㎡|area|m[²2]/i.test(rawMode) ? 'area' : /数量|件|count|^(?:按|计)?(?:套|项|组|个|台|把|张|块|面)(?:计价)?$/i.test(rawMode) ? 'count' :
         rawMode || price?.mode || (read('area') || read('length') ? 'area' : 'count');
-      const row = { id, name, material, mode, length: num('length'), width: num('width'), area: num('area'),
+      // 立面取高，地台和地毯取宽。三维表没有可确认的计费面时不能猜一个面积。
+      let width=num('width') ?? num('height')
+      if (mode==='area' && num('width')!=null && num('height')!=null) {
+        const floor=['stage','carpet'].includes(ref?.type) || ['S01','M10'].includes(material) || /地台|^舞台$|地毯/.test(name)
+        const face=['M01','M02','M03','M09','M11','L07'].includes(material) || /背景|喷绘|展板|大屏|墙面/.test(name)
+        if (floor!==face) width=num(floor?'width':'height')
+        else if (num('width')!==num('height')) {
+          width=null
+          warnings.push('第 '+(i+2)+' 行同时提供宽和高，请只保留计价所用的一列')
+        }
+      }
+      const row = { id, name, material, mode, length: num('length'), width, area: num('area'),
         qty: num('qty'), unitCents: money('unit') };
       if(row.qty==null)warnings.push('第 '+(i+2)+' 行未提供数量，暂不计价')
       if (read('subtotal') || read('subtotalCents')) row.subtotalCents = money('subtotal');

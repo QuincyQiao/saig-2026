@@ -72,12 +72,12 @@ const compact = source => {
 }
 const variant = /(?:另|新|再|多|加|增|出|做|建|开|存|生成|复制)(?:出|建|开|起|作|做|制|加|存|生成|为|成|份|一|1|个|版|套|新|的|更|省钱|省|精简|便宜|经济|丰富|备选|对比|\s){0,10}(?:方案|版本|一版|1版|副本)|复制(?:现在|当前|原来)?(?:这|那|的)?版|另(?:起|建|做|存|出)?(?:新|[一1])版|(?:新|备选|对比)(?:方案|版本)|(?:a |as )?(?:new|another|alternate|cheaper|separate|alternative) (?:version|variant|option|plan|layout)|\b(?:duplicate|clone|save as|(?:create|make) a copy|copy the (?:plan|version))\b/i
 const preview = /如果|假如|假设|若是?|要是|试算|模拟|预演|预览|先看看|先看(?:下|看)?效果|先算|测算|暂不(?:保存|应用|执行|更新|落实)|不(?:要|用)?(?:真的?|实际|直接|马上|立即|先)?(?:保存|应用|执行|更新|提交|落地)|不落[库盘]|只(?:问|算|看|报|比较|预估)|不做(?:任何)?修改|\b(?:if|what[ -]if|preview|simulate|simulation|estimate|hypothetical|suppose|try|would|quote only|dry run|how about|without (?:changing|saving|applying))\b|(?:don['’]?t|do not|no)\s+(?:actually\s+)?(?:save|apply|commit|execute|make changes|change (?:anything|the plan)|edit the plan)/i
-const question = /[？?]|[吗么呢]\s*[。!！]?$|多少|有几[个把张组盆台]|几块钱|省几|询价|查价|差价|单价|查[一1]?下|(?<!预)算[一1]?下|算算|价格(?:如何|报|是|$)|看看(?:报价|费用|清单|价格)|报个价|报价(?:单|如何|怎样|情况|$)|能否|是否|可不可以|能不能|有没[有]|问[一1]?下|怎么|如何|贵不贵|更便宜吗|\b(?:how|what|why|can|could|shall|should|price|costs?|savings?|quote|show|tell|check|which|any idea)\b/i
+const question = /[？?]|[吗么呢]\s*[。!！]?$|多少|有几[个把张组盆台]|几块钱|省几|询价|查价|差价|单价|查[一1]?下|(?<!预)算[一1]?下|算算|价格(?:如何|报|是|$)|看看(?:报价|费用|清单|价格)|报个价|报价(?:单|如何|怎样|情况|$)|能否|是否|是不是|在不在|够不够|行不行|可以撤|可不可以|能不能|有没[有]|问[一1]?下|怎么|如何|贵不贵|更便宜吗|\b(?:how|what|why|can|could|shall|should|price|costs?|savings?|quote|show|tell|check|which|any idea)\b/i
 const inquiry = /想(?:问|知道|了解|看看|看下)|请问|问问|询[一1]?下|咨询|询问|求[个份]?报价|报(?:下|[一1]下|[个份])?.{0,24}价|(?:估|核|计|比|问|算)(?:个|[一1]下|下)?价|(?:费用|价钱|总价|成本|报价|差额|价差|开销|清单|几成)(?:是啥|如何|明细|对比|变化|[啊呀呢])?[。！!]?$|比较[一1]?下|看看效果|试[试着]|预估|确认后再|\b(?:calculate|pricing|discount|compare|difference|save on|budget impact|curious|wondering)\b/i
 const correct = /(?:哦|啊|哎|噢|等[一1]下)?(?:不对(?:了)?|说错了?|改口|更正(?:[一1]下)?|搞错了?|重说|换句话说|改主意了)|(?:而是|还是改成)|\b(?:actually|sorry|i meant?|correction|make that|on second thought|or rather|instead(?! of)[, ]|scratch that)\b/i
 const prohibit = /不(?:用|要|想|许|必|能|可|得|行|该|应|需|再|准|准备|考虑|建议|计划|愿意|打算|希望|同意|允许|方便|接受|可以|适合|支持|动|变|改|调|撤|删|加|减|增|拆|放|拿|换|取消|移除|动)|没(?:有)?(?:说|要|让|请|要求|打算|必要|想)|别|勿|暂(?:不|缓|停)|先不|无需|禁止|拒绝|维持原|保持原/
 const protect = /(?:不(?:要|用|必|想|准|能|许|需(?:要)?|再|得|可|打算)?|别|勿|禁止|免|莫)(?:再|去|先|随便|改成)?(?:动|调|碰|改|删|撤|去|取消|移|拿|砍|增|减|加|添|放|摆|换|变|降|省|调整|缩|移除|动到|减少|替换)|保留|保持|维持|照旧|锁定|不变|不动|照常|原样|保护|不做调整|不做改动|无需调整|先别|别碰|别管|不参与|不能少|不可少|别动|不考虑|不要再|别再|不用再|照原来|留下来|留着/
-const erase = /撤(?:销|掉|去|下|走)?|移除|拆(?:除|掉)?|去掉|去除|删(?:掉|除|去)?|取消|拿(?:掉|走|下)|砍掉|清空|省掉|省去|全去|减掉(?:全部)?|不要了|不需要了/
+const erase = /撤(?:销|掉|去|下|走)?|移除|拆(?:除|掉)?|去掉|去除|删(?:掉|除|去)?|取消|拿(?:掉|走|下)|砍掉|清空|省掉|省去|全去|减掉(?:全部)?|不要了|不需要了|不用了/
 const minus = /减少|减去|减掉|减|少放|少摆|少要|少|缩减|降低|下调|削减|削掉|精简掉|砍|压缩|-/
 const plus = /增加|新增|追加|增设|加|添|补(?:上|足)?|多(?:放|摆|来|做|要)?|摆|放|安排|布置|摆上|配置|放上|来|增|[+]/
 const target = /(?:改成|改为|改到|改至|换成|设(?:定)?为|设到|调整?(?:成|至|到|为)|变成|变为|变到|增(?:加)?到|加到|减(?:少)?(?:为|到)|降到|降为|压到|提到|扩到|换到|设成|控制在|只(?:想)?要|仅要|只(?:保)?留|留到|总共|总数(?:是|为)?|共计|一共|总计|合计|至|改|→|->|到)(?:总共|一共|只剩|只留|总计|只要|只需)?$/
@@ -158,7 +158,7 @@ function itemHits(t, ctx) {
   }
   for (const h of hits) {
     if (h.pointId || !h.type) continue
-    const near = t.slice(0,h.idx).match(/(左|右)(?:方|边|侧|区)?的?$/)?.[1] || t.slice(h.idx+h.word.length).match(/^(左|右)(?:方|边|侧|区)?/)?.[1]
+    const near = t.slice(0,h.idx).match(/(左|右)(?:方|边|侧|区)?(?:那组|这组)?的?$/)?.[1] || t.slice(h.idx+h.word.length).match(/^(左|右)(?:方|边|侧|区)?/)?.[1]
     if (!near) continue
     const choices = points.filter(p => p.type === h.type && (p.name?.includes(near) || p.side === near))
     if (choices.length === 1) h.pointId = choices[0].id
@@ -168,6 +168,7 @@ function itemHits(t, ctx) {
 }
 
 function requestedOp(t, nums, inherited) {
+  if (/^(?:把|将|这个|那个|这次|现在|先)?(?:不要了|不需要了|不用了)(?:吧)?$/.test(t)) return 'remove'
   if (prohibit.test(t)) return 'keep'
   const last = nums.at(-1)
   const before = last ? t.slice(0,last.index) : t
@@ -220,17 +221,29 @@ function splitInput(raw) {
 }
 
 
+const halfBudget=/(?:预算|经费)(?:再|要|请|直接)?(?:压缩?|降低?|减少?|砍|改|调|缩减)(?:到|至|为|成|掉|去)?(?:原来[的]?)?1?半(?:$|吧|元?以内|[，,。；;！!？?])/
 function budgetRequest(t, ctx) {
+  // 比例不能让统一数字解析误读成元。可确定的减半先给试算，不立即删减配置。
+  if (halfBudget.test(t) && !prohibit.test(t) && ctx.budget>0 && Number.isInteger(Math.round(ctx.budget*100)/2))
+    return {value:Math.round(ctx.budget*100)/200,rest:t.replace(halfBudget,'')}
+  if (/人均|每(?:个)?人|每位|每桌|每组|每场|每天|每平米|不含税|未含税|税前|另加税/.test(t))
+    return {error:'请确认含税总预算，不能直接用单人、单项或税前金额减配'}
+  if (/半|\d+分之|\d+几|\d+多(?:元|块)|\d(?:元|块)?左右|大约/.test(t))
+    return {error:'请确认具体预算金额，不会按近似数自动减配'}
   t=t.replace(/人民币/g,'元').replace(/(\d+(?:\.\d+)?)元?的?(?:预算|经费)(?![\d改调降])/,'预算$1元')
   if (/百分之|千分之|\d成|%|折扣|打\d折|percent|[$€£]|美金|美元|欧元|新币|dollars?|sgd|usd|eur|[负-]\d/.test(t))
     return {error:'请给出人民币预算总额，不能把比例、外币或负数当成金额'}
   const match = t.match(/(?:预算|经费|总价|总额|费用上限|总费用|限额|花费|成本|造价|控制在|不超过|压到)[^\d和、]{0,12}(\d+(?:\.\d+)?)(?:元|块钱?)?(?:[改调压减降升从为到至下上低提高整]+(\d+(?:\.\d+)?))?|(\d+(?:\.\d+)?)(?:元|块钱?)?(?:以内|之内|以下|封顶)/)
   if (!match || /(?:预算|经费|总价)(?:别|不要|不想|不用|暂不|不)(?:改|动|变|调|减|降)|(?:不要|不用|别|不)(?:改|调|压|降|动).*预算/.test(t)) return null
   const end = t.slice(match.index + match[0].length)
+  if (/不变|维持|保持|照旧|别动|不动/.test(t))
+    return Number(match[1])===ctx.budget && !match[2] ? null : {error:'当前预算为 '+(ctx.budget || '未设置')+' 元，请核对要保留的总额'}
+  if (/^\d{1,2}(?:\.\d+)?$/.test(match[2]||match[1]||match[3]) && !/元|块/.test(t))
+    return {error:'请补充预算单位，例如 2.5 万元或 2.5 元'}
   if (/^(?:人|名|把|张|个|盏|盆|组|台|块屏|座|米|排|%)/.test(end)) return null
   let value = Number(match[2] || match[1] || match[3])
   const lead = (t.slice(0,match.index) + match[0].split(/\d/)[0]).replace(/(?:预算|经费|总价|成本)元?$/,'')
-  const relative = !match[2] && (/(?:减|少|降|压|下调|缩减|撤掉)(?:少|低|掉)?$/.test(lead) ? -1 : /(?:加|增|多|调高)(?:加)?$/.test(lead) ? 1 : 0)
+  const relative = !match[2] && (/(?:减|少|降|压|下调|缩减|撤掉|调低|压缩|削减)(?:少|低|掉|了)?$/.test(lead) ? -1 : /(?:加|增|多|调高|提高|上调|提升|多给|追加|增加|新增)(?:加|了)?$/.test(lead) ? 1 : 0)
   if (match[2] && ctx.budget != null && Number(match[1]) !== ctx.budget)
     return {error:'目前预算为 ' + ctx.budget + ' 元，请确认新的预算总额'}
   if (relative) {
@@ -239,7 +252,36 @@ function budgetRequest(t, ctx) {
   }
   if (!Number.isFinite(value) || value <= 0 || value > 1e10 || Math.abs(value*100-Math.round(value*100)) > 1e-5)
     return {error:'请用人民币给出正数预算，最多两位小数'}
-  return {value, rest:t.replace(match[0],'')}
+  return {value, raising:relative>0 || /提高|调高|上调|提升|增加到/.test(lead), rest:t.replace(match[0],'')}
+}
+
+// “刚加的”指已落地的增量。没有可核对的前后数量时，绝不按整类删除。
+const recentAdd=/(?:刚(?:才|刚)?|上次|上一轮|上轮|之前)(?:新|追|添|增|多|又|再)*(?:加|放|添|增)(?:上|入|的|过|了)*/
+function relativeRemoval(item,phrase,ctx,source) {
+  const recent=recentAdd.test(phrase)
+  const half=phrase.includes('半')
+  if (!recent && !half) return null
+  const {type,pointId}=item
+  const current=pointsOf(ctx).filter(p=>p.type===type && (!pointId || pointId===p.id)).reduce((n,p)=>n+p.qty,0)
+  const last=ctx.lastChange
+  if (recent && !(last?.applied && last.type===type && last.pointId===pointId && last.after===current && last.before<current))
+    return {error:'未找到这项物料刚才的增量，请说明要减少的数量'}
+  const limit=recent ? last.after-last.before : current
+  const clean=phrase.replace(recentAdd,'')
+  const nums=Array.from(clean.matchAll(numberUnit))
+  const qty=half ? limit/2 : nums.length ? Number(nums[0][1]) : limit
+  if (half && (!/^(?:[^\d]*?)1?半[^\d]*$/.test(clean) || !Number.isInteger(qty)))
+    return {error:'请给出要减少的整数数量，不能把半件计入报价'}
+  if (!qty || !Number.isInteger(qty) || qty>limit || nums.length>1 || nums.some(n=>!unitFits(type,n[2])))
+    return {error:'请核对'+subject(item)+'可减少的数量和单位'}
+  // 成组座位可能分布在两侧，回撤时只动刚刚增加的那侧。
+  if (recent && last.multiple && !pointId) return {error:'上次调整了多项，请写明点位和要撤回的数量'}
+  if (recent && last.addedAt) {
+    const point=pointsOf(ctx).find(p=>p.type===type && p.id===last.addedAt)
+    if (!point || point.qty<qty) return {error:'新增点位已变化，请核对当前数量'}
+    return {action:{type,pointId:point.id,op:'remove',qty,from:point.qty,evidence:source}}
+  }
+  return {action:{type,pointId,op:'remove',qty,from:current,evidence:source}}
 }
 
 function requestedItem(item, phrase, inherited, ctx, {source,correction,prior,brief}) {
@@ -248,6 +290,11 @@ function requestedItem(item, phrase, inherited, ctx, {source,correction,prior,br
   const nums = Array.from(phrase.matchAll(numberUnit))
   let op = requestedOp(phrase,nums,inherited)
   if (op === 'keep') return {keep:true}
+  if (/(?:\d几|几\d|\d多[把盆组块张个台盏]|\d来[把盆组块张个台盏]|\d[把盆组块张个台盏]?左右|大约|\d+分之|\d+倍|\d+成)/.test(phrase))
+    return {error:'请给出'+subject(item)+'的准确数量，不能把估算或比例当作件数'}
+  if ((erase.test(phrase) || minus.test(phrase)) && (recentAdd.test(phrase) || phrase.includes('半')))
+    return relativeRemoval(item,phrase,ctx,source)
+  if (phrase.includes('半') || recentAdd.test(phrase)) return {error:'请说明'+subject(item)+'的具体操作和数量'}
   const isLast = correction && prior?.type === type && prior.pointId === pointId
   if (isLast && prior.op && (!op || /^(?:就|仅|改成|改为|换成|是)?\d/.test(phrase) && !/总(?:计|共|数)|合计|一共/.test(phrase) || /(?:^|\s)make it\s/i.test(source))) op = prior.op
   // 新需求里的“要四张桌、两盆绿植”描述目标配置，明确说追加时才在布置草稿上累加。
@@ -407,10 +454,12 @@ export function parseIntent(text, ctx = {}) {
   const brief = ctx.briefMode === true
   const holdAll=/(?:^|[，。；,;？！?!\s])\s*(?:但|请|先|暂时|暂)*\s*(?:别|不要|不用|不)(?:真的?|实际|直接|马上|立即)?(?:动|改(?:动)?|修改|做改动)(?:任何东西|任何内容|东西|图|了|哈)?(?:$|[，。；,;？！?!])/i
   const holdOriginal=/(?:别|不要|不用|不)(?:改(?:动)?|动|修改|覆盖|替换)(?:(?:当前|原来|原有|现有|最初|原)(?:的)?)?(?:方案|项目|版本|原稿|原版|这版)|(?:原稿|原版|这版|(?:当前|原来|原有|现有|原)(?:的)?(?:方案|项目|版本))(?:先|暂时)?(?:别动|别改|不要|不动|不改|不变|保持|保留)|(?:keep|leave) (?:the )?(?:original|current) (?:version|plan) (?:as is|unchanged|untouched)|(?:don['’]?t|do not|no) (?:change|touch|edit|modify) (?:the )?(?:current|original)\b/i
-  const ask = question.test(raw) || inquiry.test(raw)
+  // “加六把，顺便告诉我总价”包含明确命令和附带的回报要求。前半句是问题时仍然只读。
+  const command=raw.replace(/[，,。]\s*顺便(?:再)?(?:告诉我|报下|报一下)(?:现在|新的?)?(?:总价|报价|总金额)(?:是?多少(?:钱|元)?)?[。！？?!]?$/,'')
+  const ask = question.test(command) || inquiry.test(command)
   const copy = variant.test(raw) && !/(?:不要|别|不用|不想|不必|不)(?:再|另)?(?:新建|生成|加|出|做|建|存)|(?:don't|do not|no) (?:copy|save|create|duplicate)/i.test(raw)
-  const trial = preview.test(raw) || holdAll.test(raw) || (!copy && holdOriginal.test(raw)) || /(?:仅供参考|别保存|不落地|别执行|仅询价)/.test(t)
-  const noTrim = /(?:只(?:改|调|设)(?:一下)?预算|(?:不(?:要|用|许|可|能)?|别)(?:再|自动)?(?:减配|减项|删减|砍掉所有|调整物料|动(?:其他|任何)?(?:物料|点位|布置|配置|东西))|budget only|without (?:cutting|removing))/i.test(raw)
+  const trial = halfBudget.test(t) || preview.test(raw) || holdAll.test(raw) || (!copy && holdOriginal.test(raw)) || /(?:仅供参考|别保存|不落地|别执行|仅询价)/.test(t)
+  const noTrim = /(?:保留(?:当前|现有|原有|所有|全部)?(?:的)?(?:物料|布置|配置|点位)|(?:物料|布置|配置|点位)(?:都|保持|全部)?不变|只(?:改|调|设)(?:一下)?预算|(?:不(?:要|用|许|可|能)?|别)(?:再|自动)?(?:减配|减项|删减|砍掉所有|(?:动|改|更改|修改|调整|减少|删掉|删除|撤掉)(?:其他|任何|现有|原有)?(?:物料|点位|布置|配置|东西))|budget only|without (?:cutting|removing))/i.test(raw)
   const notes = new Set()
   const remember = (key,src) => { if (src) out.evidence.push({field:key,source:src}) }
   const issue = (message,pending) => { out.issues.push(message); if (pending) out.pending = pending }
@@ -421,6 +470,36 @@ export function parseIntent(text, ctx = {}) {
   }
   if (!trial && !ask && /^(?:请|帮我|麻烦)?(?:撤销(?:上(?:一|1)(?:步|次)(?:的)?(?:操作|修改|变更)?)?|回退(?:一步|1步)?|恢复上(?:一|1)版|undo(?:last(?:change|edit))?)[。.!！]?$/.test(t))
     return finishIntent(out,'undo')
+  // 把询问容量与改变人数分开。座位含沙发、长凳和圆桌的可坐人数。
+  if (!brief && /够不够|够坐|坐得下|能坐下|座位够|椅子够/.test(t)) {
+    const people=Number(t.match(/(\d+)(?:个)?(?:人|位|名)/)?.[1] || ctx.people)
+    if (Number.isSafeInteger(people) && people>0) {
+      out.capacity=people
+      return finishIntent(out,'query')
+    }
+  }
+  // 不支持的计价、范围或组合动作整句停下，不能只执行其中一个动词。
+  if (!brief) {
+    if (/(?:大屏|显示屏|屏幕).*(?:p\d+\.\d+|像素|分辨率)|(?:改成|换成|改用|换用)(?:布的|布料|喷绘布|亚克力|木质|金属)|改材质/.test(t))
+      issue('请到点位或印刷规格里核对材质与尺寸，数量保持不变')
+    if (/除了?.+(?:其[他余]|剩下|别的|都撤|全撤|全删|都不要|全不要)/.test(t))
+      issue('请列出要移除的物料和数量，暂时保留全部点位')
+    if (/(?:做|出|建|生成|给我|来)(?:[2-9]|\d{2,}|多)(?:个|套|份|版)?方案/.test(t))
+      issue('请一次另建一个方案，例如“另建一版省钱方案”，原方案会保留')
+    if (/省下|剩下的钱|结余.*(?:用|加)|差价.*(?:给|加|补)/.test(t) && /加到|用来|拿去|花在|换成|给/.test(t))
+      issue('请先试算可节省的金额，再指定新物料和数量')
+    if (/(?:一两|两三|二三|三四|四五|五六|六七|七八|八九)[十百千万把盆组块张个台盏座套人位名]/.test(raw))
+      issue('请给出确定的数量，不能把连续的两个概数拼成一个数')
+    if (/播放|放映|投放|播出|放视频|租期|租用?\d|\d+(?:天|小时|个月|晚|周)/.test(t))
+      issue('播放安排和租期不能换算为物料数量，请单独核对')
+    if (/换成|换为|替换为|替换成/.test(t) && new Set(itemHits(t,ctx).map(h=>h.type)).size>1)
+      issue('请分别指定撤掉和新增的物料数量，例如“撤掉10把椅子，增加2组沙发”')
+    if (/家具/.test(t) && /别减|不减|别动|不动|不变|保留|锁定|别删|不要减/.test(t)) {
+      const furniture=Object.keys(kinds).filter(k=>kinds[k][1].startsWith('F') || k==='table' || k==='desk')
+      out.protectedTypes.push(...furniture)
+      notes.add('保留家具')
+    }
+  }
   if (!brief && blocked.test(raw.normalize('NFKC')) && !ask)
     issue('请在对应的价目表、版本或审批页面人工处理，此处不会修改价格、签收或权限')
   if (!brief && (/(?:不能|不得|不可|不要|别)(?:少于|低于|小于|超过|多于|大于)\d|(?:至少|最多)\d/.test(t) || /\b(?:at least|at most|no fewer than|not below)\b/i.test(raw)) && !/预算|经费|总价/.test(t))
@@ -445,17 +524,20 @@ export function parseIntent(text, ctx = {}) {
   }
   let prior = ctx.pending || ctx.reference || ctx.lastChange || null
   let correcting = false, lastField = null, rejectedQuantity = null
-  for (const part of splitInput(raw)) {
+  const input=command.replace(/(?:不够|少了点)[，, ]*(?=再?(?:补|增加|加)\s*[零一两二三四五六七八九十百\d])/g,'')
+    .replace(/(?:别|不要)加太多[，, ]*([零一两二三四五六七八九十百\d]+[盏把盆组张块套个台])就(?:行|好|可以)/g,'加$1')
+  for (const part of splitInput(input)) {
     if (part.correction) correcting = true
     if (!part.source) continue
     const {source} = part
-    let seg = compact(source)
+    let seg = compact(source).replace(/2(?:边|侧)各/,'每侧').replace(/(?:少了点|不太够|不够|太少了?)(?=再?(?:补|加|增加|增))/, '')
+    if (/^人数(?:改为|改成|改到|调到|调整到|是|为|增加到|减少到)\d+$/.test(seg))seg+='人'
     const negative = prohibit.test(seg) || /维持|保持|不是|并非/.test(seg)
     const items = itemHits(seg,ctx)
     const retracted = !items.length && /^(?:那|算了|就|还是|请|都|那就)?(?:先|暂时)?(?:别|不要|不|不用)(?:再)?(?:新增|增加|添加|加|减|撤|删|动|改|换|操作|调整|执行)(?:了|吧|啦)?$/.test(seg)
     if (retracted && lastField && !ask && !trial) return finishIntent({...out,heard:['已取消本次变更']},'keep')
     const corrected = correcting || /(?:改成|改为)(?:仅|只)?(?:加|增|减|少|多)/.test(seg) || rejectedQuantity && /^(?:改成|改为|改到|换成|只要|只加)/.test(seg)
-    if (corrected && !lastField && !ctx.pending && ctx.lastChange) prior=ctx.lastChange
+    if (corrected && !lastField && !ctx.pending && !ctx.reference && ctx.lastChange) prior=ctx.lastChange
     if (corrected && lastField === 'item' && out.actions.length) {
       prior = out.actions.pop()
       out.evidence.pop()
@@ -472,7 +554,7 @@ export function parseIntent(text, ctx = {}) {
       if (cash?.error) issue(cash.error,{field:'budget'})
       if (cash?.value) {
         out.budget = cash.value
-        out.trim = !noTrim && !brief
+        out.trim = !noTrim && !brief && !cash.raising && (cash.value!==ctx.budget || /压|降|控制|以内|减配/.test(seg))
         remember('budget',source)
         lastField = 'budget'
         seg = cash.rest
@@ -482,7 +564,7 @@ export function parseIntent(text, ctx = {}) {
       handled = true
     }
     if (!negative && !noTrim && !brief && trim.test(source) && (copy || !ask && !trial || /预算|减配|成本|总价|开支/.test(source))) { out.trim = true; handled = true; remember('trim',source) }
-    const light=lightingRequest(seg,ctx)
+    const light=lightingRequest(seg,out.lighting ? {...ctx,lighting:out.lighting,previousLighting:ctx.lighting} : ctx)
     if (light) {
       if (light.note) { notes.add(light.note); out.holdLighting=true }
       else { out.lighting=light.mode; out.restoreLighting=Boolean(out.restoreLighting || light.restore); remember('lighting',source) }
@@ -491,7 +573,7 @@ export function parseIntent(text, ctx = {}) {
     if (!negative) {
       const color = colors.find(([,re]) => re.test(seg.replace(/红毯|红地毯|网红|绿植|绿化|鲜花/g,'')))
       if (color && /色|调|系|换|改|用|群青|黑金|松绿/.test(seg)) { out.theme=color[0];remember('theme',source);handled=true }
-      if (beauty.test(source) && !items.length && !light) { out.beautify=true;remember('beautify',source);handled=true }
+      if (beauty.test(source) && !items.length && !light && !hasMoney) { out.beautify=true;remember('beautify',source);handled=true }
     }
     const people=[...seg.matchAll(/(\d+(?:\.\d+)?)(?:个)?(?:人(?!民|员|工|天)|名(?:来宾|观众|嘉宾)?|位(?!置|座))/g)]
     const person=people.at(-1)
@@ -502,7 +584,7 @@ export function parseIntent(text, ctx = {}) {
         issue('请核对现有人数，再说明新的预计总人数')
       else {
         const lead = seg.slice(0,person.index)
-        const delta=/(?:加|增|多)$/.test(lead)?1:/(?:减|减少|少|减掉)$/.test(lead)?-1:0
+        const delta=/(?:加|增|多|多来|多了|再来|增加了?|新增了?)$/.test(lead)?1:/(?:减|减少|少|少来|减掉|少了|减少了)$/.test(lead)?-1:0
         out.people = !target.test(lead) && delta && ctx.people ? ctx.people + delta*val : val
         remember('people',source)
         for (const n of people) seg=seg.replace(n[0],'')
@@ -517,6 +599,10 @@ export function parseIntent(text, ctx = {}) {
         issue('要修改哪种物料？'+(pending.qty==null?'请说明物料与数量。':'请补充物料名称。'),pending)
         continue
       }
+    }
+    if (!items.length && (!prior?.type || prior.multiple) && recentAdd.test(seg) && (erase.test(seg)||minus.test(seg))) {
+      issue('请说明刚才增加的是哪种物料和数量')
+      continue
     }
     const pieces = listParts(seg,ctx)
     // 明确并列时共用增删动词。“关掉暖光”本身没有删除收费串灯的含义。
@@ -546,7 +632,7 @@ export function parseIntent(text, ctx = {}) {
     for (const piece of pieces) {
       let {item,phrase} = piece
       if (!item) {
-        if (handled || !prior?.type || items.length || (!corrected && !ctx.pending && !/^(?:那|就|再|还|继续|改|减|多|少|加|增|把它|它|这个|换成|撤|去掉|删|拿掉|如果|假设|试算|左右|左|右|[+-])/.test(phrase))) continue
+        if (handled || !prior?.type || items.length || (!corrected && !ctx.pending && !recentAdd.test(phrase) && !/^(?:那|就|再|还|继续|改|减|多|少|加|增|把它|它|这个|换成|撤|去掉|删|拿掉|如果|假设|试算|左右|左|右|[+-])/.test(phrase))) continue
         if (!/\d|撤|移除|删|改|加|增|减|去掉|保留|总数|总共|总计|合计/.test(phrase)) continue
         item = {type:prior.type,pointId:prior.pointId}
         const side=phrase.match(/^(?:那|把)?([左右])(?:边|侧|区)?/)
@@ -561,7 +647,9 @@ export function parseIntent(text, ctx = {}) {
       out.subjects.push({type:item.type,...(item.pointId && {pointId:item.pointId})})
       // 一条请求中的另建版本、标点和读操作不携带加减动词。
       phrase = phrase.replace(/(?:再|另|新|多|加|出|做|建|增|复制|存为|生成){1,4}(?:1|个|套|版|份|新|备选|对比|的)*(?:方案|版本|副本)[bcde]?|(?:另|再)(?:出|做)?1版|方案[bcde]|仅试算|只算算|只报价|只看看|只问问|先看看|能省|现在有|如果|假如|要是|的话|会省|试算|看看|暂时|先|仅仅|只(?=加|增|减|添|撤|删)/g,'')
+      if (recentAdd.test(phrase) && /(?:不要了|不需要了)$/.test(phrase))phrase=phrase.replace(/(?:不要了|不需要了)$/, '撤掉')
       if (trial || ask) {
+        phrase=phrase.replace(/^(?:能不能|可不可以|是否能)(?:帮我|麻烦你)?/,'')
         // 口述常把“不保存”连在试算指令后面。只移开结尾的执行限制，保留“不要撤掉”等物料否定。
         if (/(?:撤|删|移除|去掉|取消|减少|增加|改到|改为|加\d|减\d)/.test(phrase))
           phrase=phrase.replace(/(?:先|暂时|暂)?(?:别|不|不要|不用)(?:真的?|实际|直接)?(?:修改|改动?|保存|落地|执行|提交|应用)(?=试算|看看|报价|$)/g,'')
@@ -571,6 +659,15 @@ export function parseIntent(text, ctx = {}) {
         if (/\bcut(?:ting)?\b/i.test(source)&& !/\d/.test(phrase)) phrase=phrase.replace('减','撤掉')
       }
       if (ask && /要多少钱|需要多少钱|要多少|什么价|得花多少|要花多少|一共多少钱/.test(source)) phrase=phrase.replace(/需要|要|得花|一共/g,'')
+      if (item.type==='seating' && /按(?:照)?(?:参会|到场|预计|活动)?人数(?:配齐|设置|安排|布置|配|来)?$/.test(phrase) && !prohibit.test(phrase)) {
+        const people=out.people ?? ctx.people
+        if (!people || item.pointId || /\d/.test(phrase)) { issue('请明确总人数和座椅总数');continue }
+        phrase='改为'+people+'把'
+      }
+      if (/多了\d|少了\d/.test(phrase) && !/加|补|减|撤|增加|移除/.test(phrase)) {
+        issue('请确认'+subject(item)+'要增加还是减少，或直接给出目标总数')
+        continue
+      }
       const filled=fillQuantity(phrase,item,ctx.pending)
       if (filled) phrase=filled
       if (filled || ctx.pending && ctx.pending.type===item.type && ctx.pending.pointId===item.pointId) out.continued=true
@@ -588,6 +685,26 @@ export function parseIntent(text, ctx = {}) {
       if (r.error) { issue(r.error,r.pending); if(r.pending)prior=r.pending; continue }
       if (!r.action) continue
       const a = r.action
+      if (/每侧|每边|两侧各|2侧各|左右各/.test(phrase)) {
+        const pair=pointsOf(ctx).filter(p=>p.type===a.type)
+        if (pair.length!==2 || a.pointId || !a.qty || !['左','右'].every(side=>pair.some(p=>p.side===side||p.name?.includes(side)))) {
+          issue('请用左右两个点位的编号分别指定数量')
+          continue
+        }
+        for(const p of pair)out.actions.push({...a,pointId:p.id,from:p.qty})
+        remember('item',source)
+        lastField='item'
+        continue
+      }
+      if (corrected && !lastField && prior?.applied && prior.type!==a.type) {
+        if (prior.multiple || prior.before>=prior.after) {
+          issue('上一次已修改，请先撤销上一步，再指定新物料')
+          continue
+        }
+        const reverse=relativeRemoval(prior,'撤掉刚加的',ctx,source)
+        if (reverse.error) { issue(reverse.error);continue }
+        out.actions.push(reverse.action)
+      }
       if (corrected && rejectedQuantity?.type===a.type && rejectedQuantity.pointId===a.pointId) {
         if (a.pointId) out.protectedIds=out.protectedIds.filter(id=>id!==a.pointId)
         else out.protectedTypes=out.protectedTypes.filter(type=>type!==a.type)
@@ -602,6 +719,8 @@ export function parseIntent(text, ctx = {}) {
       remember('item',source)
     }
   }
+  if (correcting && ctx.lastChange?.applied && !lastField && !ctx.pending)
+    return finishIntent({...out,heard:['上一步已经生效。如要撤回，请说“撤销上一步”']},'keep')
   if (correcting) return finishIntent({...out,heard:['已取消本次变更']},'keep')
   out.protectedTypes=unique(out.protectedTypes)
   out.protectedIds=unique(out.protectedIds)
@@ -624,12 +743,22 @@ export function parseIntent(text, ctx = {}) {
   if (out.theme != null) notes.add('调整配色')
   if (out.beautify) notes.add('优化氛围')
   out.heard = [...notes]
+  if (correct.test(raw) && ctx.reference && !out.actions.length && (out.protectedIds.length || out.protectedTypes.length))
+    out.replaceHold=ctx.reference
   const changes = Boolean(out.actions.length || out.lighting || out.theme != null || out.trim || out.beautify || out.people || out.budget)
   if (out.issues.length && !brief) {
     out.clarification=out.issues[0]
     if (out.pending && (trial || ask)) out.pending.preview=true
     if (out.pending && copy) out.pending.createVariant=true
     return finishIntent(out,'clarify')
+  }
+  // 上轮只问了价格，本轮未点名就不能一口气清空整类。修改明确保留项也先试算。
+  if (!brief && changes && !ask && !trial && out.actions.some(a=>
+    a.op==='remove' && a.qty==null && (ctx.reference || ctx.lastChange)?.type===a.type && !itemHits(t,ctx).length ||
+    (ctx.protectedTypes?.includes(a.type) || a.pointId && ctx.protectedIds?.includes(a.pointId)) &&
+      ctx.reference?.held && ctx.reference.type===a.type)) {
+    out.confirmReason='上轮提到的物料将被调整，请核对数量。'
+    return finishIntent(out,'preview')
   }
   if (!brief && (trial || ask || out.continued && ctx.pending?.preview && !itemsAreExplicit(raw))) return finishIntent(out,changes ? 'preview' : 'query')
   if (copy) return finishIntent(out,'variant')

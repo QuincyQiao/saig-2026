@@ -118,8 +118,9 @@ export function storeRevision(space,project,{catalog,source='方案编辑',baseK
   }
   const s=sceneOf(clean), log=entries(space), prev=latest(log)
   const input=digest([clean,catalog||null])
-  if(prev && currentSign(space,log)?.variantId &&
-    digest(selectedProject(space,prev.project))===digest(clean))return {savedAt:prev.at,workflow:workflow(space,log),duplicate:true}
+  // 签收后只查看备选方案，不使施工进度、签收和审批失效。实际编辑仍须生成新版本。
+  if(prev && currentSign(space,log) && digest([{...clean,active:prev.project.active},catalog||null])===prev.input)
+    return {savedAt:prev.at,workflow:workflow(space,log),duplicate:true}
   if(requestKey){
     const retry=log.findLast(r=>r.type==='revision'&&r.requestKey===requestKey)
     requireField(!retry||retry.input===input,'重复请求的项目内容不一致',409)
