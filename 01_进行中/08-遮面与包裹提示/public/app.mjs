@@ -297,6 +297,7 @@ if(typeof document!=='undefined'){
     pressed=null
     if(!key||s.busy&&key!=='switch')return
     if(key==='import'&&sampleOnly)return
+    if(key==='algo'){s.algo=!s.algo;draw(render(s),s);return}
     if(/^(confirm|release|exclude|sync10)(-|$)/.test(key))return ask(key)
     if(key==='import'||/^(start|end)-/.test(key))edit(key)
     else if(key==='override')dispatch(key,{decision:el('ovDecision')?.value,reason:el('ovReason')?.value})

@@ -13,6 +13,20 @@ const cameraName=code=>cameras[Number(code?.at(-1))-1]||'未标明点位'
 const humanText=text=>String(text||'').replace(/CAM-0([1-4])/gi,(_,n)=>n+'号摄像头')
 const clueLabel=id=>/^S\d+$/.test(id)?'抓拍 '+Number(id.slice(1)):'本机抓拍'
 const isSample=row=>/^S\d{3}$/.test(row.id)
+// 品牌站展示层：内置合成样例按穿着/随身物品匹配 AI 摄影示意（StreetPlate），仅替换画面展示；
+// 检索、导出与下载仍使用原始合成图像；本机导入图片与本地无 StreetPlate 时保持原样。
+const plateApi=()=>typeof window!=='undefined' ? window.StreetPlate : null
+function plateKey(row){
+  const index=Number(row?.id?.slice(1))
+  return plateApi() && isSample(row) && index>=1 && index<=40 ? 'match'+index : ''
+}
+function shown(row){
+  const key=plateKey(row)
+  if(key)try{const u=plateApi().url(key);if(u)return u}catch{}
+  return src(row)
+}
+const PLATE_NOTE='AI合成演练示意 · 按标注穿着匹配场景；检索条件与顺序来自合成样例参数'
+let algoLayer=false
 for(const id of ['to07','detailTo07']){$(id).textContent='转入轨迹核对';$(id).hidden=false}
 for(const id of ['sync10','detailSync10'])$(id).textContent='同步至看板'
 $('online').textContent='读取索引中'
@@ -222,8 +236,9 @@ function card(row){
   const node=$('card').content.firstElementChild.cloneNode(true)
   node.dataset.id=row.id
   labelSample(node.querySelector('.open'),row)
-  node.querySelector('img').src=src(row)
-  node.querySelector('img').alt=row.time+' '+title(row)+' 抓拍，打开复核'
+  node.querySelector('img').src=shown(row)
+  node.querySelector('img').alt=row.time+' '+title(row)+(plateKey(row)?' AI合成演练示意，打开复核':' 抓拍，打开复核')
+  if(plateKey(row))node.querySelector('img').title=PLATE_NOTE
   node.querySelector('strong').textContent=row.time
   node.querySelector('small').textContent=title(row)
   reviewBadge(node.querySelector('b'),row.review)
@@ -251,7 +266,10 @@ function detail(row){
   $('viewer').querySelector('figcaption').textContent=isSample(row)?'AI 合成样例 · 不识别身份':'框内顶部 20% 已遮蔽 · 脱敏预览'
   zoomPhoto(false)
   labelSample($('large').parentElement,row)
-  $('large').src=src(row)
+  const photo=Boolean(plateKey(row))&&!algoLayer
+  $('large').src=photo?shown(row):src(row)
+  $('large').title=photo?PLATE_NOTE:''
+  syncLayer(row)
   $('large').onerror=()=>{showHandoff($('detailMsg'),'画面暂不可用，请重新加载后复核。');$('viewer').classList.add('unavailable')}
   $('large').onload=()=>$('viewer').classList.remove('unavailable')
   $('large').alt=title(row)+' '+row.time+' 抓拍画面'
@@ -269,6 +287,21 @@ function detail(row){
   $('source').textContent=(isSample(row)?'合成样例':'授权导入 · 脱敏预览')+' · '+row.people.length+' 人 · 标注保存在本机'
   markReview(row.review)
   if(!$('detail').open)$('detail').showModal()
+}
+function syncLayer(row){
+  let bar=$('plateLayer')
+  if(!plateKey(row)){if(bar)bar.hidden=true;return}
+  if(!bar){
+    bar=document.createElement('p');bar.id='plateLayer'
+    bar.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:12px'
+    const b=document.createElement('button');b.type='button';b.id='plateLayerBtn'
+    b.onclick=()=>{algoLayer=!algoLayer;if(active)detail(active)}
+    const t=document.createElement('span');t.id='plateLayerNote'
+    bar.append(b,t);$('viewer').after(bar)
+  }
+  bar.hidden=false
+  $('plateLayerBtn').textContent=algoLayer?'切回 AI 摄影示意':'切到算法图层（合成原帧）'
+  $('plateLayerNote').textContent=algoLayer?'算法图层：建索引与导出使用的合成样例原帧':PLATE_NOTE
 }
 function zoomPhoto(expanded){
   const view=$('viewer')

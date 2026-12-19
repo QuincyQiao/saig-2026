@@ -36,6 +36,87 @@ const state = {
 
 const imageCache = new Map();
 
+// 品牌站 AI 摄影示意层：仅替换合成样例的展示画面；上传、摄像头与检测输入保持原样。
+const plateState = { algo: false };
+function plateReady() { return Boolean(window.StreetPlate); }
+function plateOn() { return plateReady() && !plateState.algo; }
+function isSampleUrl(url) { return /(^|\/)samples\//.test(String(url || '')); }
+function plateKey(url, frame = {}) {
+  const u = String(url || '').toLowerCase();
+  const label = `${frame.category || ''} ${frame.sceneLabel || ''}`;
+  const score = Number(frame.conflictScore ?? 0);
+  const hot = Boolean(frame.isFrameConflict ?? frame.isConflictSuspected);
+  if (/hug|embrace|reunion/.test(u) || /hug|拥抱/.test(label)) return 'hug';
+  if (/dance|square|sync/.test(u) || /dance|舞/.test(label)) return 'dance';
+  if (/playful|highfive|high_five|chase|tickle/.test(u) || /playful|嬉|打闹|击掌/.test(label)) return 'playful';
+  if (/perf|guitar|busk|spectator|audience/.test(u) || /performance|表演|围观/.test(label)) return 'gather';
+  if (/conflict|punch|brawl|kick|strike|push|shove|fight|slap|grab/.test(u) || /conflict/.test(label)) {
+    if (hot || score >= 52) return score >= 70 ? 'conflict' : 'argue';
+    return score >= 30 ? 'argue' : 'walk';
+  }
+  if (hot) return 'conflict';
+  if (/crowd|busy|pass|walk/.test(u)) return 'busy';
+  return 'walk';
+}
+function plateSrc(url, frame) {
+  return plateOn() && isSampleUrl(url) ? window.StreetPlate.url(plateKey(url, frame)) : assetUrl(url);
+}
+function plateSwitch(canvas, show) {
+  const stage = canvas?.parentElement;
+  if (!stage) return;
+  let btn = stage.querySelector(':scope > .plate-switch');
+  if (!show) { if (btn) btn.hidden = true; return; }
+  if (getComputedStyle(stage).position === 'static') stage.style.position = 'relative';
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn sm plate-switch';
+    btn.style.cssText = 'position:absolute;right:8px;bottom:28px;z-index:2;opacity:.92';
+    btn.addEventListener('click', () => { plateState.algo = !plateState.algo; refreshPlateViews(); });
+    stage.append(btn);
+  }
+  btn.hidden = false;
+  btn.textContent = plateState.algo ? '切回 AI 示意画面' : '切到算法图层核对';
+  btn.setAttribute('aria-pressed', String(plateState.algo));
+}
+function refreshPlateViews() {
+  renderAlertCards();
+  const evalRes = state.seqCache[state.activeSeqId];
+  if (evalRes) renderActiveSequenceView(evalRes);
+  if (state.benchmark) renderBenchmarkGrid();
+  document.getElementById('live-canvas')?.plateRedraw?.();
+}
+function drawPlateFrame(canvas, drawing, key, frameData, headerTag) {
+  const ctx = canvas.getContext('2d');
+  const cw = canvas.width;
+  const ch = canvas.height;
+  const paint = () => {
+    if (canvas.drawing !== drawing) return;
+    ctx.save();
+    ctx.fillStyle = '#0f1826';
+    ctx.fillRect(0, 0, cw, ch);
+    const h = Math.min(ch, cw * 9 / 16);
+    const w = h * 16 / 9;
+    window.StreetPlate.draw(ctx, key, (cw - w) / 2, (ch - h) / 2, w, h, paint);
+    if (headerTag) {
+      ctx.font = 'bold 12px -apple-system, PingFang SC, sans-serif';
+      const tw = ctx.measureText(headerTag).width;
+      const isHigh = Boolean(frameData?.isConflictSuspected || frameData?.isFrameConflict);
+      ctx.fillStyle = isHigh ? 'rgba(199, 50, 43, 0.92)' : 'rgba(21, 122, 76, 0.90)';
+      ctx.fillRect(cw - tw - 22, 32, tw + 14, 22);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(headerTag, cw - tw - 15, 47);
+    }
+    ctx.fillStyle = 'rgba(12, 25, 45, 0.84)';
+    ctx.fillRect(0, ch - 22, cw, 22);
+    ctx.fillStyle = '#e7eff9';
+    ctx.font = '12px -apple-system, PingFang SC, sans-serif';
+    ctx.fillText('AI 示意场景 · 分数与人数来自合成样例骨架参数，骨架/矢量请切到算法图层', 10, ch - 7);
+    ctx.restore();
+  };
+  paint();
+}
+
 function assetUrl(url) {
   const s = String(url || '');
   if (!s) return '';
@@ -108,7 +189,14 @@ async function drawConflictOverlay(canvas, imageUrl, frameData, headerTag = '') 
   ctx.fillStyle = '#0f1826';
   ctx.fillRect(0, 0, cw, ch);
 
-  if (!imageUrl) return;
+  if (!imageUrl) { plateSwitch(canvas, false); return; }
+  canvas.plateRedraw = () => drawConflictOverlay(canvas, imageUrl, frameData, headerTag);
+  const sample = plateReady() && isSampleUrl(imageUrl);
+  plateSwitch(canvas, sample);
+  if (sample && !plateState.algo) {
+    drawPlateFrame(canvas, drawing, plateKey(imageUrl, frameData), frameData, headerTag);
+    return;
+  }
   try {
     const img = await loadImage(imageUrl);
     if (canvas.drawing !== drawing) return;
@@ -411,7 +499,7 @@ function renderAlertCards() {
     const thumbsHtml = frames.map((f, idx) => !slots.includes(idx) ? '<div class="muted-text">缺帧</div>' : `
       <div class="film-thumb ${f.role === 'trigger' ? 'role-trigger' : ''} ${idx === slot ? 'active' : ''}"
            data-alert-id="${escapeHtml(a.id)}" data-slot="${idx}">
-        <img src="${escapeHtml(assetUrl(f.imageUrl))}" alt="${escapeHtml(workLabel(f.offsetLabel))}" loading="lazy" />
+        <img src="${escapeHtml(plateSrc(f.imageUrl, f))}" alt="${escapeHtml(workLabel(f.offsetLabel))}" loading="lazy" />
         <div class="ft-tag">${f.role === 'trigger' ? '触发帧' : escapeHtml(workLabel(f.offsetLabel))}</div>
         <div class="ft-score ${f.isFrameConflict ? 'high' : ''}">${f.conflictScore}分</div>
       </div>
@@ -754,7 +842,7 @@ function renderActiveSequenceView(evalRes) {
   const strip = document.getElementById('seq-filmstrip');
   strip.innerHTML = frames.map((f, idx) => f.placeholder ? '<div class="muted-text">缺帧</div>' : `
     <div class="film-thumb ${f.role === 'trigger' ? 'role-trigger' : ''} ${idx === state.activeSeqSlot ? 'active' : ''}" data-slot="${idx}">
-      <img src="${escapeHtml(assetUrl(f.imageUrl))}" alt="${escapeHtml(workLabel(f.offsetLabel))}" />
+      <img src="${escapeHtml(plateSrc(f.imageUrl, f))}" alt="${escapeHtml(workLabel(f.offsetLabel))}" />
       <div class="ft-tag">${f.role === 'trigger' ? (evalRes.conflictTriggered?'触发帧':'对照帧') : escapeHtml(workLabel(f.roleLabel.split('（')[0]))}</div>
       <div class="ft-score ${f.isFrameConflict ? 'high' : ''}">${f.conflictScore}分</div>
     </div>
@@ -969,7 +1057,7 @@ function renderBenchmarkGrid() {
 
   grid.innerHTML = items.map(item => `
     <div class="sample-card" data-sample-url="${escapeHtml(item.imageUrl)}">
-      <img src="${escapeHtml(assetUrl(item.imageUrl))}" alt="${escapeHtml(item.title)}" loading="lazy" />
+      <img src="${escapeHtml(plateSrc(item.imageUrl, item))}" alt="${escapeHtml(item.title)}" loading="lazy" />
       <div class="sample-card-body">
         <div class="sample-card-title">${escapeHtml(item.title)}</div>
         <div class="sample-card-meta">

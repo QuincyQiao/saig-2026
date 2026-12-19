@@ -44,8 +44,88 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+// ---------------- AI 摄影演练画面（仅品牌站注入 window.StreetPlate 时启用） ----------------
+// 只替换内置合成样例/序列帧的展示层；姿态、时长与提醒仍来自原合成像素的检测结果。
+// 上传、相机与 /uploads/ 快照不替换。照片与原坐标不对应，照片模式不叠骨架/框，可切回算法图层核对。
+state.algoLayer = false;
+const plate = () => (typeof window !== 'undefined' && window.StreetPlate) || null;
+const SEQ_PLATE = {
+  1: ['walk', 'down', 'near', 'fall', 'fall'],
+  2: ['walk', 'down', 'crouch', 'walk'],
+  3: ['walk', 'crouch', 'tie', 'crouch'],
+  4: ['walk', 'down', 'sidefall', 'sidefall'],
+  5: ['sit', 'sit', 'sit'],
+};
+function plateKeyForUrl(url) {
+  const u = String(url || '');
+  if (/^data:|\/uploads\//.test(u)) return null;
+  let m = /samples\/sequences\/seq-(\d+)_f(\d+)_/.exec(u);
+  if (m) { const row = SEQ_PLATE[+m[1]]; return row ? row[Math.min(row.length, +m[2]) - 1] : null; }
+  m = /samples\/(fall|normal)_\d+_([a-z_]+)\.png/.exec(u);
+  if (!m) return null;
+  const n = m[2];
+  if (m[1] === 'fall') return /side|curled|diagonal|bench|park/.test(n) ? 'sidefall' : 'fall';
+  if (/sitting/.test(n)) return 'sit';
+  if (/shoelace/.test(n)) return 'tie';
+  if (/squat|crouch|bending/.test(n)) return 'crouch';
+  return 'walk';
+}
+function plateSrc(url) {
+  const key = plate() && plateKeyForUrl(url);
+  return key ? plate().url(key) : url;
+}
+function plateBar(canvas, key, photo) {
+  let bar = canvas.plateBar;
+  if (!bar) {
+    bar = canvas.plateBar = document.createElement('div');
+    bar.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:4px 0 2px;font-size:12px;line-height:1.4;color:#475569';
+    const note = document.createElement('span');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn sm';
+    btn.addEventListener('click', () => {
+      state.algoLayer = !state.algoLayer;
+      document.querySelectorAll('canvas').forEach((cv) => { if (cv.plateArgs && cv.isConnected) drawAnnotatedCanvas(cv, ...cv.plateArgs); });
+    });
+    bar.append(note, btn);
+    canvas.insertAdjacentElement('afterend', bar);
+  }
+  bar.hidden = !key;
+  bar.firstChild.textContent = photo ? 'AI 摄影示意画面 · 姿态/时长指标来自合成参数，非真实监控' : '算法图层 · 合成像素与检测骨架';
+  bar.lastChild.textContent = photo ? '切到算法图层核对' : '切回 AI 摄影画面';
+}
+function drawPlateCanvas(canvas, key, person, extraLabel, redraw) {
+  const W = 640, PH = 360, BAR = 30;
+  if (canvas.width !== W || canvas.height !== PH + BAR) { canvas.width = W; canvas.height = PH + BAR; }
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, W, PH + BAR);
+  plate().draw(ctx, key, 0, 0, W, PH, redraw);
+  // 判定信息放在画面下方独立信息条，不叠到照片人物上。
+  const isFall = Boolean(person?.isFallSuspected);
+  ctx.fillStyle = person ? (isFall ? '#b91c1c' : '#15803d') : '#334155';
+  ctx.fillRect(0, PH, W, BAR);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '600 13px -apple-system, PingFang SC, sans-serif';
+  const txt = person
+    ? `${workLabel(person.personId || '目标')} · ${person.postureLabel || ''}${extraLabel ? ' · ' + extraLabel : ''} · 指标来自合成参数`
+    : `画面待人工复核${extraLabel ? ' · ' + extraLabel : ''}`;
+  ctx.fillText(txt, 12, PH + 20);
+}
+
 function drawAnnotatedCanvas(canvas, imageUrl, person, extraLabel = '') {
   const ctx = canvas.getContext('2d');
+  const key = plate() && plateKeyForUrl(imageUrl);
+  canvas.plateArgs = key ? [imageUrl, person, extraLabel] : null;
+  if (plate()) plateBar(canvas, key, !!(key && !state.algoLayer));
+  if (key && !state.algoLayer) {
+    const token = {};
+    canvas.pendingImage = token;
+    drawPlateCanvas(canvas, key, person, extraLabel, () => {
+      if (canvas.pendingImage === token) drawPlateCanvas(canvas, key, person, extraLabel, () => {});
+    });
+    return;
+  }
   const img = new Image();
   canvas.pendingImage = img;
   img.onload = () => {
@@ -828,7 +908,7 @@ function renderSampleGrid() {
 
     return `
       <div class="sample-card" data-sample-path="samples/${escapeHtml(it.id)}.png" data-sample-cam="${escapeHtml(it.cameraLocation)}">
-        <img src="${escapeHtml(it.imageUrl)}" alt="${escapeHtml(it.title)}" loading="lazy" />
+        <img src="${escapeHtml(plateSrc(it.imageUrl))}" alt="${escapeHtml(it.title)}" loading="lazy" />
         <div class="sample-card-body">
           <div class="sample-card-title">${escapeHtml(it.title)}</div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">

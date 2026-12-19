@@ -119,6 +119,18 @@
         $('ls-meta').textContent = `演练编号 ${data.seed} · 图像 SHA-256${data.imageSha256?.length===16?'（前 16 位）':''}　${data.imageSha256 || '未返回校验值'}`;
         $('ls-summary').textContent = `${det.hitCount}/${det.totalIndexed} 命中`;
 
+        // 品牌站：缩略图按识别出的穿着/物品匹配 AI 摄影示意；原合成像素保留在 data-algo，可切回算法图层核对。
+        const SP = window.StreetPlate && typeof window.StreetPlate.url === 'function' ? window.StreetPlate : null;
+        const BY_COLOR = { 红: 'red', 蓝: 'blue', 黄: 'gold', 绿: 'green', 白: 'snow' };
+        const plateFor = (summary) => {
+          const t = String(summary || '');
+          if (t.includes('｜')) return /雨伞/.test(t) ? 'rain' : 'busy';
+          if (t.includes('电动车')) return 'bike';
+          if (t.includes('拉杆箱')) return /^[绿蓝]/.test(t) ? 'green' : 'suitcase';
+          if (t.includes('雨伞')) return /^白/.test(t) ? 'skirt' : 'blue';
+          if (/^黄/.test(t) && /T恤|上衣/.test(t.split('·')[0] || '')) return 'yellow';
+          return BY_COLOR[t.charAt(0)] || 'busy';
+        };
         const nodes = (det.gallery || []).map((item) => {
           const card = document.createElement('figure');
           card.className = `ls-thumb${item.matched ? ' ls-hit' : ''}`;
@@ -126,6 +138,16 @@
           img.src = item.imageDataUrl;
           img.alt = `${item.cameraName} ${item.time} 合成抓拍`;
           img.loading = 'lazy';
+          if (SP) {
+            try {
+              const u = SP.url(plateFor(item.summary));
+              if (u) {
+                img.dataset.algo = img.src; img.dataset.plate = u; img.src = u;
+                img.alt = `${item.cameraName} ${item.time} AI合成演练示意`;
+                img.title = 'AI合成演练示意（按识别穿着匹配场景）；命中与真值来自合成像素参数';
+              }
+            } catch { /* 保留原图 */ }
+          }
           const cap = document.createElement('figcaption');
           cap.className = 'ls-thumb-cap';
           const state = document.createElement('b');
@@ -142,6 +164,25 @@
           return card;
         });
         thumbsEl.replaceChildren(...nodes);
+        if (SP && thumbsEl.querySelector('img[data-plate]')) {
+          const bar = document.createElement('div');
+          bar.className = 'ls-thumb-cap';
+          bar.style.cssText = 'grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+          const btn = document.createElement('button');
+          btn.type = 'button'; btn.className = 'ls-btn'; btn.textContent = '切到算法图层';
+          const note = document.createElement('span');
+          const plateNote = 'AI合成演练示意 · 指标来自合成参数，建索引仍用合成像素';
+          note.textContent = plateNote;
+          let algo = false;
+          btn.addEventListener('click', () => {
+            algo = !algo;
+            for (const im of thumbsEl.querySelectorAll('img[data-plate]')) im.src = algo ? im.dataset.algo : im.dataset.plate;
+            btn.textContent = algo ? '切回 AI 摄影示意' : '切到算法图层';
+            note.textContent = algo ? '算法图层：服务端合成像素原帧（建索引实际输入）' : plateNote;
+          });
+          bar.append(btn, note);
+          thumbsEl.prepend(bar);
+        }
       } catch (e) {
         errEl.textContent = `合成演练未完成：${e.message}`;
       } finally {

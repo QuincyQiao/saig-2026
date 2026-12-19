@@ -28,11 +28,84 @@ async function apiJson(url, opts = {}) {
   return res.json();
 }
 
+// 品牌站注入 window.StreetPlate 时，内置合成样例/序列快照改用 AI 摄影示意画面；
+// 判定信息放在画面下方信息条，不把原坐标骨架叠到照片上，可切回算法图层核对。本地无此对象保持原样。
+let plateAlgoLayer = false;
+const plate = () => (typeof window !== 'undefined' && window.StreetPlate) || null;
+const SEQ_PLATE = {
+  1: ['walk', 'down', 'near', 'fall', 'fall'],
+  2: ['walk', 'down', 'crouch', 'walk'],
+  3: ['walk', 'crouch', 'tie', 'crouch'],
+  4: ['walk', 'down', 'sidefall', 'sidefall'],
+  5: ['sit', 'sit', 'sit'],
+};
+function plateKeyForUrl(url) {
+  const u = String(url || '');
+  if (/^data:|\/uploads\//.test(u)) return null;
+  let m = /samples\/sequences\/seq-(\d+)_f(\d+)_/.exec(u);
+  if (m) { const row = SEQ_PLATE[+m[1]]; return row ? row[Math.min(row.length, +m[2]) - 1] : null; }
+  m = /samples\/(fall|normal)_\d+_([a-z_]+)\.png/.exec(u);
+  if (!m) return null;
+  const n = m[2];
+  if (m[1] === 'fall') return /side|curled|diagonal|bench|park/.test(n) ? 'sidefall' : 'fall';
+  if (/sitting/.test(n)) return 'sit';
+  if (/shoelace/.test(n)) return 'tie';
+  if (/squat|crouch|bending/.test(n)) return 'crouch';
+  return 'walk';
+}
+function patrolPlateBar(canvas, key, photo) {
+  let bar = canvas.plateBar;
+  if (!bar) {
+    bar = canvas.plateBar = document.createElement('div');
+    bar.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:4px 0;font-size:12px;line-height:1.4;color:#475569';
+    const note = document.createElement('span');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.style.cssText = 'padding:4px 9px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:12px';
+    btn.addEventListener('click', () => {
+      plateAlgoLayer = !plateAlgoLayer;
+      document.querySelectorAll('canvas').forEach((cv) => { if (cv.plateItem && cv.isConnected) drawPatrolCanvas(cv, cv.plateItem); });
+    });
+    bar.append(note, btn);
+    canvas.insertAdjacentElement('afterend', bar);
+  }
+  bar.hidden = !key;
+  bar.firstChild.textContent = photo ? 'AI 摄影示意画面 · 姿态/时长指标来自合成参数' : '算法图层 · 合成像素与检测骨架';
+  bar.lastChild.textContent = photo ? '切到算法图层核对' : '切回 AI 摄影画面';
+}
+function drawPatrolPlate(canvas, key, alertItem, redraw) {
+  const w = 520, ph = Math.round(w * 9 / 16), bar = 26;
+  if (canvas.width !== w || canvas.height !== ph + bar) { canvas.width = w; canvas.height = ph + bar; }
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, w, ph + bar);
+  plate().draw(ctx, key, 0, 0, w, ph, redraw);
+  const isSafe = alertItem.dispatchState === 'verified_safe' || alertItem.reviewState === 'marked_normal';
+  ctx.fillStyle = isSafe ? '#15803d' : '#b91c1c';
+  ctx.fillRect(0, ph, w, bar);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '600 12.5px -apple-system, PingFang SC, sans-serif';
+  ctx.fillText(`${workLabel(alertItem.personId || '目标')} · 倒地 ${alertItem.durationSec} 秒 · 指标来自合成参数`, 10, ph + 17);
+}
+
 function drawPatrolCanvas(canvas, alertItem) {
   if (!canvas || !alertItem?.snapshotUrl) return;
+  const key = plate() && plateKeyForUrl(alertItem.snapshotUrl);
+  canvas.plateItem = key ? alertItem : null;
+  if (plate()) patrolPlateBar(canvas, key, !!(key && !plateAlgoLayer));
+  if (key && !plateAlgoLayer) {
+    const token = {};
+    canvas.pendingImage = token;
+    drawPatrolPlate(canvas, key, alertItem, () => {
+      if (canvas.pendingImage === token) drawPatrolPlate(canvas, key, alertItem, () => {});
+    });
+    return;
+  }
   const ctx = canvas.getContext('2d');
   const img = new Image();
+  canvas.pendingImage = img;
   img.onload = () => {
+    if (canvas.pendingImage !== img) return;
     const w = 520;
     const h = Math.round((img.naturalHeight || 420) * (w / (img.naturalWidth || 640)));
     canvas.width = w;

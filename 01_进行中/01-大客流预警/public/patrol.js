@@ -46,7 +46,23 @@ function loadSampleImg(file) {
   return p;
 }
 
-async function drawSnapshot(canvas, { sampleFile, heatPreview }) {
+// 品牌站注入 window.StreetPlate 时，内置合成样例快照改用 AI 摄影示意画面；
+// 热力改为角落独立小图（来自合成参数），不叠在照片人物上。本地无此对象保持原样。
+const plate = () => (typeof window !== 'undefined' && window.StreetPlate) || null;
+function plateKeyFor(file) {
+  const m = /^(bagong|lihuangpi|gate)_(?:seq_(\d+)|\d+_[a-z]+_(\d+))\.png$/.exec(String(file || ''));
+  if (!m) return null;
+  if (m[1] === 'gate') return +m[2] >= 4 ? 'river' : 'busy';
+  const n = +m[3];
+  if (n <= 8) return 'quiet';
+  if (n <= 24) return 'busy';
+  return m[1] === 'lihuangpi' ? 'river' : 'crowd';
+}
+
+async function drawSnapshot(canvas, opts) {
+  const { sampleFile, heatPreview } = opts;
+  const key = plate() && plateKeyFor(sampleFile);
+  if (key) return drawPlateSnapshot(canvas, key, heatPreview, () => drawSnapshot(canvas, opts));
   const rect = canvas.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
   const W = Math.max(300, Math.round((rect.width || 340) * dpr));
@@ -96,6 +112,42 @@ async function drawSnapshot(canvas, { sampleFile, heatPreview }) {
     ctx.textAlign = 'center';
     ctx.fillText('暂无可用画面', W / 2, H / 2);
   }
+}
+
+function drawPlateSnapshot(canvas, key, heatPreview, redraw) {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const W = Math.max(300, Math.round((rect.width || 340) * dpr));
+  const H = Math.max(140, Math.round((rect.height || 158) * dpr));
+  if (canvas.width !== W) canvas.width = W;
+  if (canvas.height !== H) canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#0F172A';
+  ctx.fillRect(0, 0, W, H);
+  const k = Math.min(W / 16, H / 9);
+  const dw = 16 * k, dh = 9 * k, dx = (W - dw) / 2, dy = (H - dh) / 2;
+  plate().draw(ctx, key, dx, dy, dw, dh, redraw);
+  if (heatPreview && Array.isArray(heatPreview.values) && heatPreview.gw && heatPreview.gh) {
+    const off = document.createElement('canvas');
+    off.width = heatPreview.gw; off.height = heatPreview.gh;
+    const octx = off.getContext('2d');
+    const id = octx.createImageData(heatPreview.gw, heatPreview.gh);
+    for (let i = 0; i < heatPreview.values.length; i++) id.data.set(heatColor((heatPreview.values[i] || 0) / 100), i * 4);
+    octx.putImageData(id, 0, 0);
+    const iw = Math.round(dw * 0.3), ih = Math.round(iw * heatPreview.gh / heatPreview.gw);
+    const ix = dx + dw - iw - 6 * dpr, iy = dy + 6 * dpr;
+    ctx.save();
+    ctx.fillStyle = 'rgba(15,23,42,.82)';
+    ctx.fillRect(ix - 3 * dpr, iy - 3 * dpr, iw + 6 * dpr, ih + 18 * dpr);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(off, ix, iy, iw, ih);
+    ctx.fillStyle = '#fff';
+    ctx.font = `${9 * dpr}px -apple-system, "PingFang SC", sans-serif`;
+    ctx.fillText('热力 · 合成参数', ix, iy + ih + 11 * dpr);
+    ctx.restore();
+  }
+  const tag = canvas.parentElement?.querySelector('.p-snap-aigc');
+  if (tag) tag.textContent = 'AI 摄影示意 · 指标来自合成参数';
 }
 
 function fmtTime(iso) {

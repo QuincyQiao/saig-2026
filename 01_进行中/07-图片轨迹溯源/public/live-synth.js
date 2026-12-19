@@ -113,6 +113,30 @@
           `演练编号 ${data.seed} · 图像 SHA-256${data.imageSha256?.length===16?'（前 16 位）':''}　${data.imageSha256 || '未返回校验值'}`;
 
         thumbsEl.innerHTML = '';
+        // 品牌站：缩略图换成同场景 AI 摄影示意，原合成像素保留在 data-algo，可一键切回算法图层核对。
+        const SP = window.StreetPlate && typeof window.StreetPlate.url === 'function' ? window.StreetPlate : null;
+        const variations = {
+          red: ['red','red1','red2','red3','red4','red5','red6'],
+          blue: ['teal1','teal2','teal3','teal4','match12'],
+          amber: ['kid1','kid2','kid3','kid4','amber'],
+          green: ['match20','match25','green1','green2','green3'],
+        };
+        const OTHER_PLATES = ['busy', 'pair', 'white', 'quiet', 'gold', 'snow'];
+        const group = variations[data.params.targetColor] || ['busy'];
+        const targetPlate = group[0];
+        let nextView = 1;
+        let otherIdx = data.seed % OTHER_PLATES.length;
+        const usePlate = (imgEl, key) => {
+          if (!SP || !key) return;
+          try {
+            const u = SP.url(key);
+            if (!u) return;
+            imgEl.dataset.algo = imgEl.src;
+            imgEl.dataset.plate = u;
+            imgEl.src = u;
+            imgEl.title = 'AI合成演练示意（按命中结果匹配场景）；分数与召回来自合成像素参数';
+          } catch { /* 保留原图 */ }
+        };
         const qCard = document.createElement('div');
         qCard.className = 'ls-thumb ls-hit';
         const qImg = document.createElement('img');
@@ -120,6 +144,7 @@
         qImg.alt = '现场合成目标截片';
         const qCap = document.createElement('div');
         qCap.className = 'ls-thumb-cap';
+        usePlate(qImg, targetPlate);
         qCap.textContent = `检索目标（${data.params.targetColorLabel} · 遮头22%）`;
         qCard.append(qImg, qCap);
         thumbsEl.append(qCard);
@@ -130,11 +155,30 @@
           const img = document.createElement('img');
           img.src = h.imageDataUrl;
           img.alt = h.cameraName;
+          usePlate(img, h.matched ? group[nextView++ % group.length] : OTHER_PLATES[otherIdx++ % OTHER_PLATES.length]);
           const cap = document.createElement('div');
           cap.className = 'ls-thumb-cap';
           cap.textContent = `${h.matched ? '✓命中' : '排除'} ${h.score}% · ${h.cameraName.replace(/CAM-?(\d+)/gi,'机位 $1')} ${h.timestamp}`;
           card.append(img, cap);
           thumbsEl.append(card);
+        }
+        if (SP && thumbsEl.querySelector('img[data-plate]')) {
+          const bar = document.createElement('div');
+          bar.className = 'ls-thumb-cap';
+          bar.style.cssText = 'grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+          const btn = document.createElement('button');
+          btn.type = 'button'; btn.className = 'ls-btn'; btn.textContent = '切到算法图层';
+          const note = document.createElement('span');
+          note.textContent = 'AI合成演练示意 · 指标来自合成参数，检测仍在合成像素上运行';
+          let algo = false;
+          btn.addEventListener('click', () => {
+            algo = !algo;
+            for (const im of thumbsEl.querySelectorAll('img[data-plate]')) im.src = algo ? im.dataset.algo : im.dataset.plate;
+            btn.textContent = algo ? '切回 AI 摄影示意' : '切到算法图层';
+            note.textContent = algo ? '算法图层：服务端合成像素原帧（检测实际输入）' : 'AI合成演练示意 · 指标来自合成参数，检测仍在合成像素上运行';
+          });
+          bar.append(btn, note);
+          thumbsEl.prepend(bar);
         }
         if (result) result.hidden=false;
         if (proof) proof.hidden=false;

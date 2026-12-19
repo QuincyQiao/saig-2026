@@ -503,4 +503,8 @@ input::placeholder, textarea::placeholder { color:#66758D; opacity:1 }
 
 @media screen and (max-width:400px){body:has(#saig-ai-hub) .topbar .seat .chip{display:none}}
 
+.vp-layer{position:absolute;left:10px;bottom:10px;z-index:3;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 20px)}
+.vp-layer small{background:rgba(8,14,26,.8);color:#e6edf7;padding:3px 8px;border-radius:6px}
+@media(max-width:720px){.vp-layer small{display:none}}
+
 [inert][hidden],#dropzone[hidden]{display:none!important}

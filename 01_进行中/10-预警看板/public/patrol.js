@@ -9,6 +9,13 @@ if (window.frameElement?.ownerDocument.location.pathname.endsWith('/split.html')
 (() => {
   'use strict';
 
+  // 品牌站展示层：window.StreetPlate 存在时按告警类别/摘要匹配 AI 摄影示意，替换卡通示意抓拍（仅展示）。
+  // 原 /api/shot 示意图保留为「算法图层」可切回核对；本地无 StreetPlate 时保持原样。
+  const PLATE_NOTE = 'AI合成演练示意 · 按告警类别匹配场景，指标来自合成参数';
+  function plateUrlForAlert(alert) {
+    return window.StreetPlate?.alertUrl(alert) || '';
+  }
+
   const CATEGORY_COLORS = {
     '#01': '#dc2626',
     '#02': '#ea580c',
@@ -277,7 +284,10 @@ if (window.frameElement?.ownerDocument.location.pathname.endsWith('/split.html')
       return;
     }
 
-    const shotUrl = `./api/shot/${encodeURIComponent(alert.id)}.svg?v=${encodeURIComponent(alert.updatedAt)}`;
+    const algoShotUrl = `./api/shot/${encodeURIComponent(alert.id)}.svg?v=${encodeURIComponent(alert.updatedAt)}`;
+    const plateShot = plateUrlForAlert(alert);
+    const usePlate = Boolean(plateShot) && !state.algoLayer;
+    const shotUrl = usePlate ? plateShot : algoShotUrl;
     const d = alert.dispatch || {};
     const isAccepted = d.patrolStatus === 'accepted';
     const isResolved = alert.status === 'resolved';
@@ -321,9 +331,10 @@ if (window.frameElement?.ownerDocument.location.pathname.endsWith('/split.html')
 
     el.patrolDetailBody.innerHTML = `
       <div class="shot-box">
-        <img src="${shotUrl}" alt="${escapeHtml(eventNo(alert.id))} 核查材料">
+        <img src="${shotUrl}" alt="${escapeHtml(eventNo(alert.id))} ${usePlate ? 'AI合成演练示意' : '核查材料'}"${usePlate ? ` title="${PLATE_NOTE}"` : ''}>
         <div class="shot-bar">${escapeHtml(eventNo(alert.id))} · ${escapeHtml(alert.pointName)} · ${evidenceLabel(alert)}</div>
       </div>
+      ${plateShot ? `<div class="shot-layer" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:12px;opacity:.85"><button type="button" class="mini-clear" id="shotLayerToggle">${state.algoLayer ? '切回 AI 摄影示意' : '切到算法图层'}</button><span>${state.algoLayer ? '算法图层：服务端程序化示意抓拍' : PLATE_NOTE}</span></div>` : ''}
 
       <div class="dispatch-banner">
         <div><strong>指挥席派警指令：</strong>${escapeHtml(d.dispatchNote || alert.summary)}</div>
@@ -436,6 +447,14 @@ if (window.frameElement?.ownerDocument.location.pathname.endsWith('/split.html')
         renderDetail();
       });
     });
+
+    const layerToggle = document.getElementById('shotLayerToggle');
+    if (layerToggle) {
+      layerToggle.addEventListener('click', () => {
+        state.algoLayer = !state.algoLayer;
+        renderDetail();
+      });
+    }
 
     const clearPhotoBtn = document.getElementById('btnClearPhoto');
     if (clearPhotoBtn) {

@@ -21,6 +21,19 @@ const state = {
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
+// 品牌站展示层：window.StreetPlate 存在时，把卡通合成帧换成同场景 AI 摄影示意图（仅展示）。
+// 检索/框选/上传仍使用原始合成像素与服务端原图；本地无 StreetPlate 时保持原样。
+const plateState = { algoLayer: false };
+function plateKey(file) {
+  return window.StreetPlate?.traceKey(file) || '';
+}
+function plateSrc(file) {
+  const key = plateKey(file);
+  if (!key) return file;
+  try { return window.StreetPlate.url(key) || file; } catch { return file; }
+}
+const PLATE_NOTE = 'AI合成演练示意 · 场景按样例匹配 · 框位与得分来自合成像素参数';
+
 function escHtml(str) {
   return String(str ?? '')
     .replaceAll('&', '&amp;')
@@ -180,6 +193,33 @@ async function init() {
   );
 
   bindEvents();
+  if (window.StreetPlate && $('#frameCanvas')) {
+    const cv = $('#frameCanvas');
+    const photo = document.createElement('img');
+    photo.id = 'cropScene';
+    const initial = state.bootstrap.captures.find(c => c.id === state.frameCaptureId);
+    if (initial) photo.src = plateSrc(initial.imageFile);
+    photo.alt = 'AI 合成演练 · 选定机位';
+    photo.style.cssText = 'width:100%;display:block';
+    cv.before(photo);
+    const btn = $('#btnClearFrameCrop');
+    const hint = btn.parentElement.querySelector('.hint-sm');
+    const change = document.createElement('button');
+    change.type = 'button';
+    change.className = btn.className;
+    btn.before(change);
+    function showCrop(on) {
+      cv.hidden = !on;
+      cv.style.display = on ? 'block' : 'none';
+      btn.hidden = !on;
+      photo.style.display = on ? 'none' : 'block';
+      change.textContent = on ? '返回演练图' : '框选原始样本';
+      hint.textContent = on ? '在算法输入帧上框选外观' : 'AI 场景示意 · 框选请切换原始样本';
+      if (on) frameCropper.render();
+    }
+    change.onclick = () => showCrop(cv.hidden);
+    showCrop(false);
+  }
 
   // 链接只定位待核对的线索。任何复核写入都来自席位按钮。
   const params = new URLSearchParams(window.location.search);
@@ -231,8 +271,8 @@ function renderPresets() {
     const isPerson = p.category === 'person';
     btn.innerHTML = `
       <div class="preset-thumb">
-        <img src="./${escHtml(p.imageFile)}" alt="${escHtml(p.anonymousTitle)}" />
-        ${isPerson ? '<div class="mini-head-mask" title="顶部22%头部主动遮蔽"></div>' : ''}
+        <img src="${escHtml(plateKey(p.imageFile) ? plateSrc(p.imageFile) : './' + p.imageFile)}" alt="${escHtml(p.anonymousTitle)}"${plateKey(p.imageFile) ? ` title="${PLATE_NOTE}"` : ''} />
+        ${isPerson && !plateKey(p.imageFile) ? '<div class="mini-head-mask" title="顶部22%头部主动遮蔽"></div>' : ''}
       </div>
       <div class="preset-info">
         <div class="preset-title">${escHtml(p.anonymousTitle)}</div>
@@ -266,8 +306,11 @@ function loadFrameForCrop(captureId) {
   state.frameCrop = null;
   const cap = state.bootstrap.captures.find((c) => c.id === captureId);
   if (!cap) return;
+  const preview = $('#cropScene');
+  if (preview) preview.src = plateSrc(cap.imageFile);
   const img = new Image();
   img.onload = () => {
+    if (captureId !== state.frameCaptureId) return;
     state.frameImg = img;
     frameCropper?.render();
   };
@@ -453,9 +496,11 @@ function renderSession() {
   if (!s) return;
 
   // 1. Query preview card
-  $('#qpImg').src = s.queryPreview;
+  const qpPlate = s.sourceKind !== 'upload' && plateKey(s.queryPreview);
+  $('#qpImg').src = qpPlate ? plateSrc(s.queryPreview) : s.queryPreview;
+  $('#qpImg').title = qpPlate ? PLATE_NOTE : '';
   $('#qpLabel').textContent = s.anonymousLabel;
-  $('#qpHeadMask').classList.toggle('hidden', !s.headMasked);
+  $('#qpHeadMask').classList.toggle('hidden', !s.headMasked || Boolean(qpPlate));
   $('#qpMaskBadge').textContent = s.headMasked ? '头部22%强制遮蔽' : '物品纯外观特征';
   $('#qpTags').innerHTML = [
     `<span class="tag ${s.headMasked ? 'tag-person' : 'tag-object'}">${s.headMasked ? '行人躯干+背包' : '箱包/车辆外观'}</span>`,
@@ -556,8 +601,10 @@ function renderAssistQrModal(assistCard, targetUrl, subtitleOverride = '') {
   }
 
   if (assistCard) {
-    $('#assistModalImg').src = assistCard.queryPreview || assistCard.lastAppearance?.imageFile || '';
-    $('#assistModalHeadMask').classList.toggle('hidden', !assistCard.headMasked);
+    const assistSrc = assistCard.queryPreview || assistCard.lastAppearance?.imageFile || '';
+    const assistPlate = assistCard.sourceKind !== 'upload' && current?.sourceKind !== 'upload' && plateKey(assistSrc);
+    $('#assistModalImg').src = assistPlate ? plateSrc(assistSrc) : assistSrc;
+    $('#assistModalHeadMask').classList.toggle('hidden', !assistCard.headMasked || Boolean(assistPlate));
     $('#assistModalLabel').textContent = assistCard.anonymousLabel || '--';
     const last = assistCard.lastAppearance;
     $('#assistModalLast').textContent = last
@@ -575,8 +622,9 @@ function renderAssistQrModal(assistCard, targetUrl, subtitleOverride = '') {
     }
   } else {
     const s = state.session;
-    $('#assistModalImg').src = s?.queryPreview || '';
-    $('#assistModalHeadMask').classList.toggle('hidden', !s?.headMasked);
+    const assistPlate = s?.sourceKind !== 'upload' && plateKey(s?.queryPreview);
+    $('#assistModalImg').src = assistPlate ? plateSrc(s.queryPreview) : (s?.queryPreview || '');
+    $('#assistModalHeadMask').classList.toggle('hidden', !s?.headMasked || Boolean(assistPlate));
     $('#assistModalLabel').textContent = s?.anonymousLabel || '未选择目标';
     $('#assistModalLast').textContent = '当前关联点不足，街面端会等待指挥席签发。';
     $('#assistModalRoute').textContent = s?.trajectory?.predictedRoute?.status==='neighbor-review'?sceneLabel(s.trajectory.predictedRoute.headline):'只根据已核对的不同点位提供相邻参考';
@@ -881,10 +929,10 @@ function renderHitsList() {
     card.innerHTML = `
       <div class="hit-top">
         <div class="hit-thumb" title="点击查看大图与特征明细">
-          <img src="${escHtml(hit.imageFile)}" alt="${escHtml(sceneLabel(hit.imageId))}" />
-          <div class="thumb-bbox" style="left:${bx}%;top:${by}%;width:${bw}%;height:${bh}%;">
+          <img src="${escHtml(plateSrc(hit.imageFile))}" alt="${escHtml(sceneLabel(hit.imageId))}"${plateKey(hit.imageFile) ? ` title="${PLATE_NOTE}"` : ''} />
+          ${plateKey(hit.imageFile) ? '' : `<div class="thumb-bbox" style="left:${bx}%;top:${by}%;width:${bw}%;height:${bh}%;">
             ${hit.headMasked ? '<div class="thumb-headmask"></div>' : ''}
-          </div>
+          </div>`}
           ${seqBadge ? `<span class="hit-seq-badge">${escHtml(seqBadge)}</span>` : ''}
         </div>
         <div class="hit-info">
@@ -997,7 +1045,11 @@ function openInspectModal(captureId) {
 
   $('#modalTitle').textContent = `${sceneLabel(hit.imageId)} · ${sceneLabel(hit.cameraId)} ${hit.cameraName}`;
   $('#modalSubtitle').textContent = `抓拍时间：${hit.timestamp} ｜ ${sceneLabel(hit.description)} ｜ 辅助线索待人工复核`;
-  $('#inspectImg').src = hit.imageFile;
+  const inspectPlate = Boolean(plateKey(hit.imageFile)) && !plateState.algoLayer;
+  $('#inspectImg').src = inspectPlate ? plateSrc(hit.imageFile) : hit.imageFile;
+  $('#inspectImg').title = inspectPlate ? PLATE_NOTE : '';
+  $('#inspectBbox').style.display = inspectPlate ? 'none' : '';
+  syncInspectLayerToggle(hit);
   $('#inspectScore').textContent = `${hit.score}%`;
 
   const box = $('#inspectBbox');
@@ -1031,6 +1083,32 @@ function openInspectModal(captureId) {
   $('#inspectModal').classList.remove('hidden');
 }
 
+function syncInspectLayerToggle(hit) {
+  const boxEl = $('#inspectImgBox');
+  if (!boxEl) return;
+  let bar = document.getElementById('inspectLayerBar');
+  if (!plateKey(hit.imageFile)) { if (bar) bar.hidden = true; return; }
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'inspectLayerBar';
+    bar.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:12px;opacity:.85';
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'btn btn-ghost btn-xs'; btn.id = 'inspectLayerBtn';
+    btn.addEventListener('click', () => {
+      plateState.algoLayer = !plateState.algoLayer;
+      if (state.inspectCaptureId) openInspectModal(state.inspectCaptureId);
+    });
+    const note = document.createElement('span'); note.id = 'inspectLayerNote';
+    bar.append(btn, note);
+    boxEl.after(bar);
+  }
+  bar.hidden = false;
+  $('#inspectLayerBtn').textContent = plateState.algoLayer ? '切回 AI 摄影示意' : '切到算法图层核对框位';
+  $('#inspectLayerNote').textContent = plateState.algoLayer
+    ? '算法图层：合成像素原帧 + 检出框（检索实际输入）'
+    : PLATE_NOTE;
+}
+
 function renderGalleryModal() {
   const filter = $('#galleryCamFilter').value;
   const caps = state.bootstrap.captures.filter((c) => filter === 'ALL' || c.cameraId === filter);
@@ -1042,7 +1120,7 @@ function renderGalleryModal() {
     card.setAttribute('role','button'); card.tabIndex=0;
     card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();card.click();}});
     card.innerHTML = `
-      <img src="./${escHtml(cap.imageFile)}" alt="${escHtml(sceneLabel(cap.id))}" loading="lazy" />
+      <img src="${escHtml(plateKey(cap.imageFile) ? plateSrc(cap.imageFile) : './' + cap.imageFile)}" alt="${escHtml(sceneLabel(cap.id))}" loading="lazy"${plateKey(cap.imageFile) ? ` title="${PLATE_NOTE}；点击后框选仍用合成像素原帧"` : ''} />
       <div class="gal-meta">
         <strong>${escHtml(sceneLabel(cap.id))} · ${escHtml(sceneLabel(cap.cameraId))} ${escHtml(cap.cameraName)}</strong>
         <p>${escHtml(cap.timestamp)} · ${escHtml(sceneLabel(cap.description))}</p>

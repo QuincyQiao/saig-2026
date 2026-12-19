@@ -28,7 +28,53 @@ function notice(message){
 }
 window.addEventListener('unhandledrejection',e=>notice(safeError(e.reason)))
 const toneOf=type=>type==='短时突增'?'#EF4444':type==='滞留围聚'?'#F59E0B':'#38BDF8'
+// 品牌站 AI 摄影示意：合成序列只换展示层，上传序列、白名单编辑与检测数据保持原样。
+const plate={algo:false}
+function plateKey(frame){
+  const d=Number(frame.density)||0
+  if(scene?.key==='queue')return 'queue'
+  if(d<35)return 'quiet'
+  if(d<65&&scene?.key!=='show')return 'busy'
+  return {surge:'river',corner:'circle',show:'gather'}[scene?.key]||'crowd'
+}
+function plateSwitch(){
+  const stage=$('main')?.parentElement
+  if(!stage)return
+  let btn=stage.querySelector('.plate-switch')
+  if(!window.StreetPlate||!scene||scene.key==='upload'){if(btn)btn.hidden=true;return}
+  if(!btn){
+    btn=document.createElement('button');btn.type='button';btn.className='plate-switch'
+    btn.style.cssText='position:absolute;left:12px;bottom:12px;z-index:2;padding:5px 11px;border-radius:7px;border:1px solid #ffffff55;background:#0B1220d0;color:#F1F5F9;font:600 12px -apple-system,"PingFang SC",sans-serif;cursor:pointer'
+    btn.onclick=()=>{plate.algo=!plate.algo;render(index,current?.id)}
+    stage.append(btn)
+  }
+  btn.hidden=false
+  btn.textContent=plate.algo?'切回 AI 示意画面':'切到算法图层核对'
+  btn.setAttribute('aria-pressed',String(plate.algo))
+}
+function paintPlate(canvas,frame,accent){
+  const c=canvas.getContext('2d'),tok=canvas.plateTok=Symbol()
+  const again=()=>{
+    if(canvas.plateTok!==tok)return
+    c.save()
+    c.fillStyle='#0F1A2C';c.fillRect(0,0,960,540)
+    window.StreetPlate.draw(c,plateKey(frame),0,0,960,540,again)
+    c.fillStyle='#0B1220c8';c.fillRect(14,14,132,36)
+    c.fillStyle=accent||'#38BDF8';c.fillRect(14,14,3,36)
+    c.fillStyle='#F1F5F9';c.font='600 19px ui-monospace,Menlo,monospace';c.fillText(frame.time,28,39)
+    const note='AI 示意场景 · 白名单外 '+frame.count+' 人 · 聚拢度 '+frame.density+'%（合成参数）· 人体框见算法图层'
+    c.font='500 16px -apple-system,"PingFang SC",sans-serif'
+    const w=c.measureText(note).width
+    c.fillStyle='#0B1220c8';c.fillRect(14,540-46,w+24,32)
+    c.fillStyle='#F1F5F9';c.fillText(note,26,540-24)
+    c.restore()
+  }
+  again()
+}
 function paint(canvas,frame,points,accent){
+  canvas.plateTok=null
+  if(canvas.id==='main')plateSwitch()
+  if(window.StreetPlate&&!plate.algo&&!points&&scene&&scene.key!=='upload'&&frame.image)return paintPlate(canvas,frame,accent)
   const c=canvas.getContext('2d')
   c.fillStyle='#0F1A2C';c.fillRect(0,0,960,540)
   if(frame.image){

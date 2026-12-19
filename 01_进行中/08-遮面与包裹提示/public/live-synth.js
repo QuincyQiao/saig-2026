@@ -117,7 +117,35 @@
           `演练编号 ${data.seed} · 图像 SHA-256${data.imageSha256?.length===16?'（前 16 位）':''}　${data.imageSha256 || '未返回校验值'}`;
 
         const img = new Image();
+        const SP = window.StreetPlate && typeof window.StreetPlate.draw === 'function' ? window.StreetPlate : null;
+        const plateKey = payload.mask ? 'mask' : payload.package ? 'box' : 'busy';
+        let algoLayer = false;
+        const drawPlate = () => {
+          if (algoLayer || !SP) return;
+          canvas.width = 640; canvas.height = 360;
+          try { SP.draw(ctx, plateKey, 0, 0, 640, 360, drawPlate); } catch { algoLayer = true; img.onload(); }
+        };
+        if (SP) {
+          let bar = document.getElementById('ls-layer');
+          if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'ls-layer';
+            bar.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:12px';
+            bar.innerHTML = '<button type="button" class="ls-btn" id="ls-layer-btn"></button><span id="ls-layer-note"></span>';
+            canvas.after(bar);
+          }
+          const lb = document.getElementById('ls-layer-btn');
+          const ln = document.getElementById('ls-layer-note');
+          const sync = () => {
+            lb.textContent = algoLayer ? '切回 AI 摄影示意' : '切到算法图层核对框位';
+            ln.textContent = algoLayer ? '算法图层：服务端合成像素原帧 + 检出框（检测实际输入）' : 'AI合成演练示意 · 场景按生成参数匹配，覆盖率与体积来自合成像素';
+            canvas.setAttribute('aria-label', algoLayer ? '程序化合成画面' : 'AI合成演练示意画面');
+          };
+          lb.onclick = () => { algoLayer = !algoLayer; sync(); if (algoLayer) { if (img.complete && img.naturalWidth) img.onload(); } else drawPlate(); };
+          sync();
+        }
         img.onload = () => {
+          if (SP && !algoLayer) return drawPlate();
           canvas.width = img.naturalWidth;
           canvas.height = img.naturalHeight;
           ctx.drawImage(img, 0, 0);
