@@ -9,6 +9,7 @@ import { listScenarios } from './lib/synth-engine.mjs'
 import { searchCaptures, traceByAppearance, exportClues, examples } from './lib/trace-search.mjs'
 import { judgeAlert, triageQueue, judgeScenarioResult, suggestFilter } from './lib/ai-judge.mjs'
 import { eventNumber } from './public/labels.mjs'
+import { generateStreet } from './lib/street-image.mjs'
 import { renderShotSvg } from './lib/shot-svg.mjs'
 import { inspect, safeText, manual, fail, keys, object, uploadError, one, num, category, point } from './lib/core.mjs'
 
@@ -414,6 +415,11 @@ export function createServerApp({ dataDir, publicDir = path.join(here, 'public')
         return one(body.format ?? q.format ?? 'json', ['md', 'json']) === 'md'
           ? markdown(md)
           : json({ ...result.exportData, markdown: md, total: result.total })
+      }
+      if (pathname === '/api/street/generate') {
+        const result = await generateStreet(body)
+        if (!enterpriseKit.enforceRole(req, res, commander).allowed) return
+        return json(result)
       }
       if (pathname === '/api/synth/run') {
         const result = commit(() => store.run(body))
