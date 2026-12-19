@@ -119,6 +119,21 @@ test('18 预览不入账，进货原价折让实付可复核，未成交或金�
   assert.deepEqual(change.entries.map(x=>[x.quantity,x.amount]),[[6,120]]);
 });
 
+test('18 通话中只改数量时重算同一笔，核对前不写入，并可重放原话',async t=>{
+  const a=fixture(t), start=await a.state();
+  const preview=(transcript,previousTranscript)=>a.post('ledger/voice',{transcript,previousTranscript,previewOnly:true},true);
+  const initial=await preview('门店今天卖了三十八份鱼子炸酱面。');
+  const edited=await preview('数量改成三十六份。',initial.sourceTranscript);
+  assert.deepEqual(edited.unresolved,[]);
+  assert.deepEqual(edited.entries.map(x=>[x.quantity,x.amount]),[[36,648]]);
+  assert.equal(edited.requiresConfirmation,true);
+  assert.equal(edited.aiJudge.auto_executed,false);
+  assert.deepEqual((await preview(edited.sourceTranscript)).entries.map(x=>x.amount),[648]);
+  assert.equal((await a.state()).revision,start.revision);
+  const ambiguous=await preview('数量改为两份','卖了三份热干面，卖了四份鱼籽炸酱面');
+  assert.ok(ambiguous.unresolved.length);
+});
+
 test('18 备料注明历史来源，盘点扣一次，天气重算、重启和局部修正保留店主指定',async t=>{
   const a=fixture(t);
   const initial=(await a.state()).forecast;
