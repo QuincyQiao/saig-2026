@@ -453,6 +453,8 @@ function renderInspector() {
   const img = $('#inspImg')
   if (img.dataset.src !== src) {
     img.dataset.src = src
+    img.removeAttribute('src')
+    img.alt = (a.pointName || '') + ' · ' + a.categoryName + ' · AI 合成演练'
     img.classList.add('is-loading')
     img.setAttribute(window.DutyNet.attr(), src)
   }
@@ -460,7 +462,7 @@ function renderInspector() {
   const vals = frameValues(a)
   const f = frames[U.frame]
   const fv = f && f[fm.key] != null ? fmtVal(f[fm.key]) : null
-  $('#inspFrameTag').innerHTML = `<span>${ic('lock')}合成画面</span>${fv != null ? `<span>${esc(fm.label)} <b class="num">${esc(fv)}</b></span>` : ''}`
+  $('#inspFrameTag').innerHTML = `<span>${ic('lock')}AI 演练</span>${fv != null ? `<span>${esc(fm.label)} <b class="num">${esc(fv)}</b></span>` : ''}`
   // 时间轴：切帧按钮 · 滑块 · 帧格（≤16 帧）或趋势条（>16 帧）
   const film = $('#film')
   if (n > 1) {
@@ -534,17 +536,21 @@ function renderQuad() {
       picks.push(a)
     }
   }
-  const key = picks.map((a) => a.id + a.status).join(',') + U.sel
+  // 切换选中告警时保留已解码的画面，避免四路同时清空。
+  if (U.mode === 'quad') $('#inspTitle').textContent = '重点机位 · ' + picks.length + ' 路合成演练'
+  const key = picks.map((a) => a.id + a.status + a.shotUrl).join(',')
   const box = $('#inspQuad')
-  if (box.dataset.key === key) return
+  if (box.dataset.key === key) {
+    box.querySelectorAll('.qtile').forEach(tile => tile.classList.toggle('is-sel',tile.dataset.id === U.sel))
+    return
+  }
   box.dataset.key = key
   box.innerHTML = picks
     .map((a, i) => {
       const c = cat(a.module)
       return `<button type="button" class="qtile tone-${toneOf(a)}${a.id === U.sel ? ' is-sel' : ''}" data-id="${a.id}" aria-label="切换到 ${esc(a.pointName)} 单帧精检">
-        <img ${window.DutyNet.attr()}="${esc(url(a.shotUrl))}" alt="" loading="lazy" decoding="async">
-        <span class="q-top"><span class="q-ch num">画面 ${i + 1}</span><span class="mono">${esc(showId(a.camera))}</span><span class="live-dot"></span></span>
-        <span class="q-bot"><span class="code num">${a.module}</span><b>${esc(c?.shortName || '')}</b><span>${esc(a.pointName)}</span>${phaseBadge(a)}</span>
+        <img ${window.DutyNet.attr()}="${esc(url(a.shotUrl))}" alt="${esc(a.pointName)} · ${esc(c?.shortName)} · AI 合成演练" loading="eager" decoding="async">
+        <span class="q-bot" style="background:var(--panel)"><span class="code num">${i + 1} · ${esc(showId(a.camera))}</span><b>${esc(c?.shortName || '')}</b><span>${esc(a.pointName)}</span>${phaseBadge(a)}</span>
       </button>`
     })
     .join('')
@@ -876,6 +882,11 @@ export function initCommand({ go }) {
     }
   })
   $('#btnTriage').addEventListener('click', (e) => triage(e.currentTarget))
+  const prepare = (e) => {
+    if (U.mode === 'single' && e.target.closest('[data-mode="quad"]')) renderQuad()
+  }
+  $('#inspMode').addEventListener('pointerover', prepare)
+  $('#inspMode').addEventListener('focusin', prepare)
   $('#inspMode').addEventListener('click', (e) => {
     const b = e.target.closest('[data-mode]')
     if (!b) return
