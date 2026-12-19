@@ -417,7 +417,7 @@ export function createAppServer({
         const state = store.getState();
         return sendJson(res, 200, {
           ok: true,
-          service: 'taoxianju-repurchase-assistant',
+          service: 'taoxianju-repurchase-assistant', storage:'sqlite',
           aiSocket: Boolean(process.env.SAIG_AI_SOCKET),
           aiWorkReady: isWorkAiAvailable(),
           shopName: state.meta.shopName,

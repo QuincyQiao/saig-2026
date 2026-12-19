@@ -1,11 +1,11 @@
+import { stateFiles } from '../sqlite-store.mjs';
 // SAIG 2026 #20 陶仙居鱼籽炸酱面 · 广告法合规审核与一键改写 AI 裁决引擎
 // 1) 自动审校门店海报文案、小红书图文与促销草稿：极限词 / 医疗功效词 / 假评价刷好评 / 明星肖像 / AI辅助生成标识
 // 2) 线上优先经 SAIG_AI_SOCKET 调 deepseek-flash（POST /judge/20），模型只可收紧不可放宽广告法与 AI 标识红线
 // 3) 离线/单测（SAIG_AI_OFFLINE=1）平滑回退本地多因子合规推理与一键改写引擎，保证改写结果 0 残留违规词并必带「AI辅助生成」声明
 // 4) 服务端磁盘持久化裁决与人工覆写记录至 data/judge-audit.json（支持测试隔离路径），重启不丢
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { judgeWithAI } from './ai-judge-client.mjs';
 import { checkText } from './compliance.mjs';
@@ -189,19 +189,11 @@ export function resolveAuditFile(customPath) {
   return customPath || process.env.JUDGE_AUDIT_FILE || join(dataDir(), 'judge-audit.json');
 }
 
-function atomicWriteJson(filePath, data) {
-  mkdirSync(dirname(filePath), { recursive: true });
-  const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
-  renameSync(tmp, filePath);
-}
-
-/**
- * AI 裁决与人工覆写持久化台账（磁盘 JSON 原子写入，服务重启不丢）。
- */
+// AI 裁决与人工覆写按记录存入 SQLite。
 export class JudgeAuditStore {
   constructor(filePath = null, { maxItems = 200 } = {}) {
     this.customPath = filePath;
+    this.table=stateFiles();
     this.maxItems = maxItems;
   }
 
@@ -210,21 +202,15 @@ export class JudgeAuditStore {
   }
 
   #readAll() {
-    const p = this.filePath;
-    if (!existsSync(p)) return [];
-    try {
-      const parsed = JSON.parse(readFileSync(p, 'utf8'));
-      if (Array.isArray(parsed)) return parsed;
-      if (Array.isArray(parsed?.judgements)) return parsed.judgements;
-      return [];
-    } catch {
-      return [];
-    }
+    const parsed = this.table(this.filePath).read([]);
+    if(Array.isArray(parsed)) return parsed;
+    if(!Array.isArray(parsed.judgements)) throw Error('裁决记录不完整');
+    return parsed.judgements;
   }
 
   #writeAll(list) {
     const trimmed = list.slice(0, this.maxItems);
-    atomicWriteJson(this.filePath, {
+    this.table(this.filePath).write({
       updatedAt: new Date().toISOString(),
       count: trimmed.length,
       judgements: trimmed,

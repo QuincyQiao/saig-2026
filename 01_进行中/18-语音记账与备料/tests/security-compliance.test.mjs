@@ -80,8 +80,8 @@ test('Red-line #1: unauthenticated and cross-account access to /api/ledger, /api
     assert.equal(loginB.ok, true);
 
     // 4. Verify separate per-owner ledger files on disk
-    const fileA = path.join(ctx.tempDataDir, 'accounts', 'owner_taoxianju_main', 'ledger.json');
-    const fileB = path.join(ctx.tempDataDir, 'accounts', 'owner_taoxianju_east', 'ledger.json');
+    const fileA = path.join(ctx.tempDataDir, 'accounts', 'owner_taoxianju_main', 'saig.sqlite');
+    const fileB = path.join(ctx.tempDataDir, 'accounts', 'owner_taoxianju_east', 'saig.sqlite');
     assert.equal(fs.existsSync(fileA), true);
     assert.equal(fs.existsSync(fileB), true);
 

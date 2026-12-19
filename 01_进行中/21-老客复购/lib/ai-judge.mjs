@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 /**
  * 陶仙居鱼籽炸酱面 · #21 AI 老客分层与合规触达决策引擎
  *
@@ -958,15 +959,15 @@ export function evaluateRepurchaseLocally(state, body = {}, now = new Date()) {
 export class JudgeAuditStore {
   constructor({ auditFile, maxItems = 300 } = {}) {
     this.auditFile = auditFile;
+    this.db = auditFile && new SqlState(auditFile);
     this.maxItems = maxItems;
     this.judgements = [];
     this.#loadIfExists();
   }
 
   #loadIfExists() {
-    if (!this.auditFile || !fs.existsSync(this.auditFile)) return;
-    const raw = fs.readFileSync(this.auditFile, 'utf8');
-    const parsed = JSON.parse(raw);
+    const parsed=this.db?.read();
+    if (parsed===undefined) return;
     if (!Array.isArray(parsed?.judgements)) {
       throw new Error('AI 裁决审计文件结构损坏');
     }
@@ -975,27 +976,7 @@ export class JudgeAuditStore {
 
   #persist(list) {
     const trimmed = list.slice(0, this.maxItems);
-    if (this.auditFile) {
-      fs.mkdirSync(path.dirname(this.auditFile), { recursive: true });
-      const tmp = `${this.auditFile}.${randomUUID()}.tmp`;
-      const payload = JSON.stringify(
-        {
-          version: 1,
-          updatedAt: new Date().toISOString(),
-          judgements: trimmed
-        },
-        null,
-        2
-      );
-      try {
-        fs.writeFileSync(tmp, payload, { mode: 0o600, flag: 'wx', flush: true });
-        fs.renameSync(tmp, this.auditFile);
-      } finally {
-        try {
-          fs.rmSync(tmp, { force: true });
-        } catch {}
-      }
-    }
+    this.db?.write({version:1,updatedAt:new Date().toISOString(),judgements:trimmed});
     this.judgements = trimmed;
   }
 

@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -285,8 +286,8 @@ test('核心裁决闭环：合规通过、超容/人群时段/天气冲突预警
   );
 
   // 验证磁盘 judge-audit.json 和 audit.json 均绝不包含敏感证件/银行卡原文
-  const judgeDiskRaw = await fs.readFile(auditPath, 'utf8');
-  const secDiskRaw = await fs.readFile(path.join(tempDir, 'audit.json'), 'utf8');
+  const judgeDiskRaw = JSON.stringify(new SqlState(auditPath).read());
+  const secDiskRaw = JSON.stringify(new SqlState(path.join(tempDir,'audit.json')).read());
   assert.ok(!judgeDiskRaw.includes(fakeIdCard), 'judge-audit.json 严禁落盘身份证号原文');
   assert.ok(!judgeDiskRaw.includes(fakeBankCard), 'judge-audit.json 严禁落盘银行卡号原文');
   assert.ok(!secDiskRaw.includes(fakeIdCard), 'audit.json 严禁落盘身份证号原文');

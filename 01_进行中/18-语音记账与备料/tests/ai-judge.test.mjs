@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -294,8 +295,7 @@ test('Redline blocks phone, ID card, bank card, and fabricated ledger without pe
     }
 
     // Verify persisted data/judge-audit.json NEVER stores any raw sensitive numbers
-    assert.equal(fs.existsSync(ctx.auditPath), true);
-    const rawDisk = fs.readFileSync(ctx.auditPath, 'utf8');
+    const rawDisk = JSON.stringify(new SqlState(ctx.auditPath).read());
     assert.equal(rawDisk.includes(phone), false, 'Phone number leaked into judge-audit.json!');
     assert.equal(rawDisk.includes(idCard), false, 'ID card leaked into judge-audit.json!');
     assert.equal(rawDisk.includes(bankCard), false, 'Bank card leaked into judge-audit.json!');

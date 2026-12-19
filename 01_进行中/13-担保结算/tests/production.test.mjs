@@ -1,7 +1,9 @@
+import { batch } from '../sqlite-store.mjs';
+import { LedgerDB } from '../lib/ledger-db.mjs';
 // 直接驱动应用请求处理器。原 API 集成测试另行覆盖真实监听与进程启动。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Readable } from 'node:stream';
@@ -154,10 +156,10 @@ test('争议补证只追加、奇数分与精确分账、审计保留及重启�
   assert.equal(restored.reconcile().audit.ok,true);
   restored.state.audit[1].action = 'modified';
   assert.equal(restored.reconcile().ok,false);
-  const raw = JSON.stringify(restored.state);
-  writeFileSync(opts.dataFile,raw);
+  const db=new LedgerDB(opts.dataFile);
+  batch(db.path,[{sql:'UPDATE audit SET value=? WHERE seq=2',args:[JSON.stringify(restored.state.audit[1])]}],{write:true});
   assert.throws(()=>createApp(opts),/校验失败/);
-  assert.equal(readFileSync(opts.dataFile,'utf8'),raw);
+  assert.equal(db.read().audit[1].action,'modified');
 });
 
 test('并发争抢每日额度、重复提交及竞争终局不重复记账', async t => {

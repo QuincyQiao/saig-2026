@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, existsSync, readFileSync, rmSync } from 'node:fs';
@@ -87,7 +88,7 @@ test('实时预览与文案自检接口同样 422', async () => {
 test('合规修改可以保存并持久化到 data/，图片随之更新', async () => {
   const r = await req('/api/copy', { method: 'PATCH', body: { patch: { poster1: { titleB: '江城热面香' } } } });
   assert.equal(r.status, 200);
-  assert.ok(existsSync(join(process.env.DATA_DIR, 'copy.json')));
+  assert.ok(new SqlState(join(process.env.DATA_DIR, 'copy.json')).read().rev>0);
   const svg = (await req('/api/assets/poster-1.svg')).body.toString();
   assert.ok(svg.includes('data-text="江城热面香"'));
   const reset = await req('/api/copy/reset', { method: 'POST' });

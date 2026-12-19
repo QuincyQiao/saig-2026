@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 // AI 广告法合规审核与一键改写裁决、说明路由不 404、印刷零缺字与持久化专项测试
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -228,7 +229,7 @@ test('人工覆写与服务端磁盘持久化：重启服务与重建存储后�
   assert.equal(ov.body.judgement.overridden, true);
   assert.equal(ov.body.judgement.decision, 'COPY_APPROVED');
   assert.equal(ov.body.judgement.override.operator, '陶仙居店长');
-  assert.ok(existsSync(process.env.JUDGE_AUDIT_FILE), '裁决审计文件必须落盘');
+  assert.ok(new SqlState(process.env.JUDGE_AUDIT_FILE).read().judgements.length>0, '裁决审计文件必须落盘');
 
   // 模拟重启：全新 JudgeAuditStore 实例 + 独立启动的新 HTTP 服务
   const freshStore = new JudgeAuditStore(process.env.JUDGE_AUDIT_FILE);

@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -333,8 +334,7 @@ test('隐私脱敏红线与广告法/虚假促销红线硬拦截，且绝不向 
 
   // 3. 核验落盘文件 data/judge-audit.json 中绝不含真实手机号或身份证号
   const auditPath = path.join(env.dataDir, 'judge-audit.json');
-  assert.ok(fs.existsSync(auditPath));
-  const diskRaw = fs.readFileSync(auditPath, 'utf8');
+  const diskRaw = JSON.stringify(new SqlState(auditPath).read());
   assert.ok(!diskRaw.includes(rawPhone), 'judge-audit.json 严禁落盘真实手机号');
   assert.ok(!diskRaw.includes(rawId), 'judge-audit.json 严禁落盘真实身份证号');
 
@@ -526,7 +526,7 @@ test('人工一键覆写并留痕：原子持久化至 data/judge-audit.json，�
   assert.equal(overridden.data.override.operator, '陶老板');
 
   if (s1.listening) await new Promise((r) => s1.close(r));
-  assert.ok(fs.existsSync(customAudit), '隔离路径裁决审计文件应已落盘');
+  assert.ok(new SqlState(customAudit).read().judgements.length>0, '独立裁决记录应已入库');
 
   // 实例 2：重启服务，核验 GET /api/ai/judgements 完整读取持久化裁决与人工覆写记录
   const { server: s2 } = createAppServer({

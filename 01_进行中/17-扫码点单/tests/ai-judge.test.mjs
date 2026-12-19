@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 // 运行：node --test tests/ai-judge.test.mjs
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -264,7 +265,7 @@ describe('任务 2：生产级 POST /api/ai/judge + SAIG_AI_SOCKET + 持久化 +
     await app1.close();
 
     // 模拟重启：全新服务实例读取同一 dataDir
-    assert.ok(fs.existsSync(path.join(dir, 'judgements.state.json')), '裁决台账应已落盘');
+    assert.ok(new SqlState(path.join(dir, 'judgements.state.json')).read().judgements.length>0, '裁决台账应已落盘');
     const app2 = await testServer({ dataDir: dir, persist: true });
     t.after(() => app2.close());
 

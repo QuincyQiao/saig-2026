@@ -250,7 +250,7 @@ export function createServer({store=createStore(),assess=createAI()}={}) {
       const s=store.state;
       if (pathname==='/api/health') {
         const counts=Object.fromEntries(['menu','orders','reviews','members'].map(k=>[k,s[k].length]));
-        return send({ok:true,service:'taoxianju-os',suite:'T03',aiSocket:Boolean(process.env.SAIG_AI_SOCKET),version:'1.0.0',revision:s.revision,counts});
+        return send({ok:true,service:'taoxianju-os',storage:'sqlite',suite:'T03',aiSocket:Boolean(process.env.SAIG_AI_SOCKET),version:'1.0.0',revision:s.revision,counts});
       }
       if (pathname==='/api/events' && method==='GET') {
         res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Connection':'keep-alive','X-Accel-Buffering':'no'});

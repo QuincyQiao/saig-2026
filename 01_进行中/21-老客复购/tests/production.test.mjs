@@ -1,4 +1,5 @@
 import { createSeedStore } from '../src/seed.mjs';
+import { batch, dbPath, SqlState } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -269,21 +270,24 @@ test('根路径与房间子路径加载同一页面，业务与外观脚本、�
   assert.equal((await request(baseUrl, room + 'data/store.json')).status, 404);
 });
 
-test('账本写失败回滚并清理临时文件，忙锁拒写，损坏账本不覆盖', async t => {
+test('事务失败回滚，拒绝过期快照，损坏账本不覆盖', async t => {
   const { store, post, dataDir } = await setup(t);
-  const before = fs.readFileSync(store.storePath, 'utf8');
-  const rename = t.mock.method(fs, 'renameSync', () => { throw new Error('模拟磁盘错误'); });
+  const before=store.getState();
+  const db=dbPath(dataDir);
+  batch(db,[{sql:"CREATE TRIGGER fail_member BEFORE UPDATE ON records BEGIN SELECT RAISE(ABORT,'test'); END"}],{write:true});
   const result = await post('orders', { memberId: 'M1001', subtotal: 35 });
-  rename.mock.restore();
   assert.equal(result.status, 500);
-  assert.equal(fs.readFileSync(store.storePath, 'utf8'), before);
-  assert.deepEqual(fs.readdirSync(dataDir), ['store.json']);
-  fs.writeFileSync(path.join(dataDir, 'store.json.lock'), 'busy');
-  assert.equal((await post('orders', { memberId: 'M1001', subtotal: 35 })).status, 503);
-  assert.equal(fs.readFileSync(store.storePath, 'utf8'), before);
-  fs.writeFileSync(store.storePath, '{bad');
+  assert.deepEqual(store.getState(),before);
+  batch(db,[{sql:'DROP TRIGGER fail_member'}],{write:true});
+  assert.deepEqual(fs.readdirSync(dataDir), ['saig.sqlite']);
+  const other=new SqlState(store.storePath);
+  const stale=other.read();
+  assert.equal((await post('orders', {memberId:'M1001',subtotal:35})).status,201);
+  assert.throws(()=>other.write(stale),{code:'STORE_CONFLICT'});
+  assert.equal(store.getState().orders.length,before.orders.length+1);
+  batch(db,[{sql:"UPDATE documents SET header='{bad'"}],{write:true});
   assert.throws(() => new StoreManager({ dataDir }), SyntaxError);
-  assert.equal(fs.readFileSync(store.storePath, 'utf8'), '{bad');
+  assert.equal(batch(db,[{sql:'SELECT header FROM documents',read:true}])[0][0].header,'{bad');
 });
 
 test('批量请求已开始上传，收齐前退订，按提交时的授权复核', async t => {

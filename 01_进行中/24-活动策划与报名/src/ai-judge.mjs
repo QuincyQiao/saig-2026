@@ -1,4 +1,4 @@
-import fs from 'node:fs';
+import { SqlState } from '../sqlite-store.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -1014,38 +1014,22 @@ function formatStamp(d = new Date()) {
 }
 
 /**
- * 原子持久化 AI 裁决与人工覆写记录到 data/judge-audit.json（支持测试注入隔离路径）
+ * 使用 SQLite 保存 AI 裁决与人工覆写记录（支持测试注入隔离路径）
  */
 export function createJudgeAuditStore(filePath = DEFAULT_JUDGE_AUDIT_PATH) {
   const resolvedPath = path.resolve(filePath);
   const MAX_RECORDS = 200;
 
-  function loadState() {
-    if (!fs.existsSync(resolvedPath)) {
-      return { version: 1, seq: 0, records: [] };
-    }
-    try {
-      const parsed = JSON.parse(fs.readFileSync(resolvedPath, 'utf8'));
-      if (parsed && Array.isArray(parsed.records)) {
-        return {
-          version: Number(parsed.version) || 1,
-          seq: Number(parsed.seq) || parsed.records.length,
-          records: parsed.records
-        };
-      }
-    } catch {
-      // 容错回退空台账，避免损坏 JSON 阻塞启动
-    }
-    return { version: 1, seq: 0, records: [] };
-  }
-
-  let state = loadState();
-
+  const db=new SqlState(resolvedPath);
+  const load=()=>{
+    const raw=db.read({version:1,seq:0,records:[]});
+    if(!Array.isArray(raw.records)) throw Error('裁决记录不完整');
+    return {...raw,seq:Number(raw.seq)||raw.records.length};
+  };
+  let state=load();
   function persist() {
-    fs.mkdirSync(path.dirname(resolvedPath), { recursive: true });
-    const tmp = `${resolvedPath}.tmp-${process.pid}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
-    fs.writeFileSync(tmp, JSON.stringify(state, null, 2), { encoding: 'utf8', flush: true });
-    fs.renameSync(tmp, resolvedPath);
+    try { db.write(state); }
+    catch(e) { state=load(); throw e; }
   }
 
   return {

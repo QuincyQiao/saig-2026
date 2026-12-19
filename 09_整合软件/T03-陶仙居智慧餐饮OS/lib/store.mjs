@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { SqlState } from '../sqlite-store.mjs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { upgradeState } from './operations.mjs';
@@ -7,25 +6,19 @@ import { createSeed } from './seed.mjs';
 
 const defaultDir=fileURLToPath(new URL('../data/runtime/',import.meta.url));
 export function createStore(dir=process.env.SAIG_DATA_DIR || process.env.DATA_DIR || defaultDir) {
-  mkdirSync(dir,{recursive:true,mode:0o700});
-  const path=join(dir,'store.json');
+  const db=new SqlState(join(dir,'store.json'));
+  let state=db.read();
+  if (state===undefined) state=createSeed();
+  if (!Number.isSafeInteger(state.revision) || !['menu','orders','reviews','members','campaigns','ledger','auditLogs'].every(k=>Array.isArray(state[k])))
+    throw new Error('数据结构不完整，已停止加载');
   function save(next) {
-    const tmp=path+'.'+randomUUID()+'.tmp';
-    try {
-      writeFileSync(tmp,JSON.stringify(next),{flag:'wx',mode:0o600,flush:true});
-      renameSync(tmp,path);
-    } finally { rmSync(tmp,{force:true}); }
+    try { db.write(next); }
+    catch(e) {
+      if(e.code==='STORE_CONFLICT') state=db.read();
+      throw e;
+    }
   }
-  let state;
-  try {
-    state=JSON.parse(readFileSync(path,'utf8'));
-    if (!Number.isSafeInteger(state.revision) || !['menu','orders','reviews','members','campaigns','ledger','auditLogs'].every(k=>Array.isArray(state[k])))
-      throw new Error('数据文件结构不完整，已停止加载');
-  } catch(e) {
-    if (e.code!=='ENOENT') throw e;
-    state=createSeed();
-  }
-  if (upgradeState(state)) save(state);
+  if (upgradeState(state) || !db.revision) save(state);
   // 每个房间由一个进程负责。所有写事务同步完成，网络等待在事务外进行。
   return {
     dir,

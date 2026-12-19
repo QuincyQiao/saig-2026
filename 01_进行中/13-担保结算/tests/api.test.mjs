@@ -1,3 +1,4 @@
+import { LedgerDB } from '../lib/ledger-db.mjs';
 // API 集成测试：真实 HTTP 服务 + 临时账本文件（位于工作目录内，测试结束自动删除）
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -252,10 +253,12 @@ describe('流水、对账、持久化、重置', () => {
     assert.equal(rec.json.reconciliation.checks.length, 5);
   });
 
-  test('账本持久化到 ledger.json，重启后状态一致', async () => {
+  test('账本分表持久化到 SQLite，重启后状态一致', async () => {
     const file = join(TMP, 'ledger.json');
-    assert.ok(existsSync(file));
-    const disk = JSON.parse(readFileSync(file, 'utf8'));
+    const db=new LedgerDB(file);
+    assert.equal(readFileSync(db.path).toString('ascii',0,15),'SQLite format 3');
+    assert.equal(existsSync(file),false);
+    const disk = db.read();
     const live = (await call('GET', '/api/state')).json;
     assert.equal(disk.orders.length, live.orders.length);
     assert.equal(disk.ledger.length, live.ledger.length);

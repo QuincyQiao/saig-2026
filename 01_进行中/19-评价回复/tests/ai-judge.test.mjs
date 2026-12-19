@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -256,7 +257,7 @@ describe('SAIG #19 AI 差评归因、合规不逾矩回复定稿裁决、Socket 
     }
 
     // 确认落盘审计文件中不残留原始手机号或真实姓名
-    const auditRaw = fs.readFileSync(judgeAuditFile, 'utf8');
+    const auditRaw = JSON.stringify(new SqlState(judgeAuditFile).read());
     assert.ok(!auditRaw.includes('13800138099'), 'judge-audit.json 不得落盘明文手机号');
     assert.ok(!auditRaw.includes('301室'), 'judge-audit.json 不得落盘明文门牌地址');
   });

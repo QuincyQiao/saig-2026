@@ -1,14 +1,14 @@
+import { SqlState } from '../sqlite-store.mjs';
 import {DISH_CATALOG} from './classifier.mjs';
 import {validMention} from './review-evidence.mjs';
 /**
- * 本地持久化存储与两阶段发送状态机（data/reviews.json）
+ * 本地持久化存储与两阶段发送状态机（SQLite）
  *
  * 状态流转（严格两阶段确认）：
  *   unreplied -> (生成或保存草稿) -> pending_owner_confirm -> (店主明确确认 + draftHash 匹配) -> sent
  * 任何绕过确认或草稿变更未重新确认的发送请求一律拒绝（HTTP 409）。
  */
 
-import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { SEED_REVIEWS } from './seedData.mjs';
@@ -156,22 +156,14 @@ export class ReviewStore {
   }
 
   loadOrSeed() {
-    const dir = path.dirname(this.dataFile);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-    if (fs.existsSync(this.dataFile)) {
-      try {
-        const raw = fs.readFileSync(this.dataFile, 'utf8');
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.version === STATE_VERSION && Array.isArray(parsed.reviews) && parsed.reviews.length >= 50) {
-          this.state = parsed;
-          return;
-        }
-      } catch { throw new Error('原评价台账无法读取，已保留原件并停止启动'); }
+    this.db=new SqlState(this.dataFile);
+    let parsed;
+    try { parsed=this.db.read(); }
+    catch { throw new Error('原评价台账无法读取，已保留原件并停止启动'); }
+    if (parsed===undefined) return this.resetToSeed();
+    if (parsed?.version!==STATE_VERSION || !Array.isArray(parsed.reviews) || parsed.reviews.length<50)
       throw new Error('原评价台账版本或记录异常，已保留原件并停止启动');
-    }
-    this.resetToSeed();
+    this.state=parsed;
   }
 
   resetToSeed() {
@@ -210,13 +202,8 @@ export class ReviewStore {
   }
 
   persist() {
-    const dir = path.dirname(this.dataFile);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-    const tmp = `${this.dataFile}.tmp.${process.pid}.${Date.now()}`;
-    fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), 'utf8');
-    fs.renameSync(tmp, this.dataFile);
+    try { this.db.write(this.state); }
+    catch(e) { this.state=this.db.read(); throw e; }
   }
 
   logAudit(action, detail, reviewId = null) {

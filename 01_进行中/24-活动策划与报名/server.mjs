@@ -387,7 +387,7 @@ export function createApp({
         const isOffline = env.SAIG_AI_OFFLINE === '1';
         const healthPayload = {
           ok: true,
-          service: 'saig-24-cultural-event-assistant',
+          service: 'saig-24-cultural-event-assistant', storage:'sqlite',
           orderId: '#24',
           host: '江岸区墨以文化',
           port,

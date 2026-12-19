@@ -1,3 +1,4 @@
+import { stateFiles, writeTogether } from '../sqlite-store.mjs';
 import fs from 'node:fs/promises';
 import {checkEventPurpose} from './event-brief.mjs';
 import {canJoin,isOpen,schedule,dueStage,inAppMessage,passPublicFields} from './event-flow.mjs';
@@ -50,14 +51,13 @@ function httpError(status, code, message, extra = {}) {
 }
 
 /**
- * 本地持久化存储层（纯文件系统 JSON）：
- * - data/activities.json: 活动配置、策划案与海报偏好
- * - data/registrations/<activityId>.json: 按活动 ID 物理隔离的报名与提醒记录
- * - data/audit.json: 安全与隔离审计日志
+ * 每场活动使用独立的名单和提醒记录，所有写入带版本校验。
+ * 路径用于隔离场次和首次导入旧数据，业务数据以 SQLite 为准。
  */
 export class ActivityStore {
   constructor(dataDir) {
     this.dataDir = dataDir;
+    this.table = stateFiles(dataDir);
     this.activitiesFile = path.join(dataDir, 'activities.json');
     this.registrationsDir = path.join(dataDir, 'registrations');
     this.auditFile = path.join(dataDir, 'audit.json');
@@ -84,20 +84,9 @@ export class ActivityStore {
   async _doInit() {
     await fs.mkdir(this.registrationsDir, { recursive: true });
 
-    let exists = true;
-    try {
-      await fs.access(this.activitiesFile);
-    } catch {
-      exists = false;
-    }
-
-    if (!exists) {
+    if (this.table(this.activitiesFile).read()===undefined) {
       const seed = buildSeedDataset();
-      await this._writeJson(this.activitiesFile, seed.activities);
-      for (const [actId, bucket] of Object.entries(seed.registrationsByActivity)) {
-        await this._writeJson(this._regFilePath(actId), bucket);
-      }
-      await this._writeJson(this.auditFile, [
+      const audit=[
         createAuditEntry({
           activityId: 'SYSTEM',
           action: 'INIT_ISOLATED_BUCKETS',
@@ -106,7 +95,16 @@ export class ActivityStore {
           detail: `初始化 ${seed.activities.length} 个江岸文化活动独立隔离存储桶，样例报名者全部为虚拟体验者。`,
           actor: 'system'
         })
-      ]);
+      ];
+      try {
+        writeTogether([
+          [this.table(this.activitiesFile),seed.activities,0],
+          [this.table(this.auditFile),audit,0],
+          ...Object.entries(seed.registrationsByActivity).map(([id,data])=>[this.table(this._regFilePath(id)),data,0])
+        ]);
+      } catch(e) {
+        if(e.code!=='STORE_CONFLICT'||!this.table(this.activitiesFile).read()) throw e;
+      }
     }
     this.initialized = true;
   }
@@ -120,20 +118,20 @@ export class ActivityStore {
     return path.join(this.registrationsDir, `${safeId}.json`);
   }
 
-  async _readJson(filePath, fallback) {
-    try {
-      const content = await fs.readFile(filePath, 'utf8');
-      return JSON.parse(content);
-    } catch (error) {
-      if(error.code==='ENOENT')return fallback;
-      throw error;
-    }
+  _readJson(filePath, fallback) {
+    return this.table(filePath).read(fallback);
   }
 
-  async _writeJson(filePath, data) {
-    const tmpPath = `${filePath}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-    await fs.writeFile(tmpPath, JSON.stringify(data, null, 2), {encoding:'utf8',mode:0o600});
-    await fs.rename(tmpPath, filePath);
+  _writeJson(filePath, data) {
+    this.table(filePath).write(data);
+  }
+
+  _commitBucket(bucket, entry, guards=[]) {
+    const audit=this.table(this.auditFile);
+    const list=audit.read([]);
+    list.unshift(createAuditEntry(entry));
+    list.length=Math.min(list.length,500);
+    writeTogether([[this.table(this._regFilePath(bucket.activityId)),bucket],[audit,list]],guards);
   }
 
   _statsFor(act, bucket) {
@@ -234,10 +232,11 @@ export class ActivityStore {
 
     await this.mutex.run('activities', async () => {
       const activities = await this._readJson(this.activitiesFile, []);
-      // Create the private bucket before making the event discoverable.
-      await this._writeJson(this._regFilePath(id),{activityId:id,publicViews:0,registrations:[],reminders:[]});
       activities.unshift(activity);
-      await this._writeJson(this.activitiesFile, activities);
+      writeTogether([
+        [this.table(this._regFilePath(id)),{activityId:id,publicViews:0,registrations:[],reminders:[]},0],
+        [this.table(this.activitiesFile),activities]
+      ]);
     });
 
     await this.appendAudit({
@@ -297,11 +296,12 @@ export class ActivityStore {
       const idx = activities.findIndex((a) => a.id === activityId);
       if (idx === -1) return false;
       // 名额下调不得低于已报名人数（防止已确认名额被挤出）
-      const registered = (await this._readBucket(activityId)).registrations.length;
+      const bucket=await this._readBucket(activityId);
+      const registered = bucket.registrations.length;
       if (patch.capacity!==undefined && Number(patch.capacity)<registered)
         throw httpError(422,'CAPACITY_BELOW_REGISTERED','名额不能低于本场已报名人数。');
       activities[idx] = this._applyPatch(activities[idx], patch, registered);
-      await this._writeJson(this.activitiesFile, activities);
+      this.table(this.activitiesFile).write(activities,undefined,[this.table(this._regFilePath(activityId)).guard(bucket)]);
       return true;
     });
     return found ? this.getActivity(activityId) : null;
@@ -492,7 +492,10 @@ export class ActivityStore {
 
   async _commitRegistration(activityId, payload, rawName, rawContact, note) {
     // 锁内重新读取活动与存储桶：名额判断与写入是原子的，并发请求不会超卖
-    const activity = await this.getActivity(activityId);
+    const catalog=this.table(this.activitiesFile);
+    const list=catalog.read([]);
+    const activity=list.find(a=>a.id===activityId);
+    if(!activity) throw httpError(404,'ACTIVITY_NOT_FOUND','活动不存在');
     const bucket = await this._readBucket(activityId);
     if(!canJoin(activity))throw httpError(409,'REGISTRATION_CLOSED','本场报名已经结束。');
     const contactHash = computeScopedContactHash(activityId, rawContact);
@@ -540,16 +543,14 @@ export class ActivityStore {
     };
 
     bucket.registrations.push(record);
-    await this._writeJson(this._regFilePath(activityId), bucket);
-
-    await this.appendAudit({
+    this._commitBucket(bucket,{
       activityId,
       action: 'SUBMIT_REGISTRATION',
       outcome: 'ALLOWED',
       code: 'REGISTRATION_ACCEPTED',
-      detail: `新增单活动授权报名：凭证 ${record.ticketCode}，写入独立存储桶 ${activityId}.json（审计日志不记录姓名与联系方式）。`,
+      detail: `新增单活动授权报名：凭证 ${record.ticketCode}，写入本场独立名单（审计日志不记录姓名与联系方式）。`,
       actor: 'participant'
-    });
+    },[catalog.guard(list)]);
 
     return {
       registration: record,
@@ -583,8 +584,7 @@ export class ActivityStore {
     target.checkInType = target.checkedIn ? (checkInType === 'late' ? 'late' : 'ontime') : null;
     target.checkedInAt = target.checkedIn ? new Date().toISOString() : null;
 
-    await this._writeJson(this._regFilePath(activityId), bucket);
-    await this.appendAudit({
+    this._commitBucket(bucket,{
       activityId,
       action: 'CHECK_IN',
       outcome: 'ALLOWED',
@@ -661,9 +661,7 @@ export class ActivityStore {
     };
 
     bucket.reminders.unshift(batch);
-    await this._writeJson(this._regFilePath(activityId), bucket);
-
-    await this.appendAudit({
+    this._commitBucket(bucket,{
       activityId,
       action: 'SEND_REMINDER',
       outcome: 'ALLOWED',
@@ -777,11 +775,11 @@ export class ActivityStore {
   async appendAudit(entryInput) {
     await this.init();
     return this.mutex.run('audit', async () => {
-      const list = await this._readJson(this.auditFile, []);
       const entry = createAuditEntry(entryInput);
-      list.unshift(entry);
-      // 保留最近 500 条
-      await this._writeJson(this.auditFile, list.slice(0, 500));
+      this.table(this.auditFile).update(list=>{
+        list.unshift(entry);
+        list.length=Math.min(list.length,500);
+      },[]);
       return entry;
     });
   }
