@@ -88,9 +88,9 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
       const hdrHost = String(req?.headers?.host || '');
       const portMatch = hdrHost.match(/:(\d+)$/);
       const port = portMatch ? portMatch[1] : String(process.env.PORT || 8801);
-      const lanIp = pickLanIp();
+      const lanIp = vs.photoModel ? '127.0.0.1' : pickLanIp();
       return {
-        aiSocket: Boolean(process.env.SAIG_AI_SOCKET), syntheticOnly: true, ok: true, service: '平安街区 · 大客流风险提示', version: '1.0.0', time: new Date().toISOString(),
+        aiSocket: Boolean(process.env.SAIG_AI_SOCKET), syntheticOnly: !vs.photoModel, ok: true, service: '平安街区 · 大客流风险提示', version: '1.0.0', time: new Date().toISOString(),
         offline: true, offlineGuard: offlineGuardInstalled(), externalDependencies: 0,
         lanIp, lanUrl: `http://${lanIp}:${port}/`,
         vision: vs, label: REVIEW_LABEL, scope: '平安街区 · 公开模拟版 · 仅使用合成样例',
@@ -189,11 +189,11 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const port = Number(process.env.PORT || 8801);
-  const host = process.env.HOST || '0.0.0.0';
+  const host = visionStatus().photoModel ? '127.0.0.1' : process.env.HOST || '0.0.0.0';
   const { server } = createApp();
   server.listen(port, host, () => {
     const vs = visionStatus();
-    const lanIp = pickLanIp();
+    const lanIp = vs.photoModel ? '127.0.0.1' : pickLanIp();
     console.log(`[平安街区·大客流风险提示] http://${host === '0.0.0.0' ? 'localhost' : host}:${port} (LAN: http://${lanIp}:${port})`);
     console.log(`[引擎] ${vs.available ? 'Apple Vision 就绪' : `Apple Vision 不可用：${vs.reason}`}`);
     console.log('[红线] 不做人脸识别 · 只作风险提示待人工复核 · 在线模拟');
