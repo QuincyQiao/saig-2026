@@ -455,7 +455,7 @@ export function createCapsuleStore(dataDir, options = {}) {
       isDemo: false,
       title: String(payload.title || `写给 ${unlockYear} 年的自己`).trim(),
       salutation: String(payload.salutation || `亲爱的 ${unlockYear} 年的我`).trim(),
-      authorAlias: String(payload.authorAlias || '2026 年的自己').trim(),
+      authorAlias: String(payload.authorAlias || `${sealYear} 年的自己`).trim(),
       sealYear,
       unlockYear,
       dateLabel: `${sealYear} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日`,

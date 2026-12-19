@@ -1,3 +1,6 @@
+import { composeLetterDraft } from './letter-draft.js';
+import { generateCommemorativeSvg } from './letter-art.js';
+import { describeStep, letterWords, localQuestion, stepOptions } from './interview.js';
 import { evaluateFidelity } from './fidelity.js';
 import { downloadNdef } from './nfc.js';
 
@@ -272,11 +275,66 @@ function bindVoiceRecognition(button, onTranscript) {
       button.classList.remove('recording');
       button.innerHTML = `${icon('mic')}语音口述输入`;
     };
-    rec.start();
+    try { rec.start(); } catch {
+      rec.onerror();
+      rec.onend();
+    }
+  });
+}
+
+let coachRequest;
+function cancelCoach() {
+  coachRequest?.abort();
+  coachRequest = null;
+}
+
+// Each click asks for one follow-up. Sending or recording an answer is never automatic.
+function bindCoach(step, input) {
+  const btn = document.getElementById('askFollowUp');
+  const feedback = document.getElementById('followUpText');
+  let previous;
+  const reset = () => {
+    cancelCoach();
+    btn.disabled = false;
+    btn.textContent = '换个角度问我';
+    feedback.textContent = '';
+    previous = null;
+  };
+  input.addEventListener('input', reset);
+  btn.addEventListener('click', async () => {
+    const shape = describeStep(step.index, input.value);
+    const req = coachRequest = new AbortController();
+    btn.disabled = true;
+    // Show a useful prompt immediately, even on a slow connection.
+    feedback.textContent = localQuestion(shape, previous);
+    const deadline = setTimeout(() => req.abort(), 7000);
+    try {
+      const res = await fetch('./api/guide/followup', {
+        method:'POST', headers:{'Content-Type':'application/json'}, signal:req.signal,
+        body:JSON.stringify({...shape, previous}),
+      });
+      const result = await res.json();
+      if (coachRequest !== req || !btn.isConnected || !res.ok) return;
+      previous = result.focus;
+      feedback.textContent = (result.usedAi ? 'AI 追问 · ' : '本机提示 · ') + result.question;
+    } catch {
+      if (coachRequest === req) {
+        const options = stepOptions(shape);
+        previous = options.find(k => k !== previous) || options[0];
+      }
+    } finally {
+      clearTimeout(deadline);
+      if (coachRequest === req) {
+        btn.disabled = false;
+        btn.textContent = '换个问题';
+        coachRequest = null;
+      }
+    }
   });
 }
 
 function renderCurrentStep() {
+  cancelCoach();
   const step = state.steps[state.currentStepIdx];
   if (!step) return;
 
@@ -328,6 +386,11 @@ function renderCurrentStep() {
         <button type="button" class="voice-btn" id="voiceDictateBtn">${icon('mic')}语音口述输入</button>
         <span class="muted-xs voice-hint">仅在支持设备端听写时开启麦克风</span>
       </div>
+      <div class="follow-up">
+        <button type="button" class="chip-btn" id="askFollowUp">换个角度问我</button>
+        <span class="muted-xs">AI 只看缺哪类细节，原话留在本机</span>
+        <p role="status" id="followUpText"></p>
+      </div>
       <details class="inspiration-box">
         <summary class="inspiration-title">${icon('spark')}看看可以怎样起笔</summary>
         <div class="chip-list">
@@ -338,6 +401,7 @@ function renderCurrentStep() {
       </details>
     `;
     const ta = document.getElementById('activeStepTextarea');
+    bindCoach(step, ta);
     ta.addEventListener('input', () => {
       startTimerIfNeeded();
       state.answers[step.id] = ta.value;
@@ -349,24 +413,23 @@ function renderCurrentStep() {
         const phrase = step.quickInspirations[Number(btn.dataset.ins)];
         if (ta.value.trim() && !confirm('用这句灵感替换当前回答？')) return;
         ta.value = phrase;
-        state.answers[step.id] = phrase;
-        renderLiveSummary();
+        ta.dispatchEvent(new Event('input', {bubbles:true}));
       });
     });
     bindVoiceRecognition(document.getElementById('voiceDictateBtn'), (text) => {
       ta.value = ta.value ? `${ta.value}，${text}` : text;
-      state.answers[step.id] = ta.value;
-      renderLiveSummary();
+      ta.dispatchEvent(new Event('input', {bubbles:true}));
     });
   } else if (step.id === 'step3_keywords') {
     const selected = state.answers.step3_keywords || [];
+    const words = letterWords(state.answers);
     mount.innerHTML = `
       <input type="text" id="keywordsInput" value="${esc(selected.join('、'))}" placeholder="${esc(step.placeholder)}" />
       <p class="muted-xs kw-count">已选 <strong class="tnum" id="kwCountNum">${selected.length}</strong> / 3 个关键词 · 可自由输入或点选下方印章词</p>
       <div class="inspiration-box">
-        <p class="inspiration-title">${icon('seal')}时光关键词印章 · 最多 3 个</p>
+        <p class="inspiration-title">${icon('seal')}${words.length ? '从你的原话里挑词' : '时光关键词印章'} · 最多 3 个</p>
         <div class="chip-list">
-          ${(step.suggestedKeywords || [])
+          ${(words.length ? words : step.suggestedKeywords || [])
             .map(
               (kw) =>
                 `<button type="button" class="chip-btn ${selected.includes(kw) ? 'selected' : ''}" data-kw="${esc(kw)}">${esc(kw)}</button>`
@@ -430,11 +493,11 @@ function renderCurrentStep() {
       <div class="meta-select-row">
         <div>
           <label class="field-label" for="salutationInput">开头称呼（选填）</label>
-          <input type="text" id="salutationInput" value="${esc(state.answers.salutation)}" placeholder="例如：亲爱的 2036 年的我" />
+          <input type="text" id="salutationInput" value="${esc(state.answers.salutation)}" placeholder="例如：亲爱的十年后的我" />
         </div>
         <div>
           <label class="field-label" for="authorAliasInput">落款署名（选填）</label>
-          <input type="text" id="authorAliasInput" value="${esc(state.answers.authorAlias)}" placeholder="例如：2026 年的自己" />
+          <input type="text" id="authorAliasInput" value="${esc(state.answers.authorAlias)}" placeholder="例如：此刻的自己" />
         </div>
       </div>
       <div class="meta-select-row">
@@ -495,6 +558,7 @@ function renderCurrentStep() {
 /* ---------- Stage 2: Draft Composition & Anchor Highlighting ---------- */
 
 async function requestDraftCompose() {
+  cancelCoach();
   const errEl = document.getElementById('interviewError');
   errEl.textContent = '';
   const missing = state.steps.findIndex((_, i) => !isStepFilled(i));
@@ -506,28 +570,14 @@ async function requestDraftCompose() {
   }
 
   try {
-    const res = await fetch('./api/drafts/compose', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ...state.answers, ownerOnly: true,
-        elapsedSeconds: state.elapsedSeconds,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      interviewHint(data.error || '请先完善前面的引导回答', true);
-      return;
-    }
-
-    artRevision++;
+    const draft = composeLetterDraft({ ...state.answers, elapsedSeconds: state.elapsedSeconds });
+    const data = {draft, previewSvg: generateCommemorativeSvg(draft)};
     invalidateConfirmation();
     state.draft = data.draft;
     state.draftSvg = data.previewSvg;
     state.editedLetter = data.draft.fullLetter;
     state.editMode = 'anchor';
     state.activeAnchorIndex = -1;
-    state.aiJudgement = null;
     document.getElementById('aiOverrideDrawer')?.classList.add('hidden');
     const ovFb = document.getElementById('aiOverrideFeedback');
     if (ovFb) {
@@ -537,7 +587,6 @@ async function requestDraftCompose() {
 
     renderDraftReview();
     switchStudioStage('review');
-    requestAiJudge(true);
   } catch (err) {
     interviewHint('未能整理草稿。回答仍在本页，请重试。', true);
   }
@@ -575,10 +624,7 @@ let sealKey = null;
 let sealSeconds = 0;
 function invalidateConfirmation() {
   sealKey = null;
-  state.aiJudgement = null;
-  state.aiJudging = false;
-  clearTimeout(judgeTimer);
-  ++judgeRevision;
+  discardReview();
   document.getElementById('ownerConfirmCheckbox').checked = false;
   document.getElementById('sealFeedback').textContent = '';
   syncConfirmState();
@@ -690,21 +736,28 @@ function renderLetterCheck(report) {
 
   const decision = j?.decision || (localHits.length ? 'REDLINE_BLOCKED' : (confirmed ? 'READY_TO_SEAL' : 'CONFIRM_REQUIRED'));
   const toneClass = DECISION_TONE_MAP[decision] || 'hold';
-  const readabilityScore = typeof j?.readability_score === 'number' ? j.readability_score : (read.ok ? 80 : 62);
+  const count = report?.anchors?.length || 0;
+  const matches = report?.exactCount || 0;
+  document.getElementById('runAiJudgeBtn').disabled = state.aiJudging || !read.chars;
+  const firstMiss = report?.anchors?.find(a => !a.exactMatch);
   const verdictText = ({
     READY_TO_SEAL: '请记好口令，再亲手封存。', POLISH_SUGGESTED: '可以补一句当时的时间或地点。',
     CONFIRM_REQUIRED: '读一遍，看看是不是你想说的话。', REDLINE_BLOCKED: '请修改需要保护的内容，再重新检查。',
   })[decision] || '请核对你的原话。';
 
   verdictBox.className = `check-verdict is-${toneClass}`;
-  if (badgeEl) badgeEl.textContent = decisionLabel(decision);
+  if (badgeEl) badgeEl.textContent = j || localHits.length ? decisionLabel(decision) : (confirmed ? '已勾选' : '未确认');
   if (verdictLabelEl) verdictLabelEl.textContent = verdictText;
-  if (verdictScoreEl) verdictScoreEl.textContent = `十年可读性 ${readabilityScore}/100`;
-  if (verdictFillEl) verdictFillEl.style.transform = `scaleX(${Math.max(0, Math.min(1, readabilityScore / 100))})`;
+  if (verdictScoreEl) verdictScoreEl.textContent = `保留原话 ${matches}/${count}`;
+  if (verdictFillEl) verdictFillEl.style.transform = `scaleX(${count ? matches / count : 0})`;
 
-  if (sourceBadgeEl) sourceBadgeEl.textContent = state.aiJudging ? '检查中…' : (j ? '已检查' : '待检查');
-  if (verdictMetaEl) verdictMetaEl.textContent = j
-    ? '只提供修改建议。信件要由你亲自确认后才会保存。' : '提交前还会再次检查隐私。';
+  if (sourceBadgeEl) sourceBadgeEl.textContent = state.aiJudging ? '核对中…' : (j ? '已核对' : '本机核对');
+  if (verdictMetaEl) verdictMetaEl.textContent = reviewError || (j
+    ? '仅提供修改建议。改动后需重新核对。'
+    : '点击「提交草稿核对」才会把当前正文送到本站检查。模型只看结构摘要。');
+  if (firstMiss && !localHits.length && !j && verdictLabelEl) {
+    verdictLabelEl.textContent = `${firstMiss.stepLabel} 有改写，请确认仍是你的意思。`;
+  }
 
   if (overrideBannerEl) {
     if (j?.override) {
@@ -734,7 +787,9 @@ function renderLetterCheck(report) {
 
   const toneSummary = d.toneLabel || '自然叙述';
   const evidenceList = report?.anchors?.map(a => a.exactMatch ? '已保留原话' : '请复核改写处') || [];
-  const reasoningText = hasPrivacyBlock ? '请检查个人资料和敏感信息。' : '已按原句逐项核对内容，保留你的语气。';
+  const reasoningText = hasPrivacyBlock ? '请检查个人资料和敏感信息。'
+    : firstMiss ? `${firstMiss.stepLabel} 与访谈不同。可编辑，或保留你的改写。`
+    : `原话均已保留。平均每句 ${read.avg} 字，${read.label}。`;
   const actionText = verdictText;
 
   list.innerHTML = `
@@ -753,11 +808,11 @@ function renderLetterCheck(report) {
         <span class="check-value">${esc(toneSummary)}</span>
       </div>
     </li>
-    <li class="check-item ${readabilityScore >= 72 ? 'is-ok' : 'is-hold'}">
+    <li class="check-item ${read.ok && !firstMiss ? 'is-ok' : 'is-hold'}">
       ${icon('lines')}
       <div>
         <span class="check-key">十年可读性与原话保真</span>
-        <span class="check-value"><span class="tnum">${readabilityScore}</span>/100 分 · <span class="tnum">${read.chars}</span> 字 · <span class="tnum">${read.paragraphs}</span> 段 · 原话匹配 <span class="tnum">${fidelityScore}%</span></span>
+        <span class="check-value"><span class="tnum">${read.chars}</span> 字 · <span class="tnum">${read.paragraphs}</span> 段 · 原话匹配 <span class="tnum">${fidelityScore}%</span></span>
         ${evidenceList.length ? `<span class="evidence-chips">${evidenceList.slice(0, 4).map((e) => `<span class="evidence-chip">${esc(e)}</span>`).join('')}</span>` : ''}
       </div>
     </li>
@@ -779,74 +834,73 @@ function renderLetterCheck(report) {
   `;
 }
 
-let judgeTimer = null;
 let judgeRevision = 0;
+let requestController;
+let reviewError = '';
+function discardReview() {
+  requestController?.abort();
+  requestController = null;
+  reviewError = '';
+  judgeRevision++;
+  state.aiJudgement = null;
+  state.aiJudging = false;
+  document.getElementById('aiOverrideFeedback').textContent = '';
+}
 
-function requestAiJudge(immediate = false) {
-  if (!state.draft) return;
-  if (judgeTimer) {
-    clearTimeout(judgeTimer);
-    judgeTimer = null;
-  }
+async function requestAiJudge() {
+  if (!state.draft || state.aiJudging) return;
   const rev = ++judgeRevision;
-  const run = async () => {
-    const letterText = (document.getElementById('letterEditTextarea')?.value || state.editedLetter || '').trim();
-    if (!letterText) return;
-    state.aiJudging = true;
-    renderLetterCheck(state.draft?.fidelityReport);
-    try {
-      const res = await fetch('./api/ai/judge', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          letterText,
-          ownerConfirmed: Boolean(document.getElementById('ownerConfirmCheckbox')?.checked),
-          answers: state.draft?.answers || {},
-          fidelityReport: state.draft?.fidelityReport || null,
-          tone: state.draft?.tone || state.answers.step5_tone,
-          toneLabel: state.draft?.toneLabel || '',
-          moodTag: state.answers.moodTag,
-          seasonTag: state.answers.seasonTag,
-          keywords: state.draft?.keywords || [],
-        }),
-      });
-      const data = await res.json();
-      if (rev !== judgeRevision) return;
-      if (res.ok && data.ok) {
-        state.aiJudgement = data;
-        const sel = document.getElementById('aiOverrideDecisionSelect');
-        if (sel) {
-          sel.value = data.decision === 'POLISH_SUGGESTED'
-            ? 'READY_TO_SEAL'
-            : (data.decision === 'READY_TO_SEAL' ? 'POLISH_SUGGESTED' : 'POLISH_SUGGESTED');
-        }
-      }
-    } catch {
-      // Keep graceful local card view on transient network error
-    } finally {
-      if (rev === judgeRevision) {
-        state.aiJudging = false;
-        renderLetterCheck(state.draft?.fidelityReport);
-      }
+  reviewError = '';
+  requestController = new AbortController();
+  const letterText = (document.getElementById('letterEditTextarea')?.value || state.editedLetter || '').trim();
+  if (!letterText) return;
+  state.aiJudging = true;
+  renderLetterCheck(state.draft?.fidelityReport);
+  try {
+    const res = await fetch('./api/ai/judge', {
+      signal:requestController.signal,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        letterText,
+        ownerConfirmed: Boolean(document.getElementById('ownerConfirmCheckbox')?.checked),
+        fidelityScore: state.draft.fidelityReport.fidelityScore,
+        tone: state.draft?.tone || state.answers.step5_tone,
+        toneLabel: state.draft?.toneLabel || '',
+        moodTag: state.answers.moodTag,
+        seasonTag: state.answers.seasonTag,
+        keywords: state.draft.keywords.filter(k => letterText.includes(k)),
+      }),
+    });
+    const data = await res.json();
+    if (rev !== judgeRevision) return;
+    if (!res.ok || !data.ok) throw Error();
+    state.aiJudgement = data;
+    const sel = document.getElementById('aiOverrideDecisionSelect');
+    if (sel) sel.value = data.decision === 'POLISH_SUGGESTED' ? 'READY_TO_SEAL' : 'POLISH_SUGGESTED';
+  } catch {
+    if (rev === judgeRevision) reviewError = '核对暂时不可用，保留本机逐句结果，可重试。';
+  } finally {
+    if (rev === judgeRevision) {
+      state.aiJudging = false;
+      renderLetterCheck(state.draft?.fidelityReport);
     }
-  };
-  if (immediate) run();
-  else judgeTimer = setTimeout(run, 320);
+  }
 }
 
 async function submitAiOverride() {
   const fb = document.getElementById('aiOverrideFeedback');
   const btn = document.getElementById('submitOverrideBtn');
   if (!state.aiJudgement?.id) {
-    fb.textContent = '正在先完成一次 AI 核检，请稍候再提交覆写…';
+    fb.textContent = '请先核对这版草稿，再提交复核意见。';
     fb.className = 'feedback-msg';
-    requestAiJudge(true);
     return;
   }
+  const revision = judgeRevision;
   const decision = document.getElementById('aiOverrideDecisionSelect').value;
   const reason = document.getElementById('aiOverrideReasonInput').value.trim() || '本人审阅信件风格与边界后人工一键覆写留痕';
   btn.disabled = true;
-  fb.textContent = '正在提交人工覆写并落盘脱敏审计…';
+  fb.textContent = '正在保存复核意见…';
   fb.className = 'feedback-msg';
   try {
     const res = await fetch('./api/ai/judge/override', {
@@ -860,14 +914,15 @@ async function submitAiOverride() {
       }),
     });
     const data = await res.json();
+    if (revision !== judgeRevision) return;
     if (!res.ok) {
-      fb.textContent = `[HTTP ${res.status}] ${data.error || '人工覆写未通过红线校验'}`;
+      fb.textContent = `${data.error || '人工覆写未通过红线校验'}`;
       fb.className = 'feedback-msg error';
       return;
     }
     state.aiJudgement = data.judgement || data;
     document.getElementById('aiOverrideReasonInput').value = '';
-    fb.textContent = `已人工覆写为 ${decisionLabel(state.aiJudgement.decision)} 并持久化留痕（永不自动封存）。`;
+    fb.textContent = `复核意见已保存，信件仍需本人确认后封存。`;
     fb.className = 'feedback-msg success';
     renderLetterCheck(state.draft?.fidelityReport);
   } catch (err) {
@@ -907,7 +962,7 @@ function renderDraftReview() {
   document.getElementById('sealDateValue').textContent = d.dateLabel || '—';
   document.getElementById('unlockDateValue').textContent = d.dateLabel && d.sealYear && d.unlockYear
     ? d.dateLabel.replace(String(d.sealYear), String(d.unlockYear))
-    : `${d.unlockYear || 2036} 年`;
+    : `${d.unlockYear || new Date().getFullYear() + 10} 年`;
   updatePassphraseMeter();
 
   renderFidelityAndLetter(d.fidelityReport);
@@ -967,14 +1022,20 @@ function toggleEditMode(mode) {
 
 function refreshFidelityLive() {
   state.editedLetter = document.getElementById('letterEditTextarea').value;
-  state.draft.fidelityReport = evaluateFidelity(state.editedLetter, state.draft.answers);
+  const draft = state.draft;
+  draft.fidelityReport = evaluateFidelity(state.editedLetter, draft.answers);
+  const words = draft.answers.step3_keywords.filter(word => state.editedLetter.includes(word));
+  if (words.join('、') !== draft.keywords.join('、')) {
+    draft.keywords = words;
+    document.getElementById('draftKeywords').innerHTML = words
+      .map(word => `<span class="kw-chip">${esc(word)}</span>`).join('');
+    refreshDraftArtwork();
+  }
   renderFidelityAndLetter(state.draft.fidelityReport);
 }
 
-let artRevision = 0;
-async function refreshDraftArtwork() {
+function refreshDraftArtwork() {
   invalidateConfirmation();
-  const revision = ++artRevision;
   state.answers.seasonTag = document.getElementById('draftSeasonSelect').value;
   state.answers.moodTag = document.getElementById('draftMoodSelect').value;
   const sPhoto = document.getElementById('seasonRealPhoto');
@@ -983,21 +1044,12 @@ async function refreshDraftArtwork() {
     sPhoto.src = `./img/capsule-${sKey}.webp`;
   }
   if (state.draft?.fidelityReport) renderLetterCheck(state.draft.fidelityReport);
-  const res = await fetch('./api/drafts/compose', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      ...state.answers, ownerOnly: true,
-      authorAlias: document.getElementById('confirmAliasInput').value.trim() || state.draft.authorAlias,
-      elapsedSeconds: state.elapsedSeconds,
-    }),
-  }).catch(()=>null);
-  if (!res?.ok) return;
-  const data = await res.json();
-  if (revision === artRevision && res.ok && data.previewSvg) {
-    state.draftSvg = data.previewSvg;
-    document.getElementById('draftSvgPreview').innerHTML = data.previewSvg;
-  }
+  state.draftSvg = generateCommemorativeSvg({
+    ...state.draft,
+    seasonTag: state.answers.seasonTag,
+    moodTag: state.answers.moodTag,
+  });
+  document.getElementById('draftSvgPreview').innerHTML = state.draftSvg;
 }
 
 /* ---------- Stage 2 -> Stage 3: Owner Confirmation & Formal Sealing ---------- */
@@ -1008,7 +1060,7 @@ async function submitSealCapsule(forceUnconfirmedTest = false) {
 
   const ownerConfirmed = forceUnconfirmedTest ? false : document.getElementById('ownerConfirmCheckbox').checked;
   const passphrase = document.getElementById('sealPassphraseInput').value.trim();
-  const authorAlias = document.getElementById('confirmAliasInput').value.trim() || state.draft?.authorAlias || '2026 年的自己';
+  const authorAlias = document.getElementById('confirmAliasInput').value.trim() || state.draft?.authorAlias || '此刻的自己';
   const letterText = document.getElementById('letterEditTextarea').value.trim();
 
   if (!forceUnconfirmedTest && !ownerConfirmed) {
@@ -1023,6 +1075,10 @@ async function submitSealCapsule(forceUnconfirmedTest = false) {
     return;
   }
 
+  if (state.aiJudging) {
+    fb.textContent = '正在核对本版草稿，请稍后再封存。';
+    return;
+  }
   const review = document.getElementById('stage-review');
   if (review.inert) return;
   if (!passphrase || Array.from(passphrase).length < 4) {
@@ -1045,15 +1101,20 @@ async function submitSealCapsule(forceUnconfirmedTest = false) {
         ownerOnly: true,
         passphrase,
         title: state.draft?.title,
-        salutation: state.draft?.salutation,
+        salutation: letterText.includes(state.draft.salutation) ? state.draft.salutation : '十年后的自己',
         authorAlias,
         elapsedSeconds: sealSeconds,
         tone: state.draft?.tone,
         toneLabel: state.draft?.toneLabel,
         moodTag: state.answers.moodTag,
         seasonTag: state.answers.seasonTag,
-        keywords: state.draft?.keywords,
-        answers: state.draft?.answers,
+        keywords: state.draft.keywords,
+        answers: {
+          ...Object.fromEntries(state.draft.fidelityReport.anchors
+            .filter(a => a.exactMatch && a.stepKey !== 'step3_keywords')
+            .map(a => [a.stepKey, a.originalPhrase])),
+          step3_keywords: state.draft.keywords,
+        },
         letterText,
       }),
     });
@@ -1384,15 +1445,17 @@ function bindGlobalEvents() {
   document.getElementById('composeDraftBtn').addEventListener('click', requestDraftCompose);
 
   // Stage 2 Review controls
-  document.getElementById('backToInterviewBtn').addEventListener('click', () => switchStudioStage('interview'));
+  document.getElementById('backToInterviewBtn').addEventListener('click', () => {
+    if (state.editedLetter !== state.draft.fullLetter && !confirm('回到访谈后将重新整理草稿，保留访谈回答，放弃逐句修改吗？')) return;
+    invalidateConfirmation();
+    switchStudioStage('interview');
+  });
   document.getElementById('letterEditTextarea').addEventListener('input', () => {
     invalidateConfirmation();
     refreshFidelityLive();
-    requestAiJudge(false);
   });
   document.getElementById('letterEditTextarea').addEventListener('change', () => {
     refreshFidelityLive();
-    requestAiJudge(false);
   });
   document.getElementById('confirmAliasInput').addEventListener('input', invalidateConfirmation);
   document.getElementById('confirmAliasInput').addEventListener('change', event => {
@@ -1409,7 +1472,6 @@ function bindGlobalEvents() {
     document.getElementById('draftAlias').textContent = '落款：' + alias;
     refreshFidelityLive();
     refreshDraftArtwork();
-    requestAiJudge(false);
   });
   document.getElementById('modeAnchorBtn').addEventListener('click', () => {
     refreshFidelityLive();
@@ -1419,22 +1481,21 @@ function bindGlobalEvents() {
   document.getElementById('refreshFidelityBtn').addEventListener('click', () => {
     refreshFidelityLive();
     toggleEditMode('anchor');
-    requestAiJudge(true);
   });
   document.getElementById('restoreOriginalDraftBtn').addEventListener('click', () => {
     if (state.draft) {
+      if (state.editedLetter !== state.draft.fullLetter && !confirm('恢复原稿会替换逐句修改，继续吗？')) return;
       invalidateConfirmation();
       state.editedLetter = state.draft.fullLetter;
       document.getElementById('letterEditTextarea').value = state.draft.fullLetter;
       refreshFidelityLive();
-      requestAiJudge(true);
     }
   });
   document.getElementById('checkEditBtn').addEventListener('click', () => {
     toggleEditMode('manual');
     document.getElementById('letterEditTextarea').focus({ preventScroll: false });
   });
-  document.getElementById('runAiJudgeBtn').addEventListener('click', () => requestAiJudge(true));
+  document.getElementById('runAiJudgeBtn').addEventListener('click', requestAiJudge);
   document.getElementById('toggleOverrideBtn').addEventListener('click', () => {
     const drawer = document.getElementById('aiOverrideDrawer');
     drawer.classList.toggle('hidden');
@@ -1444,9 +1505,9 @@ function bindGlobalEvents() {
   document.getElementById('draftSeasonSelect').addEventListener('change', refreshDraftArtwork);
   document.getElementById('draftMoodSelect').addEventListener('change', refreshDraftArtwork);
   document.getElementById('ownerConfirmCheckbox').addEventListener('change', () => {
-    state.aiJudgement = null;
+    discardReview();
     syncConfirmState();
-    requestAiJudge(true);
+    renderLetterCheck(state.draft.fidelityReport);
   });
   document.getElementById('sealPassphraseInput').addEventListener('input', () => { sealKey = null; updatePassphraseMeter(); });
   document.getElementById('confirmSealBtn').addEventListener('click', () => submitSealCapsule(false));
@@ -1557,6 +1618,8 @@ async function boot() {
   if (!res.ok) throw new Error();
   const data = await res.json();
   if (!data.steps?.length) throw new Error();
+  const year = new Date().getFullYear();
+  document.querySelectorAll('[data-years]').forEach(el => el.textContent = `${year} → ${year + 10}`);
   state.steps = data.steps || [];
   state.virtualSamples = data.virtualSamples || [];
   state.shareBaseUrl = data.shareBaseUrl || '';
@@ -1572,6 +1635,7 @@ async function boot() {
     btn.addEventListener('click', () => {
       if (state.steps.slice(0, 4).some((_, i) => isStepFilled(i)) &&
           !confirm('载入虚拟示例会替换当前访谈回答，继续吗？')) return;
+      invalidateConfirmation();
       const s = state.virtualSamples[Number(btn.dataset.sampleIdx)];
       startTimerIfNeeded();
       state.answers = {
@@ -1642,3 +1706,15 @@ boot().catch(() => {
   if (window.SaigEnterprise) bootEnt();
   else window.addEventListener('DOMContentLoaded', bootEnt, { once: true });
 })();
+
+// 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
+if (typeof window !== 'undefined' && window.self === window.top &&
+    window.location?.pathname?.startsWith('/saig26/') &&
+    new URLSearchParams(window.location.search).get('embed') !== '1') {
+  const mountExhibitGuide = () => {
+    if (window.__SAIG_AI_CHAT_MOUNTED__ || window.SAIG_CHAT_PROFILES) return;
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
+  else mountExhibitGuide();
+}

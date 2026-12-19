@@ -1,4 +1,4 @@
-import {readTerms, clock, plannedDay, handoffIn, meetingPlaces} from './terms.mjs';
+import {readTerms, clarifyTime, clock, plannedDay, handoffIn, meetingPlaces} from './terms.mjs';
 import { icon, logo, portrait, ripple, PERSONA } from './art.mjs';
 
 /* ───────────────────────── 基础 ───────────────────────── */
@@ -97,7 +97,7 @@ const ui = {
   open: new Set()
 };
 const F = {
-  text: '', mode: 'max', budget: 8, deadline: '12:30', handoff:'',
+  text: '', mode: 'max', budget: '', deadline: '', handoff:'',
   probeText: '', probeFrom: '', helperProbe: '', counter: null,
   disputeReason: '', settleDec: 'SPLIT', settleRatio: 0.5, settleReason: '',
   appeal: '', draft: '', draftFor: null, limitsInit: false, policyFor: null
@@ -358,23 +358,27 @@ function preferenceForm(role,p){
 }
 function places(){
   const {place,sensitive}=handoffIn(F.text);
-  const selected=F.handoff||place||meetingPlaces[0];
+  const selected=F.handoff||'';
   return {place,selected,sensitive};
 }
 function placeOptions(){
   const {selected,place}=places();
-  return [...new Set([...meetingPlaces,place,selected].filter(Boolean))].map(p=>
+  return '<option value="">请选择</option>'+[...new Set([...meetingPlaces,place,selected].filter(Boolean))].map(p=>
     `<option value="${esc(p)}" ${selected===p?'selected':''}>${esc(p)}</option>`).join('');
 }
 let previewSeq=0,fit=null,approvedCategory=null
 const fitStamp=()=>JSON.stringify([ui.reqActor,F.text,F.mode,F.deadline,F.budget,F.handoff])
 function categoryOfDraft(){return approvedCategory?.text===F.text&&approvedCategory.actor===ui.reqActor?approvedCategory.category:undefined}
+function timeOptions(options){
+  return '<div class="time-options">'+options.map(({value},i)=>'<button type="button" class="btn ghost sm" data-act="chooseTime" data-i="'+i+'">试算 '+esc(value)+'</button>').join('')+'</div>'
+}
 function composeFit(){
   const item=fit?.stamp===fitStamp()?fit:null
   const choice=categoryOfDraft()
   return '<div class="fit-info"><button type="button" class="fit-check" data-act="previewFit"'+(item?.working?' disabled':'')+'>'+
     (item?.working?'正在核对…':'试试匹配')+'</button><span>'+(choice?'已选'+esc(choice):'先看时间和预算是否合适')+'</span></div>'+
     (item?'<div class="fit-result" role="status">'+esc(item.line)+
+      (item.times?timeOptions(item.times):'')+
       (item.choices?'<div><label>需求分类<select id="fit-category" aria-label="需求分类">'+item.choices.map(c=>'<option '+(item.category===c?'selected':'')+' value="'+esc(c)+'">'+esc(c)+'</option>').join('')+'</select></label>'+
       '<button type="button" class="btn sm" data-act="acceptFit">按这份需求填表</button></div>':'')+'</div>':'')
 }
@@ -386,19 +390,42 @@ function updateFit(){
   }
 }
 async function checkFit(words,signal){
-  const text=String(words||'').trim(),stamp=fitStamp(),ticket=++previewSeq
+  let text=String(words||'').trim()
+  const stamp=fitStamp(),ticket=++previewSeq
+  const pending=fit?.stamp===stamp&&fit.times
+  const follow=/^(?:是|选|就|改成|我说的是)?(上午|早上|早晨|凌晨|下午|晚上|傍晚)(?:那个|的|吧|的那个)?[。.!！]?$/.exec(text)
+  if(pending&&follow)text=pending[/下午|晚上|傍晚/.test(follow[1])?1:0].text
   const status=line=>{
     if(!signal?.aborted&&ticket===previewSeq&&stamp===fitStamp()){fit={stamp,line};updateFit()}
     return line
   }
   if(!text)return status('先说说需要什么帮助。')
+  if(/^(?:算了|取消|重来|不需要了|重新开始)[。！!]?$/u.test(text))return status('已取消这次试算，表单未改。')
+  const last=fit?.stamp===stamp&&fit.waiting
+  if(last&&text!==last&&!/(?:重新|另外|换一个|换个需求|帮我|我想|我需要)/.test(text)){
+    const v=readTerms(text),spot=handoffIn(text)
+    if(v.deadline||v.budget||spot.place||spot.sensitive)text=last+'，'+text
+  }
   if(text.length>300)return status('请把需求控制在 300 字内。')
-  const terms=readTerms(text),spot=handoffIn(text),place=spot.place||F.handoff||meetingPlaces[0]
+  const terms=readTerms(text),spot=handoffIn(text),place=spot.place||F.handoff
   if(terms.error)return status(terms.error)
+  if(terms.timesOfDay.length){
+    const line=clarifyTime(terms.timesOfDay)
+    if(!signal?.aborted){fit={stamp,line,times:terms.timesOfDay}; updateFit()}
+    return line
+  }
   if(spot.ambiguous)return status('有多个交接点，请确认在哪一处交接。')
   if(terms.allValues.some(v=>!Number.isSafeInteger(v)||v<1||v>S.requester.limits.singleLimit))return status('请核对预算，使用限额内的虚拟积分。')
   const deadline=terms.deadline||F.deadline,budget=terms.budget??Number(F.budget),mode=terms.mode||F.mode
-  if(!clock.test(deadline))return status('请确认几点前交接。')
+  const need=[]
+  if(!clock.test(deadline))need.push('几点前交接')
+  if(!budget)need.push('最多几积分')
+  if(!spot.sensitive&&!place)need.push('在哪个公共点交接')
+  if(need.length){
+    const line='还需确认'+need.join('、')+'。可接着说，暂不发单。'
+    if(!signal?.aborted){fit={stamp,line,waiting:text};updateFit()}
+    return line
+  }
   fit={stamp,working:true,line:'仅预览，不会发单或冻结积分。'};updateFit()
   const details={text,deadline,budget,mode,pilot:true,interpret:true,deliveryDay:plannedDay(deadline,terms.tomorrow,serverNow())}
   if(!spot.sensitive)details.destination=place
@@ -429,14 +456,14 @@ function compose(me,limit,student){
       <label class="trip-place"><span>${icon('pin',16)}公共交接点</span>
         <select id="f-handoff" data-bind="handoff" aria-label="公共交接点">${placeOptions()}</select></label>
       <label class="trip-time"><span>${icon('clock',16)}<span id="dayLabel">${timeDay(String(F.deadline))}几点前</span></span>
-        <span class="time-field"><input id="f-deadline" class="hhmm" data-bind="deadline" type="time" lang="zh-CN" value="${val('deadline')}" aria-label="截止时间"><span aria-hidden="true"><b id="timeValue">${val('deadline')}</b>${icon('clock',16)}</span></span></label>
+        <span class="time-field"><input id="f-deadline" class="hhmm" data-bind="deadline" type="time" lang="zh-CN" value="${val('deadline')}" aria-label="截止时间"><span aria-hidden="true"><b id="timeValue">${val('deadline')||'选择时间'}</b>${icon('clock',16)}</span></span></label>
     </div>
     <div class="student-price">
       <div class="seg mini" role="group" aria-label="出价方式">
         <button type="button" class="${F.mode==='max'?'on':''}" aria-pressed="${F.mode==='max'}" data-act="mode" data-m="max">预算内议价</button>
         <button type="button" class="${F.mode==='fixed'?'on':''}" aria-pressed="${F.mode==='fixed'}" data-act="mode" data-m="fixed">一口价</button>
       </div>
-      <label><span>${F.mode==='max'?'最多':'给'}</span><input id="f-budget" data-bind="budget" type="number" inputmode="numeric" min="1" max="${limit}" value="${val('budget')}" aria-label="${F.mode==='max'?'预算上限':'固定出价'}（积分）"><span>积分</span></label>
+      <label><span>${F.mode==='max'?'最多':'给'}</span><input id="f-budget" data-bind="budget" type="number" placeholder="—" inputmode="numeric" min="1" max="${limit}" value="${val('budget')}" aria-label="${F.mode==='max'?'预算上限':'固定出价'}（积分）"><span>积分</span></label>
     </div>
     ${preferenceForm('requester',me)}
     <p class="post-scope" id="handoffNote">${scopeNote()}</p>
@@ -447,7 +474,7 @@ function scopeNote(){
   const {sensitive,selected}=places();
   if(sensitive)return '涉及楼栋，发布后请单独决定是否分享公共交接点。';
   if(!S.requester.me.policy.whitelist.includes('building'))return '交接点分享已关闭。请先在隐私设置中开启。';
-  return '仅向匹配到的同学分享'+esc(selected)+'。收到后再付积分。';
+  return selected?'仅向匹配到的同学分享'+esc(selected)+'。收到后再付积分。':'请选择校内公共交接点。收到后再付积分。';
 }
 function studentAccount(role,me,picker){
   const aid=role==='helper';
@@ -509,6 +536,7 @@ function fromWords(){
   const terms=readTerms(F.text);
   const patch={},labels=[];
   if(terms.error)return {error:terms.error};
+  if(terms.timesOfDay.length)return {error:'请在「试试匹配」里选 '+terms.timesOfDay.map(c=>c.value).join(' 或 ')+'，也可在原话里补上时段。'};
   if(handoffIn(F.text).ambiguous)return {error:'请只保留一个公共交接点'};
   if(new Set(terms.values).size>1)return {error:'请只保留一个预算金额'};
   const limit=S.requester?.limits?.singleLimit??50;
@@ -1429,6 +1457,10 @@ const ACT = {
   example({ i }) { const [, t, p, deadline, handoff] = EXAMPLES[i]; F.text = t; F.budget = p; F.deadline=deadline;F.handoff=handoff; render(); $('#f-text')?.focus(); },
   mode({ m }) { F.mode = m; render(); },
   async previewFit(){await checkFit(F.text)},
+  async chooseTime({i}){
+    if(fit?.stamp!==fitStamp()||!fit.times?.[i])throw Error('需求有改动，请重新试试匹配')
+    await checkFit(fit.times[i].text)
+  },
   acceptFit(){
     if(!fit||fit.stamp!==fitStamp()||!fit.patch)throw Error('需求有改动，请重新试试匹配')
     const category=$('#fit-category')?.value
@@ -1450,6 +1482,7 @@ const ACT = {
     const deliveryDay=plannedDay(String(F.deadline).trim(),terms.tomorrow,serverNow());
     if(inflight.has('automation::requester')||inflight.has('preferences::requester'))throw Error('正在保存你的选择，请稍后再发。');
     const {selected,sensitive}=places();
+    if(!sensitive&&!selected)throw Error('请确认公共交接点');
     const {me}=S.requester;
     if(!me.policy.whitelist.includes('building')){
       ui.open.add('policy');throw Error('请先在隐私设置里允许分享公共交接点。');
@@ -1464,7 +1497,7 @@ const ACT = {
     if(!handset&&!staff&&ui.previewHelper&&ui.previewHelper!==ui.reqActor&&!X.qr)payload.previewHelper=ui.previewHelper;
     const r=await api('orders',reqWho(),'POST',payload);
     fit=null;approvedCategory=null;previewSeq++;
-    ui.welcome=false;ui.composing=false;ui.orderId=r.order.id;ui.lastKey=null;F.text='';F.handoff='';
+    ui.welcome=false;ui.composing=false;ui.orderId=r.order.id;ui.lastKey=null;F.text='';F.handoff='';F.deadline='';F.budget='';F.mode='max';
     ui.helperPin=null;ui.autoPinned=false;
     if(studentView())syncUrl();
     $('#paneReq').scrollTop=0;$('#paneHelp').scrollTop=0;
@@ -1739,7 +1772,7 @@ document.addEventListener('click', async e => {
 function updateRequestText(value){
   fit=null;approvedCategory=null;previewSeq++;
   F.text=value;
-  if(!value.trim())F.handoff='';
+
   ui.composing=Boolean(value);updateWords();
 }
 document.addEventListener('compositionend',e=>{
@@ -1769,7 +1802,7 @@ document.addEventListener('change', async e => {
   const c = t.dataset?.change;
   if (!c) return;
   try {
-    if (c === 'reqActor') { ui.reqActor = t.value; ui.welcome=true;ui.composing=false;F.text='';F.handoff=''; F.policyFor = null; ui.orderId = null; ui.lastKey = null; if (ui.view === 'requester') syncUrl(); connect(); }
+    if (c === 'reqActor') { ui.reqActor = t.value; ui.welcome=true;ui.composing=false;F.text='';F.handoff='';F.deadline='';F.budget='';F.mode='max';fit=null;previewSeq++;approvedCategory=null; F.policyFor = null; ui.orderId = null; ui.lastKey = null; if (ui.view === 'requester') syncUrl(); connect(); }
     if (c === 'helperActor') { ui.helperPin = t.value || null; rememberHelper('helper',ui.helperPin); if(studentView()){ui.welcome=true;ui.composing=false;ui.orderId=null;ui.lastKey=null;} ui.autoPinned = false; F.counter = null; X.helperProbe = null; if (ui.view === 'helper') syncUrl(); connect(); }
     if (c === 'expr') await api('persona', { role: 'requester', actor: ui.reqActor }, 'PUT', { persona: S.requester.me.persona, expression: t.value });
   } catch (err) { toast(err.message, 'bad'); }

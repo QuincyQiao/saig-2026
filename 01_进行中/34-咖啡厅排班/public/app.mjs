@@ -1,6 +1,6 @@
 import './dialogue.js';
 import {commands,largeMode,speak,stopSpeak,listen} from './access.mjs'
-import {parseCommand,targetDay,clean} from './commands.mjs'
+import {parseCommand,targetDay,clean,explicitWindow} from './commands.mjs'
 import {centsFor,money,hourlyCents,clockText} from './billing.mjs'
 const $=s=>document.querySelector(s)
 const main=$('#main'),panel=$('#panel')
@@ -103,9 +103,9 @@ function apiPath(path){
   const sep=path.includes('?')?'&':'?'
   return './api/'+path+sep+'role=partner&emp='+who
 }
-async function api(path,method='GET',body) {
+async function api(path,method='GET',body,signal) {
   const send=globalThis.SaigEnterprise?.authorizedFetch||fetch
-  const r=await send(path.startsWith('qrcode?')?'./api/'+path:apiPath(path),{method,headers:{'Content-Type':'application/json',...(method==='GET'?{}:{'Idempotency-Key':globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random()})},body:JSON.stringify(body)})
+  const r=await send(path.startsWith('qrcode?')?'./api/'+path:apiPath(path),{signal,method,headers:{'Content-Type':'application/json',...(method==='GET'?{}:{'Idempotency-Key':globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random()})},body:JSON.stringify(body)})
   const data=await r.json()
   if(!r.ok) throw Error(data.error||'操作未完成，请重试')
   return data
@@ -606,6 +606,65 @@ function shiftAnswer(title,report,extra='') {
   }else dialog(title,markup)
   window.ShopTalk.answer('shift',report,$('#shiftReport'))
 }
+// Calls only preview. The native submit path owns confirmation and execution.
+async function previewShift(text,signal) {
+  const personal=viewMode==='partner', actor=who
+  const words=clean(text)
+  if(!state||signal?.aborted)return '班表正在加载。'
+  if(!words||words.length>160||/^(不要|别|取消|停止|算了|撤销|先不)/.test(words))
+    return '没有更改班表或计时。'
+  if(/(?:\d[ -]?){7}|身份证|电话|密码|住址|病历|联系方式|微信|邮箱/.test(words))
+    return '只说班段和虚拟代称即可，请去掉个人资料。'
+  const when=explicitWindow(words)
+  if(!when)return '请一次说一个日期和一个班段。'
+  if(personal&&/全店|别人的?|同事|谁能|替谁|谁的|大家|全员|其他人|重排|补齐/.test(words))
+    return '在个人工作台只能查询自己的班次和工时。没有更改班表。'
+  const cancel=()=>signal?.aborted||who!==actor
+  try {
+    let c=parseCommand(words)
+    if(!c&&/班表|班次|有班|排班|缺人|空位|空缺|缺口/.test(words)&&!/替|补|换|调|请假|重排|取消|缺勤/.test(words))
+      c={...when,op:personal||/我的|我[今明后]|本人/.test(words)?'mine':'today'}
+    if(!c&&/工时|计时|工作了多久/.test(words)&&!/开始|继续|暂停|下岗|打卡|结算/.test(words))
+      c={op:/计时|工作了多久/.test(words)?'timer':'ledger'}
+    if(!c)c=personal
+      ?await api('personal-command','POST',{text},signal)
+      :await api('command','POST',{text,employeeId:actor,execute:false,day:date||state.today},signal)
+    if(cancel())return ''
+    if((c.op==='substitute'||c.op==='aiAudit')&&!personal&&c.reply&&!c.executed)
+      return displayName(c.reply)
+    if(c.op==='timer')return displayName(timerText())+'。'
+    if(c.op==='ledger'){
+      const rows=state.sessions.filter(t=>t.endedAt&&t.shiftId&&t.employeeId===actor)
+      return displayName(person()?.name)+'，已结算的正式工时 '+billedTime(rows.reduce((sum,t)=>sum+t.effectiveMs,0))+'，不含模拟上岗。'
+    }
+    if(['start','finish','pause','resume','leave','train','aiAdopt'].includes(c.op)){
+      const hint=({start:'上岗打卡',finish:'下岗结算',pause:'暂停',resume:'继续计时',leave:'请假',train:'培训',aiAdopt:'重排'})[c.op]
+      return displayName(timerText())+'。通话不会替你'+hint+'。请先转成文字，核对后再操作。'
+    }
+    if(!['mine','today','read','fill'].includes(c.op))
+      return personal?'可以问我今天有没有班，或查看自己的工时。':'请说具体日期和班段，例如明天下午谁能替班。'
+    const day=targetDay(c,state.today)
+    const week=c.op==='read'&&when.offset===undefined&&when.weekday===undefined
+    const source=week||state.days.includes(day)?state:await api('state?date='+day,'GET',undefined,signal)
+    if(cancel())return ''
+    const items=source.slots.filter(s=>(week||s.day===day)&&(c.period===undefined||period(s)===c.period))
+      .sort((a,b)=>a.day.localeCompare(b.day)||a.start-b.start||a.robot-b.robot)
+    const label=(week?'班表所在周':dateName(day))+(state.periods[c.period]??'')
+    const detail=s=>(week?dateName(s.day):'')+range(s).replace('–','至')+' '+source.robots[s.robot]
+    if(personal||c.op==='mine'){
+      const mine=items.filter(s=>s.employeeId===actor)
+      return displayName(person()?.name)+'，'+label+'，'+(mine.length?mine.map(detail).join('。')+'。':'没有安排班次。')
+    }
+    const open=items.filter(s=>!s.employeeId)
+    const first=open.slice(0,2).map(detail)
+    return label+'共 '+items.length+' 个班次，空位 '+open.length+' 个。'+
+      (first.length?first.join('。')+'。':'')+(c.op==='fill'?'仅预览，班表未改。':'')
+  } catch {
+    return cancel()?'':'暂时没能核对，请选一个日期和班段。没有改动班表和计时。'
+  }
+}
+if(typeof window!=='undefined')window.saigPreviewShift=previewShift
+
 async function command(text) {
   const cleaned=clean(text)
   if(!cleaned||cleaned.length>160||/^(?:不要|别|取消|无需|无须|停止|暂缓|禁止|勿|算了|免了|撤|拒)/.test(cleaned))throw Error('未执行。请一次说一句明确的口令。')

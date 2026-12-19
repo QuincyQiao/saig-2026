@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { coach } from './lib/coach.mjs';
 import { INTERVIEW_STEPS, VIRTUAL_SAMPLE_SCRIPTS, composeLetterDraft, composeLetterDraftAsync, evaluateFidelity } from './lib/letterComposer.mjs';
 import { isWorkAiAvailable } from './lib/saig-work-ai.mjs';
 import { generateCommemorativeSvg, generateSealedCoverSvg } from './lib/svgArt.mjs';
@@ -382,6 +383,9 @@ export function createAppServer(options = {}) {
       }
 
       // 2. Interview guide & fictional virtual samples
+      if (method === 'POST' && pathname === '/api/guide/followup') {
+        return sendJson(res, 200, await coach(await readJsonBody(req)));
+      }
       if (method === 'GET' && pathname === '/api/guide') {
         return sendJson(res, 200, {
           steps: INTERVIEW_STEPS,

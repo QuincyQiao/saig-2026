@@ -93,7 +93,7 @@
           <section class="hero-banner">
             <div class="hero-grid">
               <div class="hero-copy">
-                <p class="eyebrow">十年信笺　·　 <span class="tnum">2026 → 2036</span></p>
+                <p class="eyebrow">十年信笺　·　 <span class="tnum"><span data-years>十年之约</span></span></p>
                 <h1>写给十年后的自己</h1>
                 <p class="hero-sub">聊三分钟，把今天的一件小事，留给未来的你。</p>
                 <ul class="hero-pills promise-strip" aria-label="三条隐私承诺">
@@ -189,7 +189,7 @@
                 <!-- Left: Letter + SVG Preview -->
                 <div class="card-panel letter-column">
                   <div class="panel-head">
-                    <h2>《写给 2036 年自己的信》草稿</h2>
+                    <h2>《写给十年后自己的信》草稿</h2>
                     <div class="btn-row segmented" role="group" aria-label="阅读或改写">
                       <button type="button" class="btn-secondary" id="modeAnchorBtn">原话高亮对照</button>
                       <button type="button" class="btn-ghost" id="modeEditBtn">逐句手动改写</button>
@@ -199,7 +199,7 @@
                   <!-- Highlighted Anchor Read View -->
                   <div id="anchorPreviewPane" data-web-ai-button="private" class="letter-paper">
                     <div class="letter-meta-row" id="draftMetaRow"></div>
-                    <h3 class="letter-heading" id="draftTitle">写给 2036 年的自己</h3>
+                    <h3 class="letter-heading" id="draftTitle">写给十年后的自己</h3>
                     <div class="keyword-row" id="draftKeywords"></div>
                     <div class="letter-body" id="highlightedLetterBody"></div>
                     <div class="fidelity-strip" id="fidelityStrip"></div>
@@ -254,7 +254,7 @@
                       </div>
                       <div class="verdict-bar-row">
                         <span class="verdict-meter" aria-hidden="true"><span class="verdict-fill" id="checkVerdictFill"></span></span>
-                        <span class="verdict-score tnum" id="checkVerdictScore">十年可读性 —</span>
+                        <span class="verdict-score tnum" id="checkVerdictScore">保留原话 —</span>
                       </div>
                       <div class="verdict-meta tnum" id="aiVerdictMeta">本人确认前绝不自动封存 · 审计仅留脱敏元数据</div>
                     </div>
@@ -262,7 +262,7 @@
                     <details class="check-detail"><summary>查看检查依据</summary><ul class="check-list" id="checkList"></ul></details>
                     <div class="check-foot" id="aiCheckFoot">
                       <div class="btn-row">
-                        <button type="button" class="btn-secondary btn-sm-compact" id="runAiJudgeBtn"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>重新检查</button>
+                        <button type="button" class="btn-secondary btn-sm-compact" id="runAiJudgeBtn"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>提交草稿核对</button>
                         <button type="button" class="btn-ghost-sm" hidden id="toggleOverrideBtn"><svg class="ico" aria-hidden="true"><use href="#i-pen"/></svg>人工一键覆写并留痕</button>
                         <button type="button" class="btn-ghost-sm" id="checkEditBtn"><svg class="ico" aria-hidden="true"><use href="#i-lines"/></svg>逐句改写</button>
                       </div>
@@ -312,7 +312,7 @@
 
                     <div class="field-block">
                       <label class="field-label" for="confirmAliasInput">信件落款称呼</label>
-                      <input type="text" id="confirmAliasInput" placeholder="例如：2026 年的自己 / 你的昵称" />
+                      <input type="text" id="confirmAliasInput" placeholder="例如：此刻的自己 / 你的昵称" />
                     </div>
 
                     <div class="field-block">
@@ -375,7 +375,7 @@
                   <div class="wax-envelope">
                     <div class="env-flap"></div>
                     <div class="env-letter-slip">
-                      <p class="slip-eyebrow">2026 → 2036 · NTAG215</p>
+                      <p class="slip-eyebrow"><span data-years>十年之约</span> · NTAG215</p>
                       <p class="slip-title">十年信笺 · 只待亲启</p>
                     </div>
                     <div class="env-body"></div>
@@ -482,7 +482,7 @@
               <span class="status-tag tag-private">零正文隔离</span>
             </div>
             <p class="muted-xs">
-              本台账仅同步封存编号、不可逆存证指纹与 2036 启封锁态，全程无法读取任何信件正文、标题、落款或访谈原话。
+              本台账仅同步封存编号、不可逆存证指纹与 启封锁态，全程无法读取任何信件正文、标题、落款或访谈原话。
             </p>
           </div>
 
@@ -503,7 +503,7 @@
                   <tr>
                     <th>胶囊编号</th>
                     <th>不可逆存证指纹</th>
-                    <th>封存 → 2036 启封</th>
+                    <th>封存 → 十年后启封</th>
                     <th>锁态与隐私等级</th>
                   </tr>
                 </thead>
