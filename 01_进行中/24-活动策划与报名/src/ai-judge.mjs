@@ -975,11 +975,11 @@ export async function judgeEventWithAI(rawBody = {}, { activity = null, existing
   };
 
   const remote = await judgeWithAI({
-    orderId: '24',
+    orderId: '24', env,
     scenario: '墨以文化活动人群场地冲突核查、宣传文案合规审查与报名隐私红线裁决',
     input: safeInput,
     context: {
-      allowed_decisions: VALID_DECISIONS,
+      choices: VALID_DECISIONS,
       local_verdict: {
         decision: local.decision,
         risk_flags: local.risk_flags,
@@ -992,6 +992,9 @@ export async function judgeEventWithAI(rawBody = {}, { activity = null, existing
         '全部无冲突且合规 -> EVENT_APPROVED；模型只可收紧，绝不可放宽隐私用途与场地安全红线'
       ]
     },
+    // 点击试算时允许完整的业务复核，后台检查仍按原有短时限返回。
+    timeoutMs: rawBody.scenarioReview===true
+      ? Number(env.SAIG_AI_TIMEOUT_MS || env.SAIG_AI_WORK_TIMEOUT_MS || 6500) : undefined,
     fallbackJudge: () => local
   });
 

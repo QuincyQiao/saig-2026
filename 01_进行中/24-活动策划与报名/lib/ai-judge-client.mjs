@@ -81,17 +81,18 @@ export async function judgeWithAI({
   scenario,
   input,
   context = {},
+  env = process.env,
   fallbackJudge,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   skipRemote = false
 }) {
   const started = Date.now();
-  timeoutMs = Math.min(1250, Math.max(1, Math.trunc(Number(timeoutMs)) || 1250));
+  timeoutMs = Math.min(12000, Math.max(1, Math.trunc(Number(timeoutMs)) || 1250));
   const local = typeof fallbackJudge === 'function' ? await fallbackJudge({ scenario, input, context }) : {};
 
-  const offline = skipRemote || process.env.SAIG_AI_OFFLINE === '1' || local?.hard_override === true;
-  const socketPath = process.env.SAIG_AI_SOCKET || '';
-  const httpUrl = process.env.SAIG_AI_HTTP_URL || '';
+  const offline = skipRemote || env.SAIG_AI_OFFLINE==='1' || process.env.SAIG_AI_OFFLINE === '1' || local?.hard_override === true;
+  const socketPath = env.SAIG_AI_SOCKET || process.env.SAIG_AI_SOCKET || '';
+  const httpUrl = env.SAIG_AI_HTTP_URL || process.env.SAIG_AI_HTTP_URL || '';
 
   if (!offline && (socketPath || httpUrl)) {
     const reqPayload = {
@@ -104,8 +105,13 @@ export async function judgeWithAI({
       const remote = socketPath
         ? await postJsonOverUnixSocket(socketPath, `/judge/${orderId}`, reqPayload, timeoutMs)
         : await postJsonOverHttp(httpUrl, reqPayload, timeoutMs);
-      if(!remote || remote.ok===false || !context.allowed_decisions?.includes(remote.decision))throw Error('invalid decision');
-      const normalized = normalizeDecision(remote, local);
+      if (!remote || remote.ok===false || typeof remote.decision!=='string') throw Error('invalid decision');
+      // 兼容网关早期的题号级返回码，未知值仍按原草稿做本地核查。
+      const legacy={APPROVE_PLAN:'EVENT_APPROVED',FIX_CAPACITY:'CONFLICT_ADJUST_NEEDED',BLOCK_PRIVACY:'REDLINE_BLOCKED'};
+      const code=remote.decision.trim();
+      const decision=Object.hasOwn(legacy,code)?legacy[code]:code;
+      if (!context.choices?.includes(decision)) throw Error('invalid decision');
+      const normalized = normalizeDecision({...remote,decision}, local);
       return {
         ...local,
         ...normalized,

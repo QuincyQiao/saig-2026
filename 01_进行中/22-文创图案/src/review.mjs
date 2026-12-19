@@ -4,8 +4,10 @@ function socketReview(input) {
   return new Promise((resolve,reject)=>{
     const body=JSON.stringify({consent:true,scenario:'纹样主题适配与印刷载体工艺评审',input,
       context:{choices:['PROOF','REVIEW'],scope:'仅作小样建议，禁止授权量产或免除版权复核'}});
+    const limit=Number(process.env.SAIG_AI_TIMEOUT_MS || process.env.SAIG_AI_WORK_TIMEOUT_MS || 5500);
+    const timeout=Math.min(12000,Math.max(1,Math.trunc(limit)||1250));
     const req=http.request({socketPath:process.env.SAIG_AI_SOCKET,path:'/judge/22',method:'POST',
-      signal:AbortSignal.timeout(1250),headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)}},res=>{
+      signal:AbortSignal.timeout(timeout),headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)}},res=>{
       let data='';
       res.setEncoding('utf8');
       res.on('error',reject);
@@ -13,9 +15,13 @@ function socketReview(input) {
       res.on('end',()=>{
         try {
           const result=JSON.parse(data);
-          if(res.statusCode!==200 || result.ok===false || !['PROOF','REVIEW'].includes(result.decision) ||
+          if(res.statusCode!==200 || result.ok===false || typeof result.decision!=='string' ||
             typeof result.reasoning!=='string' || !result.reasoning.trim()) throw Error('invalid review');
-          resolve(result);
+          const legacy={APPROVE_DESIGN:'PROOF',ADJUST_MOTIF:'REVIEW',BLOCK_RISK:'REVIEW'};
+          const code=result.decision.trim();
+          const decision=Object.hasOwn(legacy,code)?legacy[code]:code;
+          if(!['PROOF','REVIEW'].includes(decision)) throw Error('invalid review');
+          resolve({...result,decision});
         } catch(e) {reject(e);}
       });
     });
