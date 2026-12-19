@@ -9,6 +9,9 @@ import { fileURLToPath } from 'node:url';
 
 import { getVisionHealth, detectImage, detectBatch } from './lib/vision-engine.mjs';
 import { runLiveSynth as runLiveSynth02 } from './lib/live-synth.mjs';
+
+let photos = null;
+
 import {
   ADVISORY_BADGE,
   ADVISORY_DISCLAIMER,
@@ -82,7 +85,8 @@ function serveStaticFile(res, baseDir, relPath) {
   const ext = path.extname(absPath).toLowerCase();
   res.writeHead(200, {
     'Content-Type': MIME_MAP[ext] || 'application/octet-stream',
-    'Cache-Control': ext === '.png' || ext === '.jpg' ? 'public, max-age=300' : 'no-store'
+    'Cache-Control': baseDir === UPLOADS_DIR ? 'no-store' : ext === '.png' || ext === '.jpg' ? 'public, max-age=300' : 'no-store',
+    'X-Content-Type-Options': 'nosniff'
   });
   fs.createReadStream(absPath).pipe(res);
 }
@@ -230,8 +234,8 @@ export function createApp() {
       const pathname = decodeURIComponent(urlObj.pathname);
 
       const postApi = req.method === 'POST' && pathname.startsWith('/api/');
-      // 本地合成样图含 Base64 封装，单独放宽到 128KB，判研和普通 API 不能上传图片。
-      const limit = false /* no public image import */ ? 128 * 1024 : pathname === '/api/live-synth' ? 16384 : 65536;
+      // 仅本机识图入口接收较大照片，研判及其他接口保持原限制。
+      const limit = false /* no public image import */ ? (photos ? 15 * 1024 * 1024 : 128 * 1024) : pathname === '/api/live-synth' ? 16384 : 65536;
       const raw = postApi ? await readApiBody(req, res, limit) : null;
       if (postApi && pathname === '/api/ai/judge') {
         if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) return sendError(res, 415, '仅接受 JSON');
@@ -258,10 +262,10 @@ export function createApp() {
       if (req.method === 'GET' && pathname === '/api/health') {
         const addr = server.address();
         const activePort = (addr && typeof addr === 'object' ? addr.port : null) || Number(process.env.PORT || 8802);
-        const lanIp = getLanIp();
+        const lanIp = photos ? '127.0.0.1' : getLanIp();
         const lanUrl = `http://${lanIp}:${activePort}/`;
         return sendJson(res, 200, {
-          aiSocket: Boolean(process.env.SAIG_AI_SOCKET), syntheticOnly: true, ok: true,
+          aiSocket: Boolean(process.env.SAIG_AI_SOCKET), syntheticOnly: !photos, ok: true,
           project: 'SAIG 2026 #02 车流统计与机动车、非机动车穿行识别',
           vision: getVisionHealth(),
           sampleCount: manifest.captures.length,
@@ -623,11 +627,11 @@ export function createApp() {
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 if (isDirectRun) {
   const PORT = Number(process.env.PORT || 8802);
-  const HOST = process.env.HOST || '0.0.0.0';
+  const HOST = photos ? '127.0.0.1' : process.env.HOST || '0.0.0.0';
   const { server } = createApp();
   server.listen(PORT, HOST, () => {
     const h = getVisionHealth();
-    const lanIp = getLanIp();
+    const lanIp = photos ? '127.0.0.1' : getLanIp();
     console.log(`[SAIG #02] 车流统计与穿行识别模拟工作台已启动: http://127.0.0.1:${PORT} (监听 ${HOST}:${PORT})`);
     console.log(`[SAIG #02] 局域网协同: 双端同屏 http://${lanIp}:${PORT}/split.html | 街口劝导手机端 http://${lanIp}:${PORT}/patrol.html`);
     console.log(`[SAIG #02] 视觉引擎: ${h.engine} | 红线状态: 零人脸API · 仅作人工复核提示 · 在线模拟`);

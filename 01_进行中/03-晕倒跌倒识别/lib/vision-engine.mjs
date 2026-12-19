@@ -9,10 +9,15 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const DEFAULT_BIN = path.join(ROOT, 'vision', 'pose');
 
+
+let photos = null;
+let bundled = null;
+
 export class VisionEngine {
   constructor(options = {}) {
     this.binaryPath = options.binaryPath || DEFAULT_BIN;
     this.forceFallback = Boolean(options.forceFallback);
+    this.photos = this.forceFallback || options.binaryPath ? null : photos;
     this.worker = null;
     this.rl = null;
     this.pending = [];
@@ -125,14 +130,40 @@ export class VisionEngine {
       };
     }
 
+    let photoInput = false;
+    if (bundled && !this.forceFallback && !absPath.startsWith(path.join(ROOT,'samples')+path.sep)) {
+      const bytes = fs.readFileSync(absPath);
+      photoInput = !bundled(bytes,ROOT);
+      if (photoInput && this.photos) {
+        let detected;
+        try { detected = await this.photos.analyze(bytes); }
+        catch { /* 仅本机降级。 */ }
+        if (detected) {
+          const {checkVisibility,...result} = detected;
+          if (checkVisibility && this.binaryReady) {
+            const fallback = await this.runViaWorker(absPath).catch(()=>null);
+            if (fallback?.ok && fallback.isFallSuspected) {
+              return { ...result, photoInput, visibilityReview:true,
+                inferenceMs:result.inferenceMs + (fallback.inferenceMs || 0),
+                primaryPostureClass:'occluded_uncertain',
+                primaryPostureLabel:'低位轮廓不清，请人工核实是否有人被挡住' };
+            }
+          }
+          return { ...result, photoInput };
+        }
+      }
+    }
     if (this.binaryReady) {
       try {
-        const res = await this.runViaWorker(absPath);
+        const { imagePath, ...res } = await this.runViaWorker(absPath);
+        if (!res.ok) throw new Error('无法读取图片');
+        if (photoInput) return { ...res, photoInput, fallbackReason: '已改用系统姿态分析' };
         return res;
       } catch {
         // Fallback to pure JS offline analyzer if native worker fails
       }
     }
+    if (photoInput) throw Object.assign(new Error('无法读取照片或离线姿态引擎不可用'), { status: 422 });
     return analyzeImageJSFallback(absPath);
   }
 
@@ -146,8 +177,9 @@ export class VisionEngine {
 
   getStatus() {
     return {
+      photoModel: Boolean(this.photos),
       mode: this.binaryReady ? 'apple_vision_native' : 'js_offline_fallback',
-      binaryPath: this.binaryPath,
+      binaryPath: path.basename(this.binaryPath),
       binaryCompiled: this.binaryReady,
       workerActive: Boolean(this.worker),
       warmedUp: this.warmedUp,

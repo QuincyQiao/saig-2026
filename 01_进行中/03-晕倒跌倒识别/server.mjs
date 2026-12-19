@@ -40,7 +40,7 @@ function getLanInfo(server, req) {
     }
   }
   candidates.sort((a, b) => (isPrivateIpv4(b) ? 1 : 0) - (isPrivateIpv4(a) ? 1 : 0));
-  const lanIp = candidates[0] || '127.0.0.1';
+  const lanIp = addr?.address === '127.0.0.1' ? '127.0.0.1' : candidates[0] || '127.0.0.1';
   const lanUrl = `http://${lanIp}:${port}/`;
   return {
     lanIp,
@@ -132,7 +132,8 @@ function serveStaticFile(res, filePath) {
   res.writeHead(200, {
     'Content-Type': mime,
     'Content-Length': data.length,
-    'Cache-Control': ext === '.png' || ext === '.jpg' ? 'public, max-age=300' : 'no-cache'
+    'Cache-Control': filePath.startsWith(SAMPLES_DIR + path.sep) ? 'public, max-age=300' : 'no-store',
+    'X-Content-Type-Options': 'nosniff'
   });
   res.end(data);
 }
@@ -155,7 +156,7 @@ function saveBase64Upload(uploadsDir, imageBase64, filename = 'upload.png') {
   }
   const id = `upload_${Date.now()}_${crypto.randomBytes(3).toString('hex')}${ext}`;
   const fullPath = path.join(uploadsDir, id);
-  fs.writeFileSync(fullPath, buf);
+  fs.writeFileSync(fullPath, buf, { mode: 0o600 });
   return { id, fullPath, url: `/uploads/${id}` };
 }
 
@@ -256,7 +257,7 @@ export async function createServerContext(options = {}) {
         const curManifest = loadManifest();
         const lan = getLanInfo(server, req);
         return sendJson(res, 200, {
-          aiSocket: Boolean(process.env.SAIG_AI_SOCKET), syntheticOnly: true, ok: true,
+          aiSocket: Boolean(process.env.SAIG_AI_SOCKET), syntheticOnly: !engine.photos, ok: true,
           service: 'SAIG-2026-Order03-FallDetection',
           displayNotice: '平安街区 · 公开模拟版 · 仅使用合成样例',
           offlineOnly: true,
@@ -432,7 +433,7 @@ export async function createServerContext(options = {}) {
         const analysis = await engine.analyzeImage(absPath);
         const cfg = store.getConfig();
         const thresholdSec = Number(body.durationThresholdSec ?? cfg.durationThresholdSec);
-        const simulatedDurationSec = body.simulateDurationSec !== undefined ? Number(body.simulateDurationSec) : null;
+        const simulatedDurationSec = !analysis.photoInput && body.simulateDurationSec !== undefined ? Number(body.simulateDurationSec) : null;
         const cameraLocation = body.cameraLocation || '黎黄陂路北口-CAM02（导师现场测试）';
         const cameraId = body.cameraId || 'CAM-LIVE-01';
 
@@ -512,7 +513,7 @@ export async function createServerContext(options = {}) {
 
       // Evaluate a custom temporal sequence via REST API
       if (method === 'POST' && pathname === '/api/sequences/evaluate') {
-        const raw = await readBody(req);
+        const raw = await readBody(req, (engine.photos ? 64 : 20) * 1024 * 1024);
         const body = raw.length ? JSON.parse(raw.toString('utf8')) : {};
         if (!Array.isArray(body.frames) || body.frames.length === 0) {
           return sendJson(res, 400, { ok: false, error: 'frames array is required' });
@@ -769,7 +770,7 @@ export async function createServerContext(options = {}) {
 
       return sendJson(res, 404, { ok: false, error: `Route not found: ${method} ${pathname}` });
     } catch (err) {
-      return sendJson(res, 500, { ok: false, error: String(err.message || err) });
+      return sendJson(res, err.status || 500, { ok: false, error: err.status ? err.message : '本机处理未完成，请检查输入后重试。' });
     }
   });
 
@@ -793,8 +794,8 @@ export async function createServerContext(options = {}) {
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const port = Number(process.env.PORT || 8803);
-  const host = process.env.HOST || '0.0.0.0';
   const ctx = await createServerContext();
+  const host = ctx.engine.photos ? '127.0.0.1' : process.env.HOST || '0.0.0.0';
   ctx.server.listen(port, host, () => {
     const status = ctx.engine.getStatus();
     const lan = getLanInfo(ctx.server);

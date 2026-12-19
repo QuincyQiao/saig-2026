@@ -573,6 +573,8 @@ function renderQuickSampleButtons() {
 let liveRevision = 0;
 async function runLiveAnalysis(payload, emitAlert = false) {
   const revision = ++liveRevision;
+  const timing = document.getElementById('photo-timing');
+  if (timing) timing.hidden = !payload.frames;
   const emit = document.getElementById('btn-live-emit-alert');
   emit.disabled = true;
   const image = document.getElementById('live-canvas');
@@ -587,6 +589,9 @@ async function runLiveAnalysis(payload, emitAlert = false) {
   const simDuration = Number(document.getElementById('live-sim-duration').value || 0);
   const cameraLocation = payload.cameraLocation || document.getElementById('live-camera-select').value;
 
+  if (payload.frames) {
+    return evaluatePhotos(payload, cameraLocation, emitAlert, revision);
+  }
   const resp = await apiJson('/api/analyze', {
     method: 'POST',
     body: JSON.stringify({
@@ -606,26 +611,27 @@ async function runLiveAnalysis(payload, emitAlert = false) {
       : '连接中断，请重新分析当前画面。';
     return;
   }
-  emit.disabled = Boolean(resp.emittedAlert);
+  emit.disabled = Boolean(resp.emittedAlert || resp.analysis.photoInput);
+  document.getElementById('live-sim-duration').disabled = Boolean(resp.analysis.photoInput);
   state.liveResult = resp;
   const an = resp.analysis || {};
   const primary = an.persons?.[0] || null;
 
   const cv = document.getElementById('live-canvas');
-  drawAnnotatedCanvas(cv, resp.snapshotUrl, primary);
+  drawAnnotatedCanvas(cv, resp.snapshotUrl, an.visibilityReview ? null : primary);
 
   const chip = document.getElementById('live-result-chip');
   if (an.isFallSuspected) {
     chip.className = 'status-chip pending_review';
-    chip.textContent = resp.wouldTriggerAlert
+    chip.textContent = an.photoInput ? '疑似倒地，需连续图片确认持续时间' : resp.wouldTriggerAlert
       ? `疑似倒地且持续 ${simDuration} 秒，超过 ${resp.durationThresholdSec} 秒 · 救助提醒待人工复核`
       : `疑似倒地（当前模拟 ${simDuration} 秒，未超过 ${resp.durationThresholdSec} 秒门槛，暂不报警）`;
   } else {
-    chip.className = 'status-chip marked_normal';
-    chip.textContent = `正常动作：${an.primaryPostureLabel || '未检测到倒地'}`;
+    chip.className = 'status-chip ' + (an.visibilityReview || (an.photoInput && !primary) ? 'pending_review' : 'marked_normal');
+    chip.textContent = an.primaryPostureLabel || '暂未检出倒地姿态';
   }
 
-  const m = primary?.metrics || {};
+  const m = an.visibilityReview ? {} : (primary?.metrics || {});
   document.getElementById('live-metrics').innerHTML = `
     <div class="meta-item"><span>躯干与地面夹角</span><strong>${m.torsoAngleDeg ?? '-'}°</strong></div>
     <div class="meta-item"><span>肩髋垂直高差比</span><strong>${m.shoulderHipHeightRatio ?? '-'}</strong></div>
@@ -633,13 +639,16 @@ async function runLiveAnalysis(payload, emitAlert = false) {
     <div class="meta-item"><span>膝关节屈曲角 / 关节点</span><strong>${m.kneeFlexionDeg ?? '-'}° / ${primary?.validJointCount ?? 0}点</strong></div>
   `;
 
-  const plainNote = an.isFallSuspected
+  const plainNote = an.visibilityReview ? '画面中有低位横向轮廓，可能是遮挡物。无法确认是否有人倒地，不计入持续时间。' : an.photoInput
+    ? (primary?.reason || '未检出清晰人体，请核对遮挡或画面质量。') +
+      (an.unreviewedCandidates ? ' 画面人数较多，仅复核了优先的五处。' : '') + ' 单张图片不会触发持续时间提醒。'
+    : an.isFallSuspected
     ? `本次设定持续 ${simDuration} 秒，单张样例不能验证是否起身，请核对是否蹲坐或系鞋带。`
     : `识别为正常动作（${an.primaryPostureLabel || '无异常'}），已自动过滤防误报。`;
 
   document.getElementById('live-reason-box').innerHTML = `
-    <strong>序列结果：</strong>${escapeHtml(plainNote)}<br/>
-    <span style="font-size:12px;color:#78350f;">仅分析合成画面中的姿态，不识别身份 · ${escapeHtml(resp.advisoryDisclaimer)}</span>
+    <strong>图片复核</strong> · ${escapeHtml(plainNote)}<br/>
+    <span style="font-size:12px;color:#78350f;">只分析姿态，不识别身份 · ${escapeHtml(resp.advisoryDisclaimer)}</span>
     ${resp.emittedAlert ? `<br/><strong style="color:var(--danger);">已写入紧急救助复核台：${escapeHtml(workLabel(resp.emittedAlert.id))}（可前往复核并一键派员）</strong>` : ''}
   `;
 
@@ -648,17 +657,107 @@ async function runLiveAnalysis(payload, emitAlert = false) {
   }
 }
 
-function handleFileSelection(file) {
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    runLiveAnalysis({
-      imageBase64: reader.result,
-      filename: file.name,
-      cameraLocation: document.getElementById('live-camera-select').value
-    }, false);
-  };
-  reader.readAsDataURL(file);
+
+async function evaluatePhotos(payload, cameraLocation, emitAlert, revision) {
+  const interval = document.getElementById('photo-interval');
+  const analyze = document.getElementById('btn-live-analyze');
+  const chip = document.getElementById('live-result-chip');
+  const reason = document.getElementById('live-reason-box');
+  const seconds = interval.valueAsNumber;
+  const limit = state.config.durationThresholdSec;
+  const maxGap = Math.max(2, limit / 2);
+  chip.className = 'status-chip pending_review';
+  document.getElementById('live-sim-duration').disabled = true;
+  state.liveResult = null;
+  if (!Number.isFinite(seconds) || seconds < .001 || seconds > maxGap) {
+    chip.textContent = '已选择 ' + payload.frames.length + ' 张照片';
+    reason.textContent = '请填写等间隔采集的真实秒数，再点「重新本地复核」。当前门槛下相邻照片须在 ' + maxGap + ' 秒内，间隔过大无法判断持续时间。';
+    interval.focus();
+    return;
+  }
+  const frames = payload.frames.map((f,i)=>({...f,tSec:Number((i*seconds).toFixed(6))}));
+  analyze.disabled = true;
+  interval.disabled = true;
+  try {
+    const res = await fetch('/api/sequences/evaluate', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({frames,cameraLocation,durationThresholdSec:limit,emitAlert})
+    });
+    const data = await res.json();
+    if (revision !== liveRevision) return;
+    if (!res.ok || !data.ok) {
+      chip.textContent = '连续图片核对未完成';
+      reason.textContent = res.status === 400 ? data.error : '请核对文件格式、采集顺序和照片大小。';
+      return;
+    }
+    state.liveResult = data;
+    const frame = data.frames[data.triggerInfo?.triggerFrameIndex] ||
+      data.frames.find(f=>f.visibilityReview) || data.frames.at(-1);
+    drawAnnotatedCanvas(document.getElementById('live-canvas'),frame.imageUrl,frame.visibilityReview ? null : frame.primaryPerson);
+    chip.textContent = data.alertTriggered ? '持续低姿超过 ' + limit + ' 秒 · 待人工复核' : '未达到持续提示条件';
+    reason.textContent = '按填写的采集间隔计算。画面为第 ' + (frame.index+1) + ' 张，' +
+      (data.alertTriggered ? '请核对是否主动躺下或需要帮助。' : '请结合遮挡、动作和相邻画面复核。') +
+      (data.visibilityReviewCount ? ' 有 ' + data.visibilityReviewCount + ' 张低位轮廓不清，需人工复核，未计入持续时间。' : '') +
+      (data.continuityResets ? ' 低姿区域变化或采集间隔过长，已重新计时。' : '') +
+      (data.createdAlert ? ' 已写入本机救助复核台。' : ' 未写入提醒。');
+    const metrics = document.getElementById('live-metrics');
+    for (const [label,value] of [['连续图片',data.frameCount+' 张'],['实际间隔',seconds+' 秒'],
+      ['最长连续低姿',data.maxContinuousFallSec+' 秒'],['首次超过门槛',data.triggerInfo ? data.triggerInfo.triggerTSec+' 秒' : '未触发']]) {
+      const box=document.createElement('div');
+      box.className='meta-item';
+      const key=document.createElement('span'), val=document.createElement('strong');
+      key.textContent=label;
+      val.textContent=value;
+      box.append(key,val);
+      metrics.append(box);
+    }
+    document.getElementById('btn-live-emit-alert').disabled = !data.alertTriggered || Boolean(data.createdAlert);
+    if (data.createdAlert) await loadAlerts();
+  } catch {
+    if (revision !== liveRevision) return;
+    chip.textContent = '未能确认核对结果';
+    reason.textContent = emitAlert ? '请先刷新复核台检查写入结果。' : '请核对连接并重试。';
+  } finally {
+    if (revision === liveRevision) analyze.disabled = interval.disabled = false;
+  }
+}
+
+async function handleFileSelection(list) {
+  const files = Array.from(list || []).sort((a,b)=>a.name.localeCompare(b.name,'zh-CN',{numeric:true}));
+  if (!files.length) return;
+  const revision = ++liveRevision;
+  const interval = document.getElementById('photo-interval');
+  const canvas = document.getElementById('live-canvas');
+  canvas.pendingImage = null;
+  canvas.width = canvas.width;
+  document.getElementById('live-metrics').replaceChildren();
+  document.getElementById('live-reason-box').replaceChildren();
+  document.getElementById('photo-timing').hidden = files.length === 1;
+  interval.value = '';
+  interval.disabled = false;
+  document.getElementById('btn-live-analyze').disabled = true;
+  document.getElementById('btn-live-emit-alert').disabled = true;
+  state.livePayload = state.liveResult = null;
+  document.getElementById('live-sim-duration').disabled = true;
+  const chip = document.getElementById('live-result-chip');
+  chip.className = 'status-chip pending_review';
+  chip.textContent = '正在读取照片';
+  document.getElementById('photo-order').textContent = '按文件名顺序 · ' + files[0].name + ' 至 ' + files.at(-1).name;
+  if (files.reduce((sum,f)=>sum+f.size,0) > (files.length === 1 ? 14 : 47)*1024*1024) {
+    chip.textContent = '文件过大，请减少图片或降低分辨率';
+    return;
+  }
+  try {
+    const frames = await Promise.all(files.map(file=>new Promise((resolve,reject)=>{
+      const reader = new FileReader();
+      reader.onload = ()=>resolve({imageBase64:reader.result,filename:file.name});
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    })));
+    if (revision === liveRevision) await runLiveAnalysis(frames.length === 1 ? frames[0] : {frames});
+  } catch {
+    if (revision === liveRevision) chip.textContent = '文件读取失败，请重新选择照片';
+  }
 }
 
 // ============================================================================
@@ -816,14 +915,25 @@ function bindEvents() {
 
   const dropzone = document.getElementById('dropzone');
   const fileInput = document.getElementById('file-input');
-  dropzone.addEventListener('click', () => fileInput.click());
-  fileInput.addEventListener('change', (e) => handleFileSelection(e.target.files?.[0]));
+  dropzone.addEventListener('click', e => {
+    if (!e.target.closest('#photo-timing, #file-input')) fileInput.click();
+  });
+  document.getElementById('photo-interval')?.addEventListener('input', () => {
+    document.getElementById('btn-live-emit-alert').disabled = true;
+    if (state.liveResult && state.livePayload?.frames) {
+      document.getElementById('live-result-chip').textContent = '间隔已修改，请重新核对';
+      document.getElementById('live-metrics').replaceChildren();
+      document.getElementById('live-reason-box').replaceChildren();
+      state.liveResult = null;
+    }
+  });
+  fileInput.addEventListener('change', () => { handleFileSelection(fileInput.files); fileInput.value = ''; });
   dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
   dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
   dropzone.addEventListener('drop', (e) => {
     e.preventDefault();
     dropzone.classList.remove('dragover');
-    handleFileSelection(e.dataTransfer.files?.[0]);
+    handleFileSelection(e.dataTransfer.files);
   });
 
   document.getElementById('btn-live-analyze').addEventListener('click', () => {
@@ -866,7 +976,8 @@ async function init() {
   if (initSeq && state.sequences.some(s => s.id === initSeq)) {
     await selectSequence(initSeq);
   }
-  if (state.samples.length) {
+  // Never let the initial example replace a photo the reviewer has already selected.
+  if (state.samples.length && liveRevision === 0) {
     const picked = initSample
       ? (state.samples.find(s => s.id === initSample) || state.samples[0])
       : state.samples[0];
@@ -947,7 +1058,7 @@ if (typeof window !== 'undefined' && window.self === window.top &&
     new URLSearchParams(window.location.search).get('embed') !== '1') {
   const mountExhibitGuide = () => {
     if (document.querySelector('script[src*="/saig26/ai-chat.js"]')) return;
-    import('/saig26/ai-chat-profiles.js').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
   else mountExhibitGuide();

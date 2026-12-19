@@ -1,4 +1,4 @@
-// 检测引擎调度：优先 Apple Vision 本地二进制，不可用时回退并标明原因
+// 内置图使用合成引擎。现场照片默认多尺度检测，手动切片与降级保留系统视觉引擎。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -11,7 +11,11 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const VISION_BIN = process.env.VISION_BIN || path.join(ROOT, 'vision', 'detect');
 const VISION_SRC = path.join(ROOT, 'vision', 'detect.swift');
 
+
+let photos = null;
 export const ENGINE_LABEL = {
+  'local_body_multiscale': '本机多尺度人体计数',
+  'local_crowd_multiscale': '本机多尺度人群计数（非商业研究）',
   'apple-vision': 'Apple Vision 在线模拟（VNDetectHumanRectanglesRequest · 全图+2×2重叠切片+NMS）',
   [SYNTH_ENGINE]: '合成样本校准检测器（纯 JS · 仅适用于内置合成样本）',
 };
@@ -21,7 +25,7 @@ let cachedStatus = null;
 /** Vision 引擎状态：源码红线自检 + 二进制存在 + 运行自检 */
 export function visionStatus({ refresh = false } = {}) {
   if (cachedStatus && !refresh) return cachedStatus;
-  const st = { available: false, binary: path.relative(ROOT, VISION_BIN), reason: '' };
+  const st = { photoModel: Boolean(photos), available: false, binary: path.relative(ROOT, VISION_BIN), reason: '' };
   const faceHits = fs.existsSync(VISION_SRC) ? scanForFaceApi(ROOT, ['vision'], []) : [];
   if (faceHits.length) {
     st.reason = '红线拦截：vision 源码出现人脸相关接口，拒绝调用';
@@ -99,7 +103,20 @@ export async function detectImage(buf, opt = {}) {
   const size = imageSize(buf);
   let engine, raw, fallbackReason = null, width = size?.width, height = size?.height, inferMs, visionInfo = null;
 
-  if (!useSynth && vs.available) {
+  if (!useSynth && want === 'auto' && photos && !process.env.VISION_BIN &&
+      opt.tiles === undefined && opt.mode !== 'full') {
+    try {
+      const result = await photos.analyze(buf);
+      engine = result.engine;
+      raw = result.boxes;
+      width = result.width;
+      height = result.height;
+      inferMs = result.elapsedMs;
+    } catch {
+      fallbackReason = '本机多尺度检测暂不可用，尝试系统视觉引擎';
+    }
+  }
+  if (!engine && !useSynth && vs.available) {
     try {
       const j = await runVision(buf, opt);
       engine = 'apple-vision'; raw = j.boxes; width = j.width; height = j.height; inferMs = j.elapsedMs;
@@ -107,11 +124,11 @@ export async function detectImage(buf, opt = {}) {
     } catch (e) {
       fallbackReason = `Apple Vision 调用失败：${e.message}`;
     }
-  } else if (!useSynth) {
+  } else if (!engine && !useSynth) {
     fallbackReason = vs.reason;
   }
   if (!engine) {
-    if (want === 'vision') {
+    if (want === 'vision' || (!synthetic && photos && want === 'auto' && !process.env.VISION_BIN)) {
       throw Object.assign(new Error(fallbackReason || 'Apple Vision 不可用'), { status: 503 });
     }
     if (!isPNG(buf)) {

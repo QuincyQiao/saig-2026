@@ -162,11 +162,11 @@
       <h3>本地图片分析设置</h3>
       <div class="row">
         <label for="tilesSel" data-source-label="Vision 切片">分区识别</label>
-        <select id="tilesSel"><option value="2">全图+2×2</option><option value="3">全图+3×3（极密）</option><option value="0">仅全图</option></select>
+        <select id="tilesSel"><option value="-1">自动（推荐）</option><option value="2">全图+2×2</option><option value="3">全图+3×3（极密）</option><option value="0">仅全图</option></select>
       </div>
       <div class="row">
         <label for="modeSel">检测模式</label>
-        <select id="modeSel"><option value="upper">上半身（抗遮挡）</option><option value="full">全身</option></select>
+        <select id="modeSel"><option value="upper">优先抗遮挡</option><option value="full">全身</option></select>
       </div>
       <button id="rerun" class="btn btn-sm btn-block mt-sm" type="button">按当前设置重新计数</button>
     </section>
