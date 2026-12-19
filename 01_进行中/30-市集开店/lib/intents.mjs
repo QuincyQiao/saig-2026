@@ -1,6 +1,5 @@
+import { SqlState } from '../sqlite-store.mjs';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
 import { sanitize } from './compliance.mjs';
 
 export const INTENT_STATUSES = ['pending', 'ready', 'picked', 'cancelled'];
@@ -43,31 +42,14 @@ function makePickupCode() {
   return code;
 }
 
-/** 创建顾客预约自提意向单存储（落盘 JSON，重启持久保留） */
-export function createIntentStore(file = null) {
-  let list = [];
-  if (file && existsSync(file)) {
-    try {
-      const parsed = JSON.parse(readFileSync(file, 'utf8'));
-      if (Array.isArray(parsed)) {
-        list = parsed.filter((item) => item && typeof item.id === 'string' && typeof item.shopSlug === 'string');
-      }
-    } catch {
-      list = [];
-    }
-  }
-
-  function persist() {
-    if (!file) return;
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file + '.tmp', JSON.stringify(list, null, 2));
-    renameSync(file + '.tmp', file);
-  }
-
+// The stock check and the reservation must refer to the same shop and movement revisions.
+export function createIntentStore(file = null, table = file?new SqlState(file):null, guards=()=>[]) {
+  let list=table?table.read([]):[];
+  if(!Array.isArray(list)||list.some(x=>!x||typeof x.id!=='string'||typeof x.shopSlug!=='string'))
+    throw Error('预约档案格式错误');
   function save(next) {
-    const before=list;
+    table?.write(next,undefined,guards());
     list=next;
-    try{persist()}catch(error){list=before;throw error}
   }
   return {
     all(){return list.slice()},

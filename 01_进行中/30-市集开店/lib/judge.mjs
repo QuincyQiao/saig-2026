@@ -1,5 +1,4 @@
-import { readFileSync, writeFileSync, existsSync, renameSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { SqlState } from '../sqlite-store.mjs';
 import { inspect } from './compliance.mjs';
 import { splitSentences } from '../public/split.js';
 import { judgeWithAI } from './ai-judge-client.mjs';
@@ -902,30 +901,15 @@ export async function runShopJudge(payload, { existingShop = null, skipRemote = 
   };
 }
 
-export function createJudgeStore(auditFile = null) {
-  let state = { version: 1, seq: 0, records: [] };
-
-  if (auditFile && existsSync(auditFile)) {
-    try {
-      const parsed = JSON.parse(readFileSync(auditFile, 'utf8'));
-      if (parsed && typeof parsed === 'object' && Array.isArray(parsed.records)) {
-        state = {
-          version: 1,
-          seq: Number(parsed.seq) || parsed.records.length,
-          records: parsed.records.slice(0, 200),
-        };
-      }
-    } catch {
-      state = { version: 1, seq: 0, records: [] };
-    }
+export function createJudgeStore(auditFile = null, db=auditFile?new SqlState(auditFile):null) {
+  function read(){
+    const data=db?.read()??{version:1,seq:0,records:[]};
+    if(!Array.isArray(data.records))throw Error('市集裁决档案不完整');
+    return {version:1,seq:Number(data.seq)||data.records.length,records:data.records.slice(0,200)};
   }
-
+  let state=read();
   function persist() {
-    if (!auditFile) return;
-    mkdirSync(dirname(auditFile), { recursive: true });
-    const tmp = `${auditFile}.tmp`;
-    writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf8');
-    renameSync(tmp, auditFile);
+    try{db?.write(state);}catch(e){state=read();throw e;}
   }
 
   function recordJudgement(verdict, { shopSlug = '' } = {}) {

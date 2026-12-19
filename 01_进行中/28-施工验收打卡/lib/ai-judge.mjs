@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 // 蜂鸟创意 #28 · 施工工序达标自动初审、隐患分级与整改催办推理引擎（零依赖 ESM）
 // 红线：1. 严禁对外公开项目内图/外链；2. 绝不替签安全验收（安全/电气/高空/消防/承重项必须 needs_human_review: true）
 import fs from 'node:fs';
@@ -901,26 +902,16 @@ function tightenWithRemote(local, merged) {
 export function createJudgeAuditStore({ dataDir, auditFile, env = process.env } = {}) {
   const filePath = auditFile || env?.SAIG_JUDGE_AUDIT_FILE || path.join(dataDir, 'judge-audit.json');
 
+  const db = new SqlState(filePath);
   const readState = () => {
-    if (!fs.existsSync(filePath)) return { version: 1, updated_at: null, records: [] };
-    try {
-      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      return {
-        version: 1,
-        updated_at: parsed.updated_at || null,
-        records: Array.isArray(parsed.records) ? parsed.records : [],
-      };
-    } catch {
-      return { version: 1, updated_at: null, records: [] };
-    }
+    const data=db.read({version:1,updated_at:null,records:[]});
+    if(!Array.isArray(data?.records))throw Error('验收裁决记录无法核验');
+    return data;
   };
 
   const writeState = (state) => {
-    fs.mkdirSync(path.dirname(filePath), { recursive: true });
     const next = { version: 1, updated_at: new Date().toISOString(), records: state.records.slice(-500) };
-    const tmp = `${filePath}.tmp.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
-    fs.writeFileSync(tmp, JSON.stringify(next, null, 2), 'utf8');
-    fs.renameSync(tmp, filePath);
+    db.write(next,db.snapshots.get(state));
     return next;
   };
 

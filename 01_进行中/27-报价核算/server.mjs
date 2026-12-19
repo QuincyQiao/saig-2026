@@ -124,7 +124,7 @@ async function readJsonBody(req) {
 
 export function makeServer({env=process.env,provider,auditFile,clientQuotesFile,dataDir}={}) {
   const dir=dataDir||env.DATA_DIR||dirname(clientQuotesFile||env.SAIG_CLIENT_QUOTES_FILE||auditFile||env.SAIG_JUDGE_AUDIT_FILE||env.SAIG_QUOTE_FILE||fileURLToPath(new URL('data/baseline.json',import.meta.url)))
-  if(env.DATA_DIR||dataDir){
+  if(env.DATA_DIR||dataDir||env.SAIG_DEMO_PORT){
     mkdirSync(dir,{recursive:true,mode:0o700})
     env={...env,SAIG_QUOTE_FILE:env.SAIG_QUOTE_FILE||join(dir,'draft.json')}
   }
@@ -380,10 +380,11 @@ export function makeServer({env=process.env,provider,auditFile,clientQuotesFile,
 
     if(!['GET','HEAD'].includes(req.method)) return send(405,{error:'不支持此方法'})
     if(path==='/api/health') {
+      judgeStore.list(1)
       return send(200,{
         ok:true,
         local:true,
-        service:'fengniao-quote-audit',
+        storage:'sqlite', service:'fengniao-quote-audit',
         aiSocket:isProxy
       })
     }

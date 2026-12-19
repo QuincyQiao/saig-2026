@@ -1,3 +1,4 @@
+import { SqlState, SqlLog } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -135,8 +136,8 @@ test('数据持久化到 data 目录，重启后保留', async (t) => {
   const s = await startServer();
   const api = authed(s.base, (await login(s.base, MANAGER)).token);
   await api('/api/projects/P28-JA/checkins', { method: 'POST', body: { pointId: 'S05', simulate: 'ok' } });
-  assert.ok(fs.existsSync(s.dataDir + '/db.json'));
-  assert.ok(fs.existsSync(s.dataDir + '/audit.log'));
+  assert.ok(new SqlState(s.dataDir+'/db.json').read().projects['P28-JA']);
+  assert.ok(new SqlLog(s.dataDir+'/audit.log').read().length>0);
   const { Store } = await import('../lib/store.mjs');
   const again = new Store(s.dataDir);
   assert.equal(again.progress('P28-JA').summary.done, 10);

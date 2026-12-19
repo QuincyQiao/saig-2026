@@ -1,3 +1,4 @@
+import { SqlState, SqlLog } from '../sqlite-store.mjs';
 import {clean,digest,prepareRoster,inspectField,refuse} from './field.mjs';
 // 数据持久化（data/）+ 项目作用域令牌 + 审计日志 + 进度实时重算
 import fs from 'node:fs';
@@ -44,8 +45,11 @@ export class Store {
     this.secret = Buffer.from(fs.readFileSync(keyFile, 'utf8').trim(), 'hex');
     this.dbFile = path.join(dir, 'db.json');
     this.auditFile = path.join(dir, 'audit.log');
-    if (fs.existsSync(this.dbFile)) {
-      this.db = JSON.parse(fs.readFileSync(this.dbFile, 'utf8'));
+    this.data=new SqlState(this.dbFile);
+    this.log=new SqlLog(this.auditFile);
+    this.db=this.data.read();
+    if (this.db!==undefined) {
+      if(!this.db?.projects || !this.db.photos)throw Error('验收记录不完整');
       for (const proj of Object.values(this.db.projects || {})) {
         if (!Array.isArray(proj.reworks)) proj.reworks = [];
         if (!proj.signoffs || typeof proj.signoffs !== 'object') proj.signoffs = {};
@@ -69,9 +73,8 @@ export class Store {
   }
 
   save() {
-    const tmp = this.dbFile + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(this.db), {mode:0o600});
-    fs.renameSync(tmp, this.dbFile);
+    try{this.data.write(this.db);}
+    catch(e){if(this.data.revision)this.db=this.data.read();throw e;}
   }
 
   // —— 演示数据：9 完成 / 2 施工中 / 1 缺项 / 2 不符 / 6 待施工 ——
@@ -203,13 +206,12 @@ export class Store {
 
   audit(entry) {
     const line = { at: new Date().toISOString(), ...entry };
-    fs.appendFileSync(this.auditFile, JSON.stringify(line) + '\n');
+    this.log.append(line);
     return line;
   }
 
   readAudit(pid, limit = 60) {
-    if (!fs.existsSync(this.auditFile)) return [];
-    const lines = fs.readFileSync(this.auditFile, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    const lines=this.log.read();
     return lines.filter(l=>l.pid===pid||(!l.pid&&l.targetPid===pid)).slice(-limit).reverse();
   }
 

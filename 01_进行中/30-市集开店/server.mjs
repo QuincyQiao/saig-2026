@@ -1,3 +1,4 @@
+import { stateFiles, writeTogether } from './sqlite-store.mjs';
 import {createServer} from 'node:http'
 import {randomBytes} from 'node:crypto'
 import {readFileSync,writeFileSync,existsSync,renameSync,mkdirSync,mkdtempSync,rmSync} from 'node:fs'
@@ -114,15 +115,6 @@ function temporaryDir(){
   process.once('exit',()=>rmSync(dir,{recursive:true,force:true}))
   return dir
 }
-function readJson(file,fallback){
-  return file&&existsSync(file)?JSON.parse(readFileSync(file,'utf8')):fallback
-}
-function writeJson(file,value){
-  if(!file)return
-  mkdirSync(dirname(file),{recursive:true})
-  writeFileSync(file+'.tmp',JSON.stringify(value,null,2),{mode:0o600})
-  renameSync(file+'.tmp',file)
-}
 function loadShops(records){
   const shops=new Map(templates.map(t=>[t.slug,t]))
   for(const record of records){
@@ -136,6 +128,10 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
   dataDir=file?dirname(file):env.DATA_DIR||temporaryDir(),
   auditFile=join(dataDir,'judge-audit.json'),intentsFile=join(dataDir,'intents.json')}={}){
   file??=join(dataDir,'local.json')
+  const table=stateFiles()
+  const readJson=(file,initial)=>table(file).read(initial)
+  const guard=(target,...related)=>related.filter(f=>table(f).db===table(target).db).map(f=>table(f).guard())
+  const writeJson=(target,value,...related)=>table(target).write(value,undefined,guard(target,...related))
   const previews=new Map()
   let revision=0
   const vendorToken=randomBytes(24).toString('hex')
@@ -146,16 +142,25 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
   let movements=restoreEvents(readJson(movementsFile,[]),db)
   const display=shop=>saleView(shop,movements,intentStore.listByShop(shop.slug))
   const journal=()=>ledger.concat(trades(movements,intentStore.all()))
-  let judgeStore=createJudgeStore(auditFile)
-  let intentStore=createIntentStore(intentsFile)
+  const reservations=()=>createIntentStore(intentsFile,table(intentsFile),()=>guard(intentsFile,file,movementsFile))
+  let judgeStore=createJudgeStore(auditFile,table(auditFile))
+  let intentStore=reservations()
+  function reload(){
+    db=loadShops(readJson(file,[]))
+    ledger=readJson(ledgerFile,[])
+    movements=restoreEvents(readJson(movementsFile,[]),db)
+    judgeStore=createJudgeStore(auditFile,table(auditFile))
+    intentStore=reservations()
+    revision++
+  }
   const enterpriseKit=createEnterpriseKit({
     appId:'30',appTitle:'市集开店助手',port:8830,dataDir,
     roles:['vendor','customer'],adminRoles:['vendor'],syntheticOnly:false,
     csvSchemas:[{id:'booth-ledger',label:'出摊收支流水',headers:ledgerHeaders,
       importUrl:'./api/import/booth-ledger.csv',exportUrl:'./api/export/booth-ledger.csv'}],
     getBackupPayload:()=>({
-      shops:[...db.values()],ledger,movements,intents:readJson(intentsFile,[]),
-      audit:readJson(auditFile,{version:1,seq:0,records:[]})
+      shops:[...db.values()],ledger,movements,intents:intentStore.all(),
+      audit:stateFiles()(auditFile).read({version:1,seq:0,records:[]})
     }),
     applyRestorePayload(data){
       if(!Array.isArray(data?.shops)||!Array.isArray(data.ledger)||!Array.isArray(data.intents)||
@@ -165,16 +170,13 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
       const events=restoreEvents(data.movements||[],shops)
       if(data.intents.some(x=>!shops.has(x?.shopSlug)||typeof x.id!=='string')||
         data.audit.records.some(x=>typeof x?.id!=='string'||!Array.isArray(x.overrides)))throw Error('业务记录有误')
-      writeJson(file,[...shops.values()])
-      writeJson(ledgerFile,entries)
-      writeJson(movementsFile,events)
-      writeJson(intentsFile,data.intents)
-      writeJson(auditFile,data.audit)
+      writeTogether([[table(file),[...shops.values()]],[table(ledgerFile),entries],
+        [table(movementsFile),events],[table(intentsFile),data.intents],[table(auditFile),data.audit]])
       db=shops
       ledger=entries
       movements=events
-      judgeStore=createJudgeStore(auditFile)
-      intentStore=createIntentStore(intentsFile)
+      judgeStore=createJudgeStore(auditFile,table(auditFile))
+      intentStore=reservations()
       revision++
     }
   })
@@ -185,7 +187,7 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
       for(const p of stock)if((p.held||p.onHand>0)&&!shop.products.some(q=>sameProduct(p,q)))
         throw Object.assign(Error(p.name+' 还有库存或预约，请先核对后再更换品名和规格'),{statusCode:409})
     }
-    writeJson(file,[...new Map(db).set(shop.slug,shop).values()])
+    writeJson(file,[...new Map(db).set(shop.slug,shop).values()],intentsFile,movementsFile)
     db.set(shop.slug,shop)
     return {...present(display(shop),count),mode,...(model?{model}:{}),...(slogan?{slogan}:{}),revision:++revision}
   }
@@ -251,7 +253,7 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
         const session=enterpriseKit.getSession(req)
         return send({
           ok:true,
-          service:'xiangkou-market',
+          storage:'sqlite',service:'xiangkou-market',
           lan:url.pathname===pathname && !req.headers['x-forwarded-proto'] && !hasProxyHeaders(req) && isLoopbackHost(req) ? ip||null : null,
           ai:!!ai,
           aiSocket:Boolean(env.SAIG_AI_SOCKET),
@@ -337,7 +339,7 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
         if(!replay(movements,proof)){
           const record=movement(shop,data,movements,intentStore.listByShop(shop.slug),proof)
           const next=[record,...movements]
-          writeJson(movementsFile,next)
+          writeJson(movementsFile,next,file,intentsFile)
           movements=next
           revision++
         }
@@ -361,7 +363,7 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
         })
         Object.assign(entries[0],proof)
         const updated=[...entries,...ledger]
-        writeJson(ledgerFile,updated)
+        writeJson(ledgerFile,updated,file,movementsFile,intentsFile)
         ledger=updated
         revision++
         if(batch)return send({ok:true,imported:entries.length,revision})
@@ -461,6 +463,7 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
       }
       return send({error:'未找到店铺或页面'},404)
     }catch(e){
+      if(e.code==='STORE_CONFLICT')reload()
       if(e.statusCode)return send({error:e.message},e.statusCode)
       if(e.code)return send({error:'本地文件读写失败'},500)
       return send({error:e instanceof TypeError?'请检查输入格式':e.message},400)

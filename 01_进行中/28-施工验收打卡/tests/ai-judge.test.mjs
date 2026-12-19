@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 // AI 工序达标自动初审、隐患分级、整改催办、红线拦截、SAIG_AI_SOCKET 收紧边界与人工覆写持久化测试
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -407,7 +408,7 @@ test('SAIG_AI_SOCKET 线上通道：模型只能收紧绝不可放宽安全隐�
   assert.equal(socketCalls, callsBeforeRedline, '红线拦截请求严禁外发远端模型');
 });
 
-test('人工覆写与原子持久化：写入 data/judge-audit.json 且服务重启后完整保留', async (t) => {
+test('人工覆写与原子持久化：写入 SQLite 且服务重启后完整保留', async (t) => {
   const sharedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fn28-persist-'));
   const auditFile = path.join(sharedDir, 'judge-audit.json');
   t.after(() => fs.rmSync(sharedDir, { recursive: true, force: true }));
@@ -449,7 +450,7 @@ test('人工覆写与原子持久化：写入 data/judge-audit.json 且服务重
   assert.equal(ovBody.ok, true);
   assert.equal(ovBody.overridden, true);
   assert.equal(ovBody.effective_decision, 'HUMAN_SIGNED_APPROVED');
-  assert.ok(fs.existsSync(auditFile), '应原子落盘 judge-audit.json');
+  assert.ok(new SqlState(auditFile).read().records.length>0, '应原子提交验收记录');
 
   // 关闭服务并在同一数据目录重启，核验持久化的裁决与覆写记录不丢
   await s1.close({ keepDir: true });

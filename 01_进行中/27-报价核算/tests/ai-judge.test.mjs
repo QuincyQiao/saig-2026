@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createServer as createHttpServer} from 'node:http'
@@ -71,6 +72,7 @@ test('health 扩展字段、CSP frame-ancestors self、反代同源放行与非�
   assert.deepEqual(JSON.parse(localHealth.body), {
     ok: true,
     local: true,
+    storage: 'sqlite',
     service: 'fengniao-quote-audit',
     aiSocket: false
   })
@@ -340,7 +342,7 @@ test('历史真实客户报价外传与个人隐私红线硬拦截，绝不落�
   }
 
   // Verify on-disk audit file NEVER contains raw sensitive text, phone, or ID card
-  const diskText = readFileSync(auditFile, 'utf8')
+  const diskText = JSON.stringify(new SqlState(auditFile).read())
   assert.ok(!diskText.includes(secretPhone), '手机号绝不能写入 judge-audit.json')
   assert.ok(!diskText.includes(secretId), '身份证号绝不能写入 judge-audit.json')
   assert.ok(!diskText.includes('去年大客户历史报价原件'), '敏感原文绝不能写入 judge-audit.json')

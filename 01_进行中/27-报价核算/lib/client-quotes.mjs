@@ -1,14 +1,4 @@
-import {
-  closeSync,
-  fsyncSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync
-} from 'node:fs'
-import {dirname} from 'node:path'
+import { SqlState } from '../sqlite-store.mjs';
 import {fileURLToPath} from 'node:url'
 import {randomUUID} from 'node:crypto'
 import {audit, modes, snapshot, validateShape} from './audit.mjs'
@@ -77,10 +67,10 @@ export function sanitizeClientQuote(record) {
 export function createClientQuoteStore({clientQuotesFile, env = process.env} = {}) {
   const file = clientQuotesFile || env.SAIG_CLIENT_QUOTES_FILE || DEFAULT_CLIENT_QUOTES_FILE
 
+  const db=new SqlState(file)
   function readStored() {
     try {
-      const raw = readFileSync(file, 'utf8')
-      const parsed = JSON.parse(raw)
+      const parsed = db.read({items:[]})
       if (!Array.isArray(parsed?.items)) throw Error()
       return parsed.items
     } catch(e) {
@@ -100,27 +90,8 @@ export function createClientQuoteStore({clientQuotesFile, env = process.env} = {
   }
 
   function writeAll(items) {
-    mkdirSync(dirname(file), {recursive: true})
     const safeItems = items.filter(Boolean).map(r=>({...sanitizeClientQuote(r),requestKey:r.requestKey,requestHash:r.requestHash,quoteHash:r.quoteHash}))
-    const payload = JSON.stringify({version: 1, items: safeItems}, null, 2) + '\n'
-    const tmp = `${file}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`
-    try {
-      writeFileSync(tmp, payload, {mode: 0o600})
-      try {
-        const fd = openSync(tmp, 'r')
-        try {
-          fsyncSync(fd)
-        } finally {
-          closeSync(fd)
-        }
-      } catch {
-        // 某些虚拟文件系统不支持 fsync，忽略即可
-      }
-      renameSync(tmp, file)
-    } catch (err) {
-      try {unlinkSync(tmp)} catch {}
-      throw err
-    }
+    db.write({version:1,items:safeItems})
     return safeItems
   }
 

@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Duplex} from 'node:stream'
@@ -126,16 +127,17 @@ test('本机草稿原子保存、重启读取、冲突及非法覆盖保护',asy
   const quote=JSON.parse((await request('/api/baseline')).body).quote
   const saved=await draft({quote,reference:quote})
   assert.equal(saved.status,200)
-  assert.equal(statSync(file).mode&0o777,0o600)
+  assert.equal(statSync(join(dir,'saig.sqlite')).mode&0o777,0o600)
   const {revision}=JSON.parse(saved.body)
   assert.deepEqual(JSON.parse((await draft()).body).quote,quote)
-  const first=readFileSync(file,'utf8')
+  const db=new SqlState(file)
+  const first=db.read()
   assert.equal((await draft({quote})).status,409)
   assert.equal((await draft({quote:{rows:[null]},revision})).status,409)
-  assert.equal(readFileSync(file,'utf8'),first)
+  assert.deepEqual(db.read(),first)
   assert.equal((await draft({quote:{rows:[],taxRate:0},revision})).status,200)
-  assert.deepEqual(readdirSync(dir),['draft.json'])
-  writeFileSync(file,'{}')
+  assert.deepEqual(readdirSync(dir),['saig.sqlite'])
+  db.read();db.write({})
   assert.equal((await draft({quote})).status,409)
-  assert.equal(readFileSync(file,'utf8'),'{}')
+  assert.deepEqual(db.read(),{})
 })
