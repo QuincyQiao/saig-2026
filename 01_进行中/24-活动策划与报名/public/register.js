@@ -255,7 +255,8 @@ $('h5Form').addEventListener('submit', async (e) => {
   clearError();
 
   if($('btnSubmitReg').disabled)return;
-  if(!/^\+?[\d ()-]{6,25}$/.test($('regContact').value.trim()) || $('regContact').value.replace(/\D/g,'').length<6){
+  const contact = $('regContact').value.normalize('NFKC').trim();
+  if(!/^\+?[\d ()-]{6,25}$/.test(contact) || contact.replace(/\D/g,'').length<6){
     showError('请核对联系电话，填写至少六位数字。');return;
   }
   if (!$('regConsent').checked) {
@@ -274,7 +275,7 @@ $('h5Form').addEventListener('submit', async (e) => {
       headers: { 'Content-Type': 'application/json','X-Saig-Role':'visitor','Idempotency-Key':submissionKey },
       body: JSON.stringify({
         name: $('regName').value.trim(),
-        contact: $('regContact').value.trim(),
+        contact,
         note: $('regNote').value.trim(),
         isVirtualParticipant: Boolean(flagEl && flagEl.checked),
         consentCurrentActivityOnly: $('regConsent').checked
