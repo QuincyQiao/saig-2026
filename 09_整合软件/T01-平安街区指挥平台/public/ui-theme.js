@@ -110,13 +110,20 @@
       original.setAttribute('aria-label','设置');
       document.getElementById('cfgTitle').lastChild.textContent = '设置';
     }
-    button.addEventListener('click', e => {
+    function openAppearance(e) {
       e.stopPropagation();
       if (!dialog.isConnected) document.body.append(dialog);
       dialog.append(group);
       dialog.showModal();
       group.querySelector('input:checked').focus({preventScroll:true});
-    });
+    }
+    button.addEventListener('click', openAppearance);
+    // 台账尚未载入时，参数抽屉读不到配置，先提供独立的外观选项。
+    if (original) original.addEventListener('click', e => {
+      if (!document.body.classList.contains('is-booting')) return;
+      e.stopImmediatePropagation();
+      openAppearance(e);
+    }, true);
     dismiss.addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', e => {
       if (e.target !== dialog) return;
@@ -126,7 +133,8 @@
     dialog.addEventListener('keydown', e => e.stopPropagation());
     dialog.addEventListener('close', () => {
       if (native && usingNative) native.prepend(group);
-      if (button.isConnected) button.focus({preventScroll:true});
+      if (usingNative) original.focus({preventScroll:true});
+      else if (button.isConnected) button.focus({preventScroll:true});
     });
     const places = tag.dataset.mount.split('|');
     const visible = el => el && el.getClientRects().length && el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== 'hidden';
