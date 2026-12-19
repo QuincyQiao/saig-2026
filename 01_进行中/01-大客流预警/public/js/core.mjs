@@ -20,9 +20,12 @@ export const DEFAULT_THRESHOLDS = {
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
-export function footPoint(b) { return [b.x + b.w / 2, b.y + b.h]; }
+export function footPoint(b) { return [clamp01(b.x + b.w / 2), clamp01(b.y + b.h)]; }
 
 export function pointInPolygon([px, py], poly) {
+  // 画面最右、最下沿仍属于画面。内部共享边维持半开判定，避免相邻区域重复计数。
+  if (px === 1) px -= Number.EPSILON;
+  if (py === 1) py -= Number.EPSILON;
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [xi, yi] = poly[i], [xj, yj] = poly[j];
