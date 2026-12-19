@@ -15,3 +15,7 @@ cd 09_整合软件/T02-豚豚校园互助OS
 SAIG_AI_OFFLINE=1 node --test tests/*.test.mjs
 SAIG_AI_OFFLINE=1 node server.mjs
 ```
+
+## 核对版本
+
+提交说明中的 `Local-Source` 指向对应设备的本地提交。两个 `clean-*-20261219` 设备标签记录首轮基线。对照分支时按模块比对差异，保留各自的独立改动。GitHub 更新不会触发网站发布。
