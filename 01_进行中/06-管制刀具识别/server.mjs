@@ -1,7 +1,8 @@
+import { SqlLog } from './sqlite-store.mjs';
 import { readApiBody, parseJson } from './lib/synthetic-input.mjs';
 import { judgeSynthetic } from './lib/synthetic-judge.mjs';
 import {createServer} from 'node:http'
-import {readFileSync,mkdirSync,appendFileSync,existsSync} from 'node:fs'
+import {readFileSync} from 'node:fs'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
@@ -56,14 +57,13 @@ async function body(req,max,tooLargeStatus=413){
   return Buffer.concat(chunks)
 }
 export function application(dir=join(root,'data')){
-  const ledger=join(dir,'reviews.jsonl')
-  const history=existsSync(ledger)?readFileSync(ledger,'utf8').split('\n').filter(Boolean).map(line=>{
-    const {ref,decision,confidence,threshold,time}=JSON.parse(line)
+  const ledger=new SqlLog(join(dir,'reviews.jsonl'))
+  const history=ledger.read().map(({ref,decision,confidence,threshold,time})=>{
     if(!/^(s\d\d|upload-[0-9a-f-]{36})$/.test(ref)||!verbs.includes(decision)||![confidence,threshold,time].every(Number.isInteger))throw Error('复核记录格式异常')
     return {ref,decision,confidence,threshold,time}
-  }):[]
+  })
   const cache=new Map(),issued=new Map()
-  const dispatches=createDispatchStore(dir)
+  const dispatches=createDispatchStore(dir,()=>ledger.guard(history.length))
   const ensureSample=ref=>{
     if(!cache.has(ref)&&samples.some(s=>s.id===ref)){
       const result=analyze(readFileSync(join(root,'samples',ref+'.png')))
@@ -126,7 +126,7 @@ export function application(dir=join(root,'data')){
         const lanUrls=listLanUrls(activePort)
         const c=dispatches.counts()
         return send(200,{
-          aiSocket: Boolean(process.env.SAIG_AI_SOCKET), syntheticOnly: true, ok:true,
+          storage:'sqlite', aiSocket: Boolean(process.env.SAIG_AI_SOCKET), syntheticOnly: true, ok:true,
           service:'SAIG-2026-06-Blade-Review',
           mode:'100%-local-offline',
           port:activePort,
@@ -173,9 +173,10 @@ export function application(dir=join(root,'data')){
       if(prior && prior.decision===entry.decision && prior.threshold===entry.threshold)return send(201,prior)
       if(dispatches.findLatestByRef(entry.ref)?.status==='dispatched')return send(409,{error:'已派发，请等待现场回传'})
       try{
-        mkdirSync(dir,{recursive:true})
-        appendFileSync(ledger,JSON.stringify(entry)+'\n',{mode:0o600})
-      }catch{return send(500,{error:'无法保存，请检查 data 目录权限'})}
+        ledger.append(entry,[ledger.guard(history.length),dispatches.guard()])
+       }catch(error){
+        if(error.code==='STORE_CONFLICT')return send(409,{error:'复核或派单记录已更新，请重新核对'})
+        return send(500,{error:'无法保存，请检查 data 目录权限'})}
       history.push(entry)
       return send(201,entry)
     }
@@ -212,7 +213,9 @@ export function application(dir=join(root,'data')){
           operator:input.operator||'指挥席-01',
           sceneDataUrl:sampleMeta?null:input.sceneDataUrl||null
         })
-      }catch{return send(500,{error:'无法保存派单记录，请检查 data 目录权限'})}
+       }catch(error){
+        if(error.code==='STORE_CONFLICT')return send(409,{error:'复核或派单记录已更新，请重新核对'})
+        return send(500,{error:'无法保存派单记录，请检查 data 目录权限'})}
       const board10=await pushToBoard10(boardPayload('dispatch_patrol',{
         ...item,
         status:'confirmed',
@@ -242,7 +245,9 @@ export function application(dir=join(root,'data')){
           note:input?.note,
           unit:input?.unit
         })
-      }catch{return send(500,{error:'无法保存核查回传，请检查 data 目录权限'})}
+       }catch(error){
+        if(error.code==='STORE_CONFLICT')return send(409,{error:'复核或派单记录已更新，请重新核对'})
+        return send(500,{error:'无法保存核查回传，请检查 data 目录权限'})}
       if(outcomeRes.error)return send(outcomeRes.statusCode||400,{error:outcomeRes.error})
       const {dispatch,report}=outcomeRes
       const board10=await pushToBoard10(boardPayload('patrol_'+report.code,{

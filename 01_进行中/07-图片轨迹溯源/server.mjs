@@ -219,7 +219,7 @@ export function createAppServer(options = {}) {
   const capturesById = new Map(manifest.captures.map((c) => [c.id, c]));
   const presetsById = new Map(manifest.queryPresets.map((p) => [p.id, p]));
   const store = new LocalStore(rootDir, options.dataDir || null);
-  const vision = new VisionEngine(rootDir);
+  const vision = new VisionEngine(rootDir,null,store.dataDir);
 
   // Warm local index on startup
   const indexInfo = vision.ensureIndex(manifest.captures);
@@ -250,7 +250,7 @@ export function createAppServer(options = {}) {
         const vh = vision.checkSwiftHealth();
         const lan = getLanInfo(server, req);
         return sendJson(res, 200, {
-          aiSocket: Boolean(process.env.SAIG_AI_SOCKET), syntheticOnly: true, ok: true,
+          storage:'sqlite', aiSocket: Boolean(process.env.SAIG_AI_SOCKET), syntheticOnly: true, ok: true,
           service: 'saig-07-cross-camera-appearance-trajectory',
           timestamp: new Date().toISOString(),
           visionEngine: vh.engine,
@@ -393,7 +393,7 @@ export function createAppServer(options = {}) {
         const body = await readJsonBody(req);
         const threshold = Number.isFinite(Number(body.threshold)) ? Math.max(40, Math.min(95, Number(body.threshold))) : 74;
         let category = ['person', 'object', 'auto'].includes(body.category) ? body.category : 'auto';
-        let queryImageAbs = null;
+        let queryImageAbs = null, searchObjects;
         let queryPreview = null;
         let crop = null;
         let anonymousLabel = '';
@@ -429,6 +429,7 @@ export function createAppServer(options = {}) {
         }
 
         const result = vision.search({
+          searchObjects,
           queryImagePath: queryImageAbs,
           crop,
           category,
@@ -752,7 +753,7 @@ export function createAppServer(options = {}) {
               deliveryMode = 'live-board10-http';
             }
           } catch {
-            // #10 offline or standalone mode: safely staged in data/board10-outbox.json
+            // #10 offline or standalone mode: safely staged in the local database
           }
         }
 
@@ -773,7 +774,7 @@ export function createAppServer(options = {}) {
           clueId: cluePacket.clueId,
           detail: `推送线索至 #10 统一看板（${cluePacket.clueId}）：${cluePacket.anonymousLabel}｜最后点位 ${lastNode.cameraId} ${lastNode.shortTime}（${deliveredToBoard10 ? '已实时送达 #10' : '已在本单留存，统一看板尚未回执'}）`
         });
-        store.saveSession(session);
+        store.saveSession(session,fresh);
 
         return sendJson(res, 200, {
           ok: true,

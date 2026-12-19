@@ -90,7 +90,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
       const port = portMatch ? portMatch[1] : String(process.env.PORT || 8801);
       const lanIp = vs.photoModel ? '127.0.0.1' : pickLanIp();
       return {
-        aiSocket: Boolean(process.env.SAIG_AI_SOCKET), syntheticOnly: !vs.photoModel, ok: true, service: '平安街区 · 大客流风险提示', version: '1.0.0', time: new Date().toISOString(),
+        storage: 'sqlite', aiSocket: Boolean(process.env.SAIG_AI_SOCKET), syntheticOnly: !vs.photoModel, ok: true, service: '平安街区 · 大客流风险提示', version: '1.0.0', time: new Date().toISOString(),
         offline: true, offlineGuard: offlineGuardInstalled(), externalDependencies: 0,
         lanIp, lanUrl: `http://${lanIp}:${port}/`,
         vision: vs, label: REVIEW_LABEL, scope: '平安街区 · 公开模拟版 · 仅使用合成样例',

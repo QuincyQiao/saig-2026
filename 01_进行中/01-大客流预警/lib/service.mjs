@@ -1,3 +1,4 @@
+import { stateFiles,writeTogether } from '../sqlite-store.mjs';
 // 业务服务：点位配置、阈值、分析、出入口计数、时间序列、风险提示与人工复核台账
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,16 +37,15 @@ export const DEFAULT_POINTS = {
 const httpError = (status, msg) => Object.assign(new Error(msg), { status });
 
 export class Store {
-  constructor(dir) { this.dir = dir; fs.mkdirSync(dir, { recursive: true }); }
-  file(name) { return path.join(this.dir, `${name}.json`); }
-  read(name, fallback) {
-    try { return JSON.parse(fs.readFileSync(this.file(name), 'utf8')); } catch { return structuredClone(fallback); }
+  constructor(dir) {
+    this.dir=dir;
+    this.state=stateFiles(dir);
   }
-  write(name, value) {
-    const tmp = `${this.file(name)}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(value, null, 1));
-    fs.renameSync(tmp, this.file(name));
-    return value;
+  table(name) { return this.state(path.join(this.dir,name+'.json')); }
+  read(name,fallback) { return this.table(name).read(structuredClone(fallback)); }
+  commit(service,names) {
+    try { writeTogether(names.map(k=>[this.table(k),service[k]])); }
+    catch(error) { service.reload(); throw error; }
   }
 }
 
@@ -96,11 +96,13 @@ function buildHeatPreview(boxes = [], point = null) {
 export class Service {
   constructor({ dataDir }) {
     this.store = new Store(dataDir);
+    this.reload();
+  }
+  reload() {
     this.points = this.store.read('points', DEFAULT_POINTS);
     for (const [k, v] of Object.entries(DEFAULT_POINTS)) if (!this.points[k]) this.points[k] = structuredClone(v);
     this.thresholds = this.store.read('thresholds', DEFAULT_THRESHOLDS);
-    if (!fs.existsSync(this.store.file('series'))) this.store.write('series', seedSeries());
-    this.series = this.store.read('series', {});
+    this.series = this.store.read('series') ?? this.store.table('series').write(seedSeries());
     this.flow = this.store.read('flow', {});
     this.alerts = this.store.read('alerts', []);
     this.dispatches = this.store.read('dispatches', []);
@@ -137,7 +139,7 @@ export class Service {
       if (!(+body.frameAreaM2 > 0)) throw httpError(400, '画面覆盖面积须为正数');
       p.frameAreaM2 = +body.frameAreaM2;
     }
-    this.store.write('points', this.points);
+    this.store.commit(this,['points']);
     return { point: p, current: this.recompute(id) };
   }
 
@@ -147,7 +149,7 @@ export class Service {
     const errs = validateThresholds(clean);
     if (errs.length) throw httpError(400, errs.join('；'));
     this.thresholds = clean;
-    this.store.write('thresholds', clean);
+    this.store.commit(this,['thresholds']);
     // 即时重算各点位最近一帧的预警等级
     const recomputed = {};
     for (const id of Object.keys(this.points)) recomputed[id] = this.recompute(id);
@@ -263,11 +265,7 @@ export class Service {
   }
 
   persist() {
-    this.store.write('series', this.series);
-    this.store.write('flow', this.flow);
-    this.store.write('alerts', this.alerts);
-    this.store.write('dispatches', this.dispatches);
-    this.store.write('last', this.last);
+    this.store.commit(this,['series','flow','alerts','dispatches','last']);
   }
 
   trend(pointId) {
@@ -370,8 +368,7 @@ export class Service {
       by: 'human',
     };
     this.ledger.push(entry);
-    this.store.write('alerts', this.alerts);
-    this.store.write('ledger', this.ledger);
+    this.store.commit(this,['alerts','ledger']);
     void this.reportToBoard10(a, `review_${action}`);
     return assertNoIdentity({ alert: a, ledgerEntry: entry });
   }
@@ -455,9 +452,7 @@ export class Service {
       at, by: 'human',
     };
     this.ledger.push(ledgerEntry);
-    this.store.write('alerts', this.alerts);
-    this.store.write('dispatches', this.dispatches);
-    this.store.write('ledger', this.ledger);
+    this.store.commit(this,['alerts','dispatches','ledger']);
     const board10 = await this.reportToBoard10(a, 'dispatch_patrol');
     return assertNoIdentity({ ok: true, alert: a, dispatch: dispatchEntry, ledgerEntry, board10 });
   }
@@ -521,9 +516,7 @@ export class Service {
       at, by: 'human',
     };
     this.ledger.push(ledgerEntry);
-    this.store.write('alerts', this.alerts);
-    this.store.write('dispatches', this.dispatches);
-    this.store.write('ledger', this.ledger);
+    this.store.commit(this,['alerts','dispatches','ledger']);
     const board10 = await this.reportToBoard10(a, `field_${code}`);
     return assertNoIdentity({ ok: true, alert: a, dispatch, feedback: fb, ledgerEntry, board10 });
   }
@@ -580,10 +573,7 @@ export class Service {
     this.thresholds = structuredClone(DEFAULT_THRESHOLDS);
     this.series = seedSeries();
     this.flow = {}; this.alerts = []; this.dispatches = []; this.ledger = []; this.last = {};
-    this.store.write('points', this.points);
-    this.store.write('thresholds', this.thresholds);
-    this.store.write('ledger', this.ledger);
-    this.persist();
+    this.store.commit(this,['points','thresholds','ledger','series','flow','alerts','dispatches','last']);
     return { ok: true };
   }
 

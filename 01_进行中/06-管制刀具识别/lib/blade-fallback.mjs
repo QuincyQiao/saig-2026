@@ -197,3 +197,5 @@ export function analyze(bytes,{native=true}={}) {
   return {notice:NOTICE,width,height,engine,box,detail,confidence:best?.confidence??0,features:best?.features??null,
     wrist:!!best?.wrist,salient:!!best?.salient,ms:Math.ceil(performance.now()-start)}
 }
+
+export {proposals,crop}

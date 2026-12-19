@@ -1,7 +1,8 @@
+import { SqlState } from './sqlite-store.mjs';
 import {readApiBody,parseJson,syntheticMetrics} from './lib/synthetic-input.mjs'
 import {createHash,randomUUID} from 'node:crypto'
 import {createServer} from 'node:http'
-import {readFileSync,existsSync,mkdirSync,writeFileSync,renameSync} from 'node:fs'
+import {readFileSync,existsSync} from 'node:fs'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {execFile} from 'node:child_process'
 import {join} from 'node:path'
@@ -40,10 +41,23 @@ function native(rgb){
     task.stdin.end(encode(rgb))
   })
 }
-export async function infer(rgb,run=native){
+export async function infer(rgb,run=native,countFrame=null){
   check(rgb.length===size,'仅接受 960 × 540 RGB 帧')
+  let colored=clusters(rgb)
+  if(run===native){
+    // Only byte-identical sample drawings bypass inference on import.
+    if(colored.length && Object.keys(times).some(key=>samples(key).some(f=>
+      f.boxes.length===colored.length && sampleRGB(readFileSync(join(root,f.image))).equals(rgb))))
+      return {boxes:colored,engine:'在线模拟视觉引擎（合成样例）'}
+    // A photo may contain a few matching colors. Never count them if both models fail.
+    colored=[]
+    const local=await countFrame?.(rgb)
+    if(local){
+      check(local.boxes.length<=400,'人数超出单帧处理上限')
+      return local
+    }
+  }
   const detected=await run(rgb)
-  const colored=clusters(rgb)
   // Flat pixel-art characters are outside Vision's photo domain.
   if(colored.length && !detected?.length) return {boxes:colored,engine:'在线模拟视觉引擎（合成样例）'}
   check(detected!==null,'Vision 不可用，离线合成引擎仅支持合成样例图。请在宿主编译并验证 Vision。')
@@ -56,8 +70,8 @@ const sceneNames={surge:'沿江通道',corner:'街角广场',queue:'陶仙居门
 const octet='(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)'
 const origin=new RegExp(`^(?:127\\.0\\.0\\.1|localhost|10\\.${octet}\\.${octet}\\.${octet}|172\\.(?:1[6-9]|2\\d|3[01])\\.${octet}\\.${octet}|192\\.168\\.${octet}\\.${octet}|100\\.(?:6[4-9]|[7-9]\\d|1[01]\\d|12[0-7])\\.${octet}\\.${octet}|[a-zA-Z0-9-]+\\.local)(?::\\d{1,5})?$`)
 export function application(dir=join(root,'data')){
-  const file=join(dir,'state.json')
-  const loaded=existsSync(file)?JSON.parse(readFileSync(file)):{rules:defaults,reviews:[],reports:[],overrides:[]}
+  const file=new SqlState(join(dir,'state.json'))
+  const loaded=file.read()??{rules:defaults,reviews:[],reports:[],overrides:[]}
   let state={rules:loaded.rules,reviews:loaded.reviews||[],reports:loaded.reports||[],overrides:loaded.overrides||[]}
   validateRules(state.rules)
   let uploads=[],busy=false,series=''
@@ -95,9 +109,8 @@ export function application(dir=join(root,'data')){
   }
   function commit(rules,reviews=state.reviews,reports=state.reports,overrides=state.overrides){
     const next={rules:validateRules(rules),reviews:reviews.slice(-500),reports:reports.slice(-500),overrides:overrides.slice(-500)}
-    mkdirSync(dir,{recursive:true})
-    writeFileSync(file+'.tmp',JSON.stringify(next),{mode:0o600})
-    renameSync(file+'.tmp',file)
+    try { file.write(next) }
+    catch(error) { state=file.read(state); throw error }
     state=next
   }
   function frameStamp(key,index,rules){
@@ -142,7 +155,7 @@ export function application(dir=join(root,'data')){
         if(Object.hasOwn(mime,path))return send(readFileSync(join(root,'public',path==='/'?'index.html':path.slice(1))),mime[path])
         if(/^\/samples\/(surge|corner|queue|show)\/([0-9]|1[0-2])\.png$/.test(path))
           return send(readFileSync(join(root,path)),'image/png')
-        if(path==='/api/health')return send({ok:true,service:'saig-05-crowd-gathering',offline:true,syntheticOnly:true,aiSocket:Boolean(process.env.SAIG_AI_SOCKET),visionBinary:existsSync(binary),fallback:'在线模拟视觉引擎（合成样例）'})
+        if(path==='/api/health')return send({ok:true,service:'saig-05-crowd-gathering',offline:true,syntheticOnly:true,storage:'sqlite', aiSocket:Boolean(process.env.SAIG_AI_SOCKET),visionBinary:existsSync(binary),fallback:'在线模拟视觉引擎（合成样例）'})
         if(path==='/api/rules')return send(state.rules)
         if(path==='/api/reviews')return send(state.reviews)
         if(path==='/api/reports')return send(state.reports)
@@ -270,6 +283,8 @@ export function application(dir=join(root,'data')){
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const port=Number(process.env.PORT||8805)
+  const research=!process.env.SAIG_AI_SOCKET && (process.argv.includes('--research') || process.env.T01_RESEARCH==='1')
+  if(research){process.env.T01_RESEARCH='1';process.env.HOST='127.0.0.1'}
   const host=process.env.HOST||'0.0.0.0'
   createServer(application()).listen(port,host,()=>console.log('平安街区 http://'+(host==='0.0.0.0'?'127.0.0.1':host)+':'+port))
 }

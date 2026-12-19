@@ -272,6 +272,12 @@ function draw(r,alert){
 function evidence(r){
   $('#features').replaceChildren()
   const f=r.features
+  if(r.observation){
+    const {knifeScore,reason}=r.observation
+    $('#geometry').textContent=knifeScore==null?'仅有轮廓参考':knifeScore>0?'刀类候选 · 检测分 '+knifeScore+' / 100':'未检出清晰刀类候选'
+    $('#reason').textContent=[reason,'结合场景后的提示分为 '+r.confidence+' / 100，提示线为 '+threshold+'。请核对原图，无法据此认定管制属性。'].join(' ')
+    return
+  }
   if(!f){
     $('#geometry').textContent='未发现明显连续疑似物件'
     $('#reason').textContent='局部放大图展示画面中心区域，请值班人员结合街面环境查看原图。'
@@ -315,7 +321,7 @@ function render(){
   const r=results.get(current)
   if(!r||$('.frames').dataset.loaded!==current)return
   const alert=r.confidence>=threshold
-  $('#headline').textContent=alert?notice:'未达提示阈值 · 可人工查看'
+  $('#headline').textContent=alert?notice:r.observation?.knifeScore>0?'有刀类候选 · 未达提示线':'未达提示阈值 · 可人工查看'
   $('#latency').textContent='提示线 '+threshold+'%'
   $('#score').textContent=r.confidence+'%'
   $('#scoreblock').classList.toggle('alert',alert)

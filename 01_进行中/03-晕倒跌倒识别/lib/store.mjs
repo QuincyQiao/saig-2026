@@ -1,3 +1,4 @@
+import { SqlState, writeTogether } from '../sqlite-store.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -72,7 +73,7 @@ function formatLocalTimestamp(date = new Date()) {
 export class AlertStore {
   constructor(dataDir = path.join(ROOT, 'data')) {
     this.dataDir = dataDir;
-    this.stateFile = path.join(this.dataDir, 'state.json');
+    this.db = new SqlState(path.join(this.dataDir,'state.json'));
     this.uploadsDir = path.join(this.dataDir, 'uploads');
     fs.mkdirSync(this.dataDir, { recursive: true });
     fs.mkdirSync(this.uploadsDir, { recursive: true });
@@ -103,28 +104,21 @@ export class AlertStore {
   }
 
   load() {
-    try {
-      if (fs.existsSync(this.stateFile)) {
-        const raw = fs.readFileSync(this.stateFile, 'utf8');
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.config && Array.isArray(parsed.alerts)) {
-          parsed.alerts = parsed.alerts.map(normalizeAlertRecord);
-          return parsed;
-        }
-      }
-    } catch {
-      // Fallback to clean state
+    const data=this.db.read();
+    if (data===undefined) {
+      const init=this.defaultState();
+      this.save(init);
+      return init;
     }
-    const init = this.defaultState();
-    this.save(init);
-    return init;
+    if (!data?.config || !Array.isArray(data.alerts)) throw Error('预警台账无效');
+    data.alerts=data.alerts.map(normalizeAlertRecord);
+    return data;
   }
 
-  save(nextState = this.state) {
-    this.state = nextState;
-    const tmp = `${this.stateFile}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), 'utf8');
-    fs.renameSync(tmp, this.stateFile);
+  save(nextState=this.state,related=[]) {
+    try { writeTogether([[this.db,nextState],...related]); }
+    catch(error) { this.state=this.db.read(); throw error; }
+    this.state=nextState;
   }
 
   getConfig() {
@@ -364,7 +358,7 @@ export class AlertStore {
     return alert;
   }
 
-  recordBoard10Push(alertId, pushResult = {}) {
+  recordBoard10Push(alertId, pushResult = {}, related=[]) {
     const alert = this.state.alerts.find(a => a.id === alertId);
     if (!alert) return null;
     normalizeAlertRecord(alert);
@@ -387,7 +381,7 @@ export class AlertStore {
       reviewedAt: nowIso,
       reviewedAtDisplay: nowDisp
     });
-    this.save();
+    this.save(this.state,related);
     return alert;
   }
 

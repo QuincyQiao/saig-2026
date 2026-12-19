@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -42,48 +43,33 @@ export class LocalStore {
     this.rootDir = rootDir;
     this.dataDir = customDataDir || path.join(rootDir, 'data');
     this.uploadsDir = path.join(this.dataDir, 'uploads');
-    this.sessionsPath = path.join(this.dataDir, 'sessions.json');
-    this.outboxPath = path.join(this.dataDir, 'board10-outbox.json');
+    this.sessions=new SqlState(path.join(this.dataDir,'sessions.json'));
+    this.outbox=new SqlState(path.join(this.dataDir,'board10-outbox.json'));
+    this.loaded=new WeakMap();
     fs.mkdirSync(this.uploadsDir, { recursive: true });
-    if (!fs.existsSync(this.sessionsPath)) {
-      fs.writeFileSync(this.sessionsPath, JSON.stringify({ sessions: [] }, null, 2), 'utf8');
-    }
-    if (!fs.existsSync(this.outboxPath)) {
-      fs.writeFileSync(this.outboxPath, JSON.stringify({ clues: [] }, null, 2), 'utf8');
-    }
-  }
-
-  _readSessionsFile() {
-    try {
-      const raw = fs.readFileSync(this.sessionsPath, 'utf8');
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed.sessions) ? parsed.sessions : [];
-    } catch {
-      return [];
-    }
-  }
-
-  _writeSessionsFile(sessions) {
-    const tmp = `${this.sessionsPath}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ sessions: sessions.slice(0, 60) }, null, 2), 'utf8');
-    fs.renameSync(tmp, this.sessionsPath);
   }
 
   listSessions() {
-    return this._readSessionsFile();
+    const {sessions}=this.sessions.read({sessions:[]});
+    if (!Array.isArray(sessions)) throw Error('复核记录格式错误');
+    for(const row of sessions) this.loaded.set(row,JSON.stringify(row));
+    return sessions;
   }
 
-  getSession(id) {
-    return this._readSessionsFile().find((s) => s.id === id) || null;
-  }
+  getSession(id) { return this.listSessions().find(row=>row.id===id)??null; }
 
-  saveSession(session) {
+  saveSession(session,basis=session) {
     assertNoRedLineViolation(session);
-    const sessions = this._readSessionsFile();
-    const idx = sessions.findIndex((s) => s.id === session.id);
-    if (idx >= 0) sessions[idx] = session;
-    else sessions.unshift(session);
-    this._writeSessionsFile(sessions);
+    const before=this.loaded.get(basis);
+    this.sessions.update(data=>{
+      const at=data.sessions.findIndex(row=>row.id===session.id);
+      if (JSON.stringify(data.sessions[at])!==before)
+        throw Object.assign(Error('复核记录已更新，请刷新后重试'),{status:409});
+      if(at>=0)data.sessions[at]=session;
+      else data.sessions.unshift(session);
+      data.sessions.length=Math.min(data.sessions.length,60);
+    },{sessions:[]});
+    this.loaded.set(session,JSON.stringify(session));
     return session;
   }
 
@@ -101,7 +87,7 @@ export class LocalStore {
     const id = `upload-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
     const filename = `${id}.${ext}`;
     const absPath = path.join(this.uploadsDir, filename);
-    fs.writeFileSync(absPath, buf);
+    fs.writeFileSync(absPath, buf,{mode:0o600});
     return {
       id,
       absPath,
@@ -109,23 +95,13 @@ export class LocalStore {
     };
   }
 
-  listBoard10Outbox() {
-    try {
-      const raw = fs.readFileSync(this.outboxPath, 'utf8');
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed.clues) ? parsed.clues : [];
-    } catch {
-      return [];
-    }
-  }
+  listBoard10Outbox() { return this.outbox.read({clues:[]}).clues; }
 
   appendBoard10Clue(packet) {
     assertNoRedLineViolation(packet);
-    const clues = this.listBoard10Outbox().filter(v=>v.clueId!==packet.clueId);
-    clues.unshift(packet);
-    const tmp = `${this.outboxPath}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ clues: clues.slice(0, 100) }, null, 2), 'utf8');
-    fs.renameSync(tmp, this.outboxPath);
+    this.outbox.update(data=>{
+      data.clues=[packet,...data.clues.filter(c=>c.clueId!==packet.clueId)].slice(0,100);
+    },{clues:[]});
     return packet;
   }
 }

@@ -120,12 +120,15 @@ export async function evaluateConflictSequence({
   const times = sorted.map(f => Number(f.tSec));
   const steps = times.slice(1).map((t,i) => t-times[i]).filter(n => n > 0).sort((x,y) => x-y);
   const cadence = steps[Math.floor((steps.length-1)/2)];
+  engine.applyPhotoMotion?.(analyzed,cadence,threshold);
   let consecutive = 0, longestRun = 0, triggerIdx = -1, gapCount = 0;
   for (let i = 0; i < analyzed.length; i++) {
     const f = analyzed[i], prev = analyzed[i-1];
     // 同一张图或缺帧不能作为相邻两次观测。允许采样间隔有小幅波动。
     const step = prev ? f.tSec - prev.tSec : 0;
-    if (prev && (!(step > 0 && step < 2 * cadence) || (f.imageUrl && f.imageUrl === prev.imageUrl))) {
+    if (prev && (
+      f.motion.discontinuous ||
+      !(step > 0 && step < 2 * cadence) || (f.imageUrl && f.imageUrl === prev.imageUrl))) {
       consecutive = 0;
       gapCount++;
     }
@@ -260,6 +263,7 @@ export async function evaluateConflictSequence({
           inferenceMs: triggerFrame.inferenceMs,
           motion: triggerFrame.motion,
           detection: {...triggerFrame.analysis, conflictScore:triggerFrame.temporalConflictScore,
+            reason:triggerFrame.reason ?? triggerFrame.analysis.reason,
             isConflictSuspected:true, threshold, review:{longestRun, danceFrames, totalFrames:analyzed.length, gapCount}}
         }
       : null,

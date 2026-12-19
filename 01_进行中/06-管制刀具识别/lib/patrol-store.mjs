@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { SqlLog } from '../sqlite-store.mjs';
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { networkInterfaces } from 'node:os'
@@ -103,16 +103,21 @@ export async function pushToBoard10(payload) {
   }
 }
 
-export function createDispatchStore(dir) {
-  const ledger = join(dir, 'dispatches.jsonl')
+export function createDispatchStore(dir,reviewGuard) {
+  const ledger = new SqlLog(join(dir, 'dispatches.jsonl'))
+  const entries=ledger.read()
+  let count=entries.length
+  const guard=()=>ledger.guard(count)
+  function append(entry) {
+    ledger.append(entry,reviewGuard ? [guard(),reviewGuard()] : [guard()])
+    count++
+  }
   const byId = new Map()
   const order = []
   const sceneMemory = new Map()
 
-  if (existsSync(ledger)) {
-    const lines = readFileSync(ledger, 'utf8').split('\n').filter(Boolean)
-    for (const line of lines) {
-      const evt = JSON.parse(line)
+  {
+    for (const evt of entries) {
       if (evt.kind === 'dispatch' && evt.item?.id) {
         byId.set(evt.item.id, evt.item)
         if (!order.includes(evt.item.id)) order.push(evt.item.id)
@@ -179,8 +184,7 @@ export function createDispatchStore(dir) {
       updatedAt: now,
       reports: [],
     }
-    mkdirSync(dir, { recursive: true })
-    appendFileSync(ledger, JSON.stringify({ kind: 'dispatch', item }) + '\n', { mode: 0o600 })
+    append({ kind:'dispatch',item })
     byId.set(id, item)
     order.push(id)
     if (typeof sceneDataUrl === 'string' && sceneDataUrl.startsWith('data:image/png;base64,') && sceneDataUrl.length < 3000000) {
@@ -203,14 +207,7 @@ export function createDispatchStore(dir) {
       unit: String(unit || '街面巡逻岗').trim().slice(0, 24) || '街面巡逻岗',
       time: Date.now(),
     }
-    mkdirSync(dir, { recursive: true })
-    appendFileSync(ledger, JSON.stringify({
-      kind: 'report',
-      dispatchId,
-      status: norm.status,
-      statusText: norm.statusText,
-      report,
-    }) + '\n', { mode: 0o600 })
+    append({kind:'report',dispatchId,status:norm.status,statusText:norm.statusText,report})
     d.reports = d.reports || []
     d.reports.push(report)
     d.status = norm.status
@@ -227,5 +224,5 @@ export function createDispatchStore(dir) {
     return { total: order.length, active }
   }
 
-  return { list, get, findLatestByRef, add, addReport, counts }
+  return { guard, list, get, findLatestByRef, add, addReport, counts }
 }

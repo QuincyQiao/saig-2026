@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -78,32 +79,24 @@ export function buildDefaultZonesMap(manifest) {
   return out;
 }
 
+const zones=new SqlState(ZONES_FILE);
+const reviews=new SqlState(REVIEWS_FILE);
+const cache=new SqlState(CACHE_FILE);
 export function loadZones(manifest) {
   ensureDataDirs();
   const defaults = buildDefaultZonesMap(manifest);
-  if (!fs.existsSync(ZONES_FILE)) {
-    saveZonesFile(defaults);
-    return defaults;
+  const parsed=zones.read();
+  if (!parsed) return saveZonesFile(defaults);
+  for(const cam of manifest.cameras) {
+    if (!Array.isArray(parsed[cam.id])) parsed[cam.id]=defaults[cam.id];
   }
-  try {
-    const parsed = JSON.parse(fs.readFileSync(ZONES_FILE, 'utf8'));
-    const merged = { ...defaults };
-    for (const cam of manifest.cameras) {
-      if (Array.isArray(parsed[cam.id])) {
-        merged[cam.id] = parsed[cam.id];
-      }
-    }
-    return merged;
-  } catch {
-    saveZonesFile(defaults);
-    return defaults;
-  }
+  return parsed;
 }
 
 export function saveZonesFile(zonesByCamera) {
   ensureDataDirs();
   assertNoRedLineViolation(zonesByCamera);
-  fs.writeFileSync(ZONES_FILE, JSON.stringify(zonesByCamera, null, 2), 'utf8');
+  return zones.write(zonesByCamera);
 }
 
 export function validateZoneList(zones) {
@@ -129,28 +122,19 @@ export function validateZoneList(zones) {
 
 export function loadReviewsState() {
   ensureDataDirs();
-  if (!fs.existsSync(REVIEWS_FILE)) {
-    const init = { reviews: {}, dispatches: {}, auditLog: [], recentUploads: [] };
-    fs.writeFileSync(REVIEWS_FILE, JSON.stringify(init, null, 2), 'utf8');
-    return init;
-  }
-  try {
-    const parsed = JSON.parse(fs.readFileSync(REVIEWS_FILE, 'utf8'));
-    return {
-      reviews: parsed.reviews || {},
-      dispatches: parsed.dispatches && typeof parsed.dispatches === 'object' ? parsed.dispatches : {},
-      auditLog: Array.isArray(parsed.auditLog) ? parsed.auditLog : [],
-      recentUploads: Array.isArray(parsed.recentUploads) ? parsed.recentUploads : []
-    };
-  } catch {
-    return { reviews: {}, dispatches: {}, auditLog: [], recentUploads: [] };
-  }
+  const state=reviews.read();
+  if (!state) return reviews.write({reviews:{}, dispatches:{}, auditLog:[], recentUploads:[]});
+  state.reviews??={};
+  if (!state.dispatches || typeof state.dispatches!=='object') state.dispatches={};
+  if (!Array.isArray(state.auditLog)) state.auditLog=[];
+  if (!Array.isArray(state.recentUploads)) state.recentUploads=[];
+  return state;
 }
 
 export function saveReviewsState(state) {
   ensureDataDirs();
   assertNoRedLineViolation(state);
-  fs.writeFileSync(REVIEWS_FILE, JSON.stringify(state, null, 2), 'utf8');
+  reviews.write(state);
 }
 
 export function recordReviewAction({ alertId, decision, note = '', cameraId = '', captureId = '', title = '' }) {
@@ -276,13 +260,9 @@ export function recordUploadEntry(entry) {
 
 export function loadDetectionCache(expectedEngine, manifestGeneratedAt) {
   ensureDataDirs();
-  if (!fs.existsSync(CACHE_FILE)) return null;
-  try {
-    const parsed = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'));
-    if (parsed.engine === expectedEngine && parsed.manifestGeneratedAt === manifestGeneratedAt && parsed.detectionsById) {
-      return parsed.detectionsById;
-    }
-  } catch {}
+  const parsed=cache.read();
+  if(parsed && parsed.engine===expectedEngine && parsed.manifestGeneratedAt===manifestGeneratedAt && parsed.detectionsById)
+    return parsed.detectionsById;
   return null;
 }
 
@@ -290,5 +270,5 @@ export function saveDetectionCache(engine, manifestGeneratedAt, detectionsById) 
   ensureDataDirs();
   const payload = { engine, manifestGeneratedAt, savedAt: new Date().toISOString(), detectionsById };
   assertNoRedLineViolation(payload);
-  fs.writeFileSync(CACHE_FILE, JSON.stringify(payload, null, 2), 'utf8');
+  cache.write(payload);
 }

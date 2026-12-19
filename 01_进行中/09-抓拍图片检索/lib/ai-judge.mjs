@@ -1,5 +1,5 @@
 import http from 'node:http';
-import {matchesAppearance,extraConditions} from '../public/appearance.mjs';
+import {matchesAppearance,extraConditions,targets,itemMatch} from '../public/appearance.mjs';
 import { cameras, describe } from '../public/query.mjs';
 
 function callUnixJudge(socketPath, payload, timeoutMs = Math.min(1250, Math.max(50, Math.trunc(Number(process.env.SAIG_AI_TIMEOUT_MS)) || 1200))) {
@@ -46,13 +46,13 @@ function scoreMatch(row, filters) {
   if (filters.camera) matchedTags.push('点位:'+(cameras[Number(filters.camera.slice(-1))-1]||row.camera))
   if (filters.from||filters.to) matchedTags.push('时段:'+row.time)
   if (filters.count) matchedTags.push('同行人数:'+row.people.length+'人')
-  const matching = row.people.filter(p=>matchesAppearance(p,filters));
+  const matching = targets(row).filter(p=>matchesAppearance(p,filters));
   const person = matching[0];
   if (person) {
     if (filters.upper||filters.garment) matchedTags.push('上装:'+person.upper+person.garment)
     if (filters.lower||filters.bottom) matchedTags.push('下装:'+person.lower+person.bottom)
     for(const item of filters.items) {
-      const actual=person.items.find(v=>v.kind===item.kind&&(!item.color||item.color===v.color))
+      const actual=person.items.find(v=>itemMatch(v,item))
       matchedTags.push('物品:'+actual.color+actual.kind)
     }
     matchedTags.push(...extraConditions(filters).map(v=>v.join(':')))
@@ -68,7 +68,7 @@ function scoreMatch(row, filters) {
     matchScore: score,
     matchedTags: matchedTags.slice(0, 8),
     matching:matching.length,
-    summary: (row.people || []).map(describe).join(' ｜ '),
+    summary: row.people.length ? row.people.map(describe).join(' ｜ ') : row.tags.join(' ｜ '),
   };
 }
 
