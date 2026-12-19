@@ -970,9 +970,9 @@
       if (hit) ind = hit.id;
     }
     if (ind !== 'other' && ind !== a.company.industry) { a.company.industry = ind; changed.push('行业'); }
-    var mN = /(\d{1,5})\s*(?:多|余|来)?\s*(?:名员工|位员工|名|人)/.exec(text);
+    var mN = /(?<!\d)(\d{1,5})\s*(?:多|余|来|左右)?\s*(?:[个名位]\s*员工|名|人(?!民币|天|时|次|工|月))/.exec(text.normalize('NFKC'));
     var size = null;
-    if (mN) { var n = Number(mN[1]); size = n <= 20 ? 'xs' : n <= 100 ? 's' : n <= 300 ? 'm' : 'l'; }
+    if (mN && Number(mN[1]) > 0) { var n = Number(mN[1]); size = n <= 20 ? 'xs' : n <= 100 ? 's' : n <= 300 ? 'm' : 'l'; }
     else if (/十几个?人|小团队|夫妻店/.test(text)) size = 'xs';
     else if (/上千人|几百人/.test(text)) size = 'l';
     if (size && size !== a.size) { a.size = size; changed.push('规模'); }

@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import E from '../public/assets/engine.js';
+import offline from '../assets/engine.js';
 import {inferAnswersFromOralText as parse, groundedSuggestion, localDiagnosisReasoner} from '../lib/diagnosis-judge.mjs';
 
 test('口述和问卷共用金额语义，销售额、历史值和假设不进入预算',()=>{
@@ -19,6 +20,24 @@ test('口述和问卷共用金额语义，销售额、历史值和假设不进�
   assert.equal(before.budget.custom,20);
   assert.deepEqual(draft.changes.map(c=>c.field),['budget']);
   assert.equal(E.parseNaturalText('销售额50万',before).answers.budget.custom,20);
+});
+
+test('企业规模在访谈、服务端和离线修改中按相同的人数分档',()=>{
+  for(const [phrase,size] of [
+    ['有 20 个员工','xs'], ['店里一共20人','xs'], ['21个员工','s'], ['100 位 员工','s'],
+    ['１０１名员工','m'], ['300 个 员工','m'], ['301个员工','l']
+  ]) {
+    const text='我开餐饮门店，'+phrase+'，顾客评价经常回不完，预算3万元';
+    const result=parse(text);
+    assert.equal(result.size,size,phrase);
+    assert.equal(result.budget.custom,3);
+    assert.equal(E.parseNaturalText(text).answers.size,size,phrase);
+    assert.equal(offline.applyEdit({},text).answers.size,size,phrase);
+  }
+  for(const text of ['今天接了20个订单','每天接待100人次','预算20人民币','需要20人天','有0个员工']) {
+    assert.equal(parse(text).size,undefined,text);
+    assert.equal(offline.applyEdit({size:'m'},text).answers.size,'m',text);
+  }
 });
 
 test('人数不能决定 IT 资源，缺项不能默认当作已填，否定的项目不会混入',()=>{
