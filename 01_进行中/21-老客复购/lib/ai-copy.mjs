@@ -8,6 +8,7 @@ import {
 import { memberFacts, renderReminderCopy, sendEligibility } from '../src/domain.mjs';
 import { MENU_ITEMS } from '../src/seed.mjs';
 import {messageProblem} from './member-facts.mjs';
+import { writingPreferences } from '../public/audience.mjs';
 import { shopMonth } from '../src/time.mjs';
 
 const WEB_AI_SENSITIVE_RE = /(?:[0-9][ .-]?){7,}|[\w.+-]+@[\w.-]+\.\w+|身份证|护照|证件号|通行证|学号|微信号|座机|公民身份|passport|id\s*card|sk-[a-z0-9_-]{10,}/gi;
@@ -22,7 +23,7 @@ async function requestGreeting(work,input,timeoutMs) {
   try{
     const {scene}=input;
     const action=scene==='birthday'?'birthday_greeting':scene==='wakeup'?'dormant_wakeup':'outreach_copy';
-    return await Promise.race([work('21',{action,input,timeoutMs,schema:COPY_SCHEMA}),
+    return await Promise.race([work('21',{action,input,timeoutMs,schema:input.tone==='简短'?{message:COPY_SCHEMA.message.replace('20 至 90','12 至 32')}:COPY_SCHEMA}),
       new Promise(resolve=>{timer=setTimeout(()=>resolve({ok:false,reason:'timeout'}),timeoutMs);})]);
   }catch{return {ok:false,reason:'unavailable'};}
   finally{clearTimeout(timer);}
@@ -36,7 +37,7 @@ function sanitizeInputText(str, maxLen = 120) {
     .slice(0, maxLen);
 }
 
-function buildLocalFallback({member, unusedCoupons, scene, daysSinceLastVisit, isBirthdayMonth, templateContent, recent, turn}) {
+function buildLocalFallback({member, unusedCoupons, scene, daysSinceLastVisit, isBirthdayMonth, templateContent, recent, turn, brief}) {
   const dish=sanitizeInputText(member.favoriteDish,32);
   const person=sanitizeInputText(member.nickname,20) || '街坊';
   const preference=member.tasteNote?.match(/(?:少盐|免辣|少辣|不辣|少油|去葱)/)?.[0]||'';
@@ -60,7 +61,7 @@ function buildLocalFallback({member, unusedCoupons, scene, daysSinceLastVisit, i
   let message=templateContent?renderReminderCopy(templateContent,member,unusedCoupons):'';
   if(!message)for(let k=0;k<12;k++){
     const n=offset+k;
-    const parts=[openings[n%3],dishes[n%4],offer];
+    const parts=[openings[n%3],brief?(dish?`欢迎来吃${dish}。`:'路过欢迎进店坐坐。'):dishes[n%4],brief?'':offer];
     if(n%2) [parts[1],parts[2]]=[parts[2],parts[1]];
     message=parts.join('')+'回复TD可退订。';
     if(!recent.includes(message)) break;
@@ -145,9 +146,9 @@ export async function generatePersonalizedOutreach({state,body={},now=new Date()
   };
   if(!eligibility.allowed&&body.requireConsent===true)return {ok:false,status:403,code:eligibility.code,reason:eligibility.reason,canSend:false};
   const scene=facts.birthday?'birthday':facts.days>=21?'wakeup':'regular';
-  const note=String(body.customNote||body.prompt||'');
-  const noDish=/(?:不|别|去掉|删掉)(?:要|再|提|说|写|带上)*(?:菜|口味|偏好|面食)/.test(note);
-  const noOffer=/(?:不|别|去掉|删掉)(?:要|再|提|说|写|带上)*(?:优惠|券|积分|权益|促销)/.test(note);
+  const preferences=writingPreferences(body.customNote||body.prompt||'');
+  const noDish=preferences.includes('不提菜名'),noOffer=preferences.includes('不提优惠');
+  const brief=preferences.includes('简短');
   const member={...profile,visitCount:facts.purchases,favoriteDish:noDish?'':facts.dish,
     tasteNote:noDish?'':profile.tasteNote,pointsBalance:noOffer?0:facts.balance};
   const couponList=noOffer?[]:facts.coupons;
@@ -156,28 +157,28 @@ export async function generatePersonalizedOutreach({state,body={},now=new Date()
   if(body.previous)recent.push(String(body.previous));
   const turn=Math.max(0,Math.min(1000000,Math.trunc(+body.variant||0)));
   const local=buildLocalFallback({member,unusedCoupons:couponList,scene,daysSinceLastVisit:facts.days,
-    isBirthdayMonth:facts.birthday,templateContent:tpl?.content,recent,turn});
+    isBirthdayMonth:facts.birthday,templateContent:tpl?.content,recent,turn,brief});
   const basis={source:(facts.simulated?'模拟底账 · ':'')+facts.source,recordedOrders:facts.purchases,paidCents:facts.netCents,
     daysSinceLastVisit:facts.days,validCoupons:facts.coupons.length,preview:!existingMember};
   const ready=!!existingMember&&eligibility.allowed;
   let message=local.message,usedAi=false,model='local-copy-engine',reason=null;
   const safe=txt=>factualMessage(txt,facts)&&validateGeneratedCopy(txt).ok&&
-    !(noOffer&&/券|积分|优惠/.test(txt))&&!(noDish&&facts.dish&&txt.includes(facts.dish));
+    !(noOffer&&/券|积分|优惠|促销|折扣|活动|权益/.test(txt))&&
+    !(noDish&&(facts.dish&&txt.includes(facts.dish)||facts.menu.some(d=>d.name&&txt.includes(d.name))));
   if(!eligibility.allowed||body.preferLocal||tpl)reason='prefer_local';
   else if(work===callWorkAI&&!isWorkAiAvailable())reason='offline_mode';
   else{
     const result=await requestGreeting(work,{
       scene,nickname:'{name}',favoriteDish:member.favoriteDish?'{favoriteDish}':'',tasteNote:'',
-      tone:/简短|精简|短些/.test(note)?'简短':'亲切',variant:turn
+      tone:brief?'简短':'亲切',variant:turn
     },timeoutMs);
     const text=result?.data?.message??result?.data?.copy;
     const raw=typeof text==='string'?text.trim():'';
-    if(result?.ok&&raw.includes('{name}')&&(!member.favoriteDish||raw.includes('{favoriteDish}'))&&
+    if(result?.ok&&raw.includes('{name}')&&(!!member.favoriteDish===raw.includes('{favoriteDish}'))&&
        !/[{}]/.test(raw.replaceAll('{name}','').replaceAll('{favoriteDish}',''))){
       const candidate=raw.replaceAll('{name}',()=>member.nickname).replaceAll('{favoriteDish}',()=>member.favoriteDish);
-      const checked=validateGeneratedCopy(candidate);
       const final=/退订/.test(candidate)?candidate:candidate+' 回复TD可退订。';
-      if(checked.ok&&safe(final)&&!recent.includes(final)){
+      if(candidate.trim().length>=12&&(!brief||candidate.length<=36)&&safe(final)&&!recent.includes(final)){
         usedAi=true;model=result.model||'work-21';message=final;
       }
     }

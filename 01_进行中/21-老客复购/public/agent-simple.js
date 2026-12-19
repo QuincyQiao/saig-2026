@@ -273,19 +273,6 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function renderTemplateText(templateContent, member) {
-    const unused = member.unusedCoupons || [];
-    const couponSummary =
-      unused.length > 0
-        ? unused.slice(0, 2).map(c=>c.title).join('、')
-        : '暂无可用券';
-    return String(templateContent || '')
-      .replaceAll('{name}', member.nickname)
-      .replaceAll('{favoriteDish}', member.favoriteDish||'店内菜品')
-      .replaceAll('{points}', String(member.pointsBalance))
-      .replaceAll('{couponSummary}', couponSummary);
-  }
-
   function createUserBubble(text, fileMeta) {
     const msg = document.createElement('div');
     msg.className = 'saig-msg saig-msg-user';
@@ -369,29 +356,32 @@
           entry.detailEl.textContent = detailText;
         }
       },
-      finishAll() {
+      finishAll(label='已核验并同步工作台') {
         badgeSpan.className = 'saig-tag saig-tag-jade';
-        setIconLabel(badgeSpan, 'check', '已核验并同步工作台');
+        setIconLabel(badgeSpan, 'check', label);
       }
     };
   }
 
   function detectIntent(rawText, hasFile) {
     const t = rawText.trim();
-    if (/入会|退订|红线|拦截|403|422|保护|演示|隐私/.test(t)) {
+    if (/退订率|退订比例|退订占比/.test(t)) {
+      return { type:'analytics' };
+    }
+    if (/检查文案|审一下|文案合规|违规词/.test(t)) return {type:'copycheck'};
+    if (/入会|退订|红线|拦截|403|422|保护|演示|隐私/.test(t) && !/已退订.*(?:跳过|不要)|(?:排除|跳过|去掉)已?退订/.test(t)) {
       return { type: 'redline' };
     }
-    if (/提醒|生日|唤醒|久没来|没来|发消息|群发|问候|谁快过/.test(t)) {
+    if (/提醒|生日|寿星|唤醒|久没来|没来|未到店|发消息|群发|问候|拟稿|回访|谁快过/.test(t)) {
       return { type: 'reminders' };
     }
     if (/复购|客单|发券|核销|看板|经营|数据|营业|退订率|多少人/.test(t)) {
-      const m = t.match(/(30|60|90)\s*天/);
-      return { type: 'analytics', windowDays: m ? Number(m[1]) : 30 };
+      return { type: 'analytics' };
     }
     if (/检查文案|审一下|文案合规|违规词|极限词|养生|返现|最正宗/.test(t) || (hasFile && t.includes('文案'))) {
       return { type: 'copycheck' };
     }
-    const idMatch = t.match(/M10\d{2}/i);
+    const idMatch = t.match(/M\d+/i);
     if (idMatch) {
       return { type: 'member', memberId: idMatch[0].toUpperCase() };
     }
@@ -430,63 +420,51 @@
     const dormantList = analytics.dormantRegulars?.list || [];
     const dormantBlockedCount = analytics.dormantRegulars?.blockedCount || 0;
 
-    // 组合合规候选池：优先本月生日已授权，其次超21天待唤醒已授权，最多展示 8 位便于老板快速核对
-    const candidateMap = new Map();
-    for (const m of allMembers) {
-      if (!m.canSendReminder) continue;
-      const isBirthday = m.birthdayMonth === currentMonth;
-      const dormantInfo = dormantList.find((d) => d.memberId === m.id);
-      if (isBirthday || dormantInfo) {
-        candidateMap.set(m.id, {
-          member: m,
-          isBirthday,
-          daysSinceLastVisit: dormantInfo ? dormantInfo.daysSinceLastVisit : null
-        });
-      }
+    const {selectAudience,writingPreferences} = await import('./audience.mjs');
+    const selection=selectAudience(state,combinedText);
+    const candidates=selection.items;
+    const preferences=writingPreferences(combinedText);
+    if (selection.problem || selection.countOnly || !candidates.length) {
+      stepUi.setStep(1,'done',selection.problem || selection.summary);
+      stepUi.setStep(2,'done','没有生成或修改文案');
+      stepUi.setStep(3,'done','未发送消息');
+      const answer=document.createElement('p');
+      answer.className='saig-jade-box';
+      answer.textContent=selection.problem || selection.summary+
+        (!candidates.length ? '没有可提醒的顾客。' : '如需拟稿，请说明对象和写法。');
+      container.appendChild(answer);
+      stepUi.finishAll('已核对，未发送');
+      return;
     }
-    if (candidateMap.size < 4) {
-      for (const m of allMembers) {
-        if (m.canSendReminder && !candidateMap.has(m.id)) {
-          candidateMap.set(m.id, { member: m, isBirthday: false, daysSinceLastVisit: null });
-        }
-        if (candidateMap.size >= 6) break;
-      }
-    }
-
-    const candidates = Array.from(candidateMap.values())
-      .sort((a, b) => Number(b.isBirthday) - Number(a.isBirthday) || (b.daysSinceLastVisit || 0) - (a.daysSinceLastVisit || 0))
-      .slice(0, 8);
-
     stepUi.setStep(1, 'done', `红线1 已拦截跳过 ${skippedTotal} 人（未授权 ${noConsentMembers.length} / 已退订 ${unsubMembers.length} / 限频 ${capped}）`);
 
     stepUi.setStep(2, 'active');
-    const tplBirthday = state.templates.find((t) => t.id === 'TPL-02') || state.templates[0];
-    const tplWakeup = state.templates.find((t) => t.id === 'TPL-01') || state.templates[0];
     const userSuppliedCustom = /文案[:：]/.test(combinedText)
       ? combinedText.split(/文案[:：]/)[1].trim()
       : '';
 
-    const prepared = await Promise.all(
+    const ready = await Promise.all(
       candidates.map(async (item) => {
-        const tpl = item.isBirthday && item.member.unusedCoupons.some(c => c.type === 'BIRTHDAY')
-          ? tplBirthday : tplWakeup;
         let rawPreview = userSuppliedCustom;
         let aiDraftMeta = null;
-        const reviewRequest=apiJson('./api/ai/judge',{method:'POST',body:{memberId:item.member.id,...(rawPreview?{message:rawPreview}:{})}});
+        const reviewRequest=apiJson('./api/ai/judge',{method:'POST',body:{memberId:item.member.id,...(rawPreview?{message:rawPreview}:{})}}).catch(()=>({ok:false}));
         if (!rawPreview) {
           const draftRes = await apiJson('./api/reminders/draft', {
             method: 'POST',
             body: {
               memberId: item.member.id,
               requireConsent:true,
-              scene: item.isBirthday ? 'birthday' : (item.daysSinceLastVisit >= 21 ? 'wakeup' : 'regular')
+              interactive:candidates.length<=2,
+              customNote:preferences
             }
           });
           if (draftRes.ok && draftRes.data?.ok && draftRes.data.message) {
             rawPreview = draftRes.data.message;
             aiDraftMeta = draftRes.data;
           } else {
-            rawPreview = renderTemplateText(tpl?.content || '', item.member);
+            // 当前授权或权益可能已变化，不能用通用模板替补。
+            await reviewRequest;
+            return null;
           }
         }
         const [checkRes, judgeRes] = await Promise.all([
@@ -498,7 +476,7 @@
         ]);
         return {
           ...item,
-          templateId: tpl?.id || null,
+          templateId: null,
           previewText: rawPreview,
           aiDraftMeta,
           compliance: checkRes.data,
@@ -507,6 +485,13 @@
       })
     );
 
+    const prepared=ready.filter(Boolean);
+    if (!prepared.length) {
+      stepUi.setStep(2,'done','未取得有效草稿，请刷新会员授权和可用权益后重试。');
+      stepUi.setStep(3,'done','未发送消息');
+      stepUi.finishAll('已核对，未发送');
+      return;
+    }
     const anyCopyFail = prepared.some((p) => !p.compliance.ok);
     stepUi.setStep(
       2,
@@ -516,7 +501,7 @@
 
     stepUi.setStep(3, 'active');
     await syncProWorkbench({ tab: 'members', memberId: prepared[0]?.member.id, layout: 'split' });
-    stepUi.setStep(3, 'done', '已同步工作台，等待店主点击确认发送');
+    stepUi.setStep(3, 'done', selection.previewOnly?'仅预览，未发送消息。':'请勾选顾客并核对文案，再确认写入。');
     stepUi.finishAll();
 
     // 渲染交互式确认卡片
@@ -525,22 +510,20 @@
     card.className = 'saig-result-card';
     card.dataset.cardId = `rem-${cardSeq}`;
 
-    const birthdayNames = birthdayAll.map((m) => `${m.nickname}${m.canSendReminder ? '' : '(禁发已跳过)'}`).join('、') || '本月暂无登记熟客';
-    const hasMissingBdCoupon = allMembers.some(m => m.birthdayMonth === currentMonth &&
-      !m.allCoupons.some(c => c.dedupeKey === `${m.id}:BD:${state.meta.currentYear}`));
-
+    const withheld=candidates.length-prepared.length;
     card.innerHTML = `
       <div class="saig-result-head">
         <div>
           <div class="saig-result-badges">
             <span class="saig-tag saig-tag-jade">红线1：已过滤未授权/退订</span>
             <span class="saig-tag ${anyCopyFail ? 'saig-tag-brick' : 'saig-tag-jade'}">${anyCopyFail ? '红线2：话术需调整' : '红线2：话术检测通过'}</span>
-            <span class="saig-tag">等待店主确认，仅店内模拟</span>
+            <span class="saig-tag">${selection.previewOnly?"仅预览":"等待店主选择"} · 店内模拟</span>
           </div>
           <h2 class="saig-result-title">今日合规到店提醒 · 候选名单与话术预览</h2>
           <p class="saig-result-lead">
-            ${currentMonth}月寿星共有 <strong>${birthdayAll.length} 位</strong>（${escapeHtml(birthdayNames)}）；超 21 天未到店熟客有 <strong>${dormantList.length} 位</strong>。
-            系统已严格执行红线过滤，<strong>未经同意或已退订顾客绝不进入发送队列</strong>，需您核对后点击下方按钮才会写入模拟收件箱。
+            ${escapeHtml(selection.summary)}
+            ${withheld ? `另有 ${withheld} 位未取得有效草稿，已跳过。` : ''}
+            ${selection.previewOnly ? '仅预览，未发送。' : '请手动选择要提醒的熟客，核对后才会写入站内会员卡。'}
           </p>
         </div>
       </div>
@@ -576,13 +559,9 @@
         <div class="saig-btn-row">
           <button type="button" class="saig-btn saig-btn-sm" data-action="select-all">全选候选</button>
           <button type="button" class="saig-btn saig-btn-sm" data-action="select-none">全不选</button>
-          ${
-            hasMissingBdCoupon
-              ? '<button type="button" class="saig-btn saig-btn-sm saig-btn-jade" data-action="issue-birthday">' + icon('gift') + '先核发本月生日券（满25减8）</button>'
-              : '<span class="saig-tag saig-tag-jade">' + icon('check') + '本月生日券已核发</span>'
-          }
+          <button type="button" class="saig-btn saig-btn-sm" data-open-pro="pos">去收银台核对生日券</button>
         </div>
-        <span class="saig-tag saig-tag-muted" data-role="selectedCount">已勾选 ${prepared.length} 人</span>
+        <span class="saig-tag saig-tag-muted" data-role="selectedCount">已勾选 0 人</span>
       </div>
 
       <div class="saig-candidate-list">
@@ -618,7 +597,7 @@
               <div class="saig-candidate-item" data-channel="${escapeHtml(m.consentChannel)}" data-member-id="${escapeHtml(m.id)}" data-template-id="${escapeHtml(item.templateId || '')}">
                 <div class="saig-candidate-top">
                   <label class="saig-candidate-check">
-                    <input type="checkbox" class="saig-cand-checkbox" checked />
+                    <input type="checkbox" class="saig-cand-checkbox" />
                     <span>${escapeHtml(m.nickname)}</span>
                     <span class="saig-candidate-meta">${escapeHtml(m.mockPhone)} · 常吃：${escapeHtml(m.favoriteDish)} · ${m.pointsBalance}分</span>
                   </label>
@@ -636,7 +615,7 @@
       </div>
 
       <div class="saig-btn-row">
-        <button type="button" class="saig-btn saig-btn-primary" data-action="confirm-send" ${anyCopyFail || prepared.length === 0 ? 'disabled' : ''}>
+        <button type="button" class="saig-btn saig-btn-primary" data-action="confirm-send" disabled>
           ${icon('send')}确认写入已选会员的站内收件箱
         </button>
       </div>
@@ -656,7 +635,11 @@
 
     container.appendChild(card);
 
-    // 绑定候选卡片局部交互（addEventListener，零内联）
+    if (selection.previewOnly) {
+      card.querySelector('.saig-candidate-toolbar').remove();
+      card.querySelector('[data-action="confirm-send"]').remove();
+      card.querySelectorAll('.saig-cand-checkbox').forEach(box=>box.remove());
+    }
     const updateSelectionSummary = () => {
       const boxes = Array.from(card.querySelectorAll('.saig-cand-checkbox'));
       const checkedCount = boxes.filter((b) => b.checked).length;
@@ -666,7 +649,7 @@
       const anyInvalid = Array.from(card.querySelectorAll('.saig-candidate-item')).some((el) => {
         const cb = el.querySelector('.saig-cand-checkbox');
         const st = el.querySelector('[data-role="copyStatus"]');
-        return cb?.checked && st?.classList.contains('is-fail');
+        return cb?.checked && !st?.classList.contains('is-pass');
       });
       const confirmBtn = card.querySelector('[data-action="confirm-send"]');
       if (confirmBtn) confirmBtn.disabled = Boolean(card.dataset.submitted) || checkedCount === 0 || anyInvalid;
@@ -684,6 +667,9 @@
       const itemEl = e.target.closest('.saig-candidate-item');
       const statusEl = itemEl?.querySelector('[data-role="copyStatus"]');
       const current=e.target.value;
+      statusEl.className='saig-copy-status';
+      statusEl.textContent='核对授权和文案中…';
+      updateSelectionSummary();
       const res = await apiJson('./api/compliance/check', {
         method: 'POST',
         body: { text: current,memberId:itemEl.dataset.memberId }
@@ -713,35 +699,7 @@
         updateSelectionSummary();
         return;
       }
-      if (action === 'issue-birthday') {
-        btn.disabled = true;
-        const bdRes = await apiJson('./api/coupons/issue-birthday', { method: 'POST' });
-        if (bdRes.ok) {
-          const fresh = await refreshLiveContext(30);
-          await syncProWorkbench({ tab: 'pos', layout: 'split' });
-          const reportEl = card.querySelector('[data-role="sendReport"]');
-          reportEl.hidden = false;
-          reportEl.innerHTML = `<div class="saig-jade-box">${icon('gift')} ${bdRes.data.month}月生日券核发完成：本次新发 ${bdRes.data.issuedCount} 张满25减8生日券（已有券跳过 ${bdRes.data.skippedCount} 人）。</div>`;
-          // 同步刷新预览文案中的券码
-          if (fresh?.members) {
-            card.querySelectorAll('.saig-candidate-item').forEach((itemEl) => {
-              const mId = itemEl.dataset.memberId;
-              const tplId = itemEl.dataset.templateId;
-              const mObj = fresh.members.find((x) => x.id === mId);
-              const birthday = mObj?.birthdayMonth === fresh.meta.currentMonth && mObj.unusedCoupons.some(c => c.type === 'BIRTHDAY');
-              const tplObj = fresh.templates.find(x => x.id === (birthday ? 'TPL-02' : tplId));
-              const ta = itemEl.querySelector('.saig-preview-textarea');
-              if (mObj && tplObj && ta && !ta.dataset.edited && !userSuppliedCustom) {
-                ta.value = renderTemplateText(tplObj.content, mObj);
-              }
-            });
-          }
-          btn.innerHTML = `${icon('check')}已核发 (${bdRes.data.issuedCount}张)`;
-        }
-        return;
-      }
-
-      if (action === 'confirm-send') {
+      if (action === 'confirm-send' && !selection.previewOnly && !btn.disabled && !card.dataset.submitted) {
         const selectedEls = Array.from(card.querySelectorAll('.saig-candidate-item')).filter(
           (el) => el.querySelector('.saig-cand-checkbox')?.checked
         );
@@ -772,7 +730,7 @@
             (data.blocked || []).map(r => `${r.memberId} · ${r.reason}`).join('；');
           delete card.dataset.submitted;
           btn.textContent = '调整名单后重新确认';
-          btn.disabled = false;
+          updateSelectionSummary();
         } else {
           report.textContent = data.reminders.map(r =>
             `${r.memberName}（${state.meta.channelLabels[r.channel]}）`).join('、');
@@ -787,12 +745,28 @@
   }
 
   /* ==================== 场景 2：复购率与发券情况分析 ==================== */
-  async function runAnalyticsFlow(container, stepUi, windowDays = 30) {
+  async function runAnalyticsFlow(container, stepUi, question) {
+    const {requestedDays,answerMetrics}=await import('./audience.mjs');
+    const days=requestedDays(question);
+    const windowDays=days[0]>0&&days[0]<=365?days[0]:cachedState?.analytics?.windowDays||30;
     stepUi.setStep(0, 'active');
     const stateRes = await apiJson(`./api/state?windowDays=${windowDays}`);
     if (!stateRes.ok) throw new Error('获取门店复购分析失败');
     const a = stateRes.data.analytics;
     cachedState = stateRes.data;
+    if(days.length>1 || days.length&&days[0]!==windowDays || /上周|这个月|上个?月|本周|明天|去年|这个季度|今年|上季度|昨天|今天|[年月]\d+日|间隔|多久|退订率|退订占比/.test(question)){
+      const summary=await answerMetrics(question,cachedState,async d=>{
+        const r=await apiJson('./api/state?windowDays='+d);
+        return r.ok?r.data.analytics:null;
+      });
+      const answer=document.createElement('p');
+      answer.className='saig-jade-box';
+      answer.textContent=summary;
+      container.appendChild(answer);
+      ['已读取当前门店','统计口径见下方','仅查询','看板保持原选择'].forEach((s,i)=>stepUi.setStep(i,'done',s));
+      stepUi.finishAll('仅查询，未更改看板');
+      return;
+    }
     stepUi.setStep(0, 'done', `近 ${a.windowDays} 天有效订单 ${a.aov.orderCount} 笔`);
 
     stepUi.setStep(1, 'active');
@@ -1222,7 +1196,7 @@
       } else if (intent.type === 'member') {
         await runMemberLookupFlow(stepUi.wrap, stepUi, intent.memberId);
       } else {
-        await runAnalyticsFlow(stepUi.wrap, stepUi, intent.windowDays || 30);
+        await runAnalyticsFlow(stepUi.wrap, stepUi, combinedText);
       }
     } catch (err) {
       const errBox = document.createElement('div');

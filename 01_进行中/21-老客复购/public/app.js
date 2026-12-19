@@ -1,4 +1,5 @@
 import './dialogue.js';
+import { answerMetrics, selectAudience, writingPreferences } from './audience.mjs';
 import {apiRequest,StoreEvents,allowView,enableWorkspace,freshKey,rememberCard} from './store-session.mjs';
 import { qrSvg } from './qr.mjs';
 
@@ -18,7 +19,7 @@ const appState = {
   windowDays: 30,
   activeTab: 'analytics',
   phoneSubTab: 'coupons', // 'coupons' | 'inbox' | 'points'
-  selectedMemberId: MEMBER_PARAM || 'M1003',
+  selectedMemberId: MEMBER_PARAM || null,
   selectedMemberDetail: null,
   customerDetail: null,
   memberFilter: 'all',
@@ -26,9 +27,9 @@ const appState = {
   activeDrilldown: null,
   posCart: [],
   posVerifiedCoupon: null,
-  composerCompliance: { ok: true, violations: [], message: '' },
+  composerCompliance: { ok: false, violations: [], message: '' },
   stagePhoneMode: 'card', // 'card' | 'enroll'
-  stageMemberId: MEMBER_PARAM || 'M1003',
+  stageMemberId: MEMBER_PARAM || null,
   stageMembers: [],
   lanInfo: null,
   aiJudgement: null,
@@ -230,6 +231,10 @@ function getBaseAppPath() {
   return new URL('./', window.location.href).pathname;
 }
 
+function initialMember(members) {
+  return members.find(m=>m.id===MEMBER_PARAM) || members.find(m=>m.canSendReminder) || members[0];
+}
+
 async function loadStageMembers() {
   const res = await api('./api/state?windowDays=30');
   if (!res.ok) return;
@@ -242,7 +247,7 @@ function renderStageMemberSelect() {
   if (!sel) return;
   const members = appState.stageMembers || [];
   if (!members.some((m) => m.id === appState.stageMemberId)) {
-    const fallback = members.find((m) => m.id === 'M1003') || members[0];
+    const fallback = initialMember(members);
     if (fallback) appState.stageMemberId = fallback.id;
   }
   sel.innerHTML = members
@@ -454,10 +459,10 @@ async function initStageView() {
     if (!confirm('重置会清除本次新增的会员、流水与审计记录。确认恢复模拟数据？')) return;
     const res = await api('./api/admin/reset-demo', { method: 'POST' });
     if (res.ok) {
-      toast('已恢复初始 36 名模拟老顾客演示数据', 'ok');
-      appState.stageMemberId = 'M1003';
+      toast('已恢复初始模拟熟客数据', 'ok');
+      appState.stageMemberId = null;
       await loadStageMembers();
-      updateStageCustomerFrame('card', 'M1003');
+      updateStageCustomerFrame('card', appState.stageMemberId);
     }
   });
 
@@ -534,9 +539,11 @@ async function refreshState(preserveSelection = true) {
     return;
   }
   appState.data = res.data;
+  const cards=document.getElementById('draftCandidates');
+  if (cards) {cards.hidden=true;cards.replaceChildren();}
 
   if (!preserveSelection || !appState.data.members.some((m) => m.id === appState.selectedMemberId)) {
-    const first = appState.data.members.find((m) => m.id === 'M1003') || appState.data.members[0];
+    const first = initialMember(appState.data.members);
     appState.selectedMemberId = first ? first.id : null;
   }
 
@@ -560,14 +567,15 @@ async function refreshSelectedMemberDetail() {
   }
 }
 
-async function selectMember(memberId, { notifyParent = true } = {}) {
+async function selectMember(memberId, { notifyParent = true, detail } = {}) {
   appState.selectedMemberId = memberId;
   appState.posVerifiedCoupon = null;
   const couponInput = document.getElementById('posCouponInput');
   if (couponInput) couponInput.value = '';
   document.getElementById('posCouponBanner')?.classList.add('hidden');
 
-  await refreshSelectedMemberDetail();
+  if(detail) appState.selectedMemberDetail=detail;
+  else await refreshSelectedMemberDetail();
   if(memberId!==appState.selectedMemberId)return;
   renderPosMemberSection();
   renderMembersTable();
@@ -1330,18 +1338,29 @@ async function suggestCopy(member) {
   const meter=document.getElementById('composerComplianceMeter');
   const turn=++copySequence;
   const previous=input.value;
+  const original=input.dataset.binding;
+  const btn=document.getElementById('newCopy');
   const variant=Number(input.dataset.variant || 0);
   meter.textContent='正在按常点口味和可用权益拟稿…';
   document.getElementById('btnSendReminder').disabled=true;
-  const res=await api('./api/reminders/draft',{method:'POST',body:{memberId:member.id,variant,previous,requireConsent:true}});
-  if(turn!==copySequence || member.id!==appState.selectedMemberId || previous!==input.value || !getSelectedMember()?.canSendReminder)return;
-  if(!res.ok || !res.data.canSend || !res.data.message){meter.textContent=res.data.reason || '请核对授权或手动填写';return;}
+  btn.disabled=true;
+  const res=await api('./api/reminders/draft',{method:'POST',body:{
+    memberId:member.id,variant,requireConsent:true,interactive:true,
+    previous:input.dataset.manual==='1'?'':previous
+  }}).catch(()=>({ok:false,data:{reason:'暂未取得草稿，可保留原文或稍后重试。'}}));
+  if (turn===copySequence) btn.disabled=!getSelectedMember()?.canSendReminder;
+  if(turn!==copySequence || original!==input.dataset.binding || member.id!==appState.selectedMemberId || previous!==input.value || !getSelectedMember()?.canSendReminder)return;
+  if(!res.ok || !res.data?.canSend || !res.data.message){
+    meter.textContent=res.data?.reason || '请核对授权或手动填写';
+    return;
+  }
   if(previous&&input.dataset.manual==='1'&&!confirm('采用这版候选文案，替换当前手写内容？\n'+res.data.message)){
     await runLiveCopyCheck(previous);return;
   }
   input.value=res.data.message;
   const basis=res.data.basis;
-  input.dataset.basis=basis?basis.source+' · 有效消费 '+basis.recordedOrders+' 笔 · 可用券 '+basis.validCoupons+' 张':'';
+  btn.textContent='换个说法';
+  input.dataset.basis=basis?(res.data.usedAi?'AI 拟稿 · ':'店内拟稿 · ')+basis.source+' · 有效消费 '+basis.recordedOrders+' 笔 · 可用券 '+basis.validCoupons+' 张':'';
   input.dataset.variant=String(variant+1);
   input.dataset.manual='0';
   document.getElementById('composerTemplateSelect').value='';
@@ -1396,9 +1415,17 @@ function renderComposer() {
     if(changed)msgInput.dataset.basis='';
     if(changed || !member.canSendReminder || msgInput.dataset.manual!=='1'){
       msgInput.value='';msgInput.dataset.manual='0';msgInput.dataset.variant='0';
-      if(member.canSendReminder) suggestCopy(member);
-      else {
-        copySequence++;sendBtn.disabled=true;
+      copySequence++;
+      msgInput.dataset.basis='';
+      appState.composerCompliance={ok:false};
+      tplSelect.value='';
+      document.getElementById('newCopy').textContent='按偏好拟稿';
+      const meter=document.getElementById('composerComplianceMeter');
+      meter.className='compliance-meter';
+      if(member.canSendReminder) {
+        meter.textContent='按偏好拟稿或选择模板，核对后再写入会员卡。';
+      } else {
+        sendBtn.disabled=true;
         document.getElementById('composerComplianceMeter').textContent='暂停拟稿，顾客可以在本人会员卡中修改提醒设置。';
       }
     }
@@ -1737,13 +1764,16 @@ function renderAnalyticsAiJudgeCard() {
 
 async function runLiveCopyCheck(text) {
   const id=appState.selectedMemberId;
+  const revision=copySequence;
+  appState.composerCompliance={ok:false};
   document.getElementById('btnSendReminder').disabled=true;
-  const res = await api('./api/compliance/check', { method: 'POST', body: { text,memberId:id } });
+  const res = await api('./api/compliance/check', { method: 'POST', body: { text,memberId:id } })
+    .catch(()=>({data:{ok:false,message:'暂时不能核验，请稍后重试。'}}));
   const meter = document.getElementById('composerComplianceMeter');
   const sendBtn = document.getElementById('btnSendReminder');
   const member = getSelectedMember();
 
-  if (id!==appState.selectedMemberId || document.getElementById('composerMessageInput').value !== text) return;
+  if (revision!==copySequence || id!==appState.selectedMemberId || document.getElementById('composerMessageInput').value !== text) return;
   appState.composerCompliance = res.data;
   if (res.data.ok) {
     meter.className = 'compliance-meter pass';
@@ -1868,7 +1898,7 @@ function bindMerchantEvents() {
       appState.activeDrilldown = null;
       document.getElementById('posReceiptBox').classList.add('hidden');
       document.getElementById('composerResult').classList.add('hidden');
-      toast('已恢复初始 36 名模拟老顾客演示数据', 'ok');
+      toast('已恢复初始模拟熟客数据', 'ok');
       await refreshState(false);
     }
   });
@@ -1945,6 +1975,7 @@ function bindMerchantEvents() {
   document.getElementById('newCopy').addEventListener('click',()=>suggestCopy(getSelectedMember()));
   document.getElementById('composerTemplateSelect').addEventListener('change', (e) => {
     copySequence++;
+    document.getElementById('newCopy').disabled=!getSelectedMember()?.canSendReminder;
     if(!e.target.value){suggestCopy(getSelectedMember());return;}
     document.getElementById('composerMessageInput').dataset.manual='1';
     const tpl = appState.data.templates.find((t) => t.id === e.target.value);
@@ -1960,7 +1991,9 @@ function bindMerchantEvents() {
   });
 
   document.getElementById('composerMessageInput').addEventListener('input', (e) => {
-    copySequence++;e.target.dataset.manual='1';e.target.dataset.basis='';runLiveCopyCheck(e.target.value);
+    copySequence++;
+    document.getElementById('newCopy').disabled=!getSelectedMember()?.canSendReminder;
+    e.target.dataset.manual='1';e.target.dataset.basis='';runLiveCopyCheck(e.target.value);
   });
 
   document.getElementById('btnSendReminder').addEventListener('click', () => sendReminderNow());
@@ -1975,9 +2008,13 @@ function bindMerchantEvents() {
         const tpl = appState.data?.templates.find((t) => t.id === tplId) || appState.data?.templates[0];
         if (!member || !tpl) return;
         const tplSelect = document.getElementById('composerTemplateSelect');
-        tplSelect.value = tpl.id;
         const msgInput = document.getElementById('composerMessageInput');
-        copySequence++;msgInput.dataset.manual='1';msgInput.value = renderTemplateMessageForMember(tpl.content, member);
+        const next = renderTemplateMessageForMember(tpl.content, member);
+        if (!member.canSendReminder || msgInput.dataset.boundMember!==member.id) return;
+        if (msgInput.value && msgInput.value!==next && !confirm('采用候选并替换当前文案？\n'+next)) return;
+        tplSelect.value = tpl.id;
+        document.getElementById('newCopy').disabled=false;
+        copySequence++;msgInput.dataset.manual='1';msgInput.dataset.basis='';msgInput.value = next;
         runLiveCopyCheck(msgInput.value);
         msgInput.focus({ preventScroll: true });
         return;
@@ -2102,7 +2139,96 @@ function bindMerchantEvents() {
   });
 }
 
+// 复用看板内的听写与通话。只展示候选草稿，顾客资料与原话均不发送给模型。
+function bindRepeatQuestion() {
+  const grid = document.getElementById('kpiGrid');
+  const panel = document.getElementById('panel-analytics');
+  const cards = document.createElement('div');
+  cards.id='draftCandidates';
+  cards.hidden=true;
+  let revision=0;
+  function connect() {
+    const field=panel.querySelector('[data-saig-key=repeat] input');
+    if (!field || field.saigAnswer) return;
+    grid.before(cards);
+    field.placeholder='查复购率，或为寿星拟问候';
+    field.setAttribute('aria-label',field.placeholder);
+    field.saigAnswer=async (message,signal)=>{
+      const turn=++revision;
+      const question=message.normalize('NFKC').trim();
+      const state=appState.data;
+      if (!state) return '正在读取门店记录。';
+      cards.replaceChildren();cards.hidden=true;
+      const stale=()=>turn!==revision||signal?.aborted||appState.activeTab!=='analytics'||state!==appState.data;
+      if (/发送给|确认发送|帮我发出去|全部发送|群发|直接发|发出去|立即发|核发|核销|确认写入/.test(question))
+        return '这里仅查统计和拟稿，不发送、不核销。请在对应工作区核对后手动确认。';
+      if (!/问候|提醒|拟稿|草稿|生日|寿星|没来|未到店|唤醒|回访|到店文案|写一|只给/.test(question)||/退订率|退订占比/.test(question))
+        return answerMetrics(question,state,async d=>{
+          const r=await api('./api/state?windowDays='+d);
+          return r.ok ? r.data.analytics : null;
+        });
+      const plan=selectAudience(state,question);
+      if(plan.problem)return plan.problem;
+      if(!plan.items.length)return plan.summary+'没有符合条件的可提醒顾客，未拟稿。';
+      if(plan.countOnly||!/写|拟稿|草稿|生成|准备|文案|拟一|拟个/.test(question))
+        return plan.summary+'没有生成或发送消息。';
+      const recipients=plan.items;
+      const suggestions=await Promise.all(recipients.map(async ({member})=>{
+        const res=await api('./api/reminders/draft',{method:'POST',body:{
+          memberId:member.id,requireConsent:true,interactive:recipients.length<=2,customNote:writingPreferences(question)
+        }}).catch(()=>null);
+        const draft=res?.data;
+        if(!res?.ok||!draft?.message||draft.memberId!==member.id||!draft.canSend)return null;
+        return {member,draft};
+      }));
+      if(stale())return '门店记录或选择已变化，请重新核对。';
+      for(const item of suggestions.filter(Boolean)){
+        const {member,draft}=item;
+        const card=document.createElement('section');
+        card.className='card';
+        const title=document.createElement('strong');
+        title.textContent=member.nickname+' · '+(draft.usedAi?'AI 拟稿':'店内拟稿');
+        const text=document.createElement('p');
+        text.textContent=draft.message;
+        const use=document.createElement('button');
+        use.type='button';use.className='btn btn-secondary btn-sm';
+        use.textContent='带入此人的编辑框';
+        use.onclick=async()=>{
+          if (turn!==revision||state!==appState.data||!member.canSendReminder) return toast('记录已变化，请重新拟稿','err');
+          const input=document.getElementById('composerMessageInput');
+          if(input.value && input.value!==draft.message && !confirm('编辑框已有内容，确认换成这条草稿？'))return;
+          use.disabled=true;
+          try{
+            const before=copySequence;
+            const detail=await api('./api/members/'+encodeURIComponent(member.id));
+            if(!detail.ok||!detail.data?.sendEligibility?.allowed||detail.data.member?.id!==member.id||before!==copySequence||stale())return toast('请重新核对授权与选择，已保留原文','err');
+            await selectMember(member.id,{detail:detail.data});
+            if(turn!==revision||state!==appState.data||input.dataset.boundMember!==member.id||!getSelectedMember()?.canSendReminder)
+              return toast('会员或授权已变化，请重新核对','err');
+            switchMerchantTab('members');
+            copySequence++;
+            input.value=draft.message;
+            input.dataset.manual='1';
+            input.dataset.basis=(draft.usedAi?'AI 拟稿':'店内拟稿')+' · '+draft.basis.source;
+            document.getElementById('composerTemplateSelect').value='';
+            input.focus();
+            await runLiveCopyCheck(input.value);
+          } finally { use.disabled=false; }
+        };
+        card.append(title,text,use);cards.append(card);
+      }
+      const count=cards.childElementCount;
+      cards.hidden=!count;
+      if(!count)return plan.summary+'授权或权益需复核，未取得有效草稿。';
+      return plan.summary+`已准备 ${count} 份草稿，未发送。请核对后选择要编辑的内容。`;
+    };
+  }
+  new MutationObserver(connect).observe(panel,{childList:true});
+  connect();
+}
+
 async function initMerchantView() {
+  bindRepeatQuestion();
   bindMerchantEvents();
   await refreshState(false);
 
@@ -2135,11 +2261,16 @@ async function initMerchantView() {
    视图 3：独立顾客手机卡（?view=customer&member=M1003，无任何全店下拉框）
    ======================================================================== */
 function getCustomerMemberId() {
-  return MEMBER_PARAM || 'M1003';
+  return MEMBER_PARAM;
 }
 
 async function loadCustomerDetail() {
   const id = getCustomerMemberId();
+  if (!id) {
+    document.getElementById('phoneCardView').innerHTML =
+      '<div class="empty-state"><p>请从自己的会员卡链接进入。</p><a class="btn btn-primary btn-sm" href="./?view=enroll">自愿入会</a></div>';
+    return;
+  }
   const res = await api(`./api/members/${encodeURIComponent(id)}?role=customer${PREVIEW?'&preview=1':''}`);
   if (!res.ok) {
     document.getElementById('phoneCardView').innerHTML = `

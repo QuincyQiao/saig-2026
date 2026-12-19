@@ -775,7 +775,8 @@ export function createAppServer({
       // --- AI Personalized Outreach Copy & Wakeup Strategy Draft ---
       if (method === 'POST' && pathname === '/api/reminders/draft') {
         const state=store.getState();
-        const result=await generatePersonalizedOutreach({state,body,now});
+        const result=await generatePersonalizedOutreach({state,body,now,
+          ...(body.interactive===true && body.requireConsent===true && {timeoutMs:6500})});
         if(!access.active(req))return denied();
         if(result.ok&&!unchangedMember(state,body.memberId))return changed();
         return sendJson(res, result.status || 200, result);

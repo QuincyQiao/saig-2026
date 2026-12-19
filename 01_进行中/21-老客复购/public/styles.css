@@ -483,3 +483,7 @@ body.owner-locked>:not(.owner-door){display:none!important}
 body>.store-lock{position:fixed;top:10px;right:10px;z-index:81}
 @media print,(prefers-reduced-motion:reduce){html body *,html body *::before,html body *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media print{.store-lock,.owner-door,.saig-mode-bar,.stage-actions,.btn,.saig-btn,button,input,textarea,dialog,.toast{display:none!important}@page{size:A4;margin:12mm}}
+
+#draftCandidates:not([hidden]) { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:12px; margin-block:12px; }
+#draftCandidates .card { margin:0; min-width:0; overflow-wrap:anywhere; }
+#draftCandidates p { margin:10px 0 14px; font-size:15px; line-height:1.7; }

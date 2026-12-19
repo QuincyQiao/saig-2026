@@ -64,6 +64,19 @@ export function readQuestion(input, words) {
   const rest = q.replace(/请问|请|帮我|查一下|只看|看看|显示|全部|所有|当前选中|当前|这个|这一?条|告警|事件|提示|记录|优先复核|先复核|先核对|优先|先看|最急|最紧急|哪一?条|同类连报|重复|为什么|依据|理由|核对什么|怎么核对|怎么看|统计|几条|多少条?|有哪些|有|最多|(?:排除|去掉|不看|别看|不要|非|不是|不含)(?=\s)|[的吗呢了和或与、,。?!;：:\s]/g,'')
   return { plan, minutes, unresolved: !!rest || !allowedPlan(plan,words) }
 }
+// 语义服务离线时只使用能完整还原的同义表达。剩余词未识别则补问，不能丢掉附加条件。
+export function localPlan(text,words) {
+  const normalized = text.normalize('NFKC')
+    .replace(/(?:跌|摔|倒)(?:倒|在|到|倒在|倒到)(?:地上|地面)?/g, '倒地')
+    .replace(/(?:挤|堵)(?:在一起|成一团|成一堆)|围在一起|扎堆/g, '聚集')
+    .replace(/动手打人|扭打|打架/g, '冲突')
+    .replace(/(?:还)?(?:没|未)(?:人)?(?:有)?(?:过目|看过|核实)/g, '待复核')
+    .replace(/几件|几起|多少起|几宗/g, '几条')
+    .replace(/(?<=待复核|已确认|已处置|队列)里(?:面)?/g,'')
+  const parsed = readQuestion(normalized,words)
+  return !parsed.error && !parsed.unresolved ? parsed.plan : null
+}
+
 export function matches(row, plan, words) {
   return Object.entries(words).every(([key,options])=>{
     const picks = plan.include.filter(x=>Object.hasOwn(options,x))
