@@ -99,7 +99,6 @@ export function pngGray(parts,w,h){
   const step=Math.ceil(channels*depth/8)
   const idat=Buffer.concat(parts.filter(p=>p.type==='IDAT').map(p=>p.body))
   const gray=new Uint8ClampedArray(w*h)
-  const topLimit=Math.ceil(h*.32),botStart=Math.floor(h*.68)
   if(interlace===0){
     const stride=Math.ceil(w*channels*depth/8)
     const data=inflateSync(idat,{maxOutputLength:(stride+1)*h})
@@ -107,7 +106,6 @@ export function pngGray(parts,w,h){
     unfilterRows(data,0,h,stride,step)
     const bg=chooseAlphaBackdrop(data,stride,w,h,channels,depth,type,palette,trns)
     for(let y=0;y<h;y++){
-      if(y>=topLimit&&y<botStart)continue
       const start=y*(stride+1)+1
       for(let x=0;x<w;x++)gray[y*w+x]=sampleLuma(data,start,x,channels,depth,type,palette,trns,bg)
     }
@@ -132,7 +130,6 @@ export function pngGray(parts,w,h){
     unfilterRows(data,offset,ph,stride,step)
     for(let py=0;py<ph;py++){
       const y=y0[p]+py*dy[p]
-      if(y>=topLimit&&y<botStart)continue
       const start=offset+py*(stride+1)+1
       for(let px=0;px<pw;px++){
         const x=x0[p]+px*dx[p]

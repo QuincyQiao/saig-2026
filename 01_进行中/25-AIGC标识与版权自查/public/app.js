@@ -104,7 +104,7 @@ const VERDICT_CLASS={
 function riskOf(row){
   const clsCode=row.classification?.code
   if(clsCode==='HIGH_RISK_BLOCKED')return {level:'high',label:'版权高危',icon:'xCircle',tone:'is-risk'}
-  if(row.visible===null||row.classification?.risk_flags?.includes('conflicting_declaration'))return {level:'review',label:'待复核',icon:'eye',tone:'is-warn'}
+  if(row.historyMatch||row.visible===null||row.classification?.risk_flags?.includes('conflicting_declaration'))return {level:'review',label:'待复核',icon:'eye',tone:'is-warn'}
   if(clsCode==='ORIGINAL_VERIFIED')return {level:'original',label:'待核源',icon:'shieldCheck',tone:'is-warn'}
   if((row.implicit&&!row.complete)||[row.source,row.license].some(value=>!value||/待确认|未知/.test(value)))return {level:'review',label:'待复核',icon:'eye',tone:'is-warn'}
   if(clsCode==='COMPLIANT_PASS'||(row.visible&&row.implicit&&row.complete))return {level:'low',label:'低风险',icon:'shieldCheck',tone:'is-ok'}
@@ -199,7 +199,7 @@ function card(src,title,row,open,file){
     const meta=node('div',undefined,'meta')
     const clsCode=row.classification?.code
     if(clsCode==='ORIGINAL_VERIFIED'){
-      meta.append(node('span','未检出生成信号','state original'))
+      meta.append(row.historyMatch?node('span','相似画面待复核','state warn'):node('span','未检出生成信号','state original'))
     }else if(clsCode==='HIGH_RISK_BLOCKED'){
       meta.append(node('span','版权高危拦截','state danger'))
     }else{
@@ -515,7 +515,7 @@ function verdictCard(row,verified){
   const r=riskOf(row)
   const cls=row.classification
   const clsCode=cls?.code
-  const vClass=clsCode?(VERDICT_CLASS[clsCode]||'warn'):flag(row.visible&&row.complete&&row.implicit)
+  const vClass=row.historyMatch&&clsCode!=='HIGH_RISK_BLOCKED'?'warn':clsCode?(VERDICT_CLASS[clsCode]||'warn'):flag(row.visible&&row.complete&&row.implicit)
   const el=$('#verdict')
   el.className='verdict '+vClass+' level-'+r.level
   const head=report.judgement(row)
@@ -530,14 +530,15 @@ function verdictCard(row,verified){
     basis.append(li)
   }
   if(isOriginal){
-    reason(true,'显式角标','未检出 AI 生成角标，需结合底稿判断',false)
-    reason(true,'隐式标识','未检出明确的生成标识',false)
+    reason(!row.historyMatch,'显式角标',row.visible===null?'角标无法判读，请核对原件':'本文件未检出 AI 生成角标',false)
+    reason(!row.historyMatch,'隐式标识','本文件未检出明确的生成标识',false)
   }else{
     reason(row.visible===true,'显式角标',row.visible===null?'角标区存在疑似图形，需对照原图人工确认':row.visible?'检出于画面'+(row.box?.side||'')+'角，像素特征符合标识样式':'画面四角未检出 AI 生成提示',row.visible===false)
     reason(!!row.implicit,'隐式标识',row.implicit?'文件内检出标识字段':'元数据中未发现生成标识字段',!row.implicit)
     if(row.implicit)reason(!!row.complete,'核对必填项',row.complete?'生成属性、服务方和内容编号齐全':'必填字段缺失，需人工核对')
   }
-  if(row.non_ai_signals?.length)reason(true,'原创佐证',row.non_ai_signals.map(clean).join('、'),false)
+  if(row.historyMatch)reason(false,'相似画面','与本地带标登记 '+row.historyMatch.slice(0,8)+' 相似。压缩或缩放可能影响文件标识，请核对原件。相似度不能证明来源或权属。',false)
+  else if(row.non_ai_signals?.length)reason(true,'来源线索',row.non_ai_signals.map(clean).join('、'),false)
   const pending=row.source==='待确认'||row.license==='待确认'
   reason(!pending&&!isBlocked,'版权登记','素材来源 '+clean(row.source)+' · 许可声明 '+clean(row.license),isBlocked)
 
@@ -547,6 +548,8 @@ function verdictCard(row,verified){
     hint.append(icon('shieldCheck'),'补标副本已读回校验一致，原件字节逐字保留')
   }else if(isBlocked){
     hint.append(icon('lock'),'命中版权高危红线，禁止补标为自有作品或发布')
+  }else if(row.historyMatch&&isOriginal){
+    hint.append(icon('eye'),'请对照已登记原件、底稿和许可范围。')
   }else if(isOriginal){
     hint.append(icon('shieldCheck'),'如有 AI 参与创作，请据实修改来源声明并核对标识。')
   }else if(row.protected){

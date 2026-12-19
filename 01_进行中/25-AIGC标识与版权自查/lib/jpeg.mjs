@@ -326,10 +326,8 @@ function decodeProgressiveY(parts, frame, w, h) {
   const q=quant[firstComp.qid]
   if(!q)return null
   const gray=new Uint8ClampedArray(w*h), block=new Float64Array(64)
-  const topLimit=h*.32, botStart=h*.68
   for(let by=0;by<nonInterleavedH;by++){
     const py0=by*8
-    if(py0>=topLimit&&py0+8<botStart)continue
     for(let bx=0;bx<nonInterleavedW;bx++){
       const c=coeffs[by*strideX+bx]
       block.fill(128+c[0]*q[0]/8)
@@ -376,7 +374,6 @@ export function jpegGray(parts,w,h) {
   if(components.some(c=>c.x>first.x||c.y>first.y))return null
   const {symbol,signed,restart}=makeBitReader(scan)
   const gray=new Uint8ClampedArray(w*h), block=new Float64Array(64)
-  const topLimit=h*.32, botStart=h*.68
   let mcu=0
   for(let y=0;y<h;y+=8*first.y)for(let x=0;x<w;x+=8*first.x){
     if(interval&&mcu&&mcu%interval===0){
@@ -387,7 +384,7 @@ export function jpegGray(parts,w,h) {
     for(const c of components)for(let v=0;v<c.y;v++)for(let u=0;u<c.x;u++){
       c.last+=signed(symbol(c.dc))
       const by=y+8*v
-      const draw=c===first && (by<topLimit || by+8>=botStart)
+      const draw=c===first
       if(draw)block.fill(128+c.last*c.q[0]/8)
       for(let k=1;k<64;k++) {
         const token=symbol(c.ac)

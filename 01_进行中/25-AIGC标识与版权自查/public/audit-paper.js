@@ -23,7 +23,7 @@
     const blocked=code==='HIGH_RISK_BLOCKED';
     const cleared=data.approvedForEvent===true&&!blocked;
     const evidence=data.visible===true&&data.implicit===true&&data.complete===true;
-    const marks=blocked?'有权利风险，暂停使用':evidence?'画面与文件均检出标识':code==='ORIGINAL_VERIFIED'?'未发现明确生成信号，需核实原作':'证据不足，需复核标识';
+    const marks=blocked?'有权利风险，暂停使用':data.historyMatch?'画面与已有带标作品相似，须核对原件':evidence?'画面与文件均检出标识':code==='ORIGINAL_VERIFIED'?'未发现明确生成信号，需核实原作':'证据不足，需复核标识';
     const scope=cleared?'已确认本场活动使用范围':blocked?'暂不可用，请先核实权属':
       data.approvedForEvent===false?'尚未确认，请勿用于活动':'待核实，使用前须取得许可';
     const el=node('div',null,'audit-verdict'+(cleared?' cleared':''));

@@ -238,6 +238,14 @@ export function runLocalSingleJudge(input = {}) {
   }
 
   const pending = value => !value || /待确认|未知|未填|不详|待核|unknown|pending/i.test(value)
+  if (info.historyMatch && !hard_override) {
+    evidence.push('当前工作区存在画面相似的带标登记，文件本身的标识以查验结果为准。')
+    if (decision === 'ORIGINAL_VERIFIED') {
+      verdict_label = '相似画面待核对'
+      reasoning = '本文件未检出生成标识，但与本地带标作品画面相似。可能存在压缩、缩放或使用同一模板的情况。'
+      suggested_action = '对照已登记原件、制作底稿和授权范围。画面相似不能证明来源或权属。'
+    }
+  }
   if (!inspected) risk_flags.push('unverified_scan')
   if (pending(meta.source)) risk_flags.push('source_pending')
   if (pending(meta.license)) risk_flags.push('license_pending')
