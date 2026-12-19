@@ -19,7 +19,6 @@ const aliases=[
   [/茶席/,'茶席|席布|茶垫|桌旗|茶桌布'],[/卡包/,'卡包|卡套|卡夹|卡袋|名片夹|装卡的'],
   [/钥匙/,'钥匙|钥匙链|钥匙圈|钥匙挂件|锁匙扣'],[/刻字母/,'刻字服务|刻字母服务|压印服务']
 ]
-const segmenter=new Intl.Segmenter('zh',{granularity:'word'})
 function mentions(shop,q) {
   const hits=[]
   for(const p of shop.products){
@@ -29,11 +28,11 @@ function mentions(shop,q) {
     const short=name.replace(/^(?:手工|手作|自制|招牌|现做|现磨|现烤|经典|原味|手绘|自家)+/,'')
     if(short.length>=2)terms.push(short)
     // 从摊主自己的品名取词。新摊位不必预先登记特定商品类别。
-    const words=[...segmenter.segment(short)].filter(s=>s.isWordLike)
-    let tail=''
-    for(const part of words.reverse()){
-      tail=part.segment+tail
-      if(tail.length>=2&&short.endsWith(tail)){terms.push(tail);break}
+    // 只取实际出现在问句里的最长品名后缀，同名商品全部保留给规格消歧。
+    const chars=Array.from(short)
+    for(let i=1;i<=chars.length-2;i++){
+      const tail=chars.slice(i).join('')
+      if(q.includes(tail)){terms.push(tail);break}
     }
     for(const word of new Set(terms)){
       if(!word)continue
