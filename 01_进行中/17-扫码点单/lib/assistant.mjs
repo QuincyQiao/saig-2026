@@ -389,7 +389,7 @@ export async function recommendWithWorkAI(menu, options={}) {
     soup:!!i.soup,soft:!!i.soft,needsBox:!!i.box,soldOut:!!i.soldOut||i.stock===0,allergens:getItemAllergens(i)}));
   const safeQuestion=question.normalize('NFKC').replace(/(?:电话|手机|微信|联系|地址|我叫|送到|订单号|住址|姓名|住在|收货人|扣扣|qq|vx)[^，,。；;!?！？]*/gi,'***')
     .replace(/[\w.+-]+@[\w.-]+|(?:\d[\s-]*){6,}|[\p{Script=Han}]{1,4}(?:先生|女士|小姐)|[\p{Script=Han}]+(?:街|路|小区|区|巷)\S*?\d+号/gu,'***').slice(0,240);
-  const time=Math.max(1,Math.min(1150,Number(env.SAIG_AI_WORK_TIMEOUT_MS)||1150));
+  const time=Math.max(1,Math.min(30000,Number(env.SAIG_AI_WORK_TIMEOUT_MS)||1150));
   let timer,res;
   try {
     res=await Promise.race([work('17',{
