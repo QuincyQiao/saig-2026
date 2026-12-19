@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -60,8 +61,8 @@ test('POST /api/projects/generate creates 3 patterns, persists to data/, serves 
 
   // Verify persisted on disk
   const savedFile = path.join(tmpDir, 'projects.json');
-  assert.ok(fs.existsSync(savedFile));
-  const saved = JSON.parse(fs.readFileSync(savedFile, 'utf8'));
+  const saved = new SqlState(savedFile).read();
+  assert.ok(saved);
   assert.ok(saved.projects.some((p) => p.id === project.id));
 
   // Download pattern SVG

@@ -1,3 +1,4 @@
+import { SqlState } from './sqlite-store.mjs';
 import {workOrders} from './src/work-order.mjs';
 import {staffAccess} from './src/staff-access.mjs';
 import http from 'node:http';
@@ -275,8 +276,8 @@ export function createAppServer(options = {}) {
   const orders=workOrders(dataDir);
   const access=staffAccess({appId:'moyi-22',appTitle:'文创工坊',dataDir,env:options.env||process.env});
 
-  const manifest=path.join(dataDir,'proof-grants.json');
-  const grants=fs.existsSync(manifest)?JSON.parse(fs.readFileSync(manifest,'utf8')):{};
+  const accessGrants=new SqlState(path.join(dataDir,'proof-grants.json'));
+  const grants=accessGrants.read({});
   const shared=project=>project&&Object.hasOwn(grants,project.id)&&grants[project.id]===project.createdAt;
 
   function sendBundle(res,project) {
@@ -330,7 +331,7 @@ export function createAppServer(options = {}) {
       if (method === 'GET' && pathname === '/api/health') {
         return sendJson(res, 200, {
           ok: true,
-          service: 'jiangan-heritage-pattern-studio',
+          storage:'sqlite', service: 'jiangan-heritage-pattern-studio',
           version: '2.0.0', aiSocket: Boolean(process.env.SAIG_AI_SOCKET), workAi: isWorkAiAvailable(), imageAi: isImageAiAvailable(),
           nodeVersion: process.version,
           aigcLabel: AIGC_LABEL,
@@ -655,9 +656,8 @@ export function createAppServer(options = {}) {
           const body=await readJsonBody(req);
           if(body.confirmed!==true||body.projectId!==project.id)return sendJson(res,422,{ok:false,message:'请确认本次开放选样的作品。'});
           if(!shared(project)){
-            const next={...grants,[project.id]:project.createdAt};
-            store._writeJson(manifest,next);
-            Object.assign(grants,next);
+            accessGrants.update(all=>{all[project.id]=project.createdAt;},{});
+            grants[project.id]=project.createdAt;
           }
           return sendJson(res,200,{ok:true,shared:true});
         }

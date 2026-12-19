@@ -1,39 +1,22 @@
+import { SqlState } from '../sqlite-store.mjs';
 import { AIGC_LABEL, ALLOWED_SOURCE_TYPES, HERITAGE_PRESETS } from './presets.mjs';
-import fs from 'node:fs';
 import path from 'node:path';
 
 export class ProjectStore {
   constructor(dataDir) {
-    this.dataDir = dataDir;
-    this.projectsFile = path.join(dataDir, 'projects.json');
-    this.assetsFile = path.join(dataDir, 'assets.json');
-    this.ensureDir();
-  }
-
-  ensureDir() {
-    fs.mkdirSync(this.dataDir, { recursive: true });
-    if (!fs.existsSync(this.projectsFile)) {
-      this._writeJson(this.projectsFile, { projects: [] });
+    this.projects = new SqlState(path.join(dataDir,'projects.json'));
+    this.assets = new SqlState(path.join(dataDir,'assets.json'));
+    for (const [table,key] of [[this.projects,'projects'],[this.assets,'assets']]) {
+      const saved=table.read({[key]:[]});
+      if (!Array.isArray(saved[key])) throw new Error('文创项目台账无法读取');
     }
-    if (!fs.existsSync(this.assetsFile)) {
-      this._writeJson(this.assetsFile, {assets:[]});
-    }
-  }
-
-  _readJson(filePath) {
-    // Never treat an unreadable ledger as an empty history.
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
-  }
-
-  _writeJson(filePath, data) {
-    const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
-    fs.renameSync(tmp, filePath);
+    this.seen = new WeakMap();
   }
 
   listProjects() {
-    const data = this._readJson(this.projectsFile);
-    return data.projects || [];
+    const data = this.projects.read({projects:[]});
+    for(const p of data.projects)this.seen.set(p, this.projects.revision);
+    return data.projects;
   }
 
   getProject(id) {
@@ -41,7 +24,7 @@ export class ProjectStore {
   }
 
   saveProject(project) {
-    const data = this._readJson(this.projectsFile);
+    const data = this.projects.read({projects:[]});
     const list = data.projects || [];
     const idx = list.findIndex((p) => p.id === project.id);
     if (idx >= 0) {
@@ -50,12 +33,13 @@ export class ProjectStore {
       list.unshift(project);
     }
     data.projects = list;
-    this._writeJson(this.projectsFile, data);
+    this.projects.write(data,this.seen.get(project));
+    this.seen.set(project,this.projects.revision);
     return project;
   }
 
   listAssets() {
-    const data = this._readJson(this.assetsFile);
+    const data = this.assets.read({assets:[]});
     const builtins=Object.values(HERITAGE_PRESETS).map((p,i)=>({
       id:'AST-BUILTIN-0'+(i+1),title:p.name,sourceType:'original_procedural_vector',
       sourceLabel:ALLOWED_SOURCE_TYPES.original_procedural_vector,proof:p.historicalSource,
@@ -65,11 +49,11 @@ export class ProjectStore {
   }
 
   addAsset(asset) {
-    const data = this._readJson(this.assetsFile);
+    const data = this.assets.read({assets:[]});
     const list = data.assets || [];
     list.unshift(asset);
     data.assets = list.slice(0, 100);
-    this._writeJson(this.assetsFile, data);
+    this.assets.write(data);
     return asset;
   }
 }

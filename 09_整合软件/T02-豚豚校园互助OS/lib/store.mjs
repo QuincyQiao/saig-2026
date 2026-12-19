@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync, renameSync, unlinkSync, openSync, closeSync } from 'node:fs';
+import { SqlState } from '../sqlite-store.mjs';
+import { mkdirSync, unlinkSync, openSync, closeSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -104,34 +105,30 @@ function storage(dir) {
     return writable(join(tmpdir(),'t02-'+hash));
   }
 }
-function commit(file,state) {
-  const tmp=file+'.'+randomUUID()+'.tmp';
-  try {
-    writeFileSync(tmp,JSON.stringify(state),{flag:'wx',mode:0o600,flush:true});
-    renameSync(tmp,file);
-  } finally {
-    try {unlinkSync(tmp);} catch(err) { if (err.code!=='ENOENT') throw err; }
-  }
-}
 export const defaultDataDir=()=>process.env.T02_DATA_DIR || process.env.DATA_DIR || fileURLToPath(new URL('../data/runtime/',import.meta.url));
 export function openStore({dataDir=defaultDataDir(),onChange=()=>{}}={}) {
-  const file=join(storage(resolve(dataDir)),'state.json');
-  let state;
-  try {
-    state=upgrade(JSON.parse(readFileSync(file,'utf8')));
-    valid(state,true);
-    recalculate(state);
-  } catch(err) {
-    if (err.code!=='ENOENT') throw err;
+  const db=new SqlState(join(storage(resolve(dataDir)),'state.json'));
+  function current(){
+    const saved=db.read();
+    if(saved===undefined)return null;
+    const next=upgrade(saved);
+    valid(next,true);
+    recalculate(next);
+    return next;
+  }
+  let state=current();
+  if(!state){
     state=initial();
     valid(state,true);
-    commit(file,state);
+    try { db.write(state); }
+    catch(e){ if(e.code!=='STORE_CONFLICT')throw e;state=current(); }
   }
   let tail=Promise.resolve();
   function save(draft) {
     draft.revision++;
     valid(draft);
-    commit(file,draft);
+    try{db.write(draft);}
+    catch(e){if(e.code==='STORE_CONFLICT')state=current();throw e;}
     state=draft;
     onChange(state);
   }
@@ -145,6 +142,7 @@ export function openStore({dataDir=defaultDataDir(),onChange=()=>{}}={}) {
   expire();
   function write(action,replace) {
     const next=tail.then(async()=>{
+      state=current();
       expire();
       if (!action && !replace) return;
       const draft=replace?replace(state):structuredClone(state);

@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, existsSync } from 'node:fs'
@@ -643,7 +644,7 @@ test('AI 裁决与人工覆写持久化到 data/judge-audit.json，重启后不�
   })
   assert.equal(j.status, 200)
   assert.equal(j.data.decision, 'LABEL_REQUIRED')
-  assert.ok(existsSync(join(dir, 'judge-audit.json')))
+  assert.ok(new SqlState(join(dir, 'judge-audit.json')).read().records.length>0)
 
   const ov = await call('/api/ai/judge/override', {
     id: j.data.id,
