@@ -556,3 +556,61 @@ test('三个场地逐项回放减配，覆盖锁定、非标费用、设计费�
     }
   }
 })
+
+test('灯光按指令方向切换，关掉效果保留点位、串灯和报价，重复关闭不新增版本',async()=>{
+  const s=launch()
+  D.addItem(s,'fairylight',2)
+  const on=plan(s,'增加暖光')
+  assert.equal(on.next.lighting,'warm')
+  assert.equal(on.quote.deltaCents,0)
+  for (const text of ['去掉暖光','把暖光去掉','撤销刚才加的暖光','关闭暖光','暖光不要了','不要暖光了',
+    '恢复原来的灯光','把暖光换成之前的灯光','把它关了','去掉刚才的效果','暖光改回去','暖光去掉其他不变','去掉暖光换成自然光','Turn off the warm lights']) {
+    const off=plan(on.next,text,on.context)
+    assert.equal(off.next?.lighting,'daylight',text)
+    assert.deepEqual(off.next,{...s,version:s.version+2},text)
+    assert.equal(off.quote.deltaCents,0)
+    const again=plan(off.next,'去掉暖光',off.context)
+    assert.equal(again.mode,'keep')
+    assert.match(again.message,/未开启暖光/)
+    const server=await modifyWithAI({text,state:editState(on.next,on.context),scene:on.next,env:offline})
+    assert.deepEqual(server.diff,off.diff,text)
+  }
+  for(const text of ['不要去掉暖光','不要修改暖光','别把暖光关了','暖光不变','不要再加暖光','别关暖光','不要取消暖光','Do not remove the warm lights']) {
+    for(const scene of [s,on.next])assert.equal(plan(scene,text).mode,'keep',text)
+  }
+  const preview=plan(on.next,'如果去掉暖光呢？')
+  assert.equal(preview.mode,'preview')
+  assert.deepEqual(preview.diff,[{field:'lighting',before:'warm',after:'daylight'}])
+  assert.equal(plan(on.next,'按刚才的试算执行',preview.context).next.lighting,'daylight')
+  assert.equal(plan(on.next,'去掉暖光改用舞台灯光').next.lighting,'stage')
+  assert.equal(plan(on.next,'去掉暖光，再好看一点').next.lighting,'daylight')
+  const remove=plan(on.next,'去掉暖光氛围灯')
+  assert.equal(remove.next.lighting,'daylight')
+  assert.equal(count(remove.next,'fairylight'),0)
+  assert.ok(remove.quote.deltaCents<0)
+  assert.deepEqual(plan(on.next,'去掉暖光和串灯').next,remove.next)
+  assert.equal(count(plan(s,'加暖光和一组串灯').next,'fairylight'),3)
+})
+
+test('原为舞台灯光时跨编辑和重载只恢复灯光，草稿两端识别一致',async()=>{
+  const stage=plan(launch(),'换成舞台灯光').next
+  assert.equal(plan(stage,'去掉暖光').mode,'keep')
+  const warm=plan(stage,'增加暖光').next
+  const saved=JSON.parse(JSON.stringify(plan(warm,'加两组绿植').next))
+  const text='去掉暖光'
+  const result=plan(saved,text)
+  assert.equal(result.next.lighting,'stage')
+  assert.deepEqual(result.next.pt,saved.pt)
+  assert.equal(result.quote.deltaCents,0)
+  assert.equal(plan(result.next,'去掉舞台灯光').next.lighting,'daylight')
+  const draft=editState(saved,{},true)
+  const reply=await modifyWithAI({text,state:draft,env:offline})
+  assert.equal(reply.lighting,'stage')
+  assert.deepEqual(reconcileChange(saved,parseRequest(text,saved),reply,{draft:true}).result.next,result.next)
+  const mixed=plan(stage,'去掉大屏并加暖光')
+  assert.equal(mixed.next.lighting,'warm')
+  assert.equal(count(mixed.next,'ledscreen'),0)
+  const next=plan(mixed.next,'去掉暖光加两盆绿植').next
+  assert.equal(next.lighting,'stage')
+  assert.equal(count(next,'greenery'),2)
+})

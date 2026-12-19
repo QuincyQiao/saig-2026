@@ -5,7 +5,7 @@ import {createRecords,verifyDrawer} from './ui/workflow.js'
 import {observe,localPlan,alignPlan,planWindow,drawingReference} from './ui/reference.js'
 // 蜂鸟活动 · 一体化工作台：同一场活动在 ① 方案 ② 报价 ③ 打卡 ④ 印刷 之间实时流转
 import {
-  venues, fresh, venuePreset, generate, bill, materialList, quoteDraft, clone, cash, cashShort, themes, lightings, kinds, typeName, GROUPED,
+  venues, fresh, venuePreset, generate, bill, materialList, quoteDraft, clone, cash, cashShort, themes, lightings, setLighting, kinds, typeName, GROUPED,
   lockedPoint, setPointQty, addItem, describe, highlights, categoriesOf, schedule,
   inspectProduction, CUSTOM_CAM, WATERMARK, round, errors, yuan, toCents, categoryNames
 } from './design.js'
@@ -24,9 +24,10 @@ import { buildConstructionDXF } from './cad_dxf.js'
 const $ = id => document.getElementById(id)
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const LETTERS = ['A', 'B', 'C', 'D', 'E']
-const CHIPS = [
-  ['+ 打卡墙', '加拍照打卡墙'], ['+ 暖光氛围灯', '加暖光氛围灯'], ['+ 绿植花艺', '加两组绿植花艺'], ['+ LED 大屏', '加LED大屏'],
-  ['+ 茶歇台', '加茶歇台'], ['+ 20 把座椅', '加20把座椅'], ['舞台灯光', '换舞台灯光'], ['压低预算', '压低预算']
+const chipsFor = mode => [
+  ['+ 打卡墙', '加拍照打卡墙'], mode==='warm' ? ['去掉暖光', '去掉暖光'] : ['增加暖光', '增加暖光'],
+  ['+ 氛围串灯', '加一组氛围串灯'], ['+ 绿植花艺', '加两组绿植花艺'], ['+ LED 大屏', '加LED大屏'],
+  ['+ 茶歇台', '加茶歇台'], ['+ 20 把座椅', '加20把座椅'], mode==='stage' ? ['去掉舞台灯光', '去掉舞台灯光'] : ['舞台灯光', '换舞台灯光'], ['压低预算', '压低预算']
 ]
 const COUNT_UNITS = ['项', '次', '人', '天', '人天', '场', '场次', '小时', '套', '件', '个', '张', '组', '台', '把', '块', '座', '盏', '条', '面', '款', '人次', '车次', '米', '辆', '份']
 const AREA_UNITS = ['㎡']
@@ -255,6 +256,7 @@ function paintSide(b) {
   $('budgetDiff').className = 'diff' + (s.budget && diff < 0 ? ' over' : '')
   $('budgetDiff').textContent = s.budget ? (diff >= 0 ? `预算 ${cashShort(s.budget * 100)} · 还剩 ${cash(diff)}` : `预算 ${cashShort(s.budget * 100)} · 超出 ${cash(-diff)}`) : '未设预算'
   $('swatches').innerHTML = themes.map((t, i) => `<button class="sw ${i === s.theme ? 'on' : ''}" data-theme="${i}" title="${t[0]}" style="background:linear-gradient(135deg,${t[1]} 55%,${t[2]} 55%)"></button>`).join('')
+  $('chips').innerHTML = chipsFor(s.lighting).map(([l, t]) => `<button class="chip" type="button" data-text="${esc(t)}">${esc(l)}</button>`).join('')
   $('lightSeg').innerHTML = Object.entries(lightings).map(([k, v]) => `<button data-light="${k}" class="${k === s.lighting ? 'on' : ''}">${v}</button>`).join('')
   const rows = new Map(b.rows.map(r => [r.id, r]))
   const money = id => { const r = rows.get(id); return r ? cash(r.subtotalCents) : '' }
@@ -1343,7 +1345,6 @@ function bind() {
   $('extraBtn').innerHTML = icons.plus + '<span>自定义增项</span>'
   for (const b of document.querySelectorAll('[data-close]')) { b.innerHTML = icons.close; b.setAttribute('aria-label','关闭');b.onclick = () => b.closest('dialog').close() }
   $('venueSel').innerHTML = venues.map((v, i) => `<option value="${i}">${v.label}</option>`).join('') + '<option value="custom">自有场地照</option>'
-  $('chips').innerHTML = CHIPS.map(([l, t]) => `<button class="chip" type="button" data-text="${esc(t)}">${esc(l)}</button>`).join('')
   $('addSel').innerHTML = '<option value="">添加物品</option>' + Object.keys(kinds).map(k => `<option value="${k}">${typeName(k)}</option>`).join('')
 
   $('steps').onclick = e => { const b = e.target.closest('button'); if (b) setStep(b.dataset.step) }
@@ -1367,7 +1368,7 @@ function bind() {
     P.active = Number(t.dataset.i); selected = null; refresh({ fade: true })
   }
   $('swatches').onclick = e => { const b = e.target.closest('[data-theme]'); if (b) commit(() => { cur().theme = Number(b.dataset.theme) }, '配色换成' + themes[b.dataset.theme][0]) }
-  $('lightSeg').onclick = e => { const b = e.target.closest('[data-light]'); if (b && b.dataset.light !== cur().lighting) commit(() => { cur().lighting = b.dataset.light }, '灯光换成' + lightings[b.dataset.light]) }
+  $('lightSeg').onclick = e => { const b = e.target.closest('[data-light]'); if (b && b.dataset.light !== cur().lighting) commit(() => { setLighting(cur(),b.dataset.light) }, '灯光换成' + lightings[b.dataset.light]) }
   $('items').onclick = e => {
     if (e.target.closest('.it-edit') || e.target.closest('.toggle')) return
     const xd = e.target.closest('[data-xdel]')

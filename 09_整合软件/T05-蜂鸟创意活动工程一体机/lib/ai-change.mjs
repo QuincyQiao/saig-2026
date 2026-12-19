@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { kinds, lockedPoint, quantityTarget, typeName } from '../src/design.js'
+import { kinds, lightings, lockedPoint, quantityTarget, typeName } from '../src/design.js'
 import { verifiedActions } from '../src/intent.js'
 import { parseRequest, planChange } from '../src/changes.js'
 import { socketCall, safeSentence } from './ai-socket.mjs'
@@ -67,6 +67,7 @@ async function work(intent,ctx,env,callEnterpriseAi) {
 
 function followup(v) {
   const flags={preview:v?.preview===true,createVariant:v?.createVariant===true}
+  if (v?.field==='lighting' && Object.hasOwn(lightings,v.after)) return {field:'lighting',after:v.after}
   if (v?.field==='budget') return {field:'budget',...flags}
   if (v?.op!=null && (typeof v.op!=='string' || !Object.hasOwn(operations,v.op))) return undefined
   const unit=typeof v?.unit==='string' && /^[把盆块张座套盏组个台面棵对席只条桌幅串束株]$/.test(v.unit) ? v.unit : undefined

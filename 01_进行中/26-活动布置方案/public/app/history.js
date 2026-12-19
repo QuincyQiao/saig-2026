@@ -1,5 +1,5 @@
 // 只在本项目内比较已保存的版本。取回布置和配色，不复用历史价格、权限及签收。
-import { clone, bill, themes, lockedPoint, errors, cash } from './design.js'
+import { clone, bill, themes, setLighting, lockedPoint, errors, cash } from './design.js'
 import { normalizeNumbers } from './quantities.js'
 import { quoteDelta, differences, quoteText } from './changes.js'
 
@@ -48,7 +48,7 @@ export function historicalChange(project,request,versions,guards={}) {
     next.pt=clone(saved.pt);next.zones=clone(saved.zones||[])
     next.seq=Math.max(s.seq,saved.seq)
     if(!request.color)next.theme=saved.theme
-    next.lighting=saved.lighting
+    setLighting(next,saved.lighting)
     notes.push('布置与灯光取自第 '+request.layout+' 版')
   }
   if(request.color){
