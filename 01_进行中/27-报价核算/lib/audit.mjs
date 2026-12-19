@@ -1,5 +1,5 @@
 import {areaText, lineCents, totals, rateUnits, yuan} from './calc.mjs'
-import {rmbUpper} from './rmb.mjs'
+import {rmbUpper,equivalentUpper,upperToCents} from './rmb.mjs'
 
 export const categories = {
   missing:'漏报点位', duplicate:'重复计费', calculation:'规格与小计',
@@ -39,9 +39,18 @@ function equals(v,w) {
 function display(k,v) {
   if(empty(v)) return '空'
   if(k.endsWith('Cents')) return Number.isSafeInteger(v)&&v>=0?'¥'+yuan(v):String(v)+'（无效金额）'
-  if(k==='taxRate') return v+'%'
+  if(k==='taxRate') return String(v).replace(/[%％]\s*$/,'')+'%'
   if(k==='mode' && Object.hasOwn(modes,v)) return modes[v]
   return String(v)
+}
+// Drill-down: say what the written amount reads as and where the gap comes from.
+function upperNote(q,target) {
+  const read=upperToCents(q.uppercase)
+  if(read===null) return '（大写无法识读，请按“壹万零伍拾元整”格式书写）'
+  if(read===target.totalCents) return '（金额一致，大写格式不规范，请核对零位与单位）'
+  const diff=read-target.totalCents, gap=(diff>0?'多 ¥':'少 ¥')+yuan(Math.abs(diff))
+  const stated=Number.isSafeInteger(q.totalCents)&&q.totalCents!==target.totalCents&&read===q.totalCents
+  return '（大写读作 ¥'+yuan(read)+'，比含税总计'+gap+(stated?'；与填报的小写总计一致，小写本身已错':'')+'）'
 }
 function recompute(rows,rate) {
   const c=totals(rows,rate)
@@ -109,7 +118,8 @@ export function audit(base,q) {
     if(rateUnits(q.taxRate)!==rateUnits(base.quote.taxRate)) bill('taxRate',base.quote.taxRate)
   } catch(e) {
     validRate=false
-    bill('taxRate',base.quote.taxRate,display('taxRate',q.taxRate)+' → '+base.quote.taxRate+'%（'+e.message+'）')
+    const hint=/[%％]\s*$/.test(String(q.taxRate??''))?'只填数字，不带 % 号':e.message
+    bill('taxRate',base.quote.taxRate,labels.taxRate+' '+JSON.stringify(String(q.taxRate??''))+' → '+base.quote.taxRate+'%（'+hint+'）')
   }
   if(validRate&&!lines.includes(null)) {
     try {computed=recompute(q.rows,q.taxRate)}
@@ -117,8 +127,10 @@ export function audit(base,q) {
   }
   const target=computed??base.quote
   for(const k of [...moneyFields,'uppercase']) {
+    if(k==='uppercase'&&k in q&&equivalentUpper(q[k],target.totalCents)) continue
     if(k in q && q[k]!==target[k]) {
-      const msg=computed?undefined:labels[k]+' '+display(k,q[k])+' → 基准 '+display(k,target[k])+'（待复算）'
+      let msg=computed?undefined:labels[k]+' '+display(k,q[k])+' → 基准 '+display(k,target[k])+'（待复算）'
+      if(k==='uppercase') msg=(msg??labels[k]+' '+display(k,q[k])+' → '+display(k,target[k]))+upperNote(q,target)
       bill(k,target[k],msg)
     }
   }

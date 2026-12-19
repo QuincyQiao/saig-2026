@@ -637,6 +637,12 @@
       '建议以「' + plan.phases[0].items[0].name + '」为切入点，' +
       (phased ? '按预算分 ' + plan.phases.length + ' 期推进' : (t.totalHi > bmax ? '同一期推进存在超预算风险，先锁定报价' : '三项在预算内可于同一期推进')) + '。';
 
+    var first = plan.phases[0];
+    if (first.lo > bmax) {
+      summary = a.company.name + '的首期估算最低为' + money(Math.ceil(first.lo)) + '，已超过预算' + money(bmax) + '。暂缓采购。' +
+        '先用现有工具试做「' + first.items[0].name + '」，取 10 条脱敏样本，连续 7 天记录耗时、错漏和人工复核结果，再决定是否立项。';
+    }
+
     var answersView = [
       ['企业', a.company.name],
       ['行业', ctx.indLabel + (a.company.industry === 'other' && a.company.industryText ? '（' + a.company.industryText + '）' : '')],
@@ -811,10 +817,17 @@
       var c0 = cleanCompanyCandidate(mLabel[1]);
       if (c0.length >= 2) return c0;
     }
+    // 小店常说“店名叫X”“我们叫X”或“……，叫X茶铺”
+    var calledRe = /(?:(?:店名|店铺名|名字|招牌)(?:是|叫)|(?:我们|我家|本店|店)叫)\s*([^\n，,。；;\s]{2,16}?)(?:[，,。；;\s]|$)|(?:^|[，,。；;\s])叫\s*([^\n，,。；;\s]{1,14}(?:店|铺|馆|坊|厂|公司|社|所|中心|工作室|超市))(?:[，,。；;\s]|$)/g, mCalled;
+    while ((mCalled = calledRe.exec(t))) {
+      var cc = cleanCompanyCandidate(mCalled[1] || mCalled[2]);
+      if (cc.length >= 2 && !/^(做|搞|一家|一个|目前|大概|\d)/.test(cc)) return cc;
+      calledRe.lastIndex = mCalled.index + 1;
+    }
     var mIntro = /(?:我们是|我是|本公司叫|公司叫|帮我诊断一下|诊断)\s*([^\n，,。；;]{2,24}?)(?:[，,。；;\s]|$)/.exec(t);
     if (mIntro && mIntro[1]) {
       var c1 = cleanCompanyCandidate(mIntro[1]);
-      if (c1.length >= 2 && !/^(做|搞|一家|一个|目前|大概)/.test(c1)) return c1;
+      if (c1.length >= 2 && !/^(做|搞|一家|一个|目前|大概|夫妻店|小团队|小店|小公司|小微企业|[0-9一二三四五六七八九十两]+个?人)/.test(c1)) return c1;
     }
     var mOrg = /([\u4e00-\u9fa5A-Za-z0-9·]{2,20}(?:有限责任公司|股份有限公司|有限公司|集团公司|集团|机械厂|加工厂|齿轮厂|包装厂|电子厂|配件厂|工厂|门店连锁|餐饮连锁|连锁|小馆|餐厅|饭店|面馆|物业服务|物业|社区服务|诊所|口腔|医院|事务所|律所|学校|培训中心|工作室))/.exec(t);
     if (mOrg && mOrg[1]) return cleanCompanyCandidate(mOrg[1]);
@@ -837,19 +850,14 @@
   }
 
   function extractSize(text) {
-    var t = String(text || '');
+    var t = String(text || '').normalize('NFKC');
     if (/20\s*人(?:以内|以下)|不到\s*20\s*人|十几个?人|几个人|小团队|夫妻店/.test(t)) return 'xs';
     if (/301\s*人(?:以上|及以上)|300\s*(?:多|余)?人以上|上千人|几百上千|五百人|800\s*人|1000\s*人/.test(t)) return 'l';
-    var mNum = /(?<!\d)(\d{1,5})\s*(?:多|余|来|左右)?\s*(?:[个名位]\s*员工|名同事|名职员|人(?!民币|天|时|次|工|月))/.exec(t);
-    if (mNum) {
-      var n = Number(mNum[1]);
-      if (n > 0) {
-        if (n <= 20) return 'xs';
-        if (n <= 100) return 's';
-        if (n <= 300) return 'm';
-        return 'l';
-      }
-    }
+    var mNum = /(?<!\d)(\d{1,5})\s*(?:多|余|来|左右)?\s*(?:[个名位]\s*(?:员工|店员|伙计|同事|职员|人(?!民币|天|时|次|工|月|负责|专门|做|管|在做))|名同事|名职员|员工|店员|人(?!民币|天|时|次|工|月|负责|专门|做|管|在做))/.exec(t);
+    // “三十人”和“三百人”必须取完整数字。保留“几十人”等估计值的专门分档。
+    var spoken = /(?:一共|总共|就|只有|店里|全店|全公司|我们|连我|公司有|团队有)[^，,。；;\d零两一二三四五六七八九十百千万几]{0,10}([零两一二三四五六七八九十百千万]{1,10})\s*[个名位]?\s*(?:员工|同事|店员|伙计|人(?!民币|天|时|次|工|月|负责|专门|做|管|在做))/.exec(t);
+    var n = mNum ? Number(mNum[1]) : spoken && !/[两一二三四五六七八九]{2}/.test(spoken[1]) ? budgetNumber(spoken[1]) : 0;
+    if (n > 0) return n <= 20 ? 'xs' : n <= 100 ? 's' : n <= 300 ? 'm' : 'l';
     if (/一两百人|上百人|百来人|两百人/.test(t)) return 'm';
     if (/几十人|三五十人|五六十人|七八十人/.test(t)) return 's';
     if (/几百人|三四百人|四五百人/.test(t)) return 'l';

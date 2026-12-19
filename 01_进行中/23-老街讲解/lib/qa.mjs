@@ -80,7 +80,7 @@ const intents = [
   ['architect', /^出自(?:哪位建筑师|谁)之手$|^谁是(?:这里的)?(?:建筑师|设计师)$|^(?:是|由|是由)?谁(?:亲自)?(?:设计了?|画图)(?:建造)?的?$|^(?:原)?(?:建筑|设计)?(?:设计师|设计者|建筑师|建筑设计师|设计人)(?:是|叫)?(?:谁|哪位|什么名字)?$|^哪位建筑师设计的$/, /^(?:who (?:designed|was (?:the |its )?(?:architect|designer)(?: of| for)?|is (?:the |its )?(?:architect|designer)(?: of| for)?)|(?:the )?(?:architect|designer)|designed by whom)(?: it| this building)?$/],
   ['builder', /^谁(?:出资|投资)的?$|^(?:是|由|是由)?谁(?:出资|投资)?(?:修建|兴建|建造|建|修|盖|造)(?:了|起来)?的?$|^(?:建造者|兴建者|建造人)(?:是谁)?$/, /^(?:who (?:built|constructed|funded|financed)|built by whom|builder)(?: it)?$/],
   ['both', /^(?:是)?哪一?年(?:由)?谁(?:兴建|建造|建|修建)的?$/],
-  ['address', /^(?:具体|详细)?(?:地址|门牌号?|位置|地点)(?:是|在|位于|是在哪|是在哪里|在哪儿?|在哪里|是什么|是多少)?$|^(?:位于|坐落在|是?在)?(?:哪儿?|哪里|什么地方|什么位置|哪个位置|哪条(?:路|街)|几号)$/, /^(?:where (?:is|are)(?: it| this building)?(?: located| situated)?|(?:what is |what's )?(?:the |its )?(?:address|location)(?: of)?|where can i find(?: it)?)$/],
+  ['address', /^(?:具体|详细)?(?:地址|门牌号?|位置|地点)(?:是|在|位于|是在哪|是在哪里|在哪儿?|在哪里|是什么|是多少)?$|^(?:位于|坐落在|是?在)?(?:哪儿?|哪里|什么地方|什么位置|哪个位置|哪条(?:路|街)(?:上)?|几号)$/, /^(?:where (?:is|are)(?: it| this building)?(?: located| situated)?|(?:what is |what's )?(?:the |its )?(?:address|location)(?: of)?|where can i find(?: it)?)$/],
   ['metro', /^(?:坐|搭|乘)?地铁在哪站下(?:车)?(?:能到|可以到)$|^地铁坐几号线$|^坐哪条地铁线$|^(?:坐|乘|乘坐|搭)?地铁(?:怎么(?:去|走|到|坐)|在哪(?:一)?站下(?:车)?|坐到哪(?:一)?站|几号线|哪站下|交通|站)?$|^(?:怎么|如何)(?:坐|乘|乘坐|搭)地铁(?:去|到)?$|^坐几号线(?:地铁)?(?:去|到)?$/, /^(?:how (?:do|can) i get (?:there|to)(?: by (?:metro|subway))|which (?:metro|subway) (?:line|station)(?: should i (?:take|use)| is near| for)?|metro|subway)$/],
   ['travel', /^(?:怎么|如何|咋)(?:走|去|到|过去|前往|到达|去打卡)$|^(?:交通|交通指南|交通攻略|出行方式|打卡地址)$/, /^(?:how (?:do|can) i get (?:to|there)|how to get (?:to|there)|directions(?: to)?|transportation)$/],
   ['hours', /^(?:的)?(?:开放|开馆|开门|闭馆|营业|参观|关门)(?:时间|时段)(?:是|是什么|是多少|怎么查)?$|^(?:周一|周五|星期一|星期五|几点钟?|什么时候|哪天|周几|何时)(?:开始|停止)?(?:开|开放|开门|关门|入场|入馆|开馆|闭馆|营业|休息|歇业)(?:吗)?$|^开放到几点$/, /^(?:(?:what are |what's |when are )?(?:the |its )?(?:opening |visiting |business )?hours(?: of| for)?|when (?:is|does) (?:it )?(?:open|close|closed)|what time does (?:it )?(?:open|close)|which day of the week is (?:it )?closed|is (?:it )?(?:open|closed) on mondays?)$/],
@@ -105,7 +105,7 @@ const details = [
   [10, /^(?:晚上|晚间)?(?:看|观看)?(?:演出|保元风云)(?:需要|要|用)?(?:买票|购票|收费|门票)吗?$/, 'price'],
   [10, /^(?:名字有什么特别之处|为什么叫|名字的由来|名字怎么来的|名字有什么含义|名字由来|怎么得名的)$/, 'summary'],
   [11, /^(?:在哪里|在哪儿|在哪|在什么地方)(?:召开的?|举行的?)$|^where was (?:the conference )?held$/, 'address'],
-  [11, /^(?:会议|八七会议)?(?:是)?(?:哪年|哪天|什么时候|何时|哪一天)(?:召开|举行|开的|开会)(?:的)?$|^(?:会议)?(?:召开时间|日期)$|^when (?:was|did) (?:the conference )?(?:held|take place)$/, 'summary'],
+  [11, /^(?:会议|八七会议)?(?:是)?(?:在)?(?:哪一?年|哪天|什么时候|何时|哪一天)(?:召开|举行|开的|开会)(?:的)?$|^(?:会议)?(?:召开时间|日期)$|^when (?:was|did) (?:the conference )?(?:held|take place)$/, 'summary'],
   [11, /^(?:馆内|馆里|里面)?(?:收藏|收藏了|展出|保存)?(?:有|有哪些|有什么)(?:重要)?文物$|^what artifacts are (?:in|exhibited in)(?: the memorial hall)?$/, 'summary'],
   [12, /^(?:她)?(?:在此|在这里|在那里|在这儿)?(?:工作生活|生活|住|居住)(?:了)?多久$/, 'summary']
 ];
@@ -432,13 +432,63 @@ function buildAnswer(selected, keys, lang, sites) {
     followUps:selected.length === 1 ? selected[0].followUps[lang] : suggestions[lang], meta:archive.meta};
 }
 
-export function answerQuestion({question,lang:preferred,buildingId,context} = {}, sites=buildings) {
+export function answerQuestion({question,lang:preferred,buildingId,context,premise=true} = {}, sites=buildings) {
   const raw = typeof question === 'string' ? question.trim() : '';
   const lang = detectLang(raw, preferred);
   if (!raw || raw.length > 240 || /[\u200b-\u200f\u202a-\u202e]/u.test(raw)) return refusal(lang);
   if (buildingId && !sites.some(s=>s.id===buildingId)) return refusal(lang);
   const prior=sites.some(s=>s.id===context?.buildingId) && (!buildingId || context.buildingId===buildingId) ? context : null;
   const parsed = parse(questionShape(raw), buildingId||prior?.buildingId, sites, prior);
-  const answer=parsed ? buildAnswer(...parsed,lang,sites) : refusal(lang);
+  let answer=parsed ? buildAnswer(...parsed,lang,sites) : refusal(lang);
+  if (answer.unverified && premise) answer=checkPremise(raw,lang,sites,buildingId) || answer;
   return {...answer,context:followContext(answer)};
+}
+
+// A yes/no question that states a year or a person is confirmed only when
+// the same sourced answer a plain question gets states exactly that: the
+// year must belong to the asked role, the person must be named in the cited
+// builder or architect field. Anything else keeps the hard refusal.
+const claimVerbs = {建成:['completed','哪年建成'],落成:['completed','哪年建成'],竣工:['completed','哪年建成'],完工:['completed','哪年建成'],
+  始建:['started','哪年始建'],投用:['opened','哪年投入使用'],停用:['closed','哪年停用'],开放:['opened','哪年开放'],召开:['meeting','哪年召开']};
+const enVerbs = {completed:['completed','completed'],finished:['completed','completed'],started:['started','started'],
+  opened:['opened','opened'],closed:['closed','closed'],held:['meeting','held']};
+const yesNo = '(?:的)?(?:吗|吧|么|对吗|是吗|对不对|没错吧)?$';
+function claimOf(raw) {
+  const q=raw.normalize('NFKC').trim().replace(/[?？!！。.]+$/u,'');
+  let m=q.match(new RegExp('^(?:请问)?(.+?)(?:是不是|是)?(?:在|于)?(\\d{4})年(建成|落成|竣工|完工|始建|投用|停用|开放|召开)'+yesNo,'u'));
+  if (m) { const site=m[1].replace(/(?:是不是|是)$/u,''); return {type:'year',year:m[2],role:claimVerbs[m[3]][0],ask:site+claimVerbs[m[3]][1]}; }
+  m=q.match(/^(?:was|is|did) (.+?) (?:get )?(completed|finished|started|opened|closed|held) in (\d{4})$/i);
+  if (m) { const [role,verb]=enVerbs[m[2].toLowerCase()]; return {type:'year',year:m[3],role,ask:`When was ${m[1]} ${verb}`}; }
+  m=q.match(new RegExp('^(?:请问)?(.+?)(?:是不是|是)(?:由)?([^\\d]{1,8}?)(?:自己|亲自|本人)?(设计|出资兴建|投资兴建|兴建|修建|建造|建)'+yesNo,'u'));
+  if (m) return {type:'person',who:m[2],field:m[3]==='设计'?'architect':'builder',ask:m[1]+(m[3]==='设计'?'是谁设计的':'是谁建的')};
+  m=q.match(/^(?:was|is) (.+?) (designed|built) by ([a-z][a-z .'-]{1,40})$/i);
+  if (m) return {type:'person',who:m[3].replace(/^(?:the|a|an) /i,''),field:m[2].toLowerCase()==='designed'?'architect':'builder',
+    ask:m[2].toLowerCase()==='designed'?`Who designed ${m[1]}`:`Who built ${m[1]}`};
+}
+const verifiedCredits = {
+  bagong:['builder','俄国茶商巴诺夫兄弟',['俄国人','俄国茶商','巴诺夫兄弟','俄国茶商巴诺夫兄弟','panoff brothers','russian tea merchants']],
+  taixingli:['builder','白俄茶商',['白俄茶商','russian tea merchants']],
+  'wb-jhgbwg':['architect','景明',['景明','英国恩九生洋行的景明','jing ming']],
+  'wb-ztybwg':['architect','詹天佑',['詹天佑','zhan tianyou']],
+  'wb-whmsg-hk':['architect','庄俊',['庄俊','zhuang jun']]
+};
+function checkPremise(raw,lang,sites,buildingId) {
+  const claim=claimOf(raw);
+  if (!claim) return;
+  const base=answerQuestion({question:claim.ask,lang,buildingId,premise:false},sites);
+  if (base.unverified || base.matchedBuildings.length!==1) return;
+  const site=sites.find(s=>s.id===base.matchedBuildings[0].id);
+  if (claim.type==='year') {
+    if (eventFact(site,claim.role,'zh')?.year!==claim.year) return;
+  } else {
+    const who=claim.who.replace(/先生$/u,'').trim().toLowerCase();
+    const field=site[claim.field];
+    // Require a full name or a documented group. A substring of a name or
+    // a word from the source credit (e.g. 区政府) is not a building credit.
+    const credit=verifiedCredits[site.id];
+    if (!field?.ref || !credit || credit[0]!==claim.field ||
+        !field.zh.includes(credit[1]) || !credit[2].includes(who)) return;
+  }
+  const verdict=lang==='en'?'Yes, consistent with the verified record:':'是的，与核验资料一致：';
+  return {...base,answer:verdict+'\n'+base.answer,premise:{claim:claim.type,consistent:true}};
 }
