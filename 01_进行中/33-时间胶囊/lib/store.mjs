@@ -8,6 +8,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { inspectRedLines } from './aiJudge.mjs';
+import { protectLetter, revealLetter, setLegacyExcerpt } from './private-letter.mjs';
 import { composeLetterDraft, evaluateFidelity, VIRTUAL_SAMPLE_SCRIPTS } from './letterComposer.mjs';
 
 export class RedLineError extends Error {
@@ -77,7 +79,10 @@ function campaignUnlockAt(date) {
 }
 
 export function createCapsuleStore(dataDir, options = {}) {
-  const { seedDemo = true } = options;
+  const { seedDemo = false } = options;
+  const allowExhibit = () => options.ownerOnly === false;
+  const shared = c => Boolean(allowExhibit() && !c.ownerOnly && c.ownerConfirmed === true &&
+    c.visibility === 'public' && c.publicConsent === true);
   const capsulesFile = path.join(dataDir, 'capsules.json');
   const auditFile = path.join(dataDir, 'audit.json');
   const campaignsFile = path.join(dataDir, 'campaigns.json');
@@ -255,6 +260,13 @@ export function createCapsuleStore(dataDir, options = {}) {
   // One budget per capsule across unlock, direct reads, artwork and consent.
   // A high-entropy owner token still lets the owner revoke access during cooldown.
   const failures = new Map();
+  function readAuthenticated(capsule, auth) {
+    try {
+      return revealLetter(capsule, verifyToken(auth.token, capsule.ownerTokenHash) ? { token: auth.token } : { passphrase: auth.passphrase });
+    } catch {
+      throw new RedLineError(409, 'SEAL_INTEGRITY_FAILED', '无法核对这封信的完整性，已停止开启。');
+    }
+  }
   function isOwnerAuthenticated(capsule, auth = {}) {
     if (verifyToken(auth.token, capsule.ownerTokenHash)) return true;
     if (typeof auth.passphrase !== 'string' || !auth.passphrase) return false;
@@ -287,10 +299,10 @@ export function createCapsuleStore(dataDir, options = {}) {
       unlockYear: capsule.unlockYear,
       createdAt: capsule.createdAt,
       unlockAt: capsule.unlockAt,
-      visibility: capsule.visibility,
-      publicConsent: Boolean(capsule.publicConsent),
+      visibility: shared(capsule) ? 'public' : 'private',
+      publicConsent: shared(capsule),
       ownerConfirmed: Boolean(capsule.ownerConfirmed),
-      locked: !(capsule.visibility === 'public' && capsule.publicConsent === true),
+      locked: !shared(capsule),
     };
   }
 
@@ -304,6 +316,8 @@ export function createCapsuleStore(dataDir, options = {}) {
       isDemo: Boolean(capsule.isDemo),
       demoHint: capsule.demoHint || null,
       viewerRole,
+      ownerOnly: !allowExhibit() || Boolean(capsule.ownerOnly),
+      ...(viewerRole === 'owner' && { sealDigest: capsule.sealDigest || sha256(`${capsule.id}|${capsule.createdAt}|${capsule.letterText}`) }),
       ...(viewerRole === 'owner' && capsule.campaignId && { campaignId: capsule.campaignId }),
       title: capsule.title,
       authorAlias: capsule.authorAlias,
@@ -326,9 +340,9 @@ export function createCapsuleStore(dataDir, options = {}) {
       },
       ownerConfirmed: Boolean(capsule.ownerConfirmed),
       ownerConfirmedAt: capsule.ownerConfirmedAt,
-      visibility: capsule.visibility,
-      publicConsent: Boolean(capsule.publicConsent),
-      publicConsentAt: capsule.publicConsentAt,
+      visibility: shared(capsule) ? 'public' : 'private',
+      publicConsent: shared(capsule),
+      publicConsentAt: shared(capsule) ? capsule.publicConsentAt : null,
       ...(viewerRole === 'owner' && { publicConsentStatement: capsule.publicConsentStatement }),
       locked: false,
     };
@@ -371,6 +385,11 @@ export function createCapsuleStore(dataDir, options = {}) {
     }
 
     const answers = payload.answers || {};
+    const submitted = [letterText, payload.authorAlias, payload.salutation, payload.title, payload.toneLabel,
+      JSON.stringify(answers), JSON.stringify(payload.keywords || [])];
+    if (submitted.some(text => inspectRedLines(text).blocked)) {
+      throw new RedLineError(403, 'REDLINE_BLOCKED', '信件或访谈中有需保护的内容，请去掉敏感信息后再确认。');
+    }
     const keywords = Array.isArray(payload.keywords) && payload.keywords.length > 0
       ? payload.keywords.slice(0, 3)
       : (Array.isArray(answers.step3_keywords) ? answers.step3_keywords.slice(0, 3) : ['从容', '好奇', '留白']);
@@ -386,6 +405,22 @@ export function createCapsuleStore(dataDir, options = {}) {
     const sealYear = now.getFullYear();
     // Single-instance store: quota check and append share one synchronous write path.
     const capsules = loadCapsules();
+    const key = requestMeta.idempotencyKey;
+    if (key && !/^[A-Za-z0-9._:-]{12,128}$/.test(key)) {
+      throw new RedLineError(400, 'INVALID_IDEMPOTENCY_KEY', '封存凭据格式不正确，请重试。');
+    }
+    const receipt = key && {
+      key: sha256(key),
+      signature: crypto.createHmac('sha256', key).update(JSON.stringify(payload)).digest('hex'),
+    };
+    const previous = receipt && capsules.find(c => c.receipt?.key === receipt.key);
+    if (previous) {
+      if (previous.receipt.signature !== receipt.signature || !isOwnerAuthenticated(previous, { passphrase })) {
+        throw new RedLineError(409, 'SEAL_CONFLICT', '这次封存的内容已变化，请重新核对后确认。');
+      }
+      const existing = readAuthenticated(previous, { passphrase });
+      return { capsule: toReadableCapsule(existing, 'owner'), ownerToken: existing.ownerToken, replayed: true };
+    }
     let campaign;
     if (payload.campaignId != null) {
       campaign = readRecords(campaignsFile).find(c => c.id === payload.campaignId);
@@ -411,10 +446,16 @@ export function createCapsuleStore(dataDir, options = {}) {
       id,
       ...(campaign && { campaignId: campaign.id, maskedAlias: '写信人·' + crypto.randomBytes(5).toString('hex') }),
       sealHash,
+      sealDigest: sha256(`${id}|${createdAt}|${letterText}`),
+      // Personal letters are never publishable. Only the old explicit opt-in workflow
+      // retains its separate, authenticated second grant in noncommercial rooms.
+      ownerOnly: Boolean(!allowExhibit() || payload.ownerOnly !== undefined ||
+        !(payload.visibility === 'public' && payload.publicConsent === true)),
+      ...(receipt && { receipt }),
       isDemo: false,
       title: String(payload.title || `写给 ${unlockYear} 年的自己`).trim(),
       salutation: String(payload.salutation || `亲爱的 ${unlockYear} 年的我`).trim(),
-      authorAlias: String(payload.authorAlias || '2026 年的自己').trim(),
+      authorAlias: String(payload.authorAlias || `${sealYear} 年的自己`).trim(),
       sealYear,
       unlockYear,
       dateLabel: `${sealYear} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日`,
@@ -440,7 +481,7 @@ export function createCapsuleStore(dataDir, options = {}) {
       ownerTokenHash: sha256(ownerToken),
     };
 
-    capsules.unshift(capsule);
+    capsules.unshift(protectLetter(capsule, passphrase, ownerToken));
     saveCapsules(capsules);
 
     appendAudit({
@@ -484,10 +525,10 @@ export function createCapsuleStore(dataDir, options = {}) {
         path: requestMeta.path || `/api/capsules/${id}`,
         reason: '本人凭证/口令校验通过，允许读取胶囊全文',
       });
-      return toReadableCapsule(capsule, 'owner');
+      return toReadableCapsule(readAuthenticated(capsule, auth), 'owner');
     }
 
-    if (capsule.visibility === 'public' && capsule.publicConsent === true) {
+    if (shared(capsule)) {
       return toReadableCapsule(capsule, 'public_visitor');
     }
 
@@ -513,7 +554,7 @@ export function createCapsuleStore(dataDir, options = {}) {
    */
   function listPublicCapsules() {
     return loadCapsules()
-      .filter((c) => c.visibility === 'public' && c.publicConsent === true && c.ownerConfirmed === true)
+      .filter(shared)
       .map((c) => ({
         id: c.id,
         isDemo: Boolean(c.isDemo),
@@ -542,7 +583,7 @@ export function createCapsuleStore(dataDir, options = {}) {
     if (!capsule) {
       throw new RedLineError(404, 'CAPSULE_NOT_FOUND', '未找到对应的时间胶囊');
     }
-    if (capsule.visibility !== 'public' || capsule.publicConsent !== true) {
+    if (!shared(capsule)) {
       appendAudit({
         action: 'UNAUTHORIZED_PUBLIC_PREVIEW_BLOCKED',
         capsuleId: id,
@@ -592,7 +633,7 @@ export function createCapsuleStore(dataDir, options = {}) {
       reason: '本人私密口令校验通过，已启封胶囊正文与纪念配图',
     });
 
-    return toReadableCapsule(capsule, 'owner');
+    return toReadableCapsule(readAuthenticated(capsule, { passphrase }), 'owner');
   }
 
   /**
@@ -619,6 +660,10 @@ export function createCapsuleStore(dataDir, options = {}) {
       throw new RedLineError(403, 'OWNER_AUTH_REQUIRED', '红线拦截：仅本人凭私密口令或专属凭证可修改公开授权状态');
     }
 
+    const readable = readAuthenticated(capsule, auth);
+    if (payload.visibility === 'public' && (!allowExhibit() || capsule.ownerOnly)) {
+      throw new RedLineError(403, 'OWNER_ONLY', '这封信只允许本人开启，不能公开。');
+    }
     const nextVisibility = payload.visibility === 'public' ? 'public' : 'private';
     if (nextVisibility === 'public') {
       if (payload.publicConsent !== true) {
@@ -669,9 +714,10 @@ export function createCapsuleStore(dataDir, options = {}) {
       });
     }
 
+    setLegacyExcerpt(capsule, nextVisibility === 'public' ? readable : null);
     capsules[idx] = capsule;
     saveCapsules(capsules);
-    return toReadableCapsule(capsule, 'owner');
+    return toReadableCapsule(readAuthenticated(capsule, auth), 'owner');
   }
 
   /**
@@ -680,7 +726,7 @@ export function createCapsuleStore(dataDir, options = {}) {
   function getSafeCapsuleHeader(id) {
     const capsule = findById(id);
     if (!capsule) return null;
-    if (capsule.visibility === 'public' && capsule.publicConsent === true) {
+    if (shared(capsule)) {
       return {
         exists: true,
         locked: false,
@@ -707,8 +753,8 @@ export function createCapsuleStore(dataDir, options = {}) {
     const logs = loadAudit();
     return {
       totalSealedCapsules: capsules.length,
-      privateCapsules: capsules.filter((c) => c.visibility === 'private').length,
-      publicConsentedCapsules: capsules.filter((c) => c.visibility === 'public' && c.publicConsent === true).length,
+      privateCapsules: capsules.filter((c) => !shared(c)).length,
+      publicConsentedCapsules: capsules.filter(shared).length,
       blockedRedLineAttempts: logs.filter((l) => l.allowed === false).length,
     };
   }

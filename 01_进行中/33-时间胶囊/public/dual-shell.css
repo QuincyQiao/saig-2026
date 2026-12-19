@@ -73,8 +73,9 @@
   background: #ffffff;
 }
 .saig-qr-card svg {
-  width: 156px;
-  height: 156px;
+  width: min(100%, 228px);
+  height: auto;
+  aspect-ratio: 1;
   display: block;
   margin: 8px auto;
 }

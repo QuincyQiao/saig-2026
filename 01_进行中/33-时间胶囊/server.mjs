@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { coach } from './lib/coach.mjs';
 import { INTERVIEW_STEPS, VIRTUAL_SAMPLE_SCRIPTS, composeLetterDraft, composeLetterDraftAsync, evaluateFidelity } from './lib/letterComposer.mjs';
 import { isWorkAiAvailable } from './lib/saig-work-ai.mjs';
 import { generateCommemorativeSvg, generateSealedCoverSvg } from './lib/svgArt.mjs';
@@ -188,8 +189,14 @@ export function createAppServer(options = {}) {
     webhookEvents: ['capsule.sealed', 'capsule.due'],
     getBackupPayload: () => ({ campaigns: store.listCampaigns() }),
   });
-  const seedDemo = options.seedDemo ?? !enterpriseKit.getSession({}).commercialMode;
-  const store = createCapsuleStore(dataDir, { seedDemo });
+  // The standalone and gateway entry point requires a private room. Embedded
+  // non-commercial clients retain the two-grant exhibit contract for legacy
+  // letters only. An explicit private seal is irrevocable on every path.
+  const ownerOnly = () => options.ownerOnly === true || enterpriseKit.getSession({}).commercialMode;
+  const store = createCapsuleStore(dataDir, {
+    seedDemo: !ownerOnly() && Boolean(options.seedDemo),
+    get ownerOnly() { return ownerOnly(); },
+  });
   const judgeStore = createJudgeStore(judgeAuditFile);
 
   // Only server-generated identifiers cross the integration boundary.
@@ -238,7 +245,10 @@ export function createAppServer(options = {}) {
       const pathname = strippedPath || '/';
       const method = (req.method || 'GET').toUpperCase();
       const reqMeta = getRequestMeta(req, pathname);
-      const shareBase = () => getShareBaseUrl(req, fallbackPort);
+      const shareBase = () => {
+        const origin = getShareBaseUrl(req, fallbackPort);
+        return prefix && !origin.endsWith(prefix) ? origin + prefix : origin;
+      };
 
       if (method !== 'GET' && method !== 'HEAD' && !isAllowedOrigin(req)) {
         return sendJson(res, 403, {
@@ -316,7 +326,7 @@ export function createAppServer(options = {}) {
         }
         const verdict = await judgeTimeCapsuleLetter({ ...body, letterText: text });
         const saved = judgeStore.recordJudgement(verdict, {
-          capsuleRef: body.capsuleId || 'draft-session',
+          capsuleRef: /^cap-[a-f0-9]{24}$/.test(body.capsuleId) ? body.capsuleId : 'draft-session',
         });
 
         if (saved.decision === 'REDLINE_BLOCKED') {
@@ -373,15 +383,18 @@ export function createAppServer(options = {}) {
       }
 
       // 2. Interview guide & fictional virtual samples
+      if (method === 'POST' && pathname === '/api/guide/followup') {
+        return sendJson(res, 200, await coach(await readJsonBody(req)));
+      }
       if (method === 'GET' && pathname === '/api/guide') {
         return sendJson(res, 200, {
           steps: INTERVIEW_STEPS,
           virtualSamples: VIRTUAL_SAMPLE_SCRIPTS,
           shareBaseUrl: shareBase(),
           redLines: [
-            '内容默认私密（visibility: private），仅本人凭口令/专属凭证可见，公开须本人明确同意',
+            '只有写信人凭口令或专属凭证可以读信。触碰卡片只会打开信封。',
             '访谈整理的信件须经本人核对改写并点击「本人确认并封存」后才正式落盘与生成 NFC 卡',
-            '零外部 npm 依赖、零外部 CDN；所有生成矢量配图按《人工智能生成合成内容标识办法》加显式标识',
+            '配图带有生成标识，只有本人可以查看随信内容。',
           ],
         });
       }
@@ -389,7 +402,7 @@ export function createAppServer(options = {}) {
       // 3. Ephemeral draft composition (NEVER persists to capsules.json!)
       if (method === 'POST' && pathname === '/api/drafts/compose') {
         const body = await readJsonBody(req);
-        const draft = await composeLetterDraftAsync(body);
+        const draft = await composeLetterDraftAsync(ownerOnly() || body.ownerOnly === true ? { ...body, preferLocal: true } : body);
         const previewSvg = generateCommemorativeSvg({
           capsuleId: 'DRAFT-UNSAVED',
           title: draft.title,
@@ -425,7 +438,9 @@ export function createAppServer(options = {}) {
         if (body.ownerConfirmed === true && Buffer.byteLength(base + '/capsule/cap-') + 24 > 213) {
           throw new RedLineError(400, 'SHARE_URL_TOO_LONG', '地址过长，无法生成二维码。请使用较短的房间地址。');
         }
-        const { capsule, ownerToken, notification } = store.sealCapsule(body, reqMeta);
+        const { capsule, ownerToken, notification, replayed } = store.sealCapsule(body, {
+          ...reqMeta, idempotencyKey: req.headers['idempotency-key'],
+        });
         if (notification) {
           notify('capsule.sealed', notification).catch(() => console.warn('胶囊封存通知失败'));
         }
@@ -456,6 +471,7 @@ export function createAppServer(options = {}) {
         return sendJson(res, 201, {
           capsule,
           ownerToken,
+          ...(replayed && { replayed }),
           nfcUrl,
           ndef,
           qrSvg,
@@ -467,7 +483,7 @@ export function createAppServer(options = {}) {
       if (method === 'GET' && pathname === '/api/public/capsules') {
         return sendJson(res, 200, {
           capsules: store.listPublicCapsules(),
-          policy: '仅展示经本人明确签署公开同意（publicConsent === true）的时间胶囊；所有默认私密胶囊均受红线隔离保护。',
+          policy: ownerOnly() ? '私人信件仅供写信人开启。' : '只展示已获授权的虚拟样例。',
         });
       }
 
@@ -731,9 +747,9 @@ const isMain = process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathS
 if (isMain) {
   const port = Number(process.env.PORT || 8833);
   const host = process.env.HOST || '0.0.0.0';
-  const { server } = createAppServer({ port });
+  const { server } = createAppServer({ port, ownerOnly: true });
   server.listen(port, host, () => {
-    console.log(`[Mark印时间胶囊] 服务已启动：http://${host}:${port}`);
-    console.log(`[Mark印时间胶囊] 健康检查：http://${host}:${port}/api/health`);
+    console.log(`[Mark印时间胶囊] 服务已启动：http://${host}:${server.address().port}`);
+    console.log(`[Mark印时间胶囊] 健康检查：http://${host}:${server.address().port}/api/health`);
   });
 }

@@ -242,3 +242,16 @@ test('按需语义归类，校验原文片段、类别和隐私，拒绝夹带�
   for(const text of ['宿舍楼下取资料','桂园1栋，帮我取件','带饭，联系电话不要记录','我叫小林，帮我打印'])assert.equal(await pick(text),undefined)
   assert.equal(calls,5)
 })
+
+test('含糊的点钟先确认时段，保留手写内容与改口上下文，不能默认成凌晨',async t=>{
+  const sentence='明天 五点半前，帮我带咖啡到图书馆东门，最多5积分'
+  const {timesOfDay}=readTerms(sentence)
+  assert.deepEqual(timesOfDay.map(c=>c.value),['05:30','17:30'])
+  assert.equal(timesOfDay[1].text,sentence.replace('五点半','17:30'))
+  assert.equal(readTerms(timesOfDay[1].text).deadline,'17:30')
+  for(const s of ['上午五点半','今晚五点半','明天05:30','明天17:30','明晚五点一刻','下午三点改五点','十一点不对，改成下午一点','12点半','17点30分']){
+    assert.deepEqual(readTerms(s).timesOfDay,[],s)
+  }
+  const {api}=await setup(t)
+  await api('orders/preview',lunch({text:sentence,deadline:'05:30',budget:5}),requester,422)
+})

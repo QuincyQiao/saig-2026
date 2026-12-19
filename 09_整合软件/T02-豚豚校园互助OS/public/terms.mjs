@@ -46,7 +46,9 @@ export function readTerms(text){
   let lastPart
   const times=[...t.matchAll(timePhrase)].map(m=>{
     lastPart=m[1]||lastPart
-    return {index:m.index,end:m.index+m[0].length,value:timeValue(m,lastPart)}
+    const h=count(m[2])
+    const ambiguous=!lastPart && !m[3] && h>0 && h<12 && !/^0[0-9]/.test(m[2])
+    return {index:m.index,end:m.index+m[0].length,value:timeValue(m,lastPart),ambiguous}
   })
   const time=resolveMentions(t,times)
   const remaining=t.replace(timePhrase,m=>' '.repeat(m.length))
@@ -58,6 +60,25 @@ export function readTerms(text){
   const pay=resolveMentions(t,prices)
   const values=pay.picked.map(m=>m.value)
   const deadline=time.picked.at(-1)?.value||null
+  // Keep the original utterance intact until a time is chosen. Explicit
+  // 24-hour notation and corrections with an inherited period are unambiguous.
+  const chosen=time.picked.at(-1)
+  const timesOfDay=[]
+  if(chosen?.ambiguous&&clock.test(deadline)){
+    const h=Number(deadline.slice(0,2))
+    const original=String(text||'')
+    let offset=0,from=-1,to=0
+    for(const ch of original){
+      if(from<0&&offset===chosen.index&&!/\s/.test(ch))from=to
+      offset+=ch.normalize('NFKC').replace(/\s/g,'').length
+      to+=ch.length
+      if(offset>=chosen.end)break
+    }
+    if(from>=0)for(const hour of [h,h+12]){
+      const value=String(hour).padStart(2,'0')+deadline.slice(2)
+      timesOfDay.push({value,text:original.slice(0,from)+value+original.slice(to)})
+    }
+  }
   const direction=pay.picked.findLast(m=>m.mode)?.mode
   const mode=/(?:不(?:必|用|要|再|接受)?议价|不还价|一口价(?:[，。！、,]|$))/.test(t)?'fixed'
     :direction??(/以内|封顶|最多|最高|预算/.test(t)?'max':null)
@@ -70,9 +91,12 @@ export function readTerms(text){
   else if(new Set(time.picked.map(m=>m.value)).size>1)error='有多个时间，请明确最晚几点交接'
   else if(prices.length&&!values.length)error='已去掉原出价，请补充新的积分'
   else if(new Set(values).size>1)error='有不同积分，请明确最终预算'
-  return {deadline,mode,values,budget:values.at(-1),allValues:prices.map(m=>m.value),
+  return {deadline,timesOfDay,mode,values,budget:values.at(-1),allValues:prices.map(m=>m.value),
     tomorrow:/明天|明早|明晚|次日/.test(day),today:/今天|今晚|今早|今日/.test(day),
     corrected:time.edited||pay.edited,error}
+}
+export function clarifyTime(choices){
+  return '请确认是 '+choices.map(c=>c.value).join(' 还是 ')+'。可以直接说上午或下午，尚未匹配。'
 }
 export function plannedDay(t,tomorrow=false,at=Date.now()){
   if(!clock.test(t))return '';

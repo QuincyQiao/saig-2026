@@ -1,3 +1,6 @@
+import { composeLetterDraft } from './letter-draft.js';
+import { generateCommemorativeSvg } from './letter-art.js';
+import { describeStep, letterWords, localQuestion, stepOptions } from './interview.js';
 import { evaluateFidelity } from './fidelity.js';
 import { downloadNdef } from './nfc.js';
 
@@ -86,10 +89,10 @@ function renderTimer() {
     fill.classList.toggle('over', state.elapsedSeconds > 180);
   }
   if (state.elapsedSeconds === 0) {
-    statusEl.textContent = '从容开始 · 随时可修改';
+    statusEl.textContent = '从第一句话开始计时';
   } else if (state.elapsedSeconds <= 180) {
     const remain = 180 - state.elapsedSeconds;
-    statusEl.textContent = `节奏很好 · 距 3 分钟目标还余 ${formatMMSS(remain)}`;
+    statusEl.textContent = `三分钟还剩 ${formatMMSS(remain)}`;
   } else {
     statusEl.textContent = '已超过 3 分钟，不着急，慢慢写完最重要';
   }
@@ -103,13 +106,15 @@ function resolveInitialMode() {
   const view = (params.get('view') || '').trim().toLowerCase();
   if (role === 'writer' || view === 'writer' || view === 'plaza') return 'writer';
   if (role === 'auditor' || view === 'auditor' || view === 'audit') return 'auditor';
-  return 'split';
+  return view === 'split' ? 'split' : 'writer';
 }
 
 function setAppMode(nextMode, updateUrl = true) {
   const mode = ['split', 'writer', 'auditor'].includes(nextMode) ? nextMode : 'split';
   state.appMode = mode;
   document.body.dataset.mode = mode;
+  if (mode === 'writer') document.querySelector('.topbar-meta')?.prepend(document.getElementById('qrBtn'));
+  else document.getElementById('roleBar')?.append(document.getElementById('qrBtn'));
 
   document.querySelectorAll('[data-role-switch]').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.roleSwitch === mode);
@@ -118,7 +123,7 @@ function setAppMode(nextMode, updateUrl = true) {
   const tagEl = document.getElementById('topbarRoleTag');
   if (tagEl) {
     if (mode === 'writer') {
-      tagEl.innerHTML = `${icon('lock')}写信人纯净手机端 · 内容仅本人可见`;
+      tagEl.innerHTML = `${icon('lock')}私信 · 仅本人可读`;
     } else if (mode === 'auditor') {
       tagEl.innerHTML = `${icon('shield')}管理员公证台 · 零正文存证视角`;
     } else {
@@ -166,6 +171,8 @@ function switchMainView(viewName) {
 }
 
 function switchStudioStage(stageName) {
+  document.body.dataset.stage = stageName;
+  window.scrollTo({top: 0, behavior: 'instant'});
   ['interview', 'review', 'sealed'].forEach((s) => {
     document.getElementById(`stage-${s}`).classList.toggle('hidden', s !== stageName);
   });
@@ -184,13 +191,34 @@ function isStepFilled(idx) {
   const a = state.answers;
   if (idx === 0) return a.step1_moment.trim().length > 0;
   if (idx === 1) return a.step2_smallThing.trim().length > 0;
-  if (idx === 2) return a.step3_keywords.length > 0;
+  if (idx === 2) return a.step3_keywords.length > 0 && a.step3_keywords.length <= 3;
   if (idx === 3) return a.step4_question.trim().length > 0;
   if (idx === 4) return Boolean(a.step5_tone);
   return false;
 }
 
+function interviewHint(message, reveal = false) {
+  const el = document.getElementById('interviewError');
+  if (el.textContent !== message) el.textContent = message;
+  const input = document.querySelector('#stepInputMount textarea, #keywordsInput');
+  if (input) {
+    input.setAttribute('aria-describedby', el.id);
+    input.setAttribute('aria-invalid', String(!isStepFilled(state.currentStepIdx) && Boolean(message)));
+    if (reveal) input.focus({preventScroll:true});
+  }
+  if (message && reveal) el.scrollIntoView({block:'center',behavior:'instant'});
+}
+
+function missingAnswer() {
+  if (state.currentStepIdx === 2) return state.answers.step3_keywords.length > 3
+    ? '最多留下三个词。你写的词都还在，请选好再继续。' : '写下或点选一到三个关键词，就能继续。';
+  if (state.currentStepIdx === 4) return '请选择一种写信的语气。';
+  return '写几个字或点选一条灵感，就能继续。';
+}
+
 function renderLiveSummary() {
+  if (isStepFilled(state.currentStepIdx)) interviewHint('');
+  else if (state.currentStepIdx === 2 && state.answers.step3_keywords.length > 3) interviewHint(missingAnswer());
   const list = document.getElementById('liveSummaryList');
   const a = state.answers;
   const rows = [
@@ -247,11 +275,66 @@ function bindVoiceRecognition(button, onTranscript) {
       button.classList.remove('recording');
       button.innerHTML = `${icon('mic')}语音口述输入`;
     };
-    rec.start();
+    try { rec.start(); } catch {
+      rec.onerror();
+      rec.onend();
+    }
+  });
+}
+
+let coachRequest;
+function cancelCoach() {
+  coachRequest?.abort();
+  coachRequest = null;
+}
+
+// Each click asks for one follow-up. Sending or recording an answer is never automatic.
+function bindCoach(step, input) {
+  const btn = document.getElementById('askFollowUp');
+  const feedback = document.getElementById('followUpText');
+  let previous;
+  const reset = () => {
+    cancelCoach();
+    btn.disabled = false;
+    btn.textContent = '换个角度问我';
+    feedback.textContent = '';
+    previous = null;
+  };
+  input.addEventListener('input', reset);
+  btn.addEventListener('click', async () => {
+    const shape = describeStep(step.index, input.value);
+    const req = coachRequest = new AbortController();
+    btn.disabled = true;
+    // Show a useful prompt immediately, even on a slow connection.
+    feedback.textContent = localQuestion(shape, previous);
+    const deadline = setTimeout(() => req.abort(), 7000);
+    try {
+      const res = await fetch('./api/guide/followup', {
+        method:'POST', headers:{'Content-Type':'application/json'}, signal:req.signal,
+        body:JSON.stringify({...shape, previous}),
+      });
+      const result = await res.json();
+      if (coachRequest !== req || !btn.isConnected || !res.ok) return;
+      previous = result.focus;
+      feedback.textContent = (result.usedAi ? 'AI 追问 · ' : '本机提示 · ') + result.question;
+    } catch {
+      if (coachRequest === req) {
+        const options = stepOptions(shape);
+        previous = options.find(k => k !== previous) || options[0];
+      }
+    } finally {
+      clearTimeout(deadline);
+      if (coachRequest === req) {
+        btn.disabled = false;
+        btn.textContent = '换个问题';
+        coachRequest = null;
+      }
+    }
   });
 }
 
 function renderCurrentStep() {
+  cancelCoach();
   const step = state.steps[state.currentStepIdx];
   if (!step) return;
 
@@ -303,16 +386,22 @@ function renderCurrentStep() {
         <button type="button" class="voice-btn" id="voiceDictateBtn">${icon('mic')}语音口述输入</button>
         <span class="muted-xs voice-hint">仅在支持设备端听写时开启麦克风</span>
       </div>
-      <div class="inspiration-box">
-        <p class="inspiration-title">${icon('spark')}点一句灵感，再改成你自己的话</p>
+      <div class="follow-up">
+        <button type="button" class="chip-btn" id="askFollowUp">换个角度问我</button>
+        <span class="muted-xs">AI 只看缺哪类细节，原话留在本机</span>
+        <p role="status" id="followUpText"></p>
+      </div>
+      <details class="inspiration-box">
+        <summary class="inspiration-title">${icon('spark')}看看可以怎样起笔</summary>
         <div class="chip-list">
           ${(step.quickInspirations || [])
             .map((ins, i) => `<button type="button" class="chip-btn" data-ins="${i}">${esc(ins)}</button>`)
             .join('')}
         </div>
-      </div>
+      </details>
     `;
     const ta = document.getElementById('activeStepTextarea');
+    bindCoach(step, ta);
     ta.addEventListener('input', () => {
       startTimerIfNeeded();
       state.answers[step.id] = ta.value;
@@ -324,24 +413,23 @@ function renderCurrentStep() {
         const phrase = step.quickInspirations[Number(btn.dataset.ins)];
         if (ta.value.trim() && !confirm('用这句灵感替换当前回答？')) return;
         ta.value = phrase;
-        state.answers[step.id] = phrase;
-        renderLiveSummary();
+        ta.dispatchEvent(new Event('input', {bubbles:true}));
       });
     });
     bindVoiceRecognition(document.getElementById('voiceDictateBtn'), (text) => {
       ta.value = ta.value ? `${ta.value}，${text}` : text;
-      state.answers[step.id] = ta.value;
-      renderLiveSummary();
+      ta.dispatchEvent(new Event('input', {bubbles:true}));
     });
   } else if (step.id === 'step3_keywords') {
     const selected = state.answers.step3_keywords || [];
+    const words = letterWords(state.answers);
     mount.innerHTML = `
       <input type="text" id="keywordsInput" value="${esc(selected.join('、'))}" placeholder="${esc(step.placeholder)}" />
       <p class="muted-xs kw-count">已选 <strong class="tnum" id="kwCountNum">${selected.length}</strong> / 3 个关键词 · 可自由输入或点选下方印章词</p>
       <div class="inspiration-box">
-        <p class="inspiration-title">${icon('seal')}时光关键词印章 · 最多 3 个</p>
+        <p class="inspiration-title">${icon('seal')}${words.length ? '从你的原话里挑词' : '时光关键词印章'} · 最多 3 个</p>
         <div class="chip-list">
-          ${(step.suggestedKeywords || [])
+          ${(words.length ? words : step.suggestedKeywords || [])
             .map(
               (kw) =>
                 `<button type="button" class="chip-btn ${selected.includes(kw) ? 'selected' : ''}" data-kw="${esc(kw)}">${esc(kw)}</button>`
@@ -352,7 +440,7 @@ function renderCurrentStep() {
     `;
     const inp = document.getElementById('keywordsInput');
     const syncKeywords = (arr) => {
-      state.answers.step3_keywords = arr.slice(0, 3);
+      state.answers.step3_keywords = arr;
       inp.value = state.answers.step3_keywords.join('、');
       document.getElementById('kwCountNum').textContent = String(state.answers.step3_keywords.length);
       mount.querySelectorAll('[data-kw]').forEach((b) => {
@@ -365,8 +453,7 @@ function renderCurrentStep() {
       const parsed = inp.value
         .split(/[、,，;；\s/|]+/u)
         .map((s) => s.trim())
-        .filter(Boolean)
-        .slice(0, 3);
+        .filter(Boolean);
       state.answers.step3_keywords = parsed;
       document.getElementById('kwCountNum').textContent = String(parsed.length);
       mount.querySelectorAll('[data-kw]').forEach((b) => {
@@ -383,7 +470,7 @@ function renderCurrentStep() {
         if (idx >= 0) curr.splice(idx, 1);
         else if (curr.length < 3) curr.push(kw);
         else {
-          document.getElementById('interviewError').textContent = '最多三个词，请先取消一个再选。';
+          interviewHint('最多三个词，请先取消一个再选。', true);
           return;
         }
         document.getElementById('interviewError').textContent = '';
@@ -406,11 +493,11 @@ function renderCurrentStep() {
       <div class="meta-select-row">
         <div>
           <label class="field-label" for="salutationInput">开头称呼（选填）</label>
-          <input type="text" id="salutationInput" value="${esc(state.answers.salutation)}" placeholder="例如：亲爱的 2036 年的我" />
+          <input type="text" id="salutationInput" value="${esc(state.answers.salutation)}" placeholder="例如：亲爱的十年后的我" />
         </div>
         <div>
           <label class="field-label" for="authorAliasInput">落款署名（选填）</label>
-          <input type="text" id="authorAliasInput" value="${esc(state.answers.authorAlias)}" placeholder="例如：2026 年的自己" />
+          <input type="text" id="authorAliasInput" value="${esc(state.answers.authorAlias)}" placeholder="例如：此刻的自己" />
         </div>
       </div>
       <div class="meta-select-row">
@@ -471,39 +558,26 @@ function renderCurrentStep() {
 /* ---------- Stage 2: Draft Composition & Anchor Highlighting ---------- */
 
 async function requestDraftCompose() {
+  cancelCoach();
   const errEl = document.getElementById('interviewError');
   errEl.textContent = '';
   const missing = state.steps.findIndex((_, i) => !isStepFilled(i));
   if (missing !== -1) {
     state.currentStepIdx = missing;
     renderCurrentStep();
-    errEl.textContent = '这一处还空着，写几个字或选一句灵感就好。';
+    interviewHint(missingAnswer(), true);
     return;
   }
 
   try {
-    const res = await fetch('./api/drafts/compose', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ...state.answers,
-        elapsedSeconds: state.elapsedSeconds,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      errEl.textContent = data.error || '请先完善前面的引导回答';
-      return;
-    }
-
-    artRevision++;
+    const draft = composeLetterDraft({ ...state.answers, elapsedSeconds: state.elapsedSeconds });
+    const data = {draft, previewSvg: generateCommemorativeSvg(draft)};
     invalidateConfirmation();
     state.draft = data.draft;
     state.draftSvg = data.previewSvg;
     state.editedLetter = data.draft.fullLetter;
     state.editMode = 'anchor';
     state.activeAnchorIndex = -1;
-    discardReview();
     document.getElementById('aiOverrideDrawer')?.classList.add('hidden');
     const ovFb = document.getElementById('aiOverrideFeedback');
     if (ovFb) {
@@ -514,7 +588,7 @@ async function requestDraftCompose() {
     renderDraftReview();
     switchStudioStage('review');
   } catch (err) {
-    errEl.textContent = '草稿暂时未能整理，回答已保留，请稍后重试。';
+    interviewHint('未能整理草稿。回答仍在本页，请重试。', true);
   }
 }
 
@@ -546,7 +620,10 @@ function buildHighlightedHtml(letterText, anchors) {
   return html + esc(letterText.slice(pos));
 }
 
+let sealKey = null;
+let sealSeconds = 0;
 function invalidateConfirmation() {
+  sealKey = null;
   discardReview();
   document.getElementById('ownerConfirmCheckbox').checked = false;
   document.getElementById('sealFeedback').textContent = '';
@@ -565,8 +642,8 @@ function syncConfirmState() {
   if (row) {
     row.className = `check-item ${checked ? 'is-ok' : 'is-hold'}`;
     row.querySelector('.check-value').textContent = checked
-      ? '已勾选。点击封存后才会保存这封信。'
-      : '尚未勾选，信件不会保存。';
+      ? '已勾选，仍需你点击封存'
+      : '还没确认，信件尚未保存';
   }
 }
 
@@ -595,12 +672,6 @@ function readabilityOf(text) {
   return { chars, sentences, paragraphs, avg, label, ok: avg <= 60 };
 }
 
-function decisionText(code) {
-  return ({
-    READY_TO_SEAL: '可以封存', CONFIRM_REQUIRED: '待本人确认',
-    POLISH_SUGGESTED: '建议补充', REDLINE_BLOCKED: '暂不能封存',
-  })[code] || '待核对';
-}
 const DECISION_TONE_MAP = {
   READY_TO_SEAL: 'ok',
   POLISH_SUGGESTED: 'hold',
@@ -630,7 +701,17 @@ const RISK_FLAG_LABELS = {
 };
 
 function formatRiskFlag(flag) {
-  return RISK_FLAG_LABELS[flag] || '请核对这一项';
+  return RISK_FLAG_LABELS[flag] || '请复核内容';
+}
+
+function decisionLabel(key) {
+  return ({ READY_TO_SEAL: '可封存', POLISH_SUGGESTED: '建议润色', CONFIRM_REQUIRED: '待本人确认', REDLINE_BLOCKED: '请先修改' })[key] || '待检查';
+}
+
+function auditLabel(key) {
+  return ({CAPSULE_SEALED_PRIVATE:'私密封存',PUBLIC_CONSENT_GRANTED:'本人授权',PUBLIC_CONSENT_REVOKED:'本人撤回',
+    AI_JUDGE_REDLINE_BLOCKED:'敏感内容检查',AI_JUDGE_CONFIRM_REQUIRED:'待本人确认',UNCONFIRMED_SAVE_BLOCKED:'尚未确认',
+    UNLOCK_SUCCESS:'本人开启',OWNER_READ:'本人读取'})[key] || '访问校验';
 }
 
 function renderLetterCheck(report) {
@@ -655,49 +736,33 @@ function renderLetterCheck(report) {
 
   const decision = j?.decision || (localHits.length ? 'REDLINE_BLOCKED' : (confirmed ? 'READY_TO_SEAL' : 'CONFIRM_REQUIRED'));
   const toneClass = DECISION_TONE_MAP[decision] || 'hold';
-  const readabilityScore = typeof j?.readability_score === 'number' ? j.readability_score : null;
-  const verdictText = j?.verdict_label || (
-    decision === 'REDLINE_BLOCKED'
-      ? '疑似含隐私信息，请修改后再核对'
-      : decision === 'CONFIRM_REQUIRED'
-        ? '请核对草稿并由本人确认'
-        : '请由本人点击封存'
-  );
+  const count = report?.anchors?.length || 0;
+  const matches = report?.exactCount || 0;
+  document.getElementById('runAiJudgeBtn').disabled = state.aiJudging || !read.chars;
+  const firstMiss = report?.anchors?.find(a => !a.exactMatch);
+  const verdictText = ({
+    READY_TO_SEAL: '请记好口令，再亲手封存。', POLISH_SUGGESTED: '可以补一句当时的时间或地点。',
+    CONFIRM_REQUIRED: '读一遍，看看是不是你想说的话。', REDLINE_BLOCKED: '请修改需要保护的内容，再重新检查。',
+  })[decision] || '请核对你的原话。';
 
   verdictBox.className = `check-verdict is-${toneClass}`;
-  if (badgeEl) badgeEl.textContent = decisionText(decision);
+  if (badgeEl) badgeEl.textContent = j || localHits.length ? decisionLabel(decision) : (confirmed ? '已勾选' : '未确认');
   if (verdictLabelEl) verdictLabelEl.textContent = verdictText;
-  if (verdictScoreEl) verdictScoreEl.textContent = readabilityScore == null ? (read.ok ? '文意清楚' : '可再补充') : `十年可读性 ${readabilityScore}/100`;
-  if (verdictFillEl) verdictFillEl.hidden = readabilityScore == null;
-  if (verdictFillEl) verdictFillEl.style.transform = `scaleX(${Math.max(0, Math.min(1, readabilityScore / 100))})`;
+  if (verdictScoreEl) verdictScoreEl.textContent = `保留原话 ${matches}/${count}`;
+  if (verdictFillEl) verdictFillEl.style.transform = `scaleX(${count ? matches / count : 0})`;
 
-  if (sourceBadgeEl) {
-    if (state.aiJudging) {
-      sourceBadgeEl.textContent = 'AI 核检中…';
-      sourceBadgeEl.classList.remove('is-remote');
-    } else if (j?.model_source && j.model_source !== 'local-reasoning-engine') {
-      sourceBadgeEl.textContent = 'AI 辅助核对';
-      sourceBadgeEl.classList.add('is-remote');
-    } else {
-      sourceBadgeEl.textContent = '本机核对';
-      sourceBadgeEl.classList.remove('is-remote');
-    }
-  }
-
-  if (verdictMetaEl) {
-    if (j) {
-      verdictMetaEl.textContent = '本次核对已完成，修改后请重新核对。';
-    } else {
-      verdictMetaEl.textContent = state.aiJudging
-        ? '正在核对这版草稿…'
-        : '编辑只在本页进行。点击「提交草稿核对」后才会核对新版信件。';
-    }
+  if (sourceBadgeEl) sourceBadgeEl.textContent = state.aiJudging ? '核对中…' : (j ? '已核对' : '本机核对');
+  if (verdictMetaEl) verdictMetaEl.textContent = reviewError || (j
+    ? '仅提供修改建议。改动后需重新核对。'
+    : '点击「提交草稿核对」才会把当前正文送到本站检查。模型只看结构摘要。');
+  if (firstMiss && !localHits.length && !j && verdictLabelEl) {
+    verdictLabelEl.textContent = `${firstMiss.stepLabel} 有改写，请确认仍是你的意思。`;
   }
 
   if (overrideBannerEl) {
     if (j?.override) {
       overrideBannerEl.classList.remove('hidden');
-      overrideBannerEl.innerHTML = `<strong>人工复核记录</strong>${esc(decisionText(j.override.previous_decision))} → <code>${esc(decisionText(j.override.decision))}</code> · ${esc(j.override.reason)}（${esc((j.override.overridden_at || '').replace('T', ' ').slice(0, 19))}）`;
+      overrideBannerEl.innerHTML = `<strong>已人工一键覆写留痕：</strong>${esc(decisionLabel(j.override.previous_decision))} → <code>${esc(decisionLabel(j.override.decision))}</code> · ${esc(j.override.reason)}（${esc(new Date(j.override.overridden_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}))}）`;
     } else {
       overrideBannerEl.classList.add('hidden');
       overrideBannerEl.innerHTML = '';
@@ -717,17 +782,15 @@ function renderLetterCheck(report) {
   ].includes(f));
   const hasPrivacyBlock = decision === 'REDLINE_BLOCKED' || privacyFlags.length > 0 || localHits.length > 0;
   const privacyDesc = hasPrivacyBlock
-    ? `命中 ${esc((privacyFlags.length ? privacyFlags.map(formatRiskFlag) : localHits).join('、'))}，请修改后再核对`
-    : '未发现明显的身份证号、银行卡号、密码或手机号';
+    ? `命中 ${esc((privacyFlags.length ? privacyFlags.map(formatRiskFlag) : localHits).join('、'))}，请核对后修改`
+    : '未发现常见的证件、卡号或手机号';
 
-  const toneSummary = hasPrivacyBlock ? '请先处理隐私提醒' : (j?.tone_summary || d.toneLabel || '待核对');
-  // The confirmation row already shows the current checkbox state.
-  const evidenceList = !hasPrivacyBlock && Array.isArray(j?.evidence)
-    ? j.evidence.filter(line => typeof line === 'string' && !/ownerConfirmed|auto_executed|[A-Z]{2,}_[A-Z_]+|===|!==/.test(line))
-    : [];
-  const reasoningText = hasPrivacyBlock ? '请删去私密信息，再核对内容。'
-    : j?.reasoning || (state.aiJudging ? '正在核对原话和语气…' : '看看信里是否保留了你想说的事。');
-  const actionText = hasPrivacyBlock ? '请先修改这封信。' : j?.suggested_action || '请由本人核对信件、勾选确认并设置口令后点击封存。';
+  const toneSummary = d.toneLabel || '自然叙述';
+  const evidenceList = report?.anchors?.map(a => a.exactMatch ? '已保留原话' : '请复核改写处') || [];
+  const reasoningText = hasPrivacyBlock ? '请检查个人资料和敏感信息。'
+    : firstMiss ? `${firstMiss.stepLabel} 与访谈不同。可编辑，或保留你的改写。`
+    : `原话均已保留。平均每句 ${read.avg} 字，${read.label}。`;
+  const actionText = verdictText;
 
   list.innerHTML = `
     <li class="check-item ${hasPrivacyBlock ? 'is-warn' : 'is-ok'}">
@@ -745,11 +808,11 @@ function renderLetterCheck(report) {
         <span class="check-value">${esc(toneSummary)}</span>
       </div>
     </li>
-    <li class="check-item ${readabilityScore >= 72 ? 'is-ok' : 'is-hold'}">
+    <li class="check-item ${read.ok && !firstMiss ? 'is-ok' : 'is-hold'}">
       ${icon('lines')}
       <div>
-        <span class="check-key">原话保留与可读性</span>
-        <span class="check-value"><span class="tnum">${readabilityScore}</span>/100 分 · <span class="tnum">${read.chars}</span> 字 · <span class="tnum">${read.paragraphs}</span> 段 · 原话匹配 <span class="tnum">${fidelityScore}%</span></span>
+        <span class="check-key">十年可读性与原话保真</span>
+        <span class="check-value"><span class="tnum">${read.chars}</span> 字 · <span class="tnum">${read.paragraphs}</span> 段 · 原话匹配 <span class="tnum">${fidelityScore}%</span></span>
         ${evidenceList.length ? `<span class="evidence-chips">${evidenceList.slice(0, 4).map((e) => `<span class="evidence-chip">${esc(e)}</span>`).join('')}</span>` : ''}
       </div>
     </li>
@@ -757,13 +820,13 @@ function renderLetterCheck(report) {
       ${icon('seal')}
       <div>
         <span class="check-key">本人确认</span>
-        <span class="check-value">${confirmed ? '已勾选。点击封存后才会保存这封信。' : '尚未勾选，信件不会保存。'}</span>
+        <span class="check-value">${confirmed ? '已勾选，仍需你点击封存' : '还没确认，信件尚未保存'}</span>
       </div>
     </li>
     <li class="check-item ${toneClass === 'warn' ? 'is-warn' : (toneClass === 'ok' ? 'is-ok' : 'is-hold')}">
       ${icon('spark')}
       <div>
-        <span class="check-key">核对建议</span>
+        <span class="check-key">修改建议</span>
         <span class="check-value">${esc(reasoningText)}</span>
         <span class="muted-xs">建议动作：${esc(actionText)}</span>
       </div>
@@ -772,9 +835,12 @@ function renderLetterCheck(report) {
 }
 
 let judgeRevision = 0;
-
-// Editing stays in the browser. A reply for an earlier draft cannot reinstate approval.
+let requestController;
+let reviewError = '';
 function discardReview() {
+  requestController?.abort();
+  requestController = null;
+  reviewError = '';
   judgeRevision++;
   state.aiJudgement = null;
   state.aiJudging = false;
@@ -784,39 +850,36 @@ function discardReview() {
 async function requestAiJudge() {
   if (!state.draft || state.aiJudging) return;
   const rev = ++judgeRevision;
+  reviewError = '';
+  requestController = new AbortController();
   const letterText = (document.getElementById('letterEditTextarea')?.value || state.editedLetter || '').trim();
   if (!letterText) return;
   state.aiJudging = true;
   renderLetterCheck(state.draft?.fidelityReport);
   try {
     const res = await fetch('./api/ai/judge', {
+      signal:requestController.signal,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         letterText,
         ownerConfirmed: Boolean(document.getElementById('ownerConfirmCheckbox')?.checked),
-        answers: state.draft?.answers || {},
-        fidelityReport: state.draft?.fidelityReport || null,
+        fidelityScore: state.draft.fidelityReport.fidelityScore,
         tone: state.draft?.tone || state.answers.step5_tone,
         toneLabel: state.draft?.toneLabel || '',
         moodTag: state.answers.moodTag,
         seasonTag: state.answers.seasonTag,
-        keywords: state.draft?.keywords || [],
+        keywords: state.draft.keywords.filter(k => letterText.includes(k)),
       }),
     });
     const data = await res.json();
     if (rev !== judgeRevision) return;
-    if (res.ok && data.ok) {
-      state.aiJudgement = data;
-      const sel = document.getElementById('aiOverrideDecisionSelect');
-      if (sel) {
-        sel.value = data.decision === 'POLISH_SUGGESTED'
-          ? 'READY_TO_SEAL'
-          : (data.decision === 'READY_TO_SEAL' ? 'POLISH_SUGGESTED' : 'POLISH_SUGGESTED');
-      }
-    }
+    if (!res.ok || !data.ok) throw Error();
+    state.aiJudgement = data;
+    const sel = document.getElementById('aiOverrideDecisionSelect');
+    if (sel) sel.value = data.decision === 'POLISH_SUGGESTED' ? 'READY_TO_SEAL' : 'POLISH_SUGGESTED';
   } catch {
-    // Keep graceful local card view on transient network error
+    if (rev === judgeRevision) reviewError = '核对暂时不可用，保留本机逐句结果，可重试。';
   } finally {
     if (rev === judgeRevision) {
       state.aiJudging = false;
@@ -899,7 +962,7 @@ function renderDraftReview() {
   document.getElementById('sealDateValue').textContent = d.dateLabel || '—';
   document.getElementById('unlockDateValue').textContent = d.dateLabel && d.sealYear && d.unlockYear
     ? d.dateLabel.replace(String(d.sealYear), String(d.unlockYear))
-    : `${d.unlockYear || 2036} 年`;
+    : `${d.unlockYear || new Date().getFullYear() + 10} 年`;
   updatePassphraseMeter();
 
   renderFidelityAndLetter(d.fidelityReport);
@@ -959,22 +1022,20 @@ function toggleEditMode(mode) {
 
 function refreshFidelityLive() {
   state.editedLetter = document.getElementById('letterEditTextarea').value;
-  state.draft.fidelityReport = evaluateFidelity(state.editedLetter, state.draft.answers);
+  const draft = state.draft;
+  draft.fidelityReport = evaluateFidelity(state.editedLetter, draft.answers);
+  const words = draft.answers.step3_keywords.filter(word => state.editedLetter.includes(word));
+  if (words.join('、') !== draft.keywords.join('、')) {
+    draft.keywords = words;
+    document.getElementById('draftKeywords').innerHTML = words
+      .map(word => `<span class="kw-chip">${esc(word)}</span>`).join('');
+    refreshDraftArtwork();
+  }
   renderFidelityAndLetter(state.draft.fidelityReport);
 }
 
-function updatePreviewSignature() {
-  const wrap = document.getElementById('draftSvgPreview');
-  const line = [...wrap.querySelectorAll('text')].find(el => el.textContent.startsWith('落款：'));
-  if (line && state.draft) {
-    line.textContent = '落款：' + state.draft.authorAlias + '  ·  ' + state.draft.dateLabel;
-    state.draftSvg = wrap.innerHTML;
-  }
-}
-let artRevision = 0;
-async function refreshDraftArtwork() {
+function refreshDraftArtwork() {
   invalidateConfirmation();
-  const revision = ++artRevision;
   state.answers.seasonTag = document.getElementById('draftSeasonSelect').value;
   state.answers.moodTag = document.getElementById('draftMoodSelect').value;
   const sPhoto = document.getElementById('seasonRealPhoto');
@@ -983,20 +1044,12 @@ async function refreshDraftArtwork() {
     sPhoto.src = `./img/capsule-${sKey}.webp`;
   }
   if (state.draft?.fidelityReport) renderLetterCheck(state.draft.fidelityReport);
-  const res = await fetch('./api/drafts/compose', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      ...state.answers,
-      elapsedSeconds: state.elapsedSeconds,
-    }),
+  state.draftSvg = generateCommemorativeSvg({
+    ...state.draft,
+    seasonTag: state.answers.seasonTag,
+    moodTag: state.answers.moodTag,
   });
-  const data = await res.json();
-  if (revision === artRevision && res.ok && data.previewSvg) {
-    state.draftSvg = data.previewSvg;
-    document.getElementById('draftSvgPreview').innerHTML = data.previewSvg;
-    updatePreviewSignature();
-  }
+  document.getElementById('draftSvgPreview').innerHTML = state.draftSvg;
 }
 
 /* ---------- Stage 2 -> Stage 3: Owner Confirmation & Formal Sealing ---------- */
@@ -1007,7 +1060,7 @@ async function submitSealCapsule(forceUnconfirmedTest = false) {
 
   const ownerConfirmed = forceUnconfirmedTest ? false : document.getElementById('ownerConfirmCheckbox').checked;
   const passphrase = document.getElementById('sealPassphraseInput').value.trim();
-  const authorAlias = document.getElementById('confirmAliasInput').value.trim() || state.draft?.authorAlias || '2026 年的自己';
+  const authorAlias = document.getElementById('confirmAliasInput').value.trim() || state.draft?.authorAlias || '此刻的自己';
   const letterText = document.getElementById('letterEditTextarea').value.trim();
 
   if (!forceUnconfirmedTest && !ownerConfirmed) {
@@ -1017,37 +1070,57 @@ async function submitSealCapsule(forceUnconfirmedTest = false) {
   }
 
   if (!forceUnconfirmedTest && state.aiJudgement?.decision === 'REDLINE_BLOCKED') {
-    fb.textContent = '红线拦截：AI 封存前核检检测到敏感隐私凭据或高危违禁词，请先删除敏感信息并重新核检。';
+    fb.textContent = '请先移除需要保护的内容，再重新检查。';
     fb.className = 'feedback-msg error';
     return;
   }
 
+  if (state.aiJudging) {
+    fb.textContent = '正在核对本版草稿，请稍后再封存。';
+    return;
+  }
   const review = document.getElementById('stage-review');
   if (review.inert) return;
+  if (!passphrase || Array.from(passphrase).length < 4) {
+    fb.textContent = '请设置至少四个字的口令，并单独保管。';
+    fb.className = 'feedback-msg error';
+    return;
+  }
+  if (!sealKey) {
+    sealKey = Array.from(crypto.getRandomValues(new Uint8Array(18)), v => v.toString(16).padStart(2, '0')).join('');
+    sealSeconds = state.elapsedSeconds;
+  }
   review.inert = true;
+  fb.textContent = '正在加密封存…';
   try {
     const res = await fetch('./api/capsules', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': sealKey },
       body: JSON.stringify(forceUnconfirmedTest ? { ownerConfirmed: false } : {
         ownerConfirmed,
+        ownerOnly: true,
         passphrase,
         title: state.draft?.title,
-        salutation: state.draft?.salutation,
+        salutation: letterText.includes(state.draft.salutation) ? state.draft.salutation : '十年后的自己',
         authorAlias,
-        elapsedSeconds: state.elapsedSeconds,
+        elapsedSeconds: sealSeconds,
         tone: state.draft?.tone,
         toneLabel: state.draft?.toneLabel,
         moodTag: state.answers.moodTag,
         seasonTag: state.answers.seasonTag,
-        keywords: state.draft?.keywords,
-        answers: state.draft?.answers,
+        keywords: state.draft.keywords,
+        answers: {
+          ...Object.fromEntries(state.draft.fidelityReport.anchors
+            .filter(a => a.exactMatch && a.stepKey !== 'step3_keywords')
+            .map(a => [a.stepKey, a.originalPhrase])),
+          step3_keywords: state.draft.keywords,
+        },
         letterText,
       }),
     });
     const data = await res.json();
     if (!res.ok) {
-      fb.textContent = `${data.error || '封存失败'}（已记入隐私审计日志）`;
+      fb.textContent = data.error || '未能封存，请稍后再试。';
       fb.className = 'feedback-msg error';
       return;
     }
@@ -1062,8 +1135,13 @@ async function submitSealCapsule(forceUnconfirmedTest = false) {
     renderSealedStage();
     switchStudioStage('sealed');
     if (state.appMode !== 'writer') loadAuditorConsole();
+    // Once sealed, the browser no longer needs the secret or the hidden editor.
+    delete data.ownerToken;
+    state.editedLetter=''; state.draft=null; state.answers={};
+    document.getElementById('stage-review').replaceChildren();
+    document.getElementById('stage-interview').replaceChildren();
   } catch (err) {
-    fb.textContent = '暂时无法确认封存结果，请先查看封存记录。';
+    fb.textContent = '还未收到封存回执。保持内容不变再次点击，可取回同一封信。';
     fb.className = 'feedback-msg error';
   } finally {
     review.inert = false;
@@ -1080,11 +1158,11 @@ function renderSealedStage() {
   document.getElementById('sealedCredentialsBox').innerHTML = `
     <div class="token-row">
       <span class="token-field"><span class="token-key">胶囊编号</span><code>${esc(s.capsule.id)}</code></span>
-      <span class="token-field"><span class="token-key">存证哈希</span><code>${esc(s.capsule.sealHash || '—')}</code></span>
+
       <span class="token-field"><span class="token-key">默认权限</span><span class="status-tag tag-private">${icon('lock')}默认私密 · 仅本人可见</span></span>
     </div>
-    <details><summary>${icon('key')}查看本人专属凭证（请勿分享）</summary><code>${esc(s.ownerToken)}</code></details>
-    <div class="muted-xs">请妥善保管私密口令或专属凭证。未获您明确公开授权前，信件不会公开。公证台只展示存证摘要。</div>
+    <details class="proof"><summary>${icon('key')}核对封存指纹</summary><code>${esc(s.capsule.sealDigest || s.capsule.sealHash)}</code></details>
+    <div class="muted-xs">请另存卡片链接和私密口令，忘记口令后将无法从卡片恢复信件。</div>
   `;
 
   document.getElementById('sealedQrWrap').innerHTML = s.qrSvg;
@@ -1162,7 +1240,7 @@ async function loadAuditorConsole() {
       } else {
         ledgerBody.innerHTML = items
           .map((item) => {
-            const unlockDate = String(item.unlockAt || '').slice(0, 10) || `${item.unlockYear}-01-01`;
+            const unlockDate = new Date(item.unlockAt).toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'}) || `${item.unlockYear}-01-01`;
             const lockBadge = item.locked
               ? '<span class="audit-badge deny">私密锁定 · 零正文</span>'
               : '<span class="audit-badge ok">本人同意公开</span>';
@@ -1172,7 +1250,7 @@ async function loadAuditorConsole() {
                   <button type="button" class="ledger-row-btn" data-probe-id="${esc(item.id)}" title="选中此胶囊到下方越权验核探针">${esc(item.id)}</button>
                   <span class="ledger-sub">${item.ownerConfirmed ? '本人已确认封存' : '未确认'}</span>
                 </td>
-                <td><code class="ledger-hash">${esc(item.sealHash || '—')}</code></td>
+                <td><details class="proof"><summary>验真</summary><code class="ledger-hash">${esc(item.sealHash || '—')}</code></details></td>
                 <td class="tnum">${esc(item.sealYear)} → ${esc(item.unlockYear)}<span class="ledger-sub">启封日 ${esc(unlockDate)}</span></td>
                 <td>${lockBadge}<span class="ledger-sub">${item.visibility === 'public' ? '本人已同意公开' : '严格私密 · 零正文'}</span></td>
               </tr>`;
@@ -1208,11 +1286,11 @@ async function loadAuditorConsole() {
       .map(
         (l) => `
         <tr>
-          <td><code>${esc((l.timestamp || '').replace('T', ' ').slice(0, 19))}</code></td>
+          <td><code>${esc(new Date(l.timestamp).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}))}</code></td>
           <td><span class="audit-badge ${l.allowed ? 'ok' : 'deny'}">${l.allowed ? '已放行' : '已拦截'}</span></td>
-          <td><code>${esc(({SYSTEM_SEED_DEMO:'初始化示例',CAPSULE_SEALED:'信件封存',READ_PRIVATE:'查阅私信',OWNER_CONFIRMED:'本人确认',SEAL:'申请封存',OPEN:'申请启封'})[l.action]||'访问核对')}</code></td>
-          <td><code>${l.capsuleId==='system'?'示例':esc(l.capsuleId)}</code></td>
-          <td>${esc(l.reason)}</td>
+          <td><code>${esc(auditLabel(l.action))}</code></td>
+          <td><code>${esc(l.capsuleId)}</code></td>
+          <td>${l.allowed ? '已完成身份或权限核对' : '未满足内容或授权要求'}</td>
         </tr>`
       )
       .join('');
@@ -1227,22 +1305,22 @@ async function loadAuditorConsole() {
         jSummary.textContent = `共 ${jStats.total ?? 0} 条 · 拦截 ${jStats.redlineBlocked ?? 0} · 覆写 ${jStats.humanOverrides ?? 0}`;
       }
       if (jList.length === 0) {
-        jBody.innerHTML = '<tr><td colspan="6" class="muted-sm">暂无封存前核检记录。预览草稿时会检查，仅保存脱敏结果。</td></tr>';
+        jBody.innerHTML = '<tr><td colspan="6" class="muted-sm">暂无 AI 封存前核检记录（进入草稿预览页会自动执行并持久化脱敏元数据）。</td></tr>';
       } else {
         jBody.innerHTML = jList
           .map((j) => {
             const badgeClass = j.decision === 'READY_TO_SEAL' ? 'ok' : (j.decision === 'REDLINE_BLOCKED' ? 'deny' : 'hold');
             const overrideText = j.override
-              ? ` · [人工覆写: ${decisionText(j.override.previous_decision)} → ${decisionText(j.override.decision)} · ${j.override.reason}]`
+              ? ` · [人工覆写: ${j.override.previous_decision}→${j.override.decision} · ${j.override.reason}]`
               : '';
             return `
               <tr>
-                <td><code>${esc((j.created_at || '').replace('T', ' ').slice(0, 19))}</code></td>
-                <td><span class="audit-badge ${badgeClass}">${esc(decisionText(j.decision))}</span></td>
+                <td><code>${esc(new Date(j.created_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}))}</code></td>
+                <td><span class="audit-badge ${badgeClass}">${esc(decisionLabel(j.decision))}</span></td>
                 <td class="tnum">${esc(String(j.readability_score ?? 0))}/100</td>
                 <td>${j.owner_confirmed ? '已勾选' : '未勾选'}</td>
-                <td>${j.model_source&&!/^local/.test(j.model_source)?'AI 辅助核对':'本机核对'}</td>
-                <td>${esc((j.tone_summary || '') + overrideText)}</td>
+                <td><code>隐私与原话</code></td>
+                <td>${j.override ? '本人已复核' : '保留原意'}</td>
               </tr>`;
           })
           .join('');
@@ -1251,7 +1329,7 @@ async function loadAuditorConsole() {
 
     const syncText = document.getElementById('ledgerSyncText');
     if (syncText) {
-      syncText.textContent = `公证台 2s 同步 · ${new Date().toTimeString().slice(0, 8)}`;
+      syncText.textContent = `上次同步 · ${new Date().toTimeString().slice(0, 5)}`;
     }
   } finally {
     state.ledgerInFlight = false;
@@ -1275,19 +1353,20 @@ function openQrModal() {
   const base = (state.shareBaseUrl || fallbackBase).replace(/\/$/, '');
   const cards = [
     {
-      title: '写信人纯净手机端',
+      title: '手机写信',
       desc: '独立手机视角：3 分钟陪聊、逐句核对、口令封存与 NFC 卡片',
       url: `${base}/?role=writer`,
     },
     {
-      title: '管理员公证台 & 第三方视角',
-      desc: '2 秒实时同步脱敏存证哈希 sealHash 与 403 越权拦截日志',
+      title: '脱敏存证台',
+      desc: '仅显示封存指纹和访问结果',
       url: `${base}/?role=auditor`,
     },
   ];
 
+  if (state.appMode === 'writer') cards.splice(1);
   const renderQr = typeof window.SAIG_QR_SVG === 'function'
-    ? (u, label) => window.SAIG_QR_SVG(u, { color: '#1F1D1A', background: '#FFFFFF', label })
+    ? (u, label) => window.SAIG_QR_SVG(u, { border: 4, color: '#1F1D1A', background: '#FFFFFF', label })
     : () => '<p class="muted-xs">二维码模块加载中</p>';
 
   mount.innerHTML = cards
@@ -1297,7 +1376,7 @@ function openQrModal() {
         <strong>${esc(c.title)}</strong>
         <p class="muted-xs">${esc(c.desc)}</p>
         ${renderQr(c.url, c.title)}
-        <code>${esc(c.url)}</code>
+        <a class="btn-ghost-sm" target="_blank" rel="noopener noreferrer" href="${esc(c.url)}">在新标签打开${esc(c.title)}</a>
       </div>`
     )
     .join('');
@@ -1355,7 +1434,7 @@ function bindGlobalEvents() {
   });
   document.getElementById('nextStepBtn').addEventListener('click', () => {
     if (!isStepFilled(state.currentStepIdx)) {
-      document.getElementById('interviewError').textContent = '写几个字或点选一条灵感，就能继续。';
+      interviewHint(missingAnswer(), true);
       return;
     }
     if (state.currentStepIdx < state.steps.length - 1) {
@@ -1366,7 +1445,11 @@ function bindGlobalEvents() {
   document.getElementById('composeDraftBtn').addEventListener('click', requestDraftCompose);
 
   // Stage 2 Review controls
-  document.getElementById('backToInterviewBtn').addEventListener('click', () => switchStudioStage('interview'));
+  document.getElementById('backToInterviewBtn').addEventListener('click', () => {
+    if (state.editedLetter !== state.draft.fullLetter && !confirm('回到访谈后将重新整理草稿，保留访谈回答，放弃逐句修改吗？')) return;
+    invalidateConfirmation();
+    switchStudioStage('interview');
+  });
   document.getElementById('letterEditTextarea').addEventListener('input', () => {
     invalidateConfirmation();
     refreshFidelityLive();
@@ -1387,8 +1470,8 @@ function bindGlobalEvents() {
     draft.fullLetter = replaceSignature(draft.fullLetter);
     draft.authorAlias = alias;
     document.getElementById('draftAlias').textContent = '落款：' + alias;
-    updatePreviewSignature();
     refreshFidelityLive();
+    refreshDraftArtwork();
   });
   document.getElementById('modeAnchorBtn').addEventListener('click', () => {
     refreshFidelityLive();
@@ -1401,6 +1484,7 @@ function bindGlobalEvents() {
   });
   document.getElementById('restoreOriginalDraftBtn').addEventListener('click', () => {
     if (state.draft) {
+      if (state.editedLetter !== state.draft.fullLetter && !confirm('恢复原稿会替换逐句修改，继续吗？')) return;
       invalidateConfirmation();
       state.editedLetter = state.draft.fullLetter;
       document.getElementById('letterEditTextarea').value = state.draft.fullLetter;
@@ -1423,9 +1507,9 @@ function bindGlobalEvents() {
   document.getElementById('ownerConfirmCheckbox').addEventListener('change', () => {
     discardReview();
     syncConfirmState();
-    renderLetterCheck(state.draft?.fidelityReport);
+    renderLetterCheck(state.draft.fidelityReport);
   });
-  document.getElementById('sealPassphraseInput').addEventListener('input', updatePassphraseMeter);
+  document.getElementById('sealPassphraseInput').addEventListener('input', () => { sealKey = null; updatePassphraseMeter(); });
   document.getElementById('confirmSealBtn').addEventListener('click', () => submitSealCapsule(false));
 
   // Stage 3 Sealed controls
@@ -1486,7 +1570,7 @@ function bindGlobalEvents() {
         ? wantPublic
           ? '已授权公开：您的胶囊现可在「公开时光广场」展示（随时可取消撤回）。'
           : '已恢复严格私密：胶囊已从公开广场移除，仅本人可凭口令读取。'
-        : `${data.error}`;
+        : `[HTTP ${res.status}] ${data.error}`;
       fb.className = `feedback-msg ${res.ok ? 'success' : 'error'}`;
       if (res.ok && state.appMode !== 'writer') loadAuditorConsole();
     } catch {
@@ -1506,11 +1590,9 @@ function bindGlobalEvents() {
     const targetId = document.getElementById('probeTargetSelect')?.value || 'cap-demo-private';
     const box = document.getElementById('probeResultBox');
     const res = await fetch(`./api/public/capsules/${encodeURIComponent(targetId)}`);
-    await res.json();
+    const data = await res.json();
     box.classList.remove('hidden');
-    box.textContent = res.status === 403
-      ? '已拦截公开查阅，信件仍为私密状态。'
-      : res.ok ? '当前访问已获许可。' : '未能核对权限，请稍后再试。';
+    box.textContent = `GET ./api/public/capsules/${targetId}\nHTTP Status: ${res.status}\n${JSON.stringify(data, null, 2)}`;
     loadAuditorConsole();
   });
 
@@ -1518,11 +1600,9 @@ function bindGlobalEvents() {
     const targetId = document.getElementById('probeTargetSelect')?.value || 'cap-demo-private';
     const box = document.getElementById('probeResultBox');
     const res = await fetch(`./api/capsules/${encodeURIComponent(targetId)}`);
-    await res.json();
+    const data = await res.json();
     box.classList.remove('hidden');
-    box.textContent = res.status === 403
-      ? '未提供本人凭证，查阅已被拦截。'
-      : res.ok ? '当前访问已获许可。' : '未能核对权限，请稍后再试。';
+    box.textContent = `GET ./api/capsules/${targetId} (无本人私密口令/凭证)\nHTTP Status: ${res.status}\n${JSON.stringify(data, null, 2)}`;
     loadAuditorConsole();
   });
 }
@@ -1535,7 +1615,11 @@ async function boot() {
   setAppMode(initialMode, false);
 
   const res = await fetch('./api/guide');
+  if (!res.ok) throw new Error();
   const data = await res.json();
+  if (!data.steps?.length) throw new Error();
+  const year = new Date().getFullYear();
+  document.querySelectorAll('[data-years]').forEach(el => el.textContent = `${year} → ${year + 10}`);
   state.steps = data.steps || [];
   state.virtualSamples = data.virtualSamples || [];
   state.shareBaseUrl = data.shareBaseUrl || '';
@@ -1551,6 +1635,7 @@ async function boot() {
     btn.addEventListener('click', () => {
       if (state.steps.slice(0, 4).some((_, i) => isStepFilled(i)) &&
           !confirm('载入虚拟示例会替换当前访谈回答，继续吗？')) return;
+      invalidateConfirmation();
       const s = state.virtualSamples[Number(btn.dataset.sampleIdx)];
       startTimerIfNeeded();
       state.answers = {
@@ -1576,7 +1661,7 @@ async function boot() {
   const params = new URLSearchParams(window.location.search);
   const viewParam = params.get('view');
   if (viewParam === 'plaza') {
-    switchMainView('plaza');
+    switchMainView('studio');
   } else if (params.get('demoStage') === 'review' && state.virtualSamples.length > 0) {
     const s = state.virtualSamples[0];
     state.elapsedSeconds = 114;
@@ -1596,13 +1681,18 @@ async function boot() {
   }
 }
 
-boot();
+boot().catch(() => {
+  document.getElementById('stepTitle').textContent = '信笺还没铺好';
+  document.getElementById('stepPrompt').textContent = '连接暂时中断，请检查网络后重试。';
+  document.getElementById('nextStepBtn').hidden = true;
+  document.getElementById('stepInputMount').innerHTML = '<a class="btn-primary" href="./">重新打开</a>';
+});
 
 /* ---------- SaigEnterprise Console ---------- */
 (function () {
   if (typeof window === 'undefined' || typeof document === 'undefined' || typeof location === 'undefined') return;
   var sp = new URLSearchParams(location.search);
-  if (sp.get('embed') === '1') return;
+  if (sp.get('embed') === '1' || !sp.has('enterprise')) return;
   var bootEnt = function () {
     if (!window.SaigEnterprise) return;
     window.SaigEnterprise.init({

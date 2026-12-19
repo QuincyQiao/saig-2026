@@ -181,6 +181,29 @@ html[data-saig-appearance] fieldset.sa-appearance .sa-window i:nth-child(4) {wid
 :where(html[data-saig-appearance="dark"]) .saig-role-bar button.is-active{background:var(--ui-panel);box-shadow:0 1px 3px color-mix(in srgb,#020509 12%,transparent)}
 :where(html[data-saig-appearance="dark"]) .saig-phone-shell{background:var(--ui-panel);border:1px solid color-mix(in srgb,#cbd8e5 14%,transparent);box-shadow:0 8px 24px color-mix(in srgb,#020509 6%,transparent)}
 :where(html[data-saig-appearance="dark"]) .saig-phone-notch{border-bottom:1px solid color-mix(in srgb,#cbd8e5 8%,transparent);background:color-mix(in srgb,var(--ui-panel) 90%,transparent)}
+/* letter.css */
+:where(html[data-saig-appearance="dark"]) body[data-mode=writer],:where(html[data-saig-appearance="dark"]) .nfc-page-body{background-color:var(--ui-well);background-image:radial-gradient(ellipse at top left,color-mix(in srgb,var(--ui-panel) 68%,transparent),transparent 64%),repeating-linear-gradient(60deg,#b0946a06 0 1px,transparent 1px 5px);color:var(--ui-ink)}
+:where(html[data-saig-appearance="dark"]) body[data-mode=writer] .site-header{background:color-mix(in srgb,var(--ui-well) 93%,transparent);border-color:var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) body[data-mode=writer] .hero-banner{background:var(--ui-panel);box-shadow:0 5px 17px color-mix(in srgb,#020509 3%,transparent);border-color:var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) body[data-mode=writer] .hero-banner h1{color:var(--ui-ink)}
+:where(html[data-saig-appearance="dark"]) body[data-mode=writer] .hero-pill{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) body[data-mode=writer] .timer-widget::before{background:linear-gradient(90deg,var(--ui-panel),transparent 34%),linear-gradient(0deg,color-mix(in srgb,#0a111a 79%,transparent),transparent 39%)}
+:where(html[data-saig-appearance="dark"]) body[data-mode=writer] .stage-pill{border-bottom:1px solid var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) body[data-mode=writer] .stage-pill.active{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) body[data-mode=writer] .card-panel{background:var(--ui-panel);border:1px solid var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) body[data-mode=writer] .summary-panel{background:color-mix(in srgb,var(--ui-panel) 94%,transparent)}
+:where(html[data-saig-appearance="dark"]) body[data-mode=writer] .step-pace{color:var(--ui-warn)}
+:where(html[data-saig-appearance="dark"]) #activeStepTextarea{background:repeating-linear-gradient(var(--ui-panel) 0 29px,#9660241a 29px 30px) 0 10px;border-color:var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) #qrBtn{color:var(--ui-accent);border-color:var(--ui-accent);background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) #stepInputMount details .inspiration-title{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) details.proof,:where(html[data-saig-appearance="dark"]) details.check-detail{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) body[data-mode=writer] :is(.btn-wax,.btn-primary){box-shadow:0 3px 12px color-mix(in srgb,var(--ui-accent) 10%,transparent)}
+:where(html[data-saig-appearance="dark"]) #stage-sealed .ndef-details p{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) :is(button,a,input,textarea,summary):focus-visible{outline:3px solid var(--ui-accent)}
+@media (max-width:820px){
+:where(html[data-saig-appearance="dark"]) body[data-mode=writer] .timer-widget::before{background:linear-gradient(180deg,var(--ui-panel), transparent 30%),linear-gradient(0deg,#301401d9,transparent 87%)}
+}
+:where(html[data-saig-appearance="dark"]) body #saig-ai-hub{--saig-accent-strong:var(--ui-accent);--saig-accent-soft:color-mix(in srgb,var(--ui-accent) 13%,var(--ui-panel));--saig-bg:var(--ui-canvas)}
 }
 
 @media screen {

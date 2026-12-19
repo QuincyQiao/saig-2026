@@ -86,14 +86,14 @@ export function renderCapsulePage({ header, baseUrl }) {
       </div>`
     : `
       <div class="private-gate" id="privateGate">
-        <div class="shield-pill">红线隐私保护 · 默认仅本人可见</div>
-        <h2>此封时间胶囊已私密封存</h2>
+        <div class="shield-pill">只给写信的你</div>
+        <h2>这封信，只等你亲启</h2>
         <p class="gate-desc">
-          为确保「内容只本人可见，公开须本人同意」，未获本人授权时页面不加载、不传输任何私密信件正文。
-          请输入封存时设置的<strong>私密口令</strong>启封阅读。
+          这张卡仅保存链接。输入你封存时设置的口令，才会载入信件。
+
         </p>
         <form id="unlockForm" class="unlock-form">
-          <input type="password" id="passphraseInput" placeholder="输入本人私密口令${meta.id === 'cap-demo-private' ? '（演示口令 2036zhou）' : ''}" autocomplete="off" required />
+          <input type="password" id="passphraseInput" placeholder="输入本人私密口令" autocomplete="off" required />
           <button type="submit" class="btn-primary">验证口令并启封</button>
         </form>
         <p id="unlockFeedback" class="feedback-msg" role="status"></p>
@@ -107,18 +107,21 @@ export function renderCapsulePage({ header, baseUrl }) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mark印时间胶囊 · ${escapeHtml(meta.id)} (${meta.sealYear} → ${meta.unlockYear})</title>
   <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="../letter.css" />
+  <link rel="icon" href="../img/brand-logo.png">
+  <script src="../letter-context.js"></script>
 </head>
 <body class="nfc-page-body">
   <header class="nfc-topbar">
     <a class="brand-link" href="../">
-      <span class="brand-seal">印</span>
+      <img class="brand-seal" src="../img/brand-logo.png" alt="" width="32" height="32">
       <span>Mark 印 · 十年时光信笺</span>
     </a>
     <div class="topbar-actions">
       <span class="status-tag ${locked ? 'tag-private' : 'tag-public'}">
         ${locked ? '私密封存 · 仅本人可见' : '本人同意公开展示'}
       </span>
-      <a class="btn-ghost" href="../">返回制作我的时间胶囊</a>
+      <a class="btn-ghost" href="../">写一封信</a>
     </div>
   </header>
 
@@ -127,12 +130,12 @@ export function renderCapsulePage({ header, baseUrl }) {
     <section class="nfc-stage-card" id="nfcStage">
       <div class="nfc-stage-header">
         <div>
-          <p class="eyebrow">MARK YIN · NTAG215 专属实体卡页面</p>
+          <p class="eyebrow">时光信笺 · 专属实体卡</p>
           <h1>写给 ${meta.unlockYear} 年的自己</h1>
-          <p class="sub-line">胶囊编号 <code>${escapeHtml(meta.id)}</code> · 存证指纹 <code>${escapeHtml(meta.sealHash)}</code> · 封存于 ${meta.sealYear} 年 · 约定 ${meta.unlockYear} 年启封</p>
+          <p class="sub-line">胶囊编号 <code>${escapeHtml(meta.id)}</code> · 封存于 ${meta.sealYear} 年 · 约定 ${meta.unlockYear} 年启封</p>
         </div>
         <button type="button" class="btn-gold" id="simulateNfcBtn">
-          模拟手机贴近 NFC 感应
+          预览轻触效果
         </button>
       </div>
 
@@ -152,7 +155,7 @@ export function renderCapsulePage({ header, baseUrl }) {
           <div class="env-body"></div>
           <div class="env-seal-medallion">Mark印</div>
         </div>
-        <p class="nfc-stage-caption" id="nfcCaption">轻点右上角按钮，体验手机靠近 Mark 印 NFC 实体卡时的感应弹出动效</p>
+        <p class="nfc-stage-caption" id="nfcCaption">预览仅展示开信动画，写入卡片请使用下方写卡工具。</p>
       </div>
 
       <!-- Live 2036 Countdown -->
@@ -207,7 +210,7 @@ export function renderCapsulePage({ header, baseUrl }) {
     <section class="card-panel nfc-kit-panel">
       <div class="panel-head">
         <div>
-          <p class="eyebrow">NTAG215 · NFC FORUM NDEF 写入套件</p>
+          <p class="eyebrow">写入 NFC 实体卡 · NTAG215</p>
           <h3>可写入 NFC 卡的数据与纯本地二维码</h3>
         </div>
         <span class="capacity-pill">
@@ -218,7 +221,7 @@ export function renderCapsulePage({ header, baseUrl }) {
       <div class="nfc-kit-grid">
         <div class="qr-card">
           <div class="qr-svg-wrap">${qrSvg}</div>
-          <p class="qr-caption">纯本地零依赖生成 · 扫码或 NFC 轻触直达</p>
+          <p class="qr-caption">扫码或轻触卡片开启</p>
           <code class="url-code" id="capsuleUrlText">${escapeHtml(capsuleUrl)}</code>
           <div class="btn-row">
             <button type="button" class="btn-ghost-sm" id="copyUrlBtn">复制胶囊链接</button>
@@ -229,7 +232,9 @@ export function renderCapsulePage({ header, baseUrl }) {
         </div>
 
         <div class="ndef-details">
-          <div class="ndef-block">
+          <h3>写进你的卡片</h3><p>用支持写卡的手机将卡片链接写为网址记录，或导入下载的写卡文件。完成后请再轻触读回，核对链接。</p>
+          <p>卡内不含口令和正文。请另行保管口令。</p>
+          <details><summary>核对写卡数据</summary><div class="ndef-block">
             <div class="ndef-block-head">
               <strong>NDEF JSON（NFC Tools / Web NFC 标准结构）</strong>
               <button type="button" class="btn-ghost-sm" id="copyNdefJsonBtn">一键复制 NDEF JSON</button>
@@ -242,7 +247,7 @@ export function renderCapsulePage({ header, baseUrl }) {
               <button type="button" class="btn-ghost-sm" id="copyNdefHexBtn">复制 HEX</button>
             </div>
             <pre class="code-box mono-wrap" id="ndefHexBox">${escapeHtml(ndef.tlvHex)}</pre>
-          </div>
+          </div></details>
         </div>
       </div>
     </section>
@@ -261,9 +266,16 @@ export function renderCapsulePage({ header, baseUrl }) {
     function updateCountdown() {
       const target = new Date(boot.unlockAt).getTime();
       const now = Date.now();
-      let diff = Math.max(0, Math.floor((target - now) / 1000));
-      const years = Math.floor(diff / (365 * 86400));
-      diff -= years * 365 * 86400;
+      // Count full calendar years, then the actual interval to the anniversary.
+      const anniversary = new Date(now);
+      let years = Math.max(0, new Date(target).getUTCFullYear() - anniversary.getUTCFullYear());
+      anniversary.setUTCFullYear(anniversary.getUTCFullYear() + years);
+      if (years && anniversary.getTime() > target) {
+        years--;
+        anniversary.setTime(now);
+        anniversary.setUTCFullYear(anniversary.getUTCFullYear() + years);
+      }
+      let diff = Math.max(0, Math.floor((target - anniversary.getTime()) / 1000));
       const days = Math.floor(diff / 86400);
       diff -= days * 86400;
       const hours = Math.floor(diff / 3600);
@@ -317,7 +329,7 @@ export function renderCapsulePage({ header, baseUrl }) {
           unlockForm.reset();
           document.getElementById('publicConsentCheck').checked = Boolean(data.capsule.publicConsent);
           document.getElementById('privateGate').classList.add('hidden');
-          document.getElementById('ownerConsentBox').classList.remove('hidden');
+          document.getElementById('ownerConsentBox').classList.toggle('hidden', Boolean(data.capsule.ownerOnly));
 
           if (data.artSvg) {
             currentSvgText = data.artSvg;
@@ -329,8 +341,8 @@ export function renderCapsulePage({ header, baseUrl }) {
           const c = data.capsule;
           const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[m]));
           const auditHtml = (data.auditLogs || []).slice(0, 5).map((a) =>
-            '<li><span class="audit-badge ' + (a.allowed ? 'ok' : 'deny') + '">' + a.statusCode + '</span> ' +
-            esc(a.action) + ' · ' + esc(a.reason) + '</li>'
+            '<li><span class="audit-badge ' + (a.allowed ? 'ok' : 'deny') + '">' + (a.allowed ? '通过' : '已拦截') + '</span> ' +
+            esc(new Date(a.timestamp).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})) + '</li>'
           ).join('');
 
           box.innerHTML =
@@ -343,10 +355,13 @@ export function renderCapsulePage({ header, baseUrl }) {
             '<pre class="letter-body">' + esc(c.letterText) + '</pre>' +
             '<div class="fidelity-strip"><span>原话匹配率：<strong>' + esc(c.fidelityReport?.fidelityScore ?? 100) + '%</strong></span><span>' + esc(c.fidelityReport?.summary || '') + '</span></div>' +
             '</div>' +
-            '<div class="mini-audit"><h4>本胶囊隐私审计记录</h4><ul>' + auditHtml + '</ul></div>';
+            '<details class="proof"><summary>核对封存指纹与访问记录</summary><code>' + esc(c.sealDigest || c.sealHash) + '</code><ul>' + auditHtml + '</ul></details>' +
+            '<button type="button" class="btn-ghost-sm" id="lockAgain">重新上锁</button>';
+          document.getElementById('lockAgain').onclick = () => location.reload();
           stage.classList.add('nfc-triggered');
+          box.scrollIntoView({block:'start'});
         } catch (err) {
-          fb.textContent = '网络请求异常：' + err.message;
+          fb.textContent = '连接中断，请稍后重试。';
           fb.className = 'feedback-msg error';
         }
       });

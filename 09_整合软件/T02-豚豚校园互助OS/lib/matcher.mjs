@@ -32,6 +32,7 @@ export async function parseOrder(b, limit, preview=false) {
   const stated=read.budget;
   const point=handoffIn(text);
   check(!read.error,read.error);
+  if(b.pilot)check(!read.timesOfDay.length,'请先选择上午或下午，再核对交接时间');
   check(!point.ambiguous,'请只保留一个公共交接点');
   check(!/[-+.][0-9]+(?:个)?(?:虚拟)?(?:积分|分)/.test(t),'积分必须为正整数');
   for(const n of read.allValues)integer(n,1,limit);
