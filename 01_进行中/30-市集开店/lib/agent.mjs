@@ -288,7 +288,9 @@ export function ask(shop,question,previous=null) {
   const askStock=stocks.test(q)||explicit&&/(?:有没有|还有|有得买|能买到吗|有卖吗|还卖吗|^有.+吗$)/.test(q)&&!/(?:过敏|配料|成分|定制|材质|酒|功效|优惠|现做|退换|推荐|保养|刻字|气味|味道|有什么|含奶|牛奶|糖|冰|带杯)/.test(q)
   const specific=/这[个件杯款条包]|那[个件杯款条包]|它|刚才|刚刚|前面那|上面那|这款|这东西/.test(q)
   const all=/全部|所有|各自|分别|都(?:有|卖|怎么|多少)|价目表|哪[些个款]|每款/.test(q)
-  const location=where.test(q)&&!/(?:存|放)哪/.test(q)
+  // “摊位上有什么推荐”里的摊位是主语，询价问路仍按原有地标和摊号回答。
+  const wantsGoods=recommend.test(q)||menu.test(q)
+  const location=where.test(wantsGoods?q.replace(/摊位(?!号)/g,'摊'):q)&&!/(?:存|放)哪/.test(q)
   const business=when.test(q)&&!/(?:定制|制作|刻字|取件|取货|保养|保存|退换|退货|换货|售后).*(?:什么时候|时间|几时)/.test(q)
   const fee=customQ&&askPrice&&!found.some(p=>/刻字母服务/.test(p.name))&&/(?:刻字|压印|定制|订制|署名|加字|刻名|取件)(?:服务|费|要|得|需要|是|怎么|另|额外|加|的|还|另外|吗|呀|啊)*(?:多少|收费|几块|多钱|价格|费用|费|加钱)|(?:另外|额外|加钱|费用|收费).*(?:定制|刻字)/.test(q)
   const standalonePrice=askPrice&&bare(q,price)
@@ -352,7 +354,7 @@ export function ask(shop,question,previous=null) {
   const previousIntent=explicit&&last&&/呢$|换成|那.*[呢啊呀]$/.test(q)&&!lines.length&&!missing&&!askPrice&&!askSpec?previous.intent:''
   if(typeof previousIntent==='string'&&(Object.hasOwn(fields,previousIntent)||previousIntent==='stock'))fact(previousIntent)
   const list=(!explicit&&menu.test(q)||shop.theme==='coffee'&&/^(?:老板|请问)?咖啡(?:多少钱|怎么卖|几块钱|啥价)$/.test(q))&&!lines.length&&!missing
-  const suggest=recommend.test(q)&&!missing&&!lines.length
+  const suggest=recommend.test(q)&&!missing&&(!lines.length||location&&lines.length===1)
   const rank=q.match(/最便宜|最贵/)?.[0]
   const taste=/气味|味道|什么味|啥味|香味|口味/.test(q)&&!alcohol.test(q)
   const detail=explicit&&!lines.length&&!missing&&!askPrice&&!askSpec&&(/介绍|特点|怎么样|来一个|看看|呢$/.test(q)||found.some(p=>q===compact(p.name)||aliases.some(([re,words])=>re.test(p.name)&&words.split('|').includes(q))))

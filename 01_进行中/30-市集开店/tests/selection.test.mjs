@@ -91,3 +91,17 @@ test('建议只回填已有商品，不把示例库存、地点和营业时间�
   assert.ok(b.coverage.known>j.coverage.known)
   assert.equal(b.adopted_sentences[2],'江滩广场，周一 09:00–12:00')
 })
+
+test('口述摊位名词不遮住商品问题，明确问路时仍提供真实位置',()=>{
+  const store=templates.find(p=>p.slug==='nihuo')
+  const rec=ask(store,'摊位上有什么推荐的商品？')
+  assert.equal(rec.answer,ask(store,'有什么推荐？').answer)
+  assert.match(rec.answer,/粗陶咖啡杯.*68 元/)
+  assert.doesNotMatch(rec.answer,/A07/)
+  assert.match(ask(store,'你们摊位都有什么商品？').answer,/粗陶咖啡杯/)
+  const both=ask(store,'摊位上有什么推荐，怎么走？').answer
+  assert.match(both,/粗陶咖啡杯/)
+  assert.match(both,/A07/)
+  assert.match(ask(store,'在哪个摊位？').answer,/A07/)
+  assert.match(ask(store,'摊位号是多少？').answer,/A07/)
+})
