@@ -642,3 +642,9 @@ html[data-saig-id="33"] .writer-inner .step-dots{margin-block:10px}
  html[data-saig-id="33"] .writer-inner .hero-grid{gap:10px;grid-template-columns:1fr minmax(82px,27%)}
  html[data-saig-id="33"] .writer-inner .hero-banner{padding:12px}
 }
+
+html[data-saig-id] .saig-field .saig-heard{display:block;max-height:5.2em;overflow:auto;line-height:1.45;font-size:14px;color:var(--saig-ink);opacity:.8;overflow-wrap:anywhere}
+html[data-saig-id] .saig-field .saig-answer{white-space:pre-line}
+html[data-saig-id] .saig-field .saig-call-bar{flex-wrap:wrap}
+html[data-saig-id] .saig-field .saig-call-tools>button{white-space:nowrap}
+html[data-saig-id] .saig-field[data-saig-key=diaryTalk]{margin:12px 0}

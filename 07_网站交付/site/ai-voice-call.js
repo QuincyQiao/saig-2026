@@ -1,6 +1,33 @@
 (() => {
   'use strict';
 
+  // The worklet uses this same, CSP-approved script and never loads page code.
+  if(typeof AudioWorkletProcessor==='function'&&typeof registerProcessor==='function'&&typeof window==='undefined'){
+    class VoiceSamples extends AudioWorkletProcessor{
+      constructor(){
+        super();this.fraction=0;this.total=0;this.count=0;
+        this.frame=new Int16Array(960);this.offset=0;
+      }
+      process(inputs){
+        const mono=inputs[0]?.[0];if(!mono)return true;
+        for(let i=0;i<mono.length;i++){
+          this.total+=mono[i];this.count++;this.fraction+=16000;
+          if(this.fraction<sampleRate)continue;
+          this.fraction-=sampleRate;
+          this.frame[this.offset++]=Math.round(Math.max(-1,Math.min(1,this.total/this.count))*32767);
+          this.count=0;this.total=0;
+          if(this.offset===this.frame.length){
+            this.port.postMessage(this.frame,[this.frame.buffer]);
+            this.frame=new Int16Array(960);this.offset=0;
+          }
+        }
+        return true;
+      }
+    }
+    registerProcessor('saig-voice-samples',VoiceSamples);
+    return;
+  }
+
   /**
    * SAIG 2026 Real-Time Voice Input & Voice Call Engine (window.SaigVoiceCall)
    * - Zero inline style, zero innerHTML, zero <form>, zero external links, zero data: media URLs.
@@ -2130,7 +2157,256 @@
     return controller;
   }
 
+  const audioModules=new WeakMap();
+  function pcmAudio(stream,write,finish,level){
+    const ctx=ensureAudioContext(),players=new Set();
+    let source,processor,closed=false,next=0;
+    function flush(){
+      next=0;
+      for(const node of players){node.onended=null;node.stop();node.disconnect()}
+      players.clear();
+    }
+    async function start(){
+      if(!ctx?.audioWorklet)throw Error('audio');
+      if(!audioModules.has(ctx)){
+        const module=ctx.audioWorklet.addModule('/saig26/ai-voice-call.js?v=pcm2');
+        audioModules.set(ctx,module);
+        module.catch(()=>audioModules.delete(ctx));
+      }
+      await audioModules.get(ctx);
+      if(closed)return;
+      processor=new AudioWorkletNode(ctx,'saig-voice-samples',{channelCount:1,channelCountMode:'explicit'});
+      processor.port.onmessage=e=>{
+        if(closed)return;
+        const data=e.data;
+        let peak=0;
+        for(let i=0;i<data.length;i+=4)peak=Math.max(peak,Math.abs(data[i]));
+        level(Math.min(1,peak/8500));
+        write(data.buffer);
+      };
+      source=ctx.createMediaStreamSource(stream);
+      source.connect(processor);
+      // The worklet writes only to its message port. Its audio output is silent.
+      processor.connect(ctx.destination);
+    }
+    function play(encoded){
+      if(closed||!encoded)return;
+      const raw=atob(encoded);
+      if(raw.length%2||raw.length<2)return;
+      const pcm=ctx.createBuffer(1,raw.length/2,24000),samples=pcm.getChannelData(0);
+      for(let i=0;i<samples.length;i++){
+        const value=raw.charCodeAt(2*i)|(raw.charCodeAt(2*i+1)<<8);
+        samples[i]=(value<<16>>16)/32768;
+      }
+      const node=ctx.createBufferSource();
+      node.buffer=pcm;node.connect(ctx.destination);players.add(node);
+      node.onended=()=>{players.delete(node);node.disconnect();if(!closed&&!players.size)finish()};
+      next=Math.max(ctx.currentTime+.02,next);node.start(next);next+=pcm.duration;
+    }
+    function close(){
+      closed=true;
+      if(processor){processor.port.onmessage=null;processor.port.close();processor.disconnect()}
+      source?.disconnect();flush();
+    }
+    return {start,close,play,flush,playing:()=>players.size>0};
+  }
+
+  // The cloud only receives the live microphone after a user-initiated call has
+  // negotiated audio, data and the model settings. No camera or page contents.
+  function connectDuplex(stream, cb, events, relay) {
+    const pc = relay?null:new RTCPeerConnection({iceServers:[]});
+    const receiver = new Audio();
+    receiver.autoplay = true;
+    receiver.setAttribute('playsinline','');
+    const sender = pc?.addTransceiver('audio',{direction:'sendrecv'}).sender;
+    const cancel = new AbortController(), channels = new Set();
+    const campus = cb.dialogue === 'campus', direct = cb.dialogue === 'direct';
+    let channel, created=false, configured=false, ready=false, closed=false;
+    let pcm,disconnected,backup,replyTimer,epoch=0,output='',accepted=false,currentResponse='',tool='',report='',sent=false;
+    const expired=new Set(),seen=new Set();
+    const deadline=setTimeout(fail,relay?11500:7000);
+    function close(){
+      if(closed)return;
+      closed=true;cancel.abort();clearTimeout(deadline);clearTimeout(disconnected);
+      clearTimeout(backup);clearTimeout(replyTimer);pcm?.close();
+      for(const c of channels)c.close();
+      pc?.close();receiver.pause();receiver.srcObject=null;
+    }
+    function fail(){
+      if(closed)return;
+      close();events.fallback();
+    }
+    function post(data){
+      if(closed)return false;
+      try{
+        if(channel?.readyState!==(relay?1:'open'))throw Error();
+        channel.send(JSON.stringify({event_id:'saig_'+Date.now()+'_'+(++epoch),...data}));
+        return true;
+      }catch{fail();return false}
+    }
+    const profile=window.SAIG_CHAT_PROFILES?.getProfile(cb.appId);
+    const purpose=String(cb.purpose||profile?.name||'用户口述').slice(0,80);
+    function configure(){
+      if(closed||configured||!created||(!relay&&pc.connectionState!=='connected')||!channel)return;
+      configured=true;
+      const instructions=campus
+        ?'你是豚豚校园的豚豚。每轮只调用一次 preview_request，不自己猜测任何条件。收到结果后，用亲切自然的中文简短复述核对结果。只能预览，绝不承诺发单、约见、透露位置或扣款。提示主人在页面确认。只用虚拟积分，不能询问个人身份或具体住址。'
+        :direct?'你是'+purpose+'的语音助手。用用户当前的语言简洁回答，每次两三句。只给建议，无法操作、承诺或确认任何交易、预约、提交或账目。不得编造数据、收集个人信息或泄露技术细节。'+(cb.guidance||'')
+        :'当前场景是'+purpose+'。专注听清用户的原话，包括改口和具体数字。业务系统独立负责回答。只输出一个句号。';
+      const session={
+        instructions,modalities:direct||campus?['text','audio']:['text'],voice:'Tina',
+        input_audio_transcription:{model:'qwen3-asr-flash-realtime'},
+        turn_detection:{type:'server_vad',threshold:0.42,silence_duration_ms:600},
+        ...(campus?{tools:[{type:'function',function:{name:'preview_request',description:'按本轮语音核对求助草稿。仅返回预览，不提交。',parameters:{type:'object',properties:{}}}}]}:{})
+      };
+      post({type:'session.update',session});
+    }
+    function interrupt(){
+      if(!ready||closed)return;
+      if(accepted)post({type:'response.cancel'});
+      reset();
+    }
+    function reset(){
+      pcm?.flush();
+      if(currentResponse)expired.add(currentResponse);
+      currentResponse='';
+      clearTimeout(backup);clearTimeout(replyTimer);
+      tool='';report='';output='';sent=false;accepted=false;receiver.muted=true;
+    }
+    function readBack(){
+      if(!campus||!report||closed||sent)return;
+      clearTimeout(backup);
+      if(!tool){
+        backup=setTimeout(()=>{if(!closed&&!sent){sent=true;events.speak(report)}},1050);
+        return;
+      }
+      sent=true;
+      // Ignore any model-generated arguments. The local preview consumed only
+      // the final transcript, via the same scoped handler used by typed input.
+      if(!post({type:'conversation.item.create',item:{type:'function_call_output',call_id:tool,output:JSON.stringify({preview:report})}}))return;
+      post({type:'response.create'});
+      replyTimer=setTimeout(()=>{if(!closed&&!output){tool='';accepted=false;receiver.muted=true;events.speak(report)}},4800);
+    }
+    function receive(e){
+      if(closed)return;
+      let m;
+      try{m=JSON.parse(e.data)}catch{return}
+      const type=m.type;
+      if(type==='session.created'){created=true;configure();return}
+      if(type==='session.updated'&&configured&&!ready){
+        ready=true;
+        (relay?pcm.start():sender.replaceTrack(stream.getAudioTracks()[0])).then(()=>{
+          if(closed)return;
+          clearTimeout(deadline);events.connected();
+        }).catch(fail);
+        return;
+      }
+      if(type==='error'){
+        if(!ready||!/cancel|no active response/i.test(m.error?.message||''))fail();
+        return;
+      }
+      if(!ready)return;
+      if(type==='input_audio_buffer.speech_started'){
+        reset();events.hearing();return;
+      }
+      if(type==='input_audio_buffer.speech_stopped'){events.recognizing();return}
+      if(type==='conversation.item.input_audio_transcription.delta'){
+        events.partial(m.transcript||m.delta||m.text||'');return;
+      }
+      if(type==='conversation.item.input_audio_transcription.completed'){
+        if(m.item_id&&seen.has(m.item_id))return;
+        if(m.item_id)seen.add(m.item_id);
+        const words=String(m.transcript||m.text||'').trim();
+        if(words)events.user(words,direct);
+        else events.listen();
+        return;
+      }
+      if(type==='conversation.item.input_audio_transcription.failed'){events.listen();return}
+      if(expired.has(m.response_id||m.response?.id))return;
+      if(type==='response.function_call_arguments.done'&&campus&&!sent&&m.name==='preview_request'&&m.call_id){
+        tool=m.call_id;readBack();return;
+      }
+      if(type==='response.created'){
+        accepted=direct||(campus&&sent&&!!tool);
+        if(currentResponse)expired.add(currentResponse);
+        currentResponse=m.response?.id||'';
+        receiver.muted=!accepted;
+        return;
+      }
+      if(!accepted)return;
+      if(relay&&(type==='response.audio.delta'||type==='response.output_audio.delta')){
+        clearTimeout(replyTimer);
+        try{pcm.play(m.delta);events.playing()}catch{fail()}
+        return;
+      }
+      if(type==='response.audio_transcript.delta'||type==='response.output_audio_transcript.delta'){
+        clearTimeout(replyTimer);output+=m.delta||'';events.reply(output,false);
+      }
+      if(type==='response.done'){
+        if(output)events.reply(output,true);
+        accepted=false;currentResponse='';if(!pcm?.playing())events.listen();
+      }
+    }
+    function bind(c){
+      channels.add(c);
+      c.onopen=()=>{channel=channel||c;configure()};
+      c.onmessage=receive;
+      c.onclose=()=>{if(channel===c)fail()};
+      if(c.readyState==='open')c.onopen();
+    }
+    const controls={close,interrupt,answer:text=>{report=text;readBack()}};
+    receiver.muted=true;
+    if(relay){
+      const url=new URL('/saig26/realtime/voice/'+cb.appId,location.href);
+      url.protocol=url.protocol==='https:'?'wss:':'ws:';
+      const ws=new WebSocket(url);
+      channels.add(ws);channel=ws;
+      pcm=pcmAudio(stream,bytes=>{
+        if(closed)return;
+        if(ws.readyState!==1||ws.bufferedAmount>131072)return fail();
+        if(!stream.getAudioTracks()[0]?.enabled)new Uint8Array(bytes).fill(0);
+        try{ws.send(bytes)}catch{fail()}
+      },()=>{if(!accepted)events.listen()},events.level);
+      ws.onmessage=receive;ws.onerror=ws.onclose=fail;
+      return controls;
+    }
+    pc.ontrack=({track})=>{
+      if(track.kind!=='audio'||closed)return;
+      receiver.srcObject=new MediaStream([track]);
+      receiver.play().catch(()=>{if(!closed)fail()});
+    };
+    pc.onconnectionstatechange=()=>{
+      if(closed)return;
+      clearTimeout(disconnected);
+      if(pc.connectionState==='failed'||pc.connectionState==='closed')fail();
+      else if(pc.connectionState==='disconnected')disconnected=setTimeout(fail,2800);
+      else configure();
+    };
+    pc.ondatachannel=e=>bind(e.channel);
+    bind(pc.createDataChannel('oai-events'));
+    (async()=>{
+      await pc.setLocalDescription(await pc.createOffer());
+      if(pc.iceGatheringState!=='complete'){
+        await new Promise(resolve=>{
+          const done=()=>{pc.removeEventListener('icegatheringstatechange',check);clearTimeout(timeout);resolve()};
+          const check=()=>{if(pc.iceGatheringState==='complete')done()};
+          const timeout=setTimeout(done,1250);
+          pc.addEventListener('icegatheringstatechange',check);
+        });
+      }
+      if(closed)return;
+      const res=await fetch('/saig26/realtime/sdp',{method:'POST',credentials:'same-origin',cache:'no-store',
+        headers:{'Content-Type':'application/sdp','X-Saig-App':cb.appId},body:pc.localDescription.sdp,signal:cancel.signal});
+      if(!res.ok)throw Error('handshake');
+      const sdp=(await res.text()).trim().replace(/\r?\n/g,'\r\n')+'\r\n';
+      if(!closed)await pc.setRemoteDescription({type:'answer',sdp});
+    })().catch(fail);
+    return controls;
+  }
+
   // ---------- Real-Time Voice Call Session State Machine ----------
+
+  const liveApp=id=>/^(?:T0[2-5]|11|1[3-9]|2[0-7]|3[0124])$/.test(id);
 
   function createCallSession(callbacks) {
     const cb = Object.assign(
@@ -2159,6 +2435,11 @@
     let holding = false;
     let destroyed = false;
 
+    function spoken(text){
+      return cb.dialogue==='campus'?String(text).replace(/^(?:臀臀|屯屯|囤囤|豚屯|吞吞)(?=[，,。！!\s]|帮|请|$)/,'豚豚'):text;
+    }
+    let peer=null, limit, checkedReply='';
+    const canConnect = !cb.localOnly && !cb.manual && liveApp(cb.appId);
     let micStream = null;
     let micCapture = null;
     let bargeInSource = null;
@@ -2281,7 +2562,7 @@
 
     function startBargeInMonitor() {
       stopBargeInMonitor();
-      if (!activeCall || muted || !cb.voiceBargeIn || !micStream) return;
+      if (peer || !activeCall || muted || !cb.voiceBargeIn || !micStream) return;
       const ctx = ensureAudioContext();
       if (!ctx) return;
 
@@ -2363,6 +2644,7 @@
       const turnId = activeTurnId;
       setState('listening', { turnId });
 
+      if(peer)return;
       micCapture = createCloudSegmentCapture({
         sharedStream: micStream,
         silenceMs: cb.silenceMs,
@@ -2396,7 +2678,7 @@
             if (turnId !== activeTurnId || !activeCall) return;
             asrAbort = null;
 
-            const trimmed = (text || '').trim();
+            const trimmed = spoken((text || '').trim());
             if (!trimmed) {
               // Empty / background breath: silently resume listening
               startListeningTurn();
@@ -2578,6 +2860,7 @@
 
     function feedStreamToken(turnId, deltaText) {
       if (turnId !== activeTurnId || !activeCall) return;
+      if(peer&&cb.dialogue==='campus'){checkedReply+=deltaText;return}
       const sentences = splitter.push(deltaText);
       for (let i = 0; i < sentences.length; i += 1) {
         enqueueTtsSentence(turnId, sentences[i]);
@@ -2586,6 +2869,11 @@
 
     function finishStreamTokens(turnId) {
       if (turnId !== activeTurnId || !activeCall) return;
+      if(peer&&cb.dialogue==='campus'){
+        if(checkedReply)peer.answer(checkedReply);
+        else startListeningTurn();
+        checkedReply='';return;
+      }
       streamFinishedForTurn = true;
       const remaining = splitter.flush();
       for (let i = 0; i < remaining.length; i += 1) {
@@ -2603,6 +2891,7 @@
 
     function interrupt() {
       if (!activeCall || destroyed) return activeTurnId;
+      peer?.interrupt();checkedReply='';
       stopSpeaking();
       const abortedTurnId = activeTurnId;
       activeTurnId += 1;
@@ -2654,7 +2943,57 @@
         if (ctx && ctx.state === 'suspended') {
           ctx.resume().catch(() => {});
         }
-        startListeningTurn();
+        const transports=[];
+        if(canConnect){
+          if(typeof RTCPeerConnection==='function')transports.push('rtc');
+          if(ctx?.audioWorklet&&typeof WebSocket==='function'){
+            if(cb.dialogue==='checked')transports.unshift('stream');
+            else transports.push('stream');
+          }
+          limit=setTimeout(()=>{hangup('limit');cb.onLimit?.()},180000);
+        }
+        function connect(){
+          if(!activeCall||destroyed)return;
+          const transport=transports.shift();
+          if(!transport){cb.onTransport?.('standard');startListeningTurn();return}
+          const fallback=()=>{
+            if(!activeCall||destroyed)return;
+            peer=null;checkedReply='';
+            clearTtsPipeline();cb.onAbortChat?.(activeTurnId++);
+            if(transports.length)cb.onTransport?.('connecting');
+            connect();
+          };
+          try{
+            peer=connectDuplex(micStream,cb,{
+              connected(){cb.onTransport?.('realtime');startListeningTurn()},
+              fallback,
+              level(n){if(!muted)notifyLevel(n,'listening')},
+              playing(){setState('speaking')},
+              hearing(){
+                if(muted)return;
+                const old=activeTurnId++;checkedReply='';
+                clearTtsPipeline();cb.onAbortChat?.(old);setState('listening');
+              },
+              partial(text){if(!muted)cb.onInterim?.(spoken(text))},
+              recognizing(){if(!muted)setState('recognizing')},
+              user(text,direct){
+                if(muted||!activeCall)return;
+                setState('thinking');
+                text=spoken(text);
+                cb.onTranscript?.(text,{turnId:activeTurnId,isFinal:true});
+                if(!direct)cb.onUserUtterance?.(text,activeTurnId);
+              },
+              reply(text,done){setState('speaking');cb.onReply?.(text,done)},
+              listen(){if(!speakingEmitted)setState(muted?'muted':'listening')},
+              speak(text){
+                if(!peer||!activeCall)return;
+                streamFinishedForTurn=true;
+                enqueueTtsSentence(activeTurnId,text);
+              }
+            },transport==='stream');
+          }catch{fallback()}
+        }
+        connect();
       } catch (err) {
         activeCall = false;
         stopStreamTracks(micStream);
@@ -2667,6 +3006,7 @@
 
     function hangup(reason) {
       if (!activeCall && state === 'idle') return;
+      clearTimeout(limit);peer?.close();peer=null;checkedReply='';
       const prevTurn = activeTurnId;
       activeCall = false;
       activeTurnId += 1;
@@ -2811,9 +3151,91 @@
     return session;
   }
 
+  // Native editors keep their existing reply stream, role checks and controls.
+  // Only the current utterance crosses this boundary. A draft is never read here.
+  let businessCall=null;
+  function openBusinessCall(opts) {
+    const appId=window.SAIG_CHAT_PROFILES?.detectAppId?.()||document.documentElement.dataset.saigId;
+    if(!liveApp(appId)||!navigator.mediaDevices?.getUserMedia||opts.localOnly)return null;
+    businessCall?.end();
+    const en=()=>/^en/i.test(opts.lang?.()||'zh');
+    const t=(zh,english)=>en()?english:zh;
+    const life=new AbortController();
+    let closed=false,online=false,turn=0,busy=false,detached;
+    const status=line=>{if(!closed)opts.status(line)};
+    const prompt=()=>status(online?t('实时通话 · 请说话，可打断播报','Live · Speak to interrupt'):
+      t('分句通话 · 请说话','Voice call · Listening'));
+    function end(message=''){
+      if(closed)return;
+      closed=true;
+      clearInterval(detached);
+      life.abort();
+      session.destroy();
+      if(businessCall===control)businessCall=null;
+      opts.onEnd(message);
+    }
+    function ready(){
+      if(closed||busy)return;
+      if(!online&&session.getState()==='thinking')session.resumeListening(turn);
+      prompt();
+    }
+    const session=createCallSession({
+      appId,dialogue:'checked',lang:en()?'en':'zh',voiceBargeIn:true,silenceMs:530,
+      onTransport:mode=>{
+        online=mode==='realtime';
+        if(mode==='connecting')status(t('正在重新连接…','Reconnecting…'));else prompt();
+      },
+      onStateChange:s=>{
+        if(s==='listening')prompt();
+        if(s==='recognizing')status(t('正在听','Listening'));
+        if(s==='speaking')status(t('正在回答，可直接打断','Speaking · You can interrupt'));
+      },
+      onInterim:text=>{if(text)status(t('听到了，继续说…','Listening…'))},
+      onAbortChat:()=>{if(!closed)opts.interrupt?.()},
+      onError:()=>end(t('麦克风或语音服务不可用，请继续打字。','Voice unavailable. You can still type.')),
+      onLimit:()=>end(t('通话已结束，可重新拨打。','Call ended. Tap to call again.')),
+      async onUserUtterance(raw,id){
+        const words=raw.trim();
+        if(closed||!words)return;
+        turn=id;
+        if(busy||opts.busy?.()){
+          status(t('正在核对上一句，请稍后再说。','Please wait for the previous request.'));
+          if(!online)session.resumeListening(id);
+          return;
+        }
+        if(/(?:\d[ -]?){7,}|[\w.+-]+@[\w.-]+\.[a-z]{2,}|[零〇一二三四五六七八九幺]{7,}|(?:身份证|护照|银行卡|微信|学号)(?:号码?|是|为)/i.test(words.normalize('NFKC'))){
+          status(t('请勿口述身份或联系信息，本句未提交。','Please omit personal details. Nothing was submitted.'));
+          if(!online)session.resumeListening(id);
+          return;
+        }
+        busy=true;
+        status(t('正在核对…','Checking…'));
+        try {
+          const answer=await opts.onWords(words,life.signal);
+          if(closed||id!==session.getTurnId())return;
+          if(typeof answer==='string'&&answer.trim())session.speakText(id,answer);
+          else if(!opts.ownsPlayback?.()&&!online)session.resumeListening(id);
+          else if(!opts.ownsPlayback?.())prompt();
+        } catch {
+          if(!closed&&id===session.getTurnId()){
+            if(!online)session.resumeListening(id);
+            status(t('这句未处理，请再说一次。','Please try again.'));
+          }
+        } finally{busy=false}
+      }
+    });
+    const control={end,ready,interrupt:()=>session.interrupt()};
+    businessCall=control;
+    status(t('正在连接，请勿口述隐私信息。','Connecting · Avoid personal details.'));
+    if(opts.present)detached=setInterval(()=>{if(!opts.present()||document.hidden)end()},650);
+    session.start().catch(()=>end(t('麦克风不可用，请继续打字。','No microphone. You can still type.')));
+    return control;
+  }
+
   // ---------- Foreground / Background Lifecycle Protection ----------
 
   function handleBackgroundExit() {
+    businessCall?.end();
     if (activeDictationController) {
       activeDictationController.cancel();
       activeDictationController = null;
@@ -2853,7 +3275,7 @@
   bindLifecycleListeners();
 
   window.SaigVoiceCall = Object.freeze({
-    version: '1.1.0',
+    version: '2.2.1',
     STATES: CALL_STATES,
     getCapabilities,
     unlockAudioSync,
@@ -2864,6 +3286,7 @@
     stopSpeaking,
     createStreamSpeaker,
     createCallSession,
+    openBusinessCall,
     attachOrbCanvas
   });
 })();
