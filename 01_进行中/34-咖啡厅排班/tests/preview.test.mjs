@@ -100,3 +100,24 @@ test('店长可以选择非首位候选人，校验不合格或被替换的不�
   assert.equal(res.employeeId,picked)
   assert.throws(()=>s('POST',url,{day,employeeId,expectedReplacement:plan.candidates[0].id}),/已调整/)
 })
+
+test('询问明天下午谁能替班，即使推理返回看班表也应比较实际候选且不执行',async t=>{
+  const service=createService({clock}),runtime={role:'manager',service}
+  const original=service.commandContext(day).slots
+  const data={op:'today',robot:2,offset:0,employeeId:10,execute:true}
+  const {env}=await model(t,data)
+  const text='如果明天下午缺人谁能替班，先别改'
+  const expected=service.analyzeSubstitute({day:'2026-12-17',period:1})
+  for(const op of ['today','reply','fill','substitute']){
+    data.op=op
+    const r=await resolveCommand({text,execute:true},env,fetch,runtime)
+    assert.equal(r.executed,false)
+    assert.equal(r.op,'substitute')
+    assert.deepEqual(r.plans,expected.plans)
+    assert.match(r.reply,/班表未改/)
+    const plan=r.plans.find(p=>p.candidates.length)
+    assert.ok(plan)
+    for(const e of plan.candidates.slice(0,2))assert.ok(r.reply.includes(e.name+'接班后当天 '+e.afterDayHours+' 小时'))
+    assert.deepEqual(service.commandContext(day).slots,original)
+  }
+})

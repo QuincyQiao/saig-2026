@@ -40,9 +40,10 @@ function buildSubstituteFallbackReply(analysis) {
   if(!firstPlan.candidates.length) {
     return `${missingNote}${dayLabel} ${firstPlan.robotName}岗位暂无同时满足三门岗前培训、岗位认证且不超每周 ${LIMITS.weekly/60} 小时上限的残疾人同胞可顶班，建议先保留空位协调。`
   }
-  const first=firstPlan.candidates[0]
-  return missingNote+dayLabel+'，'+firstPlan.robotName+'岗位有 '+firstPlan.candidates.length+
-    ' 位残疾人同胞可接班。建议先看'+first.name+'，在候选人中本周工时最少，接班后 '+first.afterWeekHours+' 小时。'
+  const options=firstPlan.candidates.slice(0,2).map(e=>
+    e.name+'接班后当天 '+e.afterDayHours+' 小时，本周 '+e.afterWeekHours+' 小时')
+  return missingNote+dayLabel+'，'+firstPlan.robotName+'岗位可接班的残疾人同胞按本周工时从少到多排列。'+
+    options.join('。')+'。已核对培训、岗位认证、工时与休息间隔。'
 }
 
 function buildAuditFallbackReply(report) {
@@ -82,7 +83,7 @@ export async function resolveCommand(body,env=process.env,request=fetch,runtime=
       ? service.commandContext(body.day)
       : {today:localDate(Date.now()),limits:{shiftHours:3,gapMinutes:60,dailyHours:6,weeklyHardHours:20},robots,periods,employees:[],slots:[]}
     let ai=await callWorkAI('34',{
-      action:'resolve_schedule_command',
+      action:'resolve_schedule_command',timeoutMs:5500,
       input:{
         text:rawText,
         role,
@@ -100,7 +101,8 @@ export async function resolveCommand(body,env=process.env,request=fetch,runtime=
       env
     })
 
-    if((!ai.ok||!ALLOWED_OPS.has(ai.data?.op))&&canPreview) {
+    const asksWho=canPreview&&/(?:谁|哪些人|哪位|人选|看看|如果|假如)/.test(text)
+    if(canPreview&&(!ai.ok||!ALLOWED_OPS.has(ai.data?.op)||asksWho&&!['substitute','leave'].includes(ai.data.op))) {
       // 离线时仍可在本地班表中检索明确班次。来源明确标成规则，不能静默执行。
       ai={ok:true,offline:true,data:{op:'substitute',...spoken}}
     }
@@ -122,7 +124,10 @@ export async function resolveCommand(body,env=process.env,request=fetch,runtime=
         const named=mentioned.length===1?mentioned[0]:null
         const empId=named?.id??null
         const empName=named?.name||(typeof ai.data.employeeName==='string'&&text.includes(ai.data.employeeName)?ai.data.employeeName.trim().slice(0,24):'')
-        const robot=Number.isInteger(ai.data.robot)&&ai.data.robot>=0&&ai.data.robot<3?ai.data.robot:null
+        // Filter a specific position only if it was actually mentioned.
+        const jobs=robots.map((name,i)=>[name,i]).filter(([name])=>
+          [name.slice(0,2),name.slice(2,4)].some(word=>text.includes(word)))
+        const robot=jobs.length===1?jobs[0][1]:null
         const model=ai.offline?undefined:ai.model||'deepseek-flash'
 
         // 1a) 请假替补与不超工时顶班查询/执行
@@ -132,7 +137,7 @@ export async function resolveCommand(body,env=process.env,request=fetch,runtime=
             : null
           let executed=false
           let executionResult=null
-          const shouldExec=mayApply && !!named && (ai.data.employeeId==null||ai.data.employeeId===named.id) &&
+          const shouldExec=mayApply && !asksWho && !!named && (ai.data.employeeId==null||ai.data.employeeId===named.id) &&
             (!ai.data.employeeName||named.name.split('-').includes(ai.data.employeeName)||ai.data.employeeName===named.name)
           const choices=analysis?.plans.filter(p=>p.currentEmployee?.id===named?.id&&!p.locked)??[]
           const matchedPlan=choices.length===1?choices[0]:null
@@ -158,7 +163,7 @@ export async function resolveCommand(body,env=process.env,request=fetch,runtime=
             employeeName:analysis?.matchedEmployee?.name??empName,
             candidates:analysis?.plans?.flatMap(p=>p.candidates)||[],
             plans:analysis?.plans||[],
-            canConfirm:!executed&&!!matchedPlan&&role==='manager'&&hasSpokenDay&&agrees&&spoken.period!==undefined,
+            canConfirm:!executed&&!!matchedPlan&&role==='manager'&&jobs.length<2&&hasSpokenDay&&agrees&&spoken.period!==undefined,
             targetShiftId:matchedPlan?.shiftId??null,
             executed,
             execution:executionResult,

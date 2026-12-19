@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto'
+import {compareAreas} from './regions.mjs'
 import {resample,W,H} from './raster.mjs'
 import {CREWS} from './points.mjs'
 import {sanitizeInternalText} from './ai-judge.mjs'
@@ -37,10 +38,12 @@ export function inspectField(point,image,ref,selfCheck){
   else{
     const a=resample(image).data,b=resample(ref).data
     const bins=16*12,area=W*H/bins,delta=new Float64Array(bins*3)
-    let darkness=0,weight=0,n=0,total=0
+    let darkness=0,glare=0,weight=0,n=0,total=0
     for(let i=0;i<W*H;i++){
       const cell=Math.floor(i%W*16/W)+16*Math.floor(Math.floor(i/W)*12/H)
-      if(a[i*3]+a[i*3+1]+a[i*3+2]<55)darkness++
+      const brightness=a[i*3]+a[i*3+1]+a[i*3+2]
+      if(brightness<55)darkness++
+      if(brightness>747)glare++
       for(let k=0;k<3;k++){
         const d=a[i*3+k]-b[i*3+k]
         n+=Math.abs(d)
@@ -56,9 +59,18 @@ export function inspectField(point,image,ref,selfCheck){
     explain.push(`将两图划分为 192 个区域，比较区域平均颜色，明显不同的有 ${weight} 处。整体相似度低于 48% 或至少 42 处明显不同时提示复查。`)
     if(n===0)issues.push({type:'global',label:'重复图片',detail:'现场图和参照图像素完全一样，请换用本次实拍。'})
     else if(darkness>W*H*.86)issues.push({type:'global',label:'光线不足',detail:'画面过暗，请补光重拍。'})
+    else if(glare>W*H*.9)issues.push({type:'global',label:'曝光过度',detail:'高光覆盖了大部分画面，请调整曝光后重拍。'})
+    else if(image.width<160||image.height<120)issues.push({type:'global',label:'分辨率不足',detail:'画面尺寸太小，无法可靠比对，请重新拍摄。'})
+    else if(Math.abs(Math.log((image.width*ref.height)/(image.height*ref.width)))>.25)
+      issues.push({type:'global',label:'构图比例不同',detail:'现场图与参照图的长宽比相差较大，请保持相同画幅与方向重拍。'})
     else if(similarity<48||weight>=42)issues.push({type:'global',label:'整体差异',detail:`有 ${weight} 处明显色差，整体相似度 ${similarity}%。请核对布置、拍摄方向和现场光线。`})
+    else {
+      const local=compareAreas(a,b)
+      issues.push(...local)
+      explain.push(`校正轻微光色变化后检查连续差异区域，${local.length?'标出最明显的 '+local.length+' 处':'未检出明显的集中变化'}。局部需单独核对，整体相似度不能代替验收。`)
+    }
   }
-  explain.push('仅比较整体色彩和布局，不能推断实测尺寸、结构牢固度或电气安全。')
+  explain.push('仅比较画面色彩与布局，不能推断实测尺寸、结构牢固度或电气安全。')
   const verdict=issues.some(i=>['missing','checklist'].includes(i.type))?'missing':issues.length?'mismatch':'pass'
   return {verdict,verdictLabel:{missing:'清单待核',pass:'外观初审通过',mismatch:'画面需复核'}[verdict],needsReview:!!issues.length,similarity,hueOverlap,issues,explain,checks,engine:'site-local'}
 }
