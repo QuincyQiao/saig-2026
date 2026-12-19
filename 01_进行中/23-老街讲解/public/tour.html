@@ -908,6 +908,7 @@
             </div>
             <div style="white-space:pre-line" class="${m.pending?'answer-preview':''}">${esc(m.text)}</div>
             ${citeHtml}
+            ${m.unverified && m.followUps?.length===1?`<button type="button" class="chip-btn" data-clarify="${esc(m.followUps[0])}">${esc(m.followUps[0])}</button>`:''}
           </div>
         `;
       }).join('');
@@ -942,11 +943,15 @@
         insert:question=>{const message={role:'bot'};state.messages.push({role:'user',text:question},message);return message},
         render:renderMessages,onState:s=>{state.speech.speaking=s.speaking;state.speech.paused=s.paused;updateSpeechUi()},
         finish:data=>{
+          const id=data.context?.buildingId;
+          if(id && id!==state.buildingId && state.buildings.some(b=>b.id===id)){
+            state.buildingId=id;render();
+          }
           if(window.parent!==window)window.parent.postMessage({type:'saig23-tour-ask',buildingId:state.buildingId,unverified:data.unverified},location.origin);
         }
       });
     }
-    
+
     async function init() {
       $('langZhBtn').addEventListener('click', () => { state.lang = 'zh'; guide?.dialog.stop(); render(); });
       $('langEnBtn').addEventListener('click', () => { state.lang = 'en'; guide?.dialog.stop(); render(); });
@@ -977,6 +982,8 @@
         if (btn) submitTourQuestion(btn.getAttribute('data-q'));
       });
       $('tourQaStream').addEventListener('click', (e) => {
+        const clarify=e.target.closest('button[data-clarify]');
+        if(clarify)return submitTourQuestion(clarify.dataset.clarify);
         const btn = e.target.closest('button[data-speak-idx]');
         if (!btn) return;
         const msg = state.messages[Number(btn.getAttribute('data-speak-idx'))];

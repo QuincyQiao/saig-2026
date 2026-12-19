@@ -4,6 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { generateActivityPlanAsync } from '../src/generator.mjs';
 import { createApp } from '../server.mjs';
 
 test('SAIG #24 共享工作网关 POST /work/24 任意主题策划与多渠道文案生成、无摄影模板残留与离线回退', async (t) => {
@@ -135,4 +136,33 @@ test('SAIG #24 共享工作网关 POST /work/24 任意主题策划与多渠道�
   assert.equal(offJson.model_source, 'local-plan-engine');
   assert.notEqual(offJson.plan.category, 'photography');
   assert.doesNotMatch(JSON.stringify(offJson.plan), /摄影导师|街拍文明公约|镜头定格/);
+});
+
+test('活动生成只发送必要的主题词，未经支持的名额、收费、地点或批准信息不可覆盖主办方字段',async t=>{
+  const seen=[];
+  const mock=http.createServer(async(req,res)=>{
+    let raw='';
+    for await (const chunk of req) raw+=chunk;
+    seen.push(JSON.parse(raw));
+    res.end(JSON.stringify({ok:true,model:'mock',data:{
+      focusIndex:1,subtitle:'限量99人',targetAudience:'企业客户',coreValue:'已获批准，免费接送',
+      copywriting:{poster:{headline:'水彩之夜',subline:'改到江汉关，限99人'},
+        xiaohongshu:{title:'水彩免费报名',body:'场地更改，收费199元',opening:'已获批准的水彩课'},
+        moments:{body:'可收集护照',opening:'转发水彩链接加群'}}}}));
+  });
+  await new Promise(done=>mock.listen(0,'127.0.0.1',done));
+  t.after(()=>mock.close());
+  const input={title:'苔痕小组水彩夜绘',host:'满月书社',location:'居民活动室西门',capacity:16,subtitle:'水彩初体验',
+    audience:'社区初学者',dateText:'2099-03-11 19:00 - 20:00',customNotes:'不拍摄合影，仅使用自带画笔'};
+  const plan=await generateActivityPlanAsync(input,{env:{SAIG_AI_WORK_URL:'http://127.0.0.1:'+mock.address().port}});
+  assert.equal(seen.length,1);
+  assert.doesNotMatch(JSON.stringify(seen),/苔痕|满月|居民活动室|2099|拍摄合影|社区初学者/);
+  assert.equal(plan.copywriting.poster.headline,'水彩之夜');
+  assert.equal(plan.subtitle,input.subtitle);
+  assert.equal(plan.positioning.targetAudience,input.audience);
+  assert.doesNotMatch(JSON.stringify(plan),/99人|收费199|护照|江汉关|已获批准|免费报名|水彩链接/);
+  for(const c of ['moments','xiaohongshu']) {
+    const copy=plan.copywriting[c].body;
+    for(const value of [input.dateText,input.location,'16','仅用于本次活动','AI'])assert.ok(copy.includes(value),value);
+  }
 });

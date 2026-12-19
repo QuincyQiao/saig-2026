@@ -1,6 +1,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {tmpdir} from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { answerQuestion, getBuildings, REFUSAL_ZH, REFUSAL_EN } from '../lib/qa.mjs';
@@ -211,6 +212,7 @@ describe('4. 10 道库外/虚构/戏说/未核实诱导题（100% 触发“暂�
 describe('5. HTTP 服务接口端到端自测', () => {
   let server;
   let baseUrl;
+  const dataDir = fs.mkdtempSync(path.join(tmpdir(), "archive-http-"));
 
   // Exercise Node's actual HTTP parser and response framing even on hosts
   // where the sandbox denies binding a loopback socket.
@@ -241,7 +243,7 @@ describe('5. HTTP 服务接口端到端自测', () => {
   }
 
   before(async () => {
-    server = createServer({env:{}});
+    server = createServer({env:{},dataDir});
     try {
       await new Promise((resolve, reject) => {
         server.once('error', reject);
@@ -257,6 +259,7 @@ describe('5. HTTP 服务接口端到端自测', () => {
 
   after(async () => {
     if (server.listening) await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(dataDir,{recursive:true,force:true});
   });
 
   it('GET / 返回前端页面且含标题与 SVG 地图节点', async () => {

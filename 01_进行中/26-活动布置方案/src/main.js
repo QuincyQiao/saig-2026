@@ -1,12 +1,16 @@
+import {itemPhrase,materials,prepareMaterial} from './material.js'
+import {trialView} from './compare.js'
+import {versionRequest,historicalChange} from './history.js'
 import {createRecords,verifyDrawer} from './ui/workflow.js'
-import {observe,localPlan,alignPlan,planWindow} from './ui/reference.js'
+import {observe,localPlan,alignPlan,planWindow,drawingReference} from './ui/reference.js'
 // 蜂鸟活动 · 一体化工作台：同一场活动在 ① 方案 ② 报价 ③ 打卡 ④ 印刷 之间实时流转
 import {
   venues, fresh, venuePreset, generate, bill, materialList, quoteDraft, clone, cash, cashShort, themes, lightings, kinds, typeName, GROUPED,
-  setQty, countType, applyIntent, applyActions, makeVariant, setPointQty, addItem, describe, highlights, categoriesOf, schedule,
+  lockedPoint, setPointQty, addItem, describe, highlights, categoriesOf, schedule,
   inspectProduction, CUSTOM_CAM, WATERMARK, round, errors, yuan, toCents, categoryNames
 } from './design.js'
 import { parseIntent } from './intent.js'
+import { planChange, applyBriefItems, parseRequest, editState, reconcileChange, nextContext } from './changes.js'
 import { adviseScene } from './advisor.js'
 import { renderScene, drawPlan, planSheet, hitPlan, board, planFrame } from './draw.js'
 import { icons } from './ui/icons.js'
@@ -131,11 +135,12 @@ async function shareHref(path) {
 
 // ---------- 撤销 ----------
 const snap = () => JSON.stringify({ variants: P.variants, active: P.active, venueIndex: P.venueIndex, customPhoto: P.customPhoto, customPhotoUrl: P.customPhotoUrl, planRefUrl: P.planRefUrl, planBounds:P.planBounds||null })
-function pushUndo() { pristine = false; undoStack.push(snap()); if (undoStack.length > 60) undoStack.shift() }
+function pushUndo() { editContext=null; pristine = false; undoStack.push(snap()); if (undoStack.length > 60) undoStack.shift() }
 function undo() {
   const last = undoStack.pop()
   if (!last) return toast('没有可以撤销的操作')
-  Object.assign(P, JSON.parse(last)); selected = null
+  Object.assign(P, JSON.parse(last)); selected = null; editContext=null
+  $('said').hidden=true
   refresh({ fade: true }); toast('已撤销')
 }
 export function commit(mutate, msg, opts = {}) {
@@ -238,6 +243,7 @@ function pointEditor(p) {
   const f = (k, label, v, step, min) => `<label>${label}<input data-f="${k}" type="number" inputmode="decimal" step="${step}" min="${min}" value="${num(v)}"></label>`
   return `<div class="it-edit" data-edit="${esc(p.id)}">
     <label class="wide">名称<input data-f="name" maxlength="24" value="${esc(p.name)}"></label>
+    <label class="wide check"><input data-f="locked" type="checkbox" ${p.locked?'checked':''}>锁定点位，跳过口语改动和自动减配</label>
     ${f('length', '长 (米)', p.length, 0.1, 0.1)}${f('width', '高/宽 (米)', p.width, 0.05, 0.02)}${f('depth', '深 (米)', p.depth, 0.05, 0.02)}${f('qty', '数量', p.qty, 1, 1)}
   </div>`
 }
@@ -286,15 +292,22 @@ function paintSide(b) {
 
 // 布置建议（服务端 AI 优先，离线回落本地判断）
 let adviceTimer
+function guardsForAdvice(s) {
+  const ctx=activeEditContext(s)
+  const protectedIds=s.pt.filter(p=>lockedPoint(s,p,ctx,true)).map(p=>p.id)
+  const protectedTypes=Object.keys(kinds).filter(type=>lockedPoint(s,{type},ctx))
+  return {protectedIds,protectedTypes}
+}
+const adviceScene=s=>({...sceneLite(s),zones:s.zones,...guardsForAdvice(s)})
 function scheduleAdvice() {
   clearTimeout(adviceTimer)
   adviceTimer = setTimeout(async () => {
-    const s = cur(), key = JSON.stringify(sceneLite(s))
+    const scene=adviceScene(cur()), key = JSON.stringify(scene)
     if (key === lastAdviceKey) return
     lastAdviceKey = key
     let v
-    try { v = await api('./api/ai/think', { input: { scene: sceneLite(s) } }, 1450) } catch { v = { ...adviseScene(s), model_source: 'local-reasoning-engine' } }
-    if (key !== lastAdviceKey||key!==JSON.stringify(sceneLite(cur()))) return
+    try { v = await api('./api/ai/think', { input: { scene } }, 1450) } catch { v = adviseScene(scene) }
+    if (key !== lastAdviceKey||key!==JSON.stringify(adviceScene(cur()))) return
     paintAdvice(v, key)
   }, 500)
 }
@@ -305,7 +318,14 @@ function paintAdvice(v, key) {
   const msg=v.verdict_label||v.reasoning
   el.innerHTML = `<div class="who">布置建议</div><div class="line">${icons.dot}<span>${esc(msg)}</span></div>` +
     (warn && !kept ? `<div class="acts">${v.fix ? '<button class="btn small primary" data-fix>一键调整</button>' : ''}<button class="btn small" data-keep>按当前保留</button></div>` : kept ? '<div class="who">已按当前方案保留</div>' : '')
-  el.querySelector('[data-fix]')?.addEventListener('click', () => commit(() => applyActions(cur(), v.fix.actions), '已调整：' + v.fix.label))
+  el.querySelector('[data-fix]')?.addEventListener('click', () => {
+    // 建议只是提示。在原场景重算后，仍走相同的差异、版本锁和持久化路径。
+    const scene=adviceScene(cur())
+    if (key!==JSON.stringify(scene)) return toast('点位已有变化，请等待重新核对')
+    const local=adviseScene(scene).fix
+    if (!local || JSON.stringify(local.actions)!==JSON.stringify(v.fix?.actions)) return toast('建议已变化，请重新核对')
+    return runText('应用布置建议',{quick:true,adjustment:local.actions})
+  })
   el.querySelector('[data-keep]')?.addEventListener('click', async () => {
     keptKey = key; paintAdvice(v, key)
     api('./api/ai/override', { proposalId: P.proposalId, decision: 'KEEP_AS_IS', reason: '设计师确认保留：' + v.verdict_label }).catch(() => {})
@@ -362,6 +382,8 @@ function saveNow(){
 }
 function scheduleSave(){
   clearTimeout(saveTimer)
+  // 打开尚未保存的示例后，仅预览或询价不应把默认布置写入版本历史。
+  if (!flow.key && !lastSave && !undoStack.length) return
   if(pristine||!projectId||JSON.stringify(P)===lastSave)return
   saveTimer=setTimeout(()=>saveNow().catch(e=>toast('保存未完成，'+e.message,{label:'重试',run:scheduleSave},7000)),380)
 }
@@ -415,6 +437,7 @@ async function publish(live, all = false) {
 }
 
 export function refresh(opts = {}) {
+  if(trial&&!trial.current())clearTrial()
   const s = cur()
   let b
   try { b = bill(s) } catch (e) { toast(e.message); return }
@@ -429,70 +452,253 @@ export function refresh(opts = {}) {
 
 // ---------- 一句话改方案 ----------
 function nextLetter() { return LETTERS.find(l => !P.variants.some(v => v.id === l)) }
-function createVariant(flavor, intent) {
-  const letter = nextLetter()
-  if (!letter) { toast('最多 5 个方案，可先删掉一个'); return [] }
-  const { variant, changes } = makeVariant(cur(), letter, flavor)
-  if (intent && (intent.actions.length || intent.lighting || intent.theme != null || intent.trim || intent.people)) {
-    changes.push(...applyIntent(variant, { ...intent, beautify: false, createVariant: false }))
-  }
-  P.variants.push(variant); P.active = P.variants.length - 1
-  return [`新建${variant.name}`, ...changes]
+let editContext=null, turn=0, savingEdit=false
+function activeEditContext(s) {
+  return editContext?.scene===s && editContext.receiptId===(flow.signed?.id||'') && editContext.key===(flow.key||'') ? editContext.value : {}
 }
-async function runText(text, { asVariant = false, quick = false } = {}) {
-  text = String(text || '').trim()
-  if (!text && !asVariant) { $('askInput').focus(); return }
-  const s = cur(), previous=snap()
-  talk?.start()
-  let intent
-  const state = { lighting: s.lighting, theme: s.theme, kind: s.kind, budget: s.budget, people: s.people }
-  if (quick || !text) {
-    intent = parseIntent(text, state)
-    if (text) api('./api/ai/modify', { text, state }, 1450).catch(() => {})
-  } else {
-    $('askForm').classList.add('busy')
-    const local=parseIntent(text,state)
-    if(!local.fallback&&local.heard.length){
-      const action='正在核对'+local.heard.join('、')+'。'
-      $('said').textContent=action;$('said').hidden=false
-      talk?.write(action)
+
+// 复用普通编辑的版本锁、幂等键及保存队列。写入完成前不在界面替换方案或新增撤销记录。
+async function commitChange(result, current, key, receiptId) {
+  const project={...P,variants:[...P.variants]}, pid=projectId
+  if (result.mode==='variant') project.active=project.variants.length
+  project.variants[project.active]=result.next
+  const data=JSON.stringify(project)
+  const save=saveChain.catch(()=>{}).then(async()=>{
+    if (!current()) throw Error('方案或输入已变化，请重新提交')
+    let updated
+    if (pid) {
+      const out=await api('./api/t05/project',{project,baseKey:key,receiptId,idempotencyKey:unique()})
+      if (out.ok!==true || !out.workflow?.key || out.workflow.totalCents!==result.quote.afterCents ||
+          out.workflow.activeId!==result.next.id) throw Error('保存结果与试算不符，请刷新核对')
+      if (pid!==projectId) return false
+      updated=out.workflow
+      lastSave=data
+      if (!current()) {
+        updateFlow(updated)
+        throw Error('保存期间方案有其他变化，已保留本页输入，请核对最新版本')
+      }
     }
-    try { intent = await api('./api/ai/modify', { text, state }, 1450) } catch { intent = parseIntent(text, state) }
-    $('askForm').classList.remove('busy')
+    pushUndo()
+    P.variants=project.variants
+    P.active=project.active
+    selected=null
+    if (updated) updateFlow(updated)
+    refresh({fade:true})
+    return true
+  })
+  saveChain=save
+  return save
+}
+
+let trial=null
+function clearTrial(){
+  trial=null
+  const box=$('trial')
+  if(box){box.hidden=true;box.replaceChildren?.()}
+}
+function showTrial(candidate,scene,reason='',voiceStamp=''){
+  if(!candidate?.changed)return
+  const same=snap(),key=flow.key||'',receiptId=flow.signed?.id||'',pid=projectId
+  const ticket={candidate,scene,reason,key,receiptId,voiceStamp}
+  const current=()=>trial===ticket && cur()===scene && snap()===same && key===(flow.key||'') &&
+    receiptId===(flow.signed?.id||'') && projectId===pid
+  ticket.current=current;trial=ticket
+  const close=()=>{
+    if(trial!==ticket)return
+    editContext=null;clearTrial()
+    $('said').textContent='已保留当前方案，本次没有变更。'
   }
-  if(s!==cur()||snap()!==previous){talk?.finish('方案已更新，请重新提交。');return toast('方案有变动，请重新提交修改')}
-  if(text&&intent.fallback){
-    const msg='未找到明确的修改项，已保留当前方案。可以指定物料、数量、配色或目标预算。'
-    $('said').hidden=false;$('said').textContent=msg
-    talk?.finish(msg)
-    return msg
+  trialView($('trial'),{scenes:[scene,candidate.next],quote:candidate.quote,
+    photo:loadImage(photoSrc(scene)).catch(()=>null),extra:reason,current,alternate:!!nextLetter(),close,
+    accept:variant=>adoptTrial(ticket,variant)})
+}
+async function adoptTrial(ticket,variant=false){
+  if(!ticket||!ticket.current()||savingEdit){clearTrial();return toast('方案已经变化，请重新试算')}
+  const letter=variant?nextLetter():null
+  if(variant&&!letter)return toast('已有 5 个方案，请先整理方案')
+  const result=clone(ticket.candidate)
+  if(variant){
+    result.mode='variant'
+    Object.assign(result.next,{id:letter,name:'方案 '+letter,version:1})
   }
-  pushUndo()
-  let changes
-  if (asVariant || intent.createVariant) {
-    if (asVariant && !text) {
-      const letter = nextLetter()
-      if (!letter) return toast('最多 5 个方案，可先删掉一个')
-      const v = clone(cur()); v.id = letter; v.name = '方案 ' + letter
-      P.variants.push(v); P.active = P.variants.length - 1
-      changes = [`复制成${v.name}，可以接着改`]
-    } else if (asVariant && !intent.createVariant) {
-      const letter = nextLetter()
-      if (!letter) return toast('最多 5 个方案，可先删掉一个')
-      const v = clone(cur()); v.id = letter; v.name = '方案 ' + letter
-      changes = [`新建${v.name}`, ...applyIntent(v, intent)]
-      P.variants.push(v); P.active = P.variants.length - 1
-    } else changes = createVariant(intent.flavor, intent)
-  } else changes = applyIntent(cur(), intent)
-  if (!changes.length) changes = ['当前方案里没有要改的东西，可以换个说法试试']
-  selected = null
-  refresh({ fade: true })
-  $('said').hidden = false
-  $('said').innerHTML = `<b>已更新${P.variants.length > 1 ? ' · ' + esc(cur().name) : ''}</b>　${esc(changes.join('，'))}`
-  $('askInput').value = ''
-  const info=`${changes.join('，')}。含税报价 ${(bill(cur()).totalCents/100).toFixed(2)} 元。`
-  talk?.finish(info)
-  return info
+  savingEdit=true
+  clearTimeout(saveTimer)
+  try{
+    if(!await commitChange(result,ticket.current,ticket.key,ticket.receiptId))return
+    const message=(projectId?'已保存第 '+flow.revision+' 版':'本页已更新，尚未保存')+' · '+cur().name+'。含税报价 '+cash(bill(cur()).totalCents)+'。可撤销上一步。'
+    $('said').textContent=message;$('said').hidden=false
+    talk?.finish(message)
+    return message
+  }catch(error){
+    clearTrial()
+    const msg=error.status===409?'版本已变化，请刷新后重新试算。':error.message
+    $('said').textContent=msg;$('said').hidden=false;talk?.finish(msg)
+  }finally{savingEdit=false}
+}
+async function compareHistory(request){
+  if(request.error)throw Error(request.error)
+  const ids=new Set([request.layout,request.color].filter(Boolean))
+  const versions=await Promise.all([...ids].map(async n=>(await api('./api/t05/versions/'+n)).version))
+  return historicalChange(P,request,versions,activeEditContext(cur()))
+}
+
+function chooseMaterial(item,scene,current,say) {
+  const wrap=$('trial')
+  const guards=guardsForAdvice(scene)
+  const options=materials(item.unit).filter(a=>!guards.protectedTypes.includes(a.type))
+  if(!options.length)return say('这个单位没有可变更的物料，请先核对单位和需保留的项目。')
+  const msg='「'+item.phrase+'」不在物料表中。请先选一个同类物料试算，当前方案未动。'
+  say(msg)
+  const root=document.createElement('div')
+  root.className='match-material'
+  const make=(name,text)=>{const e=document.createElement(name);e.textContent=text;root.append(e);return e}
+  make('b',(item.op==='add'?'增加':'减少')+item.qty+item.unit+item.phrase)
+  const hint=make('small','可自行选类。使用 AI 时只发送「'+item.phrase+'」和单位「'+item.unit+'」，请勿提交保密词。')
+  hint.setAttribute('role','status')
+  const pick=make('select','')
+  pick.setAttribute('aria-label','按哪种物料试算')
+  pick.add(new Option('选择现有物料',''))
+  for(const {type,label} of options)pick.add(new Option(label,type))
+  const billed=make('input','')
+  billed.type='number';billed.min='1';billed.max='500';billed.step='1'
+  billed.inputMode='numeric';billed.hidden=true
+  let suggested=null
+  const unitFor=type=>kinds[type]?.[5]
+  function promptUnit(type){
+    const u=unitFor(type)
+    billed.hidden=!u||u===item.unit
+    billed.value=''
+    if(!billed.hidden){
+      const label='请输入计费数量（'+u+'）'
+      billed.setAttribute('aria-label',label);billed.placeholder=label
+      hint.textContent=(type===suggested?'AI 建议按「'+typeName(type)+'」试算。':'')+'原话是 '+item.qty+item.unit+'，价目表按「'+u+'」收费，请先核对实际计费数量。'
+    }
+  }
+  const button=(name,fn)=>{const e=make('button',name);e.type='button';e.onclick=fn;return e}
+  const valid=()=>current() && root.isConnected && !$('askInput').value.trim()
+  function preview(type,auto){
+    if(!valid())return toast('方案或输入已变化，请重新说明需求。')
+    const count=unitFor(type)===item.unit?item.qty:billed.valueAsNumber
+    if(!Number.isSafeInteger(count)||count<1||count>500){hint.textContent='请填写 1 至 500 的整数计费数量。';billed.focus();return}
+    const intent=prepareMaterial({...item,qty:count},type,guards)
+    if(!intent){hint.textContent='请先选择一种可用的物料。';return}
+    const result=planChange(scene,intent)
+    if(!result.changed){hint.textContent=result.message;return}
+    const reason=(auto?'AI 建议':'已选择')+'按「'+typeName(type)+'」估算「'+item.phrase+'」，不含定制差价。'+(billed.hidden?'':'原话 '+item.qty+item.unit+'，按核对的 '+count+unitFor(type)+' 计费。')
+    showTrial(result,scene,reason)
+    say(reason+'只作试算。'+result.message)
+  }
+  const smart=button('让 AI 匹配并试算',async()=>{
+    if(!valid())return toast('请先核对当前需求。')
+    smart.disabled=true
+    hint.textContent='正在查找同类物料，仍可手选。'
+    let result
+    try{result=await api('./api/ai/material',{phrase:item.phrase,unit:item.unit,consent:true},9500)}catch{}
+    if(!valid()||pick.value)return
+    smart.disabled=false
+    if(!options.some(o=>o.type===result?.type)){hint.textContent='没有找到确定的对应项，请手动选类。';return}
+    suggested=result.type
+    if(unitFor(suggested)!==item.unit){
+      pick.value=suggested;smart.disabled=true;manual.disabled=false
+      promptUnit(suggested)
+      return
+    }
+    preview(result.type,true)
+  })
+  const manual=button('按所选试算',()=>preview(pick.value,pick.value===suggested))
+  manual.disabled=true
+  pick.onchange=()=>{manual.disabled=!pick.value;smart.disabled=!!pick.value;hint.textContent=pick.value?'仅按现有价目表试算。':'请选择或匹配同类物料。';promptUnit(pick.value)}
+  button('取消',()=>{clearTrial();if(current())say('已取消匹配，当前方案未改。')})
+  wrap.replaceChildren(root);wrap.hidden=false
+  return msg
+}
+
+async function runText(text, { asVariant=false, quick=false, adjustment }={}) {
+  text=String(text||'').trim()
+  const input=$('askInput'), form=$('askForm'), output=$('said')
+  if (!text && !asVariant) { input.focus(); return }
+  if (savingEdit) return toast('正在保存上一项，已保留输入，请稍后提交')
+  const token=++turn, s=cur(), previous=snap(), pid=projectId, initialInput=input.value
+  const key=flow.key||'', receiptId=flow.signed?.id||'', target=selected
+  const current=()=>token===turn && pid===projectId && P && s===cur() && previous===snap() &&
+    key===(flow.key||'') && receiptId===(flow.signed?.id||'') && target===selected
+  const context={...activeEditContext(s),selected}
+  const say=(message,clear=true)=>{
+    if (token!==turn || pid!==projectId) return
+    output.hidden=false
+    output.textContent=message
+    if (clear && !quick && input.value===initialInput && initialInput.trim()===text) input.value=''
+    talk?.finish(message)
+    return message
+  }
+  talk?.start()
+  try {
+    if (text.length>300) return say('请分批说明修改要求，每次最多 300 字。',false)
+    if(trial && /^(?:确认采用|采用试算|应用试算|按刚才的试算执行|确认应用预览)[。！!]?$/u.test(text)){
+      if (input.value.trim()===text)input.value=''
+      return await adoptTrial(trial,asVariant)
+    }
+    clearTrial()
+    const historic=!quick&&versionRequest(text,flow.revision)
+    if(historic){
+      form.classList.add('busy')
+      output.hidden=false;output.textContent='正在核对当前项目的版本记录…'
+      const restored=await compareHistory(historic)
+      if(!current()||input.value!==initialInput)return say('版本或输入已变化，请重新核对。',false)
+      editContext=null
+      showTrial(restored,s,'不替换签收记录。采用后保存为新版本，须重新核对。')
+      return say(restored.message)
+    }
+    const local=adjustment ? {mode:'change',actions:adjustment,...guardsForAdvice(s),subjects:[]} : parseRequest(text,s,context,asVariant)
+    const mention=!quick && !asVariant && local.mode==='clarify' && itemPhrase(text)
+    if(mention)return chooseMaterial(mention,s,current,say)
+    if (local.mode==='undo') {
+      if (!undoStack.length) return say('没有可以撤销的操作。')
+      undo()
+      return say('已撤销上一步。当前含税报价 '+cash(bill(cur()).totalCents)+'。')
+    }
+    let reply
+    const draft=!key || JSON.stringify(P)!==lastSave
+    if (pid && text && !quick && !local.confirmedPreview) {
+      form.classList.add('busy')
+      const line=local.mode==='preview' || local.mode==='query' ? '正在按当前价目表试算。' : '正在核对点位和变更要求。'
+      output.textContent=line
+      output.hidden=false
+      talk?.write(line)
+      try {
+        reply=await api('./api/ai/modify',{text,state:editState(s,context,draft),draft,asVariant,baseKey:key,receiptId},10000)
+      } catch (e) {
+        // 掉线和推理超时可在本页复算。权限、项目冲突等业务拒绝不得转成本地写入。
+        if (e.status || !(e.status===0 || e instanceof TypeError)) throw e
+      }
+    }
+    if (!current() || !quick && input.value!==initialInput) return say('方案或输入已变化，请重新提交。',false)
+    let drawing
+    const {intent,result}=reconcileChange(s,local,reply,{letter:nextLetter()||null,context,key,receiptId,draft,paintPreview:next=>{drawing=next}})
+    const value=nextContext(s,intent,result,context)
+    if (!result.changed) {
+      editContext={scene:s,key,receiptId,value}
+      if (result.mode==='keep' && (intent.protectedTypes.length || intent.protectedIds.length)) {
+        const scene=adviceScene(s)
+        lastAdviceKey=JSON.stringify(scene)
+        paintAdvice(adviseScene(scene),lastAdviceKey)
+      }
+      if(drawing)showTrial({...result,changed:true,next:drawing,mode:'change'},s,receiptId?'当前版本已签收。采用后生成新版本，不沿用旧签收。':'')
+      if (result.pending && !quick) input.focus()
+      return say(result.message+(value.preview?' 可继续说“按刚才的试算执行”。':''))
+    }
+    savingEdit=true
+    clearTimeout(saveTimer)
+    if (!await commitChange(result,current,key,receiptId)) return
+    editContext={scene:cur(),key:flow.key||'',receiptId:flow.signed?.id||'',value}
+    const status=pid ? '已更新 · 第 '+flow.revision+' 版 · '+cur().name+'。' : '本页试改，尚未保存。'
+    return say(status+result.message+'可撤销上一步。')
+  } catch (error) {
+    if (savingEdit && pid===projectId && cur()===s && !pristine) scheduleSave()
+    return say('未完成修改。'+(error.status===409?'当前版本有变化，请刷新后核对。':error.message),false)
+  } finally {
+    if (token===turn) { savingEdit=false; form.classList.remove('busy') }
+  }
 }
 
 // ---------- 导出（正式项目带公司抬头） ----------
@@ -669,6 +875,8 @@ async function scanImages(remote=false){
   const w=+$('nW').value,d=+$('nD').value,people=+$('nPeople').value
   notes.replaceChildren()
   const lines=localPlan($('nBrief').value,w,d,people)
+  const localOnly=drawingReference(newFiles.photo,newFiles.plan)
+  if(localOnly)lines.unshift('场地照可能是图纸，仅在本机分析。')
   advice.textContent=lines.join('')
   const reads=[]
   for(const k of ['photo','plan']){
@@ -685,10 +893,11 @@ async function scanImages(remote=false){
       preview.alt=k==='photo'?'实拍图':'平面图';preview.src=url
       node.append(preview,document.createTextNode(`${preview.alt} · ${width} × ${height} 像素。${observe(img,k==='plan')}`))
       notes.append(node)
-      if(remote&&$('imageConsent').checked){
+      if(k==='photo' && !localOnly && remote && $('imageConsent').checked){
+        $('imageConsent').checked=false
         const dim=Math.min(1,1024/Math.max(width,height)),out=board(Math.round(width*dim),Math.round(height*dim))
         out.getContext('2d').drawImage(img,0,0,out.width,out.height)
-        reads.push(api('./api/ai/venue',{consent:true,plan:k==='plan',jpg:out.toDataURL('image/jpeg',.76).split(',')[1],w:w||null,d:d||null,people:people||null},1400).then(r=>r.lines||[]).catch(()=>[]))
+        reads.push(api('./api/ai/venue',{consent:true,kind:'photo',plan:false,jpg:out.toDataURL('image/jpeg',.76).split(',')[1]},22000).then(r=>r.lines||[]).catch(()=>[]))
       }
     }catch{notes.textContent='图片无法识别，请重新选择清晰的场地照片或平面图';return}
   }
@@ -697,7 +906,7 @@ async function scanImages(remote=false){
     const suggestions=[...new Set((await Promise.all(reads)).flat())]
     if(token!==readTurn)return
     $('imageConsent').checked=false
-    advice.textContent=suggestions.length?suggestions.join(' '):'已使用本机图像分析。'+lines.join('')
+    advice.textContent=suggestions.length?[...suggestions,...lines].join(' '):'已使用本机图像分析。'+lines.join('')
   }
 }
 function openNew() {
@@ -717,7 +926,7 @@ async function parseBrief() {
   if (!text) { $('nBrief').focus(); return toast('先把客户的原话粘贴进来') }
   const b = $('nParse'); b.disabled = true; $('nHint').textContent = 'AI 正在读需求…'
   try {
-    const r = await api('./api/ai/brief', { text }, 1480)
+    const r = await api('./api/ai/brief', { text }, 8500)
     const x = r.brief
     if(text!==$('nBrief').value.trim()){$('nHint').textContent='需求已修改，请重新识别';b.disabled=false;return}
     briefScene = r.scene ? { scene: r.scene, w: x.w, d: x.d,text,people:x.people } : null
@@ -782,9 +991,10 @@ async function createProject() {
     if (briefScene && briefScene.w === w && briefScene.d === d && briefScene.people===people && briefScene.text===brief && briefScene.scene.kind===kind) scene = Object.assign(clone(briefScene.scene), { title: s.title, venue: s.venue, people, budget, brief: s.brief, theme: s.theme, lighting: s.lighting })
     else {
       generate(scene)
-      const intent=parseIntent(brief)
+      const intent=parseIntent(brief,{briefMode:true})
       if(!intent.fallback){
-        for(const {op,type,qty} of intent.actions)setQty(scene,type,op==='remove'?0:qty??(countType(scene,type)||1))
+        const [warning]=applyBriefItems(scene,intent)
+        if (warning) toast(warning)
         if(intent.theme!=null)scene.theme=intent.theme
         if(intent.lighting)scene.lighting=intent.lighting
       }
@@ -1113,6 +1323,7 @@ function bind() {
   $('viewSeg').onclick = e => { const b = e.target.closest('button'); if (b) setView(b.dataset.view) }
   $('origToggle').onchange = e => { original = e.target.checked; $('frameHint').hidden=original;if (original && calibrating) closeCalib(false); paintRender(true) }
   talk=window.SaigDialogue?.setup({input:$('askInput'),before:$('undoBtn'),send:text=>runText(text),notice:toast})
+  $('askInput').addEventListener('input',()=>{if(trial)clearTrial()})
   $('askForm').onsubmit = e => { e.preventDefault(); runText($('askInput').value) }
   $('saveVariantBtn').onclick = () => runText($('askInput').value, { asVariant: true })
   $('undoBtn').onclick = undo
@@ -1147,7 +1358,7 @@ function bind() {
     const id = row.dataset.id, p = cur().pt.find(x => x.id === id)
     if (e.target.closest('[data-del]')) return commit(() => setPointQty(cur(), id, 0), `已删掉 ${p.name}`)
     const q = e.target.closest('[data-q]')
-    if (q) { const st = GROUPED.has(p.type) && p.type === 'seating' ? 4 : 1; return commit(() => setPointQty(cur(), id, p.qty + Number(q.dataset.q) * st)) }
+    if (q) { const st = GROUPED.has(p.type) && p.type === 'seating' ? 4 : 1; return commit(() => { p.manual=true; setPointQty(cur(), id, p.qty + Number(q.dataset.q) * st) }) }
     selected = selected === id ? null : id; paintSide(bill(cur())); if (view === 'plan') paintPlan()
   }
   $('items').onchange = e => {
@@ -1155,14 +1366,17 @@ function bind() {
     if (t.id === 'surChk') return commit(() => { cur().surcharge = t.checked }, t.checked ? '已计入设计服务费' : '已去掉设计服务费')
     const k = t.dataset.f; if (!k) return
     const id = t.closest('[data-edit]').dataset.edit, s = cur(), p = s.pt.find(x => x.id === id); if (!p) return
-    if (k === 'name') { const v = t.value.trim().slice(0, 24); if (!v) return paintSide(bill(s)); return commit(() => { p.name = v }, `${id} 改名为 ${v}`) }
+    if (k === 'locked') return commit(()=>{p.locked=t.checked},id+(t.checked?' 已锁定':' 已解除锁定'))
+    if (k === 'name') { const v = t.value.trim().slice(0, 24); if (!v) return paintSide(bill(s)); return commit(() => { p.name = v; p.manual=true }, `${id} 改名为 ${v}`) }
     const v = Number(t.value)
     const lim = { length: [0.1, Math.max(0.1, s.w)], width: [0.02, 20], depth: [0.02, Math.max(0.02, s.d)], qty: [1, 500] }[k]
     if (!Number.isFinite(v) || v < lim[0]) { toast(`请输入不小于 ${lim[0]} 的数`); return paintSide(bill(s)) }
     const val = k === 'qty' ? Math.round(Math.min(lim[1], v)) : round(Math.min(lim[1], v))
     commit(() => {
+      p.manual=true
       if (k === 'qty') setPointQty(s, id, val)
       else {
+        p.manualSize=true
         p[k] = val
         p.x = round(Math.min(s.w - p.length / 2, Math.max(p.length / 2, p.x)))
         p.y = round(Math.min(s.d - p.depth / 2, Math.max(p.depth / 2, p.y)))
@@ -1170,7 +1384,11 @@ function bind() {
     }, `${p.name} 已更新，效果图、3D、报价和印刷尺寸同步`)
     const bad = errors(s).filter(m => m.includes(id)); if (bad.length) setTimeout(() => toast(bad[0]), 1200)
   }
-  $('addSel').onchange = e => { const t = e.target.value; e.target.value = ''; if (t) commit(() => addItem(cur(), t), null) }
+  $('addSel').onchange = e => { const t = e.target.value; e.target.value = ''; if (t) commit(() => {
+    const counts=new Map(cur().pt.map(p=>[p.id,p.qty]))
+    addItem(cur(),t)
+    for(const p of cur().pt)if(counts.get(p.id)!==p.qty)p.manual=true
+  }, null) }
   $('extraBtn').onclick = () => openExtra(-1)
   $('xMode').onchange = paintExtraMode
   $('xSave').onclick = saveExtra
@@ -1189,7 +1407,7 @@ function bind() {
     const [x, y] = pos(e), { u, ox, oy } = planFrame(cur(), pc), s = cur(), p = drag.p
     p.x = round(Math.min(s.w - p.length / 2, Math.max(p.length / 2, (x - ox) / u + drag.dx)))
     p.y = round(Math.min(s.d - p.depth / 2, Math.max(p.depth / 2, (y - oy) / u + drag.dy)))
-    drag.moved = true; paintPlan()
+    p.manual=true; drag.moved = true; paintPlan()
   }
   pc.onpointerup = () => {
     if (!drag) return
@@ -1376,6 +1594,7 @@ function bind() {
 }
 function paintNewFiles() {
   $('imageConsent').checked=false
+  $('imageConsent').disabled=!newFiles.photo || drawingReference(newFiles.photo,newFiles.plan)
   scanImages()
   const names = [newFiles.photo && '场地照：' + newFiles.photo.name, newFiles.plan && '平面图：' + newFiles.plan.name].filter(Boolean)
   $('nFiles').textContent = names.join('　')
@@ -1433,6 +1652,7 @@ async function requireLogin(fromUser) {
 }
 
 async function loadWorkspace(changed=false) {
+  editContext=null
   clearTimeout(saveTimer);clearTimeout(syncTimer);clearTimeout(adviceTimer); closeStreams()
   if(changed){projectId='';shareKeys=null;step='plan';history.replaceState(null,'',location.pathname)}
   let r = null

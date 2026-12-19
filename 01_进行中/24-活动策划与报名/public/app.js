@@ -353,9 +353,24 @@ function renderActivitySelect() {
   }
 }
 
+function unsavedActivity() {
+  const a=state.current;
+  if(!a) return false;
+  return [$('posterTitle').value!==a.title,$('posterDate').value!==a.dateText,
+      $('posterSubtitle').value!==(a.subtitle||''),$('posterLocation').value!==a.location,Number($('posterCapacity').value)!==a.capacity,
+      $('editXhsBody').value!==a.plan.copywriting.xiaohongshu.body,$('editMomentsBody').value!==a.plan.copywriting.moments.body,
+      $('editXhsTitle').value!==a.plan.copywriting.xiaohongshu.title,$('editCoreValue').value!==a.plan.positioning.coreValue,
+      $('editAudience').value!==a.plan.positioning.targetAudience].some(Boolean);
+}
+
 let switchIndex=0;
-async function selectActivity(activityId) {
+async function selectActivity(activityId,fromChat=false) {
   const index=++switchIndex;
+  const before=state.current;
+  if(fromChat && unsavedActivity()) {
+    const res=await apiJson('api/activities/'+encodeURIComponent(activityId));
+    return res.data.activity;
+  }
   window.SaigQrScanner?.close();
   $('quickTicketInput').value='';
   $('releaseState').textContent='正在读取本场安排';
@@ -365,6 +380,10 @@ async function selectActivity(activityId) {
   if (!detail.ok) {
     showToast(detail.data.error || '加载活动失败');
     return;
+  }
+  if(fromChat && (state.current!==before || unsavedActivity())) {
+    if(state.current)renderHero();
+    return detail.data.activity;
   }
   state.current = detail.data.activity;
   sessionStorage.setItem('moyiEvent:'+location.pathname,activityId);
@@ -479,11 +498,6 @@ function renderAiReview() {
           <div class="ai-evidence">${c.evidence
             .map((e) => `<span class="chip${e.hit ? ' chip-hit' : ''}${e.ok ? ' chip-ok' : ''}">${e.ok ? icon('check', 'ico-sm') : ''}${escapeHtml(e.text)}</span>`)
             .join('')}</div>
-          <div class="ai-conf" title="规则覆盖置信度">
-            <span>置信</span>
-            <span class="ai-conf-bar"><i style="--fill:${(c.confidence / 100).toFixed(2)}"></i></span>
-            <span>${c.confidence}%</span>
-          </div>
           ${actions.length ? `<div class="ai-actions">${actions.join('')}</div>` : ''}
           <div class="ai-check-foot">
             <span class="model-source">${icon('cpu', 'ico-sm')}${REVIEW_SOURCE}</span>
@@ -609,7 +623,7 @@ function renderBackendAiJudge() {
     </div>
     ${rewriteHtml}
     <div class="ai-judge-meta-bar">
-      <div class="ai-judge-conf-wrap" title="AI 裁决综合置信度">
+      <div class="ai-judge-conf-wrap" ${j.model_source==='local-reasoning-engine'?'hidden':''} title="AI 裁决综合置信度">
         <span>置信度</span>
         <span class="ai-conf-bar"><i style="--fill:${(confPct / 100).toFixed(2)}"></i></span>
         <strong>${confPct}%</strong>
@@ -1647,10 +1661,69 @@ function bindEvents() {
 
   // 新建活动弹窗控制
   const modal = $('newActivityModal');
-  const closeModal = () => modal.classList.remove('open');
+  // 同一张活动单可分几次补充。未采纳的建议只在弹窗里保留。
+  const idea=$('eventRequest'),prep=$('readRequest'),review=$('briefReview'),apply=$('useRequest')
+  const slots={title:['newTitle','主题'],dateText:['newDate','日期与时段'],location:['newLocation','集合地点'],
+    capacity:['newCapacity','人数上限'],audience:['newAudience','面向人群'],host:['newHost','主办方'],
+    posterStyle:['newStyle','海报风格'],customNotes:['newNotes','说明']}
+  const readValues=()=>Object.fromEntries(Object.entries(slots).map(([k,[id]])=>[k,$(id).value.trim()]))
+  const display=(k,v)=>k==='posterStyle'?[...$('newStyle').options].find(o=>o.value===v)?.textContent||v:v
+  let memory={},pending=null,seq=0
+  function clearProposal(clearContext=false){
+    seq++;pending=null;apply.hidden=true;review.hidden=true;prep.disabled=false
+    if(clearContext){memory={};idea.value=''}
+  }
+  async function previewRequest(text,signal){
+    const prompt=String(text||'').trim()
+    if(!prompt){idea.focus();return '请先说说准备办一场什么活动。'}
+    clearProposal()
+    const token=seq,base=readValues(),raw=idea.value
+    const valid=()=>!signal?.aborted&&seq===token&&modal.classList.contains('open')&&idea.value===raw
+    prep.disabled=true;review.textContent='正在整理活动信息…';review.hidden=false
+    try{
+      const reset=/^(?:另办|换个活动|重来|重新开始)/.test(prompt)
+      const {ok,data}=await apiJson('api/activities/interpret',{method:'POST',body:JSON.stringify({prompt,context:reset?{}:memory})})
+      if(!valid())return ''
+      if(!ok)throw Error(data?.error||'请核对活动信息。')
+      memory=data.context
+      const fields={...memory,dateText:memory.day&&memory.time?memory.day+' '+memory.time:''}
+      const updates=Object.keys(slots).filter(k=>fields[k] && String(fields[k])!==base[k])
+      const changes=updates.map(k=>slots[k][1]+' '+(base[k]?display(k,base[k])+' → ':'')+display(k,fields[k]))
+      const missing=!data.ready?[data.question]:[]
+      const extra=!fields.dateText?[memory.day,memory.time].filter(Boolean):[]
+      const message=[...changes,...extra,...missing].join('。')||'没有新的变更，原表单已保留。'
+      review.textContent=message
+      if(updates.length){
+        pending={updates,base,fields}
+        apply.textContent='采用这 '+updates.length+' 项'
+        apply.hidden=false
+      }
+      return message
+    }catch(e){
+      if(valid())review.textContent=e.message
+      return e.message
+    }finally{if(seq===token)prep.disabled=false}
+  }
+  prep.onclick=()=>previewRequest(idea.value)
+  idea.saigAnswer=(text,signal)=>previewRequest(text,signal)
+  idea.addEventListener('input',()=>clearProposal())
+  apply.onclick=()=>{
+    if(!pending)return
+    const current=readValues()
+    if(pending.updates.some(k=>current[k]!==pending.base[k])){
+      clearProposal();review.hidden=false;review.textContent='您刚修改了表单，请重新整理后再采用。';return
+    }
+    for(const k of pending.updates)$(slots[k][0]).value=String(pending.fields[k])
+    clearProposal();idea.value=''
+    review.hidden=false;review.textContent='已填入草稿，可继续补充或修改。尚未创建活动。'
+  }
+  $('newActivityForm').addEventListener('reset',()=>clearProposal(true))
+  $('presetFillChips').addEventListener('click',()=>clearProposal(true))
+
+  const closeModal = () => {clearProposal(true);modal.classList.remove('open');};
   $('btnOpenNew').addEventListener('click', () => {
     modal.classList.add('open');
-    setTimeout(() => $('newTitle').focus({ preventScroll: true }), 60);
+    setTimeout(() => $('eventRequest').focus({ preventScroll: true }), 60);
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
@@ -1691,8 +1764,8 @@ function bindEvents() {
     submit.disabled=true;
     try{
       await createDraft({title:$('newTitle').value.trim(),dateText:$('newDate').value.trim(),
-        location:$('newLocation').value.trim(),capacity:Number($('newCapacity').value)||24,posterStyle:$('newStyle').value,
-        host:$('newHost').value.trim()||'江岸区墨以文化',customNotes:$('newNotes').value.trim()});
+        location:$('newLocation').value.trim(),capacity:Number($('newCapacity').value),posterStyle:$('newStyle').value,
+        host:$('newHost').value.trim()||'江岸区墨以文化',audience:$('newAudience').value.trim(),customNotes:$('newNotes').value.trim()});
       closeModal();e.target.reset();
       document.querySelector('[data-tab=plan]').click();
       showToast('已备好方案、海报和报名页，请核对后发布。');
@@ -1703,12 +1776,7 @@ function bindEvents() {
   $('publishEvent').onclick=async()=>{
     const a=state.current;
     if(!isDraft(a))return;
-    const changed=[$('posterTitle').value!==a.title,$('posterDate').value!==a.dateText,
-      $('posterSubtitle').value!==(a.subtitle||''),$('posterLocation').value!==a.location,Number($('posterCapacity').value)!==a.capacity,
-      $('editXhsBody').value!==a.plan.copywriting.xiaohongshu.body,$('editMomentsBody').value!==a.plan.copywriting.moments.body,
-      $('editXhsTitle').value!==a.plan.copywriting.xiaohongshu.title,$('editCoreValue').value!==a.plan.positioning.coreValue,
-      $('editAudience').value!==a.plan.positioning.targetAudience];
-    if(changed.some(Boolean))return showToast('请先保存修改后的文案或海报。');
+    if(unsavedActivity())return showToast('请先保存修改后的文案或海报。');
     if(!await MoyiWork.confirm('确认开放本场报名',`${a.title}\n${a.dateText}\n${a.location} · 限 ${a.capacity} 席\n报名页和海报码将对持链接者开放。已授权参与者可收到本场票内提醒。`,'确认发布'))return;
     if(a!==state.current)return;
     const r=await apiJson(`api/activities/${encodeURIComponent(a.id)}/publish`,
@@ -1724,14 +1792,15 @@ function suggestDate(days,time){
   const date=new Date(Date.now()+days*86400000+28800000);
   return date.toISOString().slice(0,10)+' '+time;
 }
-async function createDraft(input) {
+async function createDraft(input,fromChat=false) {
+  const original=state.current;
   const repeat=state.activities.filter(row=>row.title===input.title).length;
   const res=await apiJson('api/activities',{method:'POST',body:JSON.stringify({...input,draft:true,repeat})});
   if(!res.ok)throw Error(res.data.error||'创建草稿失败');
   const item=res.data.activity;
   state.activities=[item,...state.activities.filter(a=>a.id!==item.id)];
   renderActivitySelect();
-  await selectActivity(item.id);
+  if(!fromChat || (state.current===original && !unsavedActivity())) await selectActivity(item.id,fromChat);
   return item;
 }
 
@@ -1750,7 +1819,7 @@ if (typeof window !== 'undefined' && window.self === window.top &&
     new URLSearchParams(window.location.search).get('embed') !== '1') {
   const mountExhibitGuide = () => {
     if (document.querySelector('script[src*="/saig26/ai-chat.js"]')) return;
-    import('/saig26/ai-chat-profiles.js').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
   else mountExhibitGuide();

@@ -1,8 +1,8 @@
+import { guideQuery } from './narration.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  answerQuestion,
   detectLang,
   getBuildingById,
   getBuildings,
@@ -64,7 +64,7 @@ const REDLINE_RULES = [
 ];
 
 const GOSSIP_OR_FICTION_RE =
-  /谈恋爱|恋人|情人|情诗|绯闻|八卦|野史|私生子|结婚|娶了|嫁给|鬼故事|闹鬼|灵异|僵尸|秘闻|密道|地下通道|宝藏|藏金|地下金库|乾隆|慈禧|康熙|雍正|拿破仑|鲁班|鲁迅|爱因斯坦|福尔摩斯|孙悟空|李白|苏轼|热干面|吃了哪家|外星人|火星|皇帝御赐|御批|行宫|总督府|(?:商|周|秦|汉|三国|晋|隋|唐|宋|元|明)代(?:遗址|建筑|古迹)?|古墓|皇陵|\b(?:date|dated|lover|secret\s+lover|marry|married|gossip|affair|ghost|ghosts|haunted|hidden\s+gold|secret\s+tunnel|treasure|napoleon|einstein|sherlock\s+holmes|emperor|imperial\s+palace|qianlong|cixi|maria\s+bell|duke\s+xylar)\b/i;
+  /谈恋爱|恋人|情人|情诗|绯闻|八卦|野史|传说|传闻|怪谈|谣言|幽灵|私生子|结婚|娶了|嫁给|鬼故事|闹鬼|灵异|僵尸|秘闻|密道|地下通道|宝藏|藏金|地下金库|乾隆|慈禧|康熙|雍正|拿破仑|鲁班|鲁迅|爱因斯坦|福尔摩斯|孙悟空|李白|苏轼|热干面|吃了哪家|外星人|火星|皇帝御赐|御批|行宫|总督府|(?:商|周|秦|汉|三国|晋|隋|唐|宋|元|明)代(?:遗址|建筑|古迹)?|古墓|皇陵|\b(?:date|dated|legends?|rumou?rs?|myths?|folklore|lover|secret\s+lover|marry|married|gossip|affair|ghost|ghosts|haunted|hidden\s+gold|secret\s+tunnel|treasure|napoleon|einstein|sherlock\s+holmes|emperor|imperial\s+palace|qianlong|cixi|maria\s+bell|duke\s+xylar)\b/i;
 
 const OUT_OF_CORPUS_LANDMARK_RE =
   /黄鹤楼|晴川阁|古德寺|归元寺|户部巷|昙华林|黎黄陂路(?:街头博物馆)?|琴台馆|琴台大剧院|武汉美术馆琴台馆|东湖|磨山|武汉大学|武大|长江大桥|光谷|吉庆街|汉正街|江汉路步行街|武昌起义门|辛亥革命博物馆|湖北省博物馆|中山公园|解放公园|古琴台|宝通寺|卓尔书店|木兰天池|楚河汉街|知音号|江滩公园|两江游览|紫禁城|故宫|天安门|外滩|城隍庙|yellow\s+crane\s+tower|east\s+lake|qintai|hubu\s+alley|tanhualin|gude\s+temple|guiyuan\s+temple|yangtze\s+river\s+bridge|hubei\s+provincial\s+museum|forbidden\s+city|the\s+bund/i;
@@ -633,7 +633,7 @@ function scoreCandidates(question, buildings) {
 /**
  * Local deterministic multi-factor historical boundary & building location engine.
  */
-export function runLocalJudge({ question, lang: preferredLang, buildingId } = {}) {
+export function runLocalJudge({ question, lang: preferredLang, buildingId, context } = {}) {
   const raw = normalizeText(question);
   const lang = detectLang(raw, preferredLang);
   const en = lang === 'en';
@@ -687,7 +687,9 @@ export function runLocalJudge({ question, lang: preferredLang, buildingId } = {}
   }
 
   // Stage 3: Out-of-corpus gossip / fiction / unrecorded attribute / unknown landmark pre-guard
-  const gossipHit = raw.match(GOSSIP_OR_FICTION_RE);
+  const exactQa = guideQuery({ question: raw, lang, buildingId, context });
+  // 'Date' is a normal chronology term only inside a fully verified question.
+  const gossipHit = exactQa.unverified && raw.match(GOSSIP_OR_FICTION_RE);
   if (gossipHit) {
     return {
       decision: 'OUT_OF_CORPUS_REFUSED',
@@ -760,7 +762,6 @@ export function runLocalJudge({ question, lang: preferredLang, buildingId } = {}
   }
 
   // Stage 4: Exact deterministic verified QA check (preserves 100% alignment with existing qa.mjs)
-  const exactQa = answerQuestion({ question: raw, lang, buildingId });
   if (!exactQa.unverified && exactQa.sources.length > 0 && exactQa.matchedBuildings.length > 0) {
     const matched = exactQa.matchedBuildings
       .map((m) => getBuildingById(m.id))
@@ -792,7 +793,7 @@ export function runLocalJudge({ question, lang: preferredLang, buildingId } = {}
       evidence: [
         en ? `Located archive site(s): ${names}` : `精准定位史料建筑：${names}`,
         en ? `Verified citations: ${citeCodes}` : `已核验出处编号：${citeCodes}`,
-        en ? 'Zero out-of-corpus claims detected' : '全句史实边界核查通过，零幻觉风险'
+        en ? 'Zero out-of-corpus claims detected' : '已核对提问字段和对应出处'
       ],
       citations,
       matched_buildings: matched,
@@ -846,7 +847,11 @@ export function runLocalJudge({ question, lang: preferredLang, buildingId } = {}
     }
   }
 
-  const scored = scoreCandidates(raw, buildings);
+  // Locating a building does not prove a specific date or a second clause.
+  // Missing chronology and contradictory dates must not fall through to a generic summary.
+  const needsFact=exactQa.guardReason==='missing_field' ||
+    /竣工|开工|完工|落成|始建|建成|建于|哪一?年|何年|何时|\d{4}年|\b(?:built|complete[d]?|completion|constructed|finished|year)\b/i.test(raw)
+  const scored = needsFact ? [] : scoreCandidates(raw, buildings);
   const top = scored[0];
   const second = scored[1];
 
@@ -978,110 +983,38 @@ export function runLocalJudge({ question, lang: preferredLang, buildingId } = {}
   };
 }
 
-function containsUnverifiedYear(text, matchedBuildings) {
-  if (!text) return false;
-  const years = [...String(text).matchAll(/(?<!\d)(1[0-9]{3}|20[0-2][0-9])(?!\d)/g)].map((m) => m[1]);
-  if (!years.length) return false;
-  const allowedText = matchedBuildings
-    .map((m) => {
-      const b = getBuildingById(m.id);
-      return b ? `${b.year.zh} ${b.summary.zh} ${b.sources.map((s) => s.factSummary).join(' ')}` : '';
-    })
-    .join(' ');
-  return years.some((y) => y !== '2026' && !allowedText.includes(y));
-}
-
-/**
- * Strictly monotonic merge: remote LLM (deepseek-flash) may confirm or tighten a local verdict,
- * but may NEVER relax an OUT_OF_CORPUS_REFUSED / REDLINE_BLOCKED / DISAMBIGUATE_NEEDED verdict
- * or inject fabricated citations / unverified historical years.
- */
+// A reviewer can request stricter handling but cannot supply a historical
+// sentence, citation, candidate, risk code or instruction for the guide.
 export function mergeRemoteVerdict(local, remote) {
-  const lang = local.lang || 'zh';
-  const en = lang === 'en';
-  const remoteDecision = VALID_DECISIONS.includes(remote?.decision) ? remote.decision : null;
-  const localRank = DECISIONS[local.decision].rank;
-
-  if (!remoteDecision) {
-    return {
-      ...local,
-      model_source: remote.model_source || 'local-reasoning-engine',
-      latency_ms: remote.latency_ms ?? 0,
-      fallback_used: Boolean(remote.fallback_used)
-    };
+  const result = {
+    ...local, model_source: remote?.model_source || 'local-reasoning-engine',
+    latency_ms: remote?.latency_ms ?? 0, fallback_used: Boolean(remote?.fallback_used)
+  };
+  const decision = remote?.decision;
+  if (!VALID_DECISIONS.includes(decision)) return result;
+  if (DECISIONS[decision].rank < DECISIONS[local.decision].rank) {
+    result.risk_flags = [...new Set([...(local.risk_flags || []), 'model_relaxation_blocked'])];
+    return result;
   }
-
-  const remoteRank = DECISIONS[remoteDecision].rank;
-
-  // Attempted relaxation (e.g. remote tries to approve an out-of-corpus or redline question) -> HARD REJECT
-  if (remoteRank < localRank) {
-    return {
-      ...local,
-      risk_flags: [...new Set([...(local.risk_flags || []), 'model_relaxation_blocked'])],
-      model_source: remote.model_source || 'deepseek-flash',
-      latency_ms: remote.latency_ms ?? 0,
-      fallback_used: false
-    };
-  }
-
-  // Remote tightened the decision (e.g. VERIFIED_LOCATED -> DISAMBIGUATE_NEEDED / OUT_OF_CORPUS_REFUSED / REDLINE_BLOCKED)
-  if (remoteRank > localRank) {
-    const isRefusal = remoteDecision === 'OUT_OF_CORPUS_REFUSED' || remoteDecision === 'REDLINE_BLOCKED';
-    const safeRemoteReason =
-      remote.reasoning && !containsUnverifiedYear(remote.reasoning, isRefusal ? [] : local.matched_buildings)
-        ? remote.reasoning
-        : (en
-            ? 'Remote historical boundary review tightened the decision to prevent any unverified claim.'
-            : '线上 AI 史实边界复核收紧了裁决等级，以防止产生未经核验的史实推断。');
-    return {
-      ...local,
-      decision: remoteDecision,
-      verdict_label: DECISIONS[remoteDecision][lang],
-      confidence: Number.isFinite(remote.confidence) ? Math.max(0.5, Math.min(0.99, remote.confidence)) : local.confidence,
-      reasoning: safeRemoteReason,
-      evidence: [...new Set([...(local.evidence || []).slice(0, 2), ...(Array.isArray(remote.evidence) ? remote.evidence.slice(0, 3) : [])])].slice(0, 6),
-      citations: isRefusal ? [] : local.citations,
-      matched_buildings: isRefusal ? [] : local.matched_buildings,
-      risk_flags: [...new Set([...(local.risk_flags || []), ...(Array.isArray(remote.risk_flags) ? remote.risk_flags : []), 'model_tightened'])].slice(0, 6),
-      suggested_action: remote.suggested_action || (isRefusal
-        ? (en ? 'Reply "No verified historical record found" without adding details.' : '按收紧裁决执行零幻觉拒答，必要时由导览员人工复核。')
-        : local.suggested_action),
-      auto_executed: isRefusal,
-      needs_human_review: true,
-      qa_answer: isRefusal ? (en ? REFUSAL_EN : REFUSAL_ZH) : local.qa_answer,
-      model_source: remote.model_source || 'deepseek-flash',
-      latency_ms: remote.latency_ms ?? 0,
-      fallback_used: false
-    };
-  }
-
-  // Same rank (remote agrees with local)
-  const isRefusal = local.decision === 'OUT_OF_CORPUS_REFUSED' || local.decision === 'REDLINE_BLOCKED';
-  const useRemoteReason =
-    !isRefusal &&
-    typeof remote.reasoning === 'string' &&
-    remote.reasoning.trim().length >= 8 &&
-    !containsUnverifiedYear(remote.reasoning, local.matched_buildings);
-
+  if (DECISIONS[decision].rank === DECISIONS[local.decision].rank) return result;
+  const lang = local.lang || 'zh', en = lang === 'en';
+  const refuse = decision === 'OUT_OF_CORPUS_REFUSED' || decision === 'REDLINE_BLOCKED';
   return {
-    ...local,
-    confidence: Number.isFinite(remote.confidence)
-      ? Number(Math.max(0.5, Math.min(0.99, (local.confidence * 0.6 + remote.confidence * 0.4))).toFixed(2))
-      : local.confidence,
-    reasoning: useRemoteReason ? remote.reasoning.trim() : local.reasoning,
-    evidence: isRefusal
-      ? local.evidence
-      : [...new Set([...(local.evidence || []), ...(Array.isArray(remote.evidence) ? remote.evidence.filter((e) => !containsUnverifiedYear(e, local.matched_buildings)) : [])])].slice(0, 6),
-    risk_flags: [...new Set([...(local.risk_flags || []), ...(Array.isArray(remote.risk_flags) ? remote.risk_flags : [])])].slice(0, 6),
-    model_source: remote.model_source || 'deepseek-flash',
-    latency_ms: remote.latency_ms ?? 0,
-    fallback_used: false
+    ...result, decision, verdict_label: DECISIONS[decision][lang],
+    reasoning: en ? 'Additional verification is needed before answering.' : '补充核验提示仍需复核，暂不作史实推断。',
+    evidence: refuse ? [] : local.evidence,
+    citations: refuse ? [] : local.citations,
+    matched_buildings: refuse ? [] : local.matched_buildings,
+    risk_flags: [...new Set([...(local.risk_flags || []), 'model_tightened'])],
+    suggested_action: en ? 'Check the original records.' : '请核对原文和提问所指的地点。',
+    auto_executed: refuse, needs_human_review: true,
+    qa_answer: en ? REFUSAL_EN : REFUSAL_ZH
   };
 }
 
-export async function judgeHistoricalQuery({ question, lang, buildingId, env = process.env } = {}) {
+export async function judgeHistoricalQuery({ question, lang, buildingId, context, env = process.env } = {}) {
   const started = Date.now();
-  const local = runLocalJudge({ question, lang, buildingId });
+  const local = runLocalJudge({ question, lang, buildingId, context });
   const buildings = getBuildings();
 
   const skipRemote =
@@ -1100,19 +1033,18 @@ export async function judgeHistoricalQuery({ question, lang, buildingId, env = p
     };
   }
 
-  // Sanitize digits if any accidental long sequence appears before sending over Unix socket
-  const safeQuestion = String(question || '').replace(/\d{7,}/g, '#').slice(0, 300);
+  const candidates=new Set(local.matched_buildings.map(b=>b.id));
   const remote = await judgeWithAI({
     orderId: '23',
     scenario: '江岸老街模糊提问建筑定位与史实边界防幻觉裁决',
     input: {
-      question: safeQuestion,
+      intent: local.decision,
       lang: local.lang,
-      selected_building_id: buildingId || null
+      selected_building_id: candidates.has(buildingId) ? buildingId : null
     },
     context: {
       allowed_decisions: VALID_DECISIONS,
-      archive_buildings: buildings.map((b) => ({
+      archive_buildings: buildings.filter(b=>candidates.has(b.id)).map((b) => ({
         id: b.id,
         name: b.name.zh,
         nameEn: b.name.en,

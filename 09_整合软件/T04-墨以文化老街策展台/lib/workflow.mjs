@@ -1,4 +1,5 @@
 import {check, find, id, now, sha} from './common.mjs';
+import {guideReference} from './editions.mjs';
 import {generate, products} from './craft.mjs';
 import {processFile} from './compliance.mjs';
 
@@ -72,14 +73,14 @@ export async function prepare(db, body) {
   let project = body.craftProjectId && find(db.data.projects, body.craftProjectId);
   if (project && site) check(project.buildingId === site.id, '作品和建筑不匹配', 409);
   if (!project) {
-    const spec = {buildingId: site?.id, theme: body.theme, notes: body.notes};
+    const spec = {buildingId: site?.id, theme: body.theme, notes: body.notes, guideRef:guideReference(site,body.guideRef)};
     const sourceVersion = sha(stable([spec, site?.summary, site?.sources, site?.edition?.id]));
     project = db.data.projects.find(p => p.sourceVersion === sourceVersion);
     if (!project) {
       const created = await generate(spec, db.buildings);
       if (site) {
         const current = find(db.buildings, site.id);
-        check(stable([site.summary,site.edition]) === stable([current.summary,current.edition]), '导览已更新，请重新打样', 409);
+        check(stable([site.summary,site.edition,site.sources]) === stable([current.summary,current.edition,current.sources]), '导览已更新，请重新打样', 409);
       }
       project = db.data.projects.find(p => p.sourceVersion === sourceVersion);
       if (!project) {

@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import {guideQuery,narrate} from './lib/narration.mjs';
 import {answerStream} from './lib/sentence-stream.mjs';
 import { getBuildings, getBuildingById, loadArchive } from './lib/qa.mjs';
 import { isWorkAiAvailable } from './lib/saig-work-ai.mjs';
@@ -444,20 +443,9 @@ export function createServer({ env = process.env, request = fetch, auditFilePath
         const rawBuildingId = typeof body.buildingId === 'string' ? body.buildingId.trim() : '';
         const validBuilding = rawBuildingId ? getBuildingById(rawBuildingId) : null;
         const buildingId = validBuilding ? validBuilding.id : undefined;
-        let result;
-        const query={question,lang,buildingId,repeat:body.repeat};
-        if (isWorkAiAvailable(env)) {
-          result = await askHeritageWithWorkAI({...query,env});
-        } else {
-          const localRes = narrate(await arrange(guideQuery(query), env, request),query);
-          result = {
-            ...localRes,
-            citations: localRes.sources || [],
-            model_source: 'local-archive-engine',
-            aiMode: 'local-fallback',
-            aiModel: 'local-fallback'
-          };
-        }
+        const result = await askHeritageWithWorkAI({
+          question,lang,buildingId:rawBuildingId||undefined,context:body.context,repeat:body.repeat,env
+        });
         const cleanQuestion = sanitizeQaQuestion(question);
         if (cleanQuestion) {
           const primaryBuilding = result.matchedBuildings?.[0] || validBuilding || null;
@@ -555,8 +543,8 @@ export function createServer({ env = process.env, request = fetch, auditFilePath
         }
         const lang = body.lang === 'en' ? 'en' : body.lang === 'zh' ? 'zh' : undefined;
         const buildingId = typeof body.buildingId === 'string' ? body.buildingId : undefined;
-        const verdict = await judgeHistoricalQuery({ question, lang, buildingId, env });
-        const saved = auditStore.recordJudgement(verdict, { question });
+        const verdict = await judgeHistoricalQuery({ question, lang, buildingId, context:body.context, env });
+        const saved = auditStore.recordJudgement(verdict, { question:sanitizeQaQuestion(question) });
         return sendJson(res, 200, saved);
       }
 

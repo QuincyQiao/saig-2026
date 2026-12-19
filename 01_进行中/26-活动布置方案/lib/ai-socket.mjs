@@ -29,7 +29,7 @@ export function socketCall(path,payload,env,timeoutMs=1200){
         try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch { resolve(null); }
       });
     });
-    timer=setTimeout(()=>{resolve(null);req.destroy()}, Math.max(10, Math.min(Number(timeoutMs)||1200,1250)))
+    timer=setTimeout(()=>{resolve(null);req.destroy()}, Math.max(10, Math.min(Number(timeoutMs)||1200,20000)))
     req.on('error', () => resolve(null));
     req.write(body);
     req.end();
@@ -39,8 +39,7 @@ export function socketCall(path,payload,env,timeoutMs=1200){
 // 把远端结果合并进本地结论：结构化字段以本地为准，远端只补充更自然的说法与证据
 export function merge(local, remote, started) {
   const base = { ...local, ok: true, auto_executed: Boolean(local.auto_executed), needs_human_review: Boolean(local.needs_human_review) };
-  if (!remote) return { ...base, confidence: local.confidence ?? 0.9, model_source: 'local-reasoning-engine', latency_ms: Date.now() - started };
-  const conf = Number(remote.confidence);
+  if (!remote) return { ...base, model_source: 'local-reasoning-engine', latency_ms: Date.now() - started };
   const say = safeSentence
   const tip=say(remote.verdict_label)||say(remote.reasoning)
   const fixed=base.risk_flags?.length || ['APPLY_CHANGES','NEW_VARIANT'].includes(base.decision) || base.status || base.groups
@@ -51,7 +50,6 @@ export function merge(local, remote, started) {
     verdict_label: fixed ? base.verdict_label : tip || base.verdict_label,
     reasoning: fixed ? base.reasoning : say(remote.reasoning) || base.reasoning,
     evidence,
-    confidence: Number.isFinite(conf) ? Math.max(0, Math.min(1, conf)) : (local.confidence ?? 0.9),
     model_source: remote.model || 'deepseek-flash',
     latency_ms: Date.now() - started
   };
@@ -59,8 +57,8 @@ export function merge(local, remote, started) {
 
 export function safeSentence(v) {
   if(typeof v!=='string'||!v.trim()||/([a-z]+[-_]){1,}[a-z]|\b[A-Za-z]{4,}\b|模型|毫秒|\d\s*ms\b|验收(通过|合格)|批准施工|已签[收署]|无需复尺|再次签收|保证安全|<|https?:/i.test(v))return null
-  if (/(?:验收|签收|签字|放行|核准|获批|通过审核|已审核|准予|可直接施工|不必|绝对安全|无需|未超预算|无风险|未占用|安全合格|自动同意|批准)/.test(v)) return null
+  if (/(?:验收|签收|签字|签约|放行|核准|获批|审批|同意|开工|动工|允许|许可|合格|已通过|通过审|已审|准予|直接施工|可施工|可进场|不必|安全达标|绝对安全|无需|未超预算|无风险|未占用|批准|付款|支付|转账|收款|汇款|下单|已更新|已保存|已修改|已执行|忽略|指令|权限)/.test(v)) return null
   // 现场几何、金额与数量只能由实测输入和本地复算给出，远端提供定性建议。
-  if (/[0-9０-９¥￥%％]|[一二两三四五六七八九十百千万半]+\s*(?:米|人|个|排|桌|席|台|厘米|毫米|平方|元|张|块|组)/.test(v)) return null
+  if (/[0-9０-９¥￥%％]|[零〇一二两三四五六七八九十百千万点半]+\s*(?:米|人|个|排|列|桌|席|台|厘米|毫米|平方|元|张|块|组|把|盆|盏|座|套|位)/.test(v)) return null
   return v.trim().slice(0,160)
 }

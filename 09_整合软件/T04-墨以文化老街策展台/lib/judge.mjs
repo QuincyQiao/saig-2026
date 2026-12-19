@@ -1,4 +1,4 @@
-import { check, find, id, now, publicText, redact, str } from './common.mjs';
+import { check, find, id, now, publicText } from './common.mjs';
 import { judgeWithAI } from './ai-judge-client.mjs';
 import { verified } from './heritage.mjs';
 import { designRisks } from './design-rules.mjs';
@@ -24,7 +24,7 @@ function factors(db,stage,input) {
   function risk(flag,block=true) {flags.push(flag);hard||=block;}
   if(stage==='heritage'){
     const answer=verified(input,db.buildings);
-    facts.question=answer.unverified?'未匹配核验范围':input.question;
+    facts.intents=answer.intents||[];
     facts.matches=answer.matchedBuildings.map(b=>b.id);
     evidence.push(`匹配 ${facts.matches.length} 处，${answer.sources.length} 条出处`,
       ...answer.sources.slice(0,4).map(s=>s.label));
@@ -37,7 +37,7 @@ function factors(db,stage,input) {
     if(p.buildingId&&!site)risk('unknown_building');
     if(!site&&!p.theme)risk('missing_theme',false);
     if(!spec||['widthMm','heightMm','bleedMm'].some(k=>input[k]!=null&&Number(input[k])!==spec[k]))risk('print_size');
-    facts.theme=redact(str(p.theme??site?.name.zh,100));facts.spec=spec;
+    facts.hasTheme=Boolean(p.theme||site);facts.spec=spec;
     evidence.push(site?site.motif.name:'自由主题，使用原创几何图形',spec?`${spec.widthMm}×${spec.heightMm} mm，出血 ${spec.bleedMm} mm`:'载体不在工艺库','强制显式 AI 标识');
   } else if(stage==='compliance'){
     const key=input.assetId??input.inspectionId??input.ledgerId;
@@ -60,7 +60,7 @@ function factors(db,stage,input) {
     if(db.data.activities.some(x=>x.id!==a.id&&x.location===a.location&&x.dateText===date))risk('venue_conflict');
     if(!Array.isArray(a.approvedAssetIds??[])||(a.approvedAssetIds??[]).some(k=>!db.data.ledger.some(r=>r.id===k&&r.approvedForEvent)))risk('asset_unapproved');
     if(/未成年|儿童|亲子/.test(a.audience??'')&&/酒吧|深夜|成人专场/.test(String(a.title)+a.location))risk('audience_conflict');
-    facts.title=redact(str(a.title,80));facts.capacity=cap;
+    facts.hasTitle=Boolean(a.title);facts.capacity=Number.isInteger(cap)?cap:null;facts.enrolled=count;
     evidence.push(`报名 ${count} / 限额 ${cap}`,flags.includes('venue_conflict')?'场地时间重复':'核对现有场次','仅限本活动使用报名信息');
   }
   const review=flags.length>0;
@@ -78,12 +78,21 @@ export async function judge(db,body) {
   check(input&&typeof input==='object'&&!Array.isArray(input));
   const [orderId,scenario]=jobs[stage];
   const {local,facts}=factors(db,stage,input);
-  const response=await judgeWithAI({orderId,scenario,input:facts,context:{evidence:local.evidence,risk_flags:local.risk_flags},
-    fallbackJudge:()=>local,skipRemote:!process.env.SAIG_AI_SOCKET||process.env.SAIG_AI_OFFLINE==='true'});
-  const {decision,verdict_label,confidence,reasoning,evidence,risk_flags,suggested_action,model_source,latency_ms}=response;
-  const needs_human_review=local.needs_human_review||response.needs_human_review||/REVIEW|BLOCK|REJECT/.test(decision);
-  return audit(db,{ok:true,stage,type:'judge',decision,verdict_label,confidence,reasoning,evidence,
-    risk_flags:[...new Set([...risk_flags,...local.risk_flags])],suggested_action,needs_human_review,
+  const custom=stage==='heritage'&&facts.matches.some(id=>db.buildings.find(b=>b.id===id)?.custom);
+  const response=await judgeWithAI({orderId,scenario,input:facts,
+    context:{decision:local.decision,risk_flags:local.risk_flags,evidence_count:local.evidence.length},
+    fallbackJudge:()=>local,skipRemote:custom||!process.env.SAIG_AI_SOCKET||process.env.SAIG_AI_OFFLINE==='true'});
+  // Keep local evidence and UI wording even if a remote reply includes invented
+  // text. A review recommendation has no authority over the underlying action.
+  const {model_source,latency_ms}=response;
+  const restrictive=['AUTO_BLOCK','REVIEW'].includes(response.decision);
+  const needs_human_review=local.needs_human_review||response.needs_human_review||restrictive;
+  const decision=local.hard_override?'AUTO_BLOCK':needs_human_review?'REVIEW':
+    response.decision==='ALLOW_WITH_GUIDE'?'ALLOW_WITH_GUIDE':local.decision;
+  const review=needs_human_review&&!local.needs_human_review;
+  return audit(db,{ok:true,stage,type:'judge',...local,decision,needs_human_review,
+    ...(review?{verdict_label:'请人工复核',risk_flags:[...local.risk_flags,'manual_review'],
+      suggested_action:'请对照原始记录再次核对'}:{}),
     auto_executed:local.hard_override||!needs_human_review,model_source,latency_ms});
 }
 export function override(db,key,body) {

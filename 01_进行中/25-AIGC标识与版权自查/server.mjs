@@ -6,7 +6,7 @@ import {join} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {createHash,randomUUID} from 'node:crypto'
 import {inspect,appendMark,metadata,Denied,classifyArtwork} from './lib/image.mjs'
-import {judgeCompliance,createJudgeAuditStore} from './lib/judge.mjs'
+import {judgeCompliance,createJudgeAuditStore,registeredInput} from './lib/judge.mjs'
 import {samples} from './generate.mjs'
 import {qrSvg} from './lib/qr.mjs'
 
@@ -103,8 +103,8 @@ const STATIC_ASSETS=new Map([
 ])
 
 const SEAL_META={
-  COMPLIANT_PASS:{title:'AIGC 双标合规核验通过',subtitle:'显式角标与隐式元数据齐全，符合发布规范'},
-  ORIGINAL_VERIFIED:{title:'原创非 AI 作品核验放行',subtitle:'未检出 AIGC 生成标识，保留原创版权属性'},
+  COMPLIANT_PASS:{title:'检出画面角标与文件标识',subtitle:'请核对字段完整性，来源登记不证明使用许可'},
+  ORIGINAL_VERIFIED:{title:'未检出明确生成信号',subtitle:'未检出标识不代表权属或原创性已获确认'},
   LABEL_REQUIRED:{title:'标识不完整 · 建议补齐合规副本',subtitle:'请回到工作台补全显隐双标后再交付出版/印刷'},
   HIGH_RISK_BLOCKED:{title:'版权高危拦截 · 禁止发布',subtitle:'存在版权或授权红线风险，暂不予合规放行'}
 }
@@ -256,7 +256,7 @@ export function makeServer(dir=join(root,'data'),options={}){
 
   function register(b,input,info,action='查验',parent='',id=randomUUID(),sample=false){
     const existing=records.get(id)
-    const row={id,name:clean(input.name,'未命名'),sha256:sha(b),type:clean(input.type,'数字图像'),source:clean(input.source),license:clean(input.license),...info,action,parent,time:now()}
+    const row={id,name:clean(input.name,'未命名'),sha256:sha(b),type:clean(input.type,'数字图像'),source:clean(input.source),license:clean(input.license),declaration:clean(input.declaration,''),...info,action,parent,time:now()}
     if(sample&&existing?.sha256===row.sha256&&existing.conclusion===row.conclusion)return existing
     save('records',row)
     records.set(id,row)
@@ -394,26 +394,31 @@ export function makeServer(dir=join(root,'data'),options={}){
         }
 
         if(method==='POST'&&path==='/api/ai/judge'){
-          const payload={...input}
-          if(typeof payload.recordId==='string'&&payload.recordId.trim()){
-            const rec=records.get(payload.recordId.trim())
-            if(!rec)return send({ok:false,error:'登记记录不存在'},undefined,404)
-            payload.scan=payload.scan||rec
-            payload.name=payload.name||rec.name
-            payload.type=payload.type||rec.type
-            payload.source=payload.source||rec.source
-            payload.license=payload.license||rec.license
+          // Bind both single and batch checks to the same server-side evidence.
+          const versions=[]
+          function bind(item) {
+            if(!item || typeof item!=='object' || Array.isArray(item))throw Error('作品格式不正确')
+            const id=item.recordId??item.scan?.id
+            if(id===undefined)return item
+            const rec=typeof id==='string'&&records.get(id.trim())
+            if(!rec)throw Object.assign(Error('登记记录不存在'),{statusCode:404})
+            versions.push(version(rec))
+            return registeredInput(rec)
           }
-          return send(await orders.once(req,path,input,{routine:false,
+          let payload
+          if(Array.isArray(input.items)){
+            if(!input.items.length || input.recordId || input.scan?.id)throw Error('请提供独立的批量查验列表')
+            payload={items:input.items.map(bind)}
+          }else payload=bind(input)
+          return send(await orders.once(req,path,{input,versions},{routine:false,
             restore:id=>judgeStore.get(id),
             async run(){
-          const verdict=await judgeCompliance(payload)
-          const saved=judgeStore.recordJudgement(verdict,{
-            name:payload.name||payload.filename||payload.sampleName||verdict.inspection?.name,
-            source:payload.source,
-            license:payload.license
-          })
-          return {ref:saved.id,data:saved}
+              const verdict=await judgeCompliance(payload)
+              const saved=judgeStore.recordJudgement(verdict,{
+                name:payload.name||payload.filename||payload.sampleName||verdict.inspection?.name,
+                source:payload.source, license:payload.license
+              })
+              return {ref:saved.id,data:saved}
             }
           }))
         }
@@ -441,7 +446,9 @@ export function makeServer(dir=join(root,'data'),options={}){
           if(Object.keys(input).some(k=>!['source','license','type'].includes(k)))throw new Denied('只允许更新来源、许可和作品类型')
           const row={...r}
           for(const k of Object.keys(input))row[k]=clean(input[k],r[k])
-          const cls=classifyArtwork(row,{name:row.name,type:row.type,source:row.source,license:row.license})
+          // Updating a description is not a means of removing an existing redline.
+          const cls=r.classification?.code==='HIGH_RISK_BLOCKED'?r.classification:
+            classifyArtwork(row,{name:row.name,type:row.type,source:row.source,license:row.license,declaration:row.declaration})
           row.classification=cls
           row.compliance_conclusion=cls.label
           row.copyright_flags=cls.risk_flags

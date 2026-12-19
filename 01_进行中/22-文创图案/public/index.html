@@ -1651,8 +1651,11 @@ body.saig-demo-active.saig-demo-top-dock.saig-demo-compact {
         </div>
         <div class="form-grid">
           <div class="field">
-            <label for="theme-input">设计主题</label>
+            <label for="theme-input">设计主题 · 也可以一起说载体、配色和风格</label>
             <input maxlength="80" id="theme-input" name="theme" type="text" placeholder="输入任意主题，如：东湖梅花茶席、江城夏夜荷灯、巴公房子红砖斜角…" value="巴公房子红砖斜角" required />
+            <div class="brief-actions"><button type="button" class="btn" id="matchTheme">匹配设计要求</button>
+            <button type="button" class="btn btn-primary" id="applyTheme" hidden>按此打样</button></div>
+            <div id="themeReview" role="status" hidden></div>
           </div>
           <div class="field">
             <label for="story-input">明信片背面故事短注</label>

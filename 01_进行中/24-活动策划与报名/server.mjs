@@ -1,3 +1,4 @@
+import {interpretEventBrief,checkEventPurpose} from './src/event-brief.mjs';
 import {isOpen,publicInfo,passPublicFields,checkPublicText,inAppMessage,dueStage} from './src/event-flow.mjs';
 import {workOrders} from './src/work-order.mjs';
 import {staffAccess} from './src/staff-access.mjs';
@@ -634,6 +635,12 @@ export function createApp({
         return sendJson(res, 200, { ok: true, activities: safeActivities });
       }
 
+      if (method === 'POST' && pathname === '/api/activities/interpret') {
+        if (!isAllowedOrigin(req,env)) return sendJson(res,403,{ok:false,code:'INVALID_ORIGIN'});
+        const body = await readJsonBody(req);
+        return sendJson(res,200,{ok:true,...interpretEventBrief(body)});
+      }
+
       if (method === 'POST' && pathname === '/api/activities') {
         const body = await readJsonBody(req);
         const draft=Boolean(access.hasSession(req)||req.headers['idempotency-key']||req.headers.origin||body.draft);
@@ -671,7 +678,7 @@ export function createApp({
         if (!title || !dateText || !location) {
           return sendJson(res, 400, { ok: false, code: 'VALIDATION_ERROR', error: '请填写完整的活动主题、时间与地点。' });
         }
-        passPublicFields(body);
+        checkEventPurpose(body);
         const plan = await generateActivityPlanAsync(body, { env });
         return sendJson(res, 200, {
           ok: true,

@@ -9,7 +9,7 @@ export function guideQuery(input,sites=getBuildings()) {
   const base=answerQuestion(input,sites);
   const raw=typeof input.question==='string'?input.question.trim():'';
   if(!base.unverified || !raw || raw.length>240 || /[@\u200b-\u200f\u202a-\u202e]/u.test(raw))return base;
-  const focus=sites.find(b=>b.id===input.buildingId);
+  const focus=sites.find(b=>b.id===(input.buildingId||input.context?.buildingId));
   const words=new Map();
   for(const b of sites)for(const a of [...b.aliases,b.name.zh,b.name.en]){
     if(a)words.set(normalize(a),b);
@@ -27,7 +27,7 @@ export function guideQuery(input,sites=getBuildings()) {
     const parts=names.map(answerFor);
     if(parts.some(x=>x.unverified))return base;
     return {...parts[0],answer:parts.map(x=>x.answer).join(' ').replace(/Xian'an Fang/gi,'Xian’an Fang'),
-      matchedBuildings:parts.flatMap(x=>x.matchedBuildings),sources:parts.flatMap(x=>x.sources),
+      context:null, facts:parts.flatMap(x=>x.facts||[]), matchedBuildings:parts.flatMap(x=>x.matchedBuildings),sources:parts.flatMap(x=>x.sources),
       followUps:[...new Set(parts.flatMap(x=>x.followUps.slice(0,2)))]};
   }
   if(names.length>1 || !single)return base;

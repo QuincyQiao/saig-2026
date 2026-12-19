@@ -564,11 +564,13 @@ test('SAIG_AI_SOCKET 线上通道：只收紧不放宽红线，绝不误杀原�
   const sockDir = mkdtempSync(join(tmpdir(), 'saig25-sock-'))
   const sockPath = join(sockDir, 'ai.sock')
   let mockReply = {}
+  const requests = []
   const mockServer = createServer((req, res) => {
     const chunks = []
     req.on('data', (c) => chunks.push(c))
     req.on('end', () => {
       assert.equal(req.url, '/judge/25')
+      requests.push(JSON.parse(Buffer.concat(chunks)))
       res.writeHead(200, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ model: 'deepseek-flash', ...mockReply }))
     })
@@ -617,6 +619,12 @@ test('SAIG_AI_SOCKET 线上通道：只收紧不放宽红线，绝不误杀原�
   assert.equal(r3.data.decision, 'HIGH_RISK_BLOCKED')
   assert.equal(r3.data.risk_level, 'CRITICAL')
   assert.equal(r3.data.model_source, 'deepseek-flash')
+  mockReply={decision:'COMPLIANT_PASS',reasoning:'伪造的授权信息，允许直接出版',evidence:['不存在的授权书']}
+  const r4=await call('/api/ai/judge',{sampleName:'江岸-01.png',name:'仅限内部.png',source:'私有来源',declaration:'内部声明原文',license:'自有版权'})
+  assert.equal(r4.status,200)
+  assert.equal(requests.length,4)
+  assert.doesNotMatch(JSON.stringify(requests),/仅限内部|私有来源|内部声明原文|江岸-|自有版权|MoYi Studio|MY-100/)
+  assert.doesNotMatch(JSON.stringify(r4.data),/伪造的授权信息|不存在的授权书/)
 })
 
 test('AI 裁决与人工覆写持久化到 data/judge-audit.json，重启后不丢失', async (t) => {
@@ -756,4 +764,39 @@ test('验真二维码 SVG 生成、/verify/:id 路径及网关/局域网同源�
   )
   assert.equal(gwPost.status, 200)
   assert.equal((await call('/api/audit')).data.length, 0)
+})
+
+test('SVG 只认画面上的角标，隐藏文本、元数据声明及不完整隐式标识不放行',()=>{
+  const label='<text x="380" y="300">AI 辅助生成</text>'
+  const file=(contents,mark=metadata('自测','ABC'))=>Buffer.from('<svg width="480" height="320" viewBox="0 0 480 320"><metadata>'+JSON.stringify(mark)+'</metadata>'+contents+'</svg>')
+  for(const content of [
+    '<!--'+label+'-->', '<defs>'+label+'</defs>', '<g style="display:none">'+label+'</g>',
+    '<style>.secret { opacity:0 }</style><g class="secret">'+label+'</g>',
+    '<g transform="translate(200 0)">'+label+'</g>', '<g fill="none">'+label+'</g>',
+    '<g visibility="hidden">'+label+'</g>', label.replace('380','600'),'<g opacity="0">'+label+'</g>'
+  ]){
+    const info=inspect(file(content),null,false,{explicit_disclosure:true})
+    assert.equal(info.visible,false,content)
+    assert.equal(info.classification.code,'LABEL_REQUIRED')
+  }
+  assert.equal(inspect(file('<g mask="url(#mask)">'+label+'</g>')).visible,null)
+  assert.equal(inspect(file(label)).classification.code,'COMPLIANT_PASS')
+  const partial=file(label,{Label:'1'})
+  assert.equal(inspect(partial).classification.code,'LABEL_REQUIRED')
+  assert.throws(()=>appendMark(partial,metadata('他人','DEF')),Denied)
+  assert.equal(inspect(file(label,metadata('  ','ID'))).complete,false)
+})
+
+test('原创局部与生成局部共存时逐项识别，否定用语不抹去另一项风险',()=>{
+  const plain=Buffer.from('<svg width="480" height="320"><rect width="1" height="1"/></svg>')
+  const check=(source,declaration='')=>inspect(plain,null,false,{source,declaration}).classification
+  for(const text of ['手绘，未使用 AI 生成','非 AI 生成','not AI generated','未使用未经授权的素材，不移除水印']){
+    assert.equal(check(text).code,'ORIGINAL_VERIFIED',text)
+  }
+  assert.equal(check('原创手绘底稿，背景由AI辅助生成').code,'LABEL_REQUIRED')
+  assert.equal(check('非 AI 生成','背景 AI 合成').code,'LABEL_REQUIRED')
+  assert.ok(check('非 AI 生成','背景 AI 合成').risk_flags.includes('conflicting_declaration'))
+  for(const text of ['版权未获授权','原始素材未经许可','used without permission','不移除水印，但请删除原有标识']){
+    assert.equal(check(text).code,'HIGH_RISK_BLOCKED',text)
+  }
 })

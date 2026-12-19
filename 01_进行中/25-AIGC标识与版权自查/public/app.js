@@ -104,8 +104,9 @@ const VERDICT_CLASS={
 function riskOf(row){
   const clsCode=row.classification?.code
   if(clsCode==='HIGH_RISK_BLOCKED')return {level:'high',label:'版权高危',icon:'xCircle',tone:'is-risk'}
-  if(clsCode==='ORIGINAL_VERIFIED')return {level:'original',label:'待核源',icon:'shieldCheck',tone:'is-ok'}
-  if(row.visible===null)return {level:'review',label:'待复核',icon:'eye',tone:'is-warn'}
+  if(row.visible===null||row.classification?.risk_flags?.includes('conflicting_declaration'))return {level:'review',label:'待复核',icon:'eye',tone:'is-warn'}
+  if(clsCode==='ORIGINAL_VERIFIED')return {level:'original',label:'待核源',icon:'shieldCheck',tone:'is-warn'}
+  if((row.implicit&&!row.complete)||[row.source,row.license].some(value=>!value||/待确认|未知/.test(value)))return {level:'review',label:'待复核',icon:'eye',tone:'is-warn'}
   if(clsCode==='COMPLIANT_PASS'||(row.visible&&row.implicit&&row.complete))return {level:'low',label:'低风险',icon:'shieldCheck',tone:'is-ok'}
   if(row.visible||row.implicit)return {level:'mid',label:'中风险',icon:'alert',tone:'is-warn'}
   return {level:'high',label:'缺双标',icon:'xCircle',tone:'is-risk'}
@@ -273,7 +274,7 @@ $('#batch').onclick=run(async()=>{
   if(rows[0])rememberQrRecord(rows[0])
   runAiJudge({
     name:'示例图库（24件）批量自查',
-    items:rows.map(r=>({name:r.name,type:r.type,source:r.source,license:r.license,scan:r}))
+    items:rows.map(r=>({recordId:r.id}))
   }).catch(()=>{})
 })
 function base64(bytes){
@@ -331,7 +332,7 @@ async function upload(files){
     if(uploaded.length>1){
       runAiJudge({
         name:`批量上传 ${uploaded.length} 件作品`,
-        items:uploaded.map(r=>({name:r.name,type:r.type,source:r.source,license:r.license,scan:r}))
+        items:uploaded.map(r=>({recordId:r.id}))
       }).catch(()=>{})
     }
   }finally{busy=false}
@@ -346,6 +347,8 @@ $('#drop').ondrop=e=>{e.preventDefault();$('#drop').classList.remove('drag');upl
 let currentJudgement=null
 
 function reviewText(j){
+  if(j.risk_flags?.includes('unverified_scan'))return '自报信息仅供初筛，请上传原件查验。'
+  if(j.risk_flags?.includes('conflicting_declaration'))return '来源声明与已检出标识不一致，请核对原件和制作过程。'
   const msg=({
     COMPLIANT_PASS:'画面角标及文件内标识已检出。权属、授权渠道和期限仍需另行确认。',
     ORIGINAL_VERIFIED:'未检出明确的生成信号。请保留底稿、拍摄记录和来源声明供复核。',
@@ -380,17 +383,16 @@ function renderJudgement(j){
   risk.className='ai-risk '+rl
   risk.textContent=RISK_TEXT[rl]||'待核实'
 
-  const confPct=Math.max(0,Math.min(100,Math.round((Number(j.confidence)||0.85)*100)))
-  $('#aiConfidenceBadge').textContent='置信度 '+confPct+'%'
+  $('#aiConfidenceBadge').textContent=j.needs_human_review?'需复核':'已查验'
   const fill=$('#aiConfFill')
-  if(fill)fill.style.width=confPct+'%'
+  if(fill)fill.parentElement.hidden=true
   $('#aiReasoning').textContent=reviewText(j)
 
   const evList=$('#aiEvidenceList')
   evList.replaceChildren()
   for(const item of (j.evidence||[]))evList.append(node('li',evidenceText(item)))
 
-  $('#aiSuggestedAction').textContent=j.decision==='HIGH_RISK_BLOCKED'?'停止使用并核实权利凭据。':j.decision==='LABEL_REQUIRED'?'仅在确认有权处理后，另存补标副本并读回。':'保留来源依据，使用前核对许可范围。'
+  $('#aiSuggestedAction').textContent=j.decision==='HIGH_RISK_BLOCKED'?'停止使用并核实权利凭据。':j.decision==='LABEL_REQUIRED'?(j.protected_bytes?'保留已有标识，请向来源方核实缺项。':'仅在确认有权处理后，另存补标副本并读回。'):'保留来源依据，使用前核对许可范围。'
   const flagsBox=$('#aiRiskFlags')
   flagsBox.replaceChildren()
   const flags=Array.isArray(j.risk_flags)&&j.risk_flags.length?j.risk_flags:['compliance_clean']
@@ -436,7 +438,7 @@ async function syncDetailAi(row){
   box.hidden=true
   const token=box.serial=(box.serial||0)+1
   try{
-    const j=await runAiJudge({recordId:row.id,name:row.name,type:row.type,source:row.source,license:row.license,scan:row})
+    const j=await runAiJudge({recordId:row.id})
     if(box.serial!==token||detailRow!==row)return
     box.hidden=false
     const tag=$('#detailAiTag')
@@ -982,7 +984,7 @@ if (typeof window !== 'undefined' && window.self === window.top &&
     new URLSearchParams(window.location.search).get('embed') !== '1') {
   const mountExhibitGuide = () => {
     if (document.querySelector('script[src*="/saig26/ai-chat.js"]')) return;
-    import('/saig26/ai-chat-profiles.js').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
   else mountExhibitGuide();

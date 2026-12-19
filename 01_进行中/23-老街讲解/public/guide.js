@@ -27,7 +27,7 @@
   }
   function bind({input,send,lang,rate,onState,button,scope,stream,insert,render,finish}) {
     const history=new Map();
-    let controller, epoch=0;
+    let controller, context=null, epoch=0;
     const dialog=g.SaigDialog.bind({
       input,send,lang,stop:()=>g.T04VoicePlayer?.stop(),
       speak:(line,language)=>new Promise(done=>{
@@ -55,12 +55,12 @@
       show(en?'Consulting the archive…':'正在查阅档案…',{pending:true});
       controller=new AbortController();
       const current=controller;
-      const timeout=setTimeout(()=>current.abort(),5000);
+      const timeout=setTimeout(()=>current.abort(),10500);
       if(matchMedia('(max-width:840px)').matches)stream.closest('section')?.scrollIntoView({block:'start'});
       try{
         const res=await fetch('./api/ask',{method:'POST',signal:controller.signal,
           headers:{'Content-Type':'application/json',Accept:g.SaigDialog.channel,'X-Saig-Role':'visitor'},
-          body:JSON.stringify({question,lang:locale,buildingId,channel,repeat})});
+          body:JSON.stringify({question,lang:locale,buildingId,channel,repeat,context})});
         if(!res.ok)throw new Error();
         let buffer='';
         const receive=(text,language)=>{
@@ -77,6 +77,7 @@
           pending:false,unverified:payload.unverified,sources:payload.sources,followUps:payload.followUps});
         history.set(key,repeat+1);
         if(history.size>90)history.delete(history.keys().next().value);
+        context=payload.context||null;
         finish(payload);
       } catch {
         if(epoch!==generation)return;
@@ -87,7 +88,7 @@
         if(epoch===generation){button.disabled=false;controller=null;dialog.finish(turn)}
       }
     }
-    const reset=()=>{++epoch;controller?.abort();controller=null;button.disabled=false;dialog.hangup();dialog.finish();dialog.refresh()};
+    const reset=()=>{context=null;history.clear();++epoch;controller?.abort();controller=null;button.disabled=false;dialog.hangup();dialog.finish();dialog.refresh()};
     return {ask,reset,dialog};
   }
   g.StreetGuide={bind,spoken,readable,cite,story};
@@ -99,7 +100,7 @@ if (typeof window !== 'undefined' && window.self === window.top &&
     new URLSearchParams(window.location.search).get('embed') !== '1') {
   const mountExhibitGuide = () => {
     if (document.querySelector('script[src*="/saig26/ai-chat.js"]')) return;
-    import('/saig26/ai-chat-profiles.js').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
   else mountExhibitGuide();

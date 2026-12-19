@@ -61,7 +61,7 @@ export function initDesk() {
     byId('judgePrivacy').textContent = v.blocked ? '证件信息 · 未保存' : '隐私检查通过';
     byId('judgePrivacy').dataset.ok = v.blocked ? '0' : '1';
 
-    const conf = v.confidence != null && Number.isFinite(Number(v.confidence)) ? Math.max(0, Math.min(1, Number(v.confidence))) : null;
+    const conf = v.model_source && v.model_source!=='local-reasoning-engine' && v.confidence != null && Number.isFinite(Number(v.confidence)) ? Math.max(0, Math.min(1, Number(v.confidence))) : null;
     const confWrap = byId('judgeConf');
     confWrap.hidden = conf == null;
     if (conf != null) {
@@ -125,7 +125,7 @@ export function initDesk() {
         : '按常规服务标准接单并回复住客。 / Accept and reply to the guest.',
       reasoning: overrides.length
         ? `已由前台人工改级 ${overrides.map((o) => `${o.from} → ${o.to}`).join('，')}，以人工结论为准。`
-        : t.needs_human_review ? 'AI 置信度偏低，建议前台人工复核分派。' : '依据住客原话、诉求类别与隐私检查生成分派。',
+        : t.needs_human_review ? '请前台核实未确认的事项。' : '依据住客原话、诉求类别与隐私检查生成分派。',
       evidence: [t.category || 'general', roomLabel(t.room), t.lang === 'en' ? 'English' : '中文'],
       overridden: overrides.length > 0,
       ticket: t,
@@ -243,7 +243,7 @@ export function initDesk() {
     routeEl.classList.toggle('urgent', t.ticket_priority === 'P1');
     byId('deskDetailNote').textContent = window.SaigDialog.plain(t.guestNote);
     byId('deskDetailCtx').innerHTML = t.contextSummary
-      ? `<div class="ticket-ctx"><b>近期提问</b>${escapeHtml(window.SaigDialog.plain(t.contextSummary))}</div>` : '';
+      ? `<div class="ticket-ctx"><b>本次事项</b>${escapeHtml(window.SaigDialog.plain(t.contextSummary))}</div>` : '';
     byId('deskDetailAudits').innerHTML = (t.overrides || [])
       .map((a) => `<div class="ticket-ctx audit"><b>改级留痕</b>${escapeHtml(`${display(a.from)} → ${display(a.to)} · ${display(a.actor)} · ${new Date(a.at).toLocaleString('zh-CN', { hour12: false })}`)}</div>`)
       .join('');

@@ -1016,7 +1016,7 @@ export function renderPatternInner(styleId, themeSpec, palette, uidPrefix = 'pat
     </g>`;
 }
 
-export function generatePatternSvg(styleId, themeSpec, palette, uidPrefix = 'pat') {
+export function generatePatternSvg(styleId, themeSpec, palette, uidPrefix = 'pat', recordId = uidPrefix) {
   const styleMeta = PATTERN_STYLES.find((s) => s.id === styleId) || PATTERN_STYLES[0];
   const inner = renderPatternInner(styleId, themeSpec, palette, uidPrefix);
 
@@ -1032,6 +1032,7 @@ export function generatePatternSvg(styleId, themeSpec, palette, uidPrefix = 'pat
       <historicalReference>${escapeXml(themeSpec.historicalSource)}</historicalReference>
       <aiLabel>${escapeXml(AIGC_LABEL)}</aiLabel>
       <regulation>《人工智能生成合成内容标识办法》</regulation>
+      <AIGC>${escapeXml(JSON.stringify({Label:'1',ContentProducer:'墨以文化',ProduceID:recordId,ReservedCode1:'',ContentPropagator:'',PropagateID:'',ReservedCode2:''}))}</AIGC>
       <aiCode>${AIGC_SHORT}</aiCode>
       <heritageRespect>尊重历史建筑原貌与比例</heritageRespect>
     </saig-provenance>
@@ -1043,7 +1044,7 @@ export function generatePatternSvg(styleId, themeSpec, palette, uidPrefix = 'pat
 export function generateThreePatterns(themeSpec, palette, projectId = 'prj') {
   return PATTERN_STYLES.map((style, idx) => {
     const id = `${projectId}-${style.id}`;
-    const svg = generatePatternSvg(style.id, themeSpec, palette, `p${idx + 1}-${style.id}`);
+    const svg = generatePatternSvg(style.id, themeSpec, palette, `p${idx + 1}-${style.id}`, id);
     return {
       id,
       styleId: style.id,

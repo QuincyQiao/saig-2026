@@ -493,7 +493,7 @@ async function judge(seq,override) {
         <h3>${ico('ai')}AI 工艺评审</h3>
         <span class="verdict ${isProof?'verdict-proof':'verdict-review'}">${ico(isProof?'check':'alert')}${escapeHtml(d.verdict_label)}</span>
       </div>
-      <div class="confidence"><span>置信度</span><span class="confidence-track"><span class="confidence-fill" style="--v:${(pct/100).toFixed(2)}"></span></span><b>${pct}%</b></div>
+      <div class="confidence" ${d.model_source==='local-reasoning-engine'?'hidden':''}><span>置信度</span><span class="confidence-track"><span class="confidence-fill" style="--v:${(pct/100).toFixed(2)}"></span></span><b>${pct}%</b></div>
       <p class="judge-reason">${escapeHtml(window.MoyiDisplay.text(d.reasoning))}</p>
       ${evidence||risks?`<div class="evidence-chips">${risks}${evidence}</div>`:''}
       <div class="judge-foot">
@@ -571,9 +571,16 @@ function renderHistory() {
   });
 }
 
-async function loadProject(projectId,style) {
+let draftEdited=false, editRevision=0;
+for(const input of [el.themeInput,el.storyInput,el.useCustomColor,el.colorPrimary,el.colorAccent]) {
+  input.addEventListener('input',()=>{draftEdited=true;editRevision++;});
+}
+async function loadProject(projectId,style,automatic=false) {
+  const revision=editRevision;
+  if(automatic && draftEdited) return false;
   const res = await apiJson(`./api/projects/${encodeURIComponent(projectId)}`);
-  if (!res.ok) return;
+  if (!res.ok || revision!==editRevision) return false;
+  draftEdited=false;
   state.activeProject = res.data.project;
   state.selectedStyleId = style || state.activeProject.patterns[0]?.styleId || 'woodcut_engraving';
   state.selectedPresetId = state.activeProject.themeSpec.id;
@@ -593,6 +600,7 @@ async function loadProject(projectId,style) {
   renderSignoffStatus(state.activeProject);
   syncDualIframe(false);
   await loadPrintPreview();
+  return true;
 }
 
 async function refreshProjectsList() {
@@ -606,7 +614,7 @@ async function refreshProjectsList() {
 let generation=0;
 const requests=new Map();
 async function triggerGenerate() {
-  const serial=++generation;
+  const serial=++generation, revision=editRevision;
   clearAlert();
   el.btnGenerate.disabled = true;
   setGenerateLabel('矢量生成中…');
@@ -638,8 +646,10 @@ async function triggerGenerate() {
       return;
     }
 
+    if (revision!==editRevision) {await refreshProjectsList();return;}
     state.activeProject = res.data.project;
-    state.selectedStyleId = state.activeProject.patterns[0].styleId;
+    const preferred=briefChoice?.theme===theme&&briefChoice.evidence.styleId?briefChoice.styleId:null;
+    state.selectedStyleId = state.activeProject.patterns.find(x=>x.styleId===preferred)?.styleId || state.activeProject.patterns[0].styleId;
     state.selectedPresetId=state.activeProject.themeSpec.id;
     el.storyInput.placeholder=state.activeProject.themeSpec.postcardStory;
     renderPresets();
@@ -703,7 +713,63 @@ async function runRedlineTest(kind) {
   el.guardrailResult.classList.remove('hidden');
 }
 
+let briefChoice=null
+function attachIntent(){
+  const trigger=document.getElementById('matchTheme'),review=document.getElementById('themeReview'),apply=document.getElementById('applyTheme')
+  let offer=null,seq=0
+  const reset=()=>{seq++;offer=null;trigger.disabled=false;review.hidden=true;apply.hidden=true}
+  const stamp=()=>JSON.stringify([el.themeInput.value,el.storyInput.value,state.selectedPaletteId,state.selectedProductId,
+    state.selectedStyleId,el.useCustomColor.checked,el.colorPrimary.value,el.colorAccent.value,state.activeProject?.id])
+  async function preview(value,signal){
+    const prompt=String(value||'').trim()
+    if(!prompt){el.themeInput.focus();return '请输入设计主题。'}
+    reset()
+    const token=seq,start=stamp()
+    trigger.disabled=true;review.textContent='正在核对主题与载体…';review.hidden=false
+    try{
+      const res=await apiJson('./api/ai/ideate',{method:'POST',body:JSON.stringify({prompt,parseOnly:true,
+        context:briefChoice&&/改|换|再做|还是/.test(prompt)?briefChoice:{}})})
+      if(signal?.aborted||seq!==token)return ''
+      if(start!==stamp())throw Error('您已修改设计，请重新匹配。')
+      const p=res.data?.plan
+      if(!res.ok||!p)throw Error(res.data?.message||'请再说清楚主题和载体。')
+      const label=(key,id)=>state.meta[key]?.find(x=>x.id===id)?.name
+      const product=p.evidence.productId?label('products',p.productId):null
+      const style=p.evidence.styleId?label('styles',p.styleId):null
+      const palette=p.evidence.paletteId?label('palettes',p.paletteId):null
+      const message=[p.theme,product,style,palette&&el.useCustomColor.checked?'保留手选颜色':palette,
+        p.explicitStory?'短注「'+p.explicitStory+'」':''].filter(Boolean).join(' · ')
+      review.textContent=message;apply.hidden=false
+      offer={p,product,style,palette,start}
+      return message+'。核对后可应用到设计。'
+    }catch(e){
+      if(seq===token)review.textContent=e.message
+      return e.message
+    }finally{if(seq===token)trigger.disabled=false}
+  }
+  el.themeInput.saigAnswer=(text,signal)=>preview(text,signal)
+  el.themeInput.addEventListener('input',reset)
+  trigger.onclick=()=>preview(el.themeInput.value)
+  apply.onclick=()=>{
+    if(!offer)return
+    const {p,product,style,palette,start}=offer
+    if(stamp()!==start){reset();review.textContent='当前设计有变更，请重新匹配。';review.hidden=false;return}
+    if(p.explicitStory&&el.storyInput.value.trim()&&el.storyInput.value.trim()!==p.explicitStory){
+      review.textContent='手填短注与要求不同，已保留原文。请先核对或清空短注。';return
+    }
+    briefChoice=p;draftEdited=true;editRevision++
+    el.themeInput.value=p.theme;state.selectedPresetId=p.presetId
+    if(p.explicitStory)el.storyInput.value=p.explicitStory
+    if(product)state.selectedProductId=p.productId
+    if(style)state.selectedStyleId=p.styleId
+    if(palette&&!el.useCustomColor.checked)state.selectedPaletteId=p.paletteId
+    reset();renderPresets();renderPalettes();renderProductTabs()
+    triggerGenerate()
+  }
+}
+
 function bindEvents() {
+  attachIntent();
   document.getElementById('reset-demo').onclick=async event=>{
     const button=event.currentTarget;
     button.disabled=true;
@@ -1052,12 +1118,13 @@ async function init() {
 
 window.openProofQrModal = openProofQrModal;
 
-window.openStudioProject=async (id,style,product)=>{
+window.openStudioProject=async (id,style,product,automatic=false)=>{
   await ready;
   await refreshProjectsList();
+  if(automatic && draftEdited) return false;
   state.selectedProductId=product||'postcard';
   state.postcardSide='front';
   renderProductTabs();
-  await loadProject(id,style);
+  return loadProject(id,style,automatic);
 };
 const ready=init();

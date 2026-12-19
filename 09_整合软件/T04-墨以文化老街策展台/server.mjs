@@ -281,7 +281,7 @@ export function createServer({dataDir=defaultDir(),heartbeatMs=15000}={}) {
           const p=find(data.projects,match[1]),action=match[2];
           if(get&&!action)return ok({project:p});
           if(get&&action==='provenance.csv')return download('csv',provenanceCsv(p),p.id);
-          if(get&&action?.startsWith('svg/'))return send(res,'svg',art(p,action.slice(4),'postcard','svg',false,db));
+          if(get&&action?.startsWith('svg/'))return send(res,'svg',art(p,action.slice(4),'postcard','svg',true,db));
           if(get&&action?.startsWith('art/')){
             const vid=action.slice(4);
             const r=resolveArtwork(p,vid,db);
@@ -296,7 +296,7 @@ export function createServer({dataDir=defaultDir(),heartbeatMs=15000}={}) {
           if(get&&action?.startsWith('print/')){
             const format=q.get('format')||'svg';
             check(['svg','pdf'].includes(format),'印刷稿仅支持 SVG 和 PDF');
-            return download(format,art(p,q.get('variant')??undefined,action.slice(6),format,false,db),p.id);
+            return download(format,art(p,q.get('variant')??undefined,action.slice(6),format,true,db),p.id);
           }
           if(post&&action==='render-png'){
             check(!removalIntent(b)&&b.aiLabel!==false,'禁止隐藏角标',403);

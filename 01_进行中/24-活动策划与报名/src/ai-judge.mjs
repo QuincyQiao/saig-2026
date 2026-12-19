@@ -881,15 +881,7 @@ export function mergeRemoteEventVerdict(local, remote) {
   // 线上模型收紧裁决（如本地放行，模型识别出更隐蔽的冲突/文案夸大/隐私风险）
   if (remoteRank > localRank) {
     const isRedline = remoteDecision === 'REDLINE_BLOCKED';
-    const nextEvidence = [
-      ...(Array.isArray(remote.evidence) ? remote.evidence.map((e) => scrubSensitiveText(e, 120)) : []),
-      ...local.evidence
-    ].filter(Boolean);
-    const nextFlags = [
-      ...(Array.isArray(remote.risk_flags) ? remote.risk_flags.map((f) => scrubSensitiveText(f, 60)) : []),
-      ...local.risk_flags
-    ].filter(Boolean);
-
+    const reviewItem= isRedline ? '报名数据用途' : remoteDecision==='COPY_FIX_REQUIRED' ? '宣传用语与标识' : '人群、场地承载与时段';
     return {
       ...local,
       decision: remoteDecision,
@@ -897,16 +889,10 @@ export function mergeRemoteEventVerdict(local, remote) {
       confidence: Number.isFinite(Number(remote.confidence))
         ? Number(Math.max(0.55, Math.min(0.99, Number(remote.confidence))).toFixed(2))
         : local.confidence,
-      reasoning:
-        typeof remote.reasoning === 'string' && remote.reasoning.trim().length >= 8
-          ? scrubSensitiveText(remote.reasoning, 360)
-          : local.reasoning,
-      evidence: [...new Set(nextEvidence)].slice(0, 6),
-      risk_flags: [...new Set(nextFlags)].slice(0, 8),
-      suggested_action:
-        typeof remote.suggested_action === 'string' && remote.suggested_action.trim().length >= 6
-          ? scrubSensitiveText(remote.suggested_action, 260)
-          : local.suggested_action,
+      reasoning: '请进一步核实'+reviewItem+'，本场尚需主办方确认。',
+      evidence: local.evidence,
+      risk_flags: [...new Set([...local.risk_flags,'requires_review'])],
+      suggested_action: '核查'+reviewItem+'后再决定是否发布。',
       auto_executed: isRedline,
       needs_human_review: true,
       model_source: modelSource,
@@ -919,36 +905,7 @@ export function mergeRemoteEventVerdict(local, remote) {
   const mergedConf = Number.isFinite(Number(remote.confidence))
     ? Number(Math.max(0.5, Math.min(0.99, local.confidence * 0.6 + Number(remote.confidence) * 0.4)).toFixed(2))
     : local.confidence;
-  const mergedEvidence = [
-    ...local.evidence,
-    ...(Array.isArray(remote.evidence) ? remote.evidence.map((e) => scrubSensitiveText(e, 120)) : [])
-  ].filter(Boolean);
-  const mergedFlags = [
-    ...local.risk_flags,
-    ...(Array.isArray(remote.risk_flags) ? remote.risk_flags.map((f) => scrubSensitiveText(f, 60)) : [])
-  ].filter(Boolean);
-
-  return {
-    ...local,
-    confidence: mergedConf,
-    reasoning:
-      local.decision !== 'REDLINE_BLOCKED' &&
-      typeof remote.reasoning === 'string' &&
-      remote.reasoning.trim().length >= 10
-        ? scrubSensitiveText(remote.reasoning, 360)
-        : local.reasoning,
-    evidence: [...new Set(mergedEvidence)].slice(0, 6),
-    risk_flags: [...new Set(mergedFlags)].slice(0, 8),
-    suggested_action:
-      local.decision !== 'REDLINE_BLOCKED' &&
-      typeof remote.suggested_action === 'string' &&
-      remote.suggested_action.trim().length >= 8
-        ? scrubSensitiveText(remote.suggested_action, 260)
-        : local.suggested_action,
-    model_source: modelSource,
-    fallback_used: false,
-    latency_ms: latencyMs
-  };
+  return {...local,confidence:mergedConf,model_source:modelSource,fallback_used:false,latency_ms:latencyMs};
 }
 
 /**
@@ -976,15 +933,11 @@ export async function judgeEventWithAI(rawBody = {}, { activity = null, existing
 
   const normalized = normalizeJudgePayload(rawBody, activity);
   const safeInput = {
-    activityId: normalized.activityId,
-    title: scrubSensitiveText(normalized.title, 100),
-    dateText: scrubSensitiveText(normalized.dateText, 80),
-    location: scrubSensitiveText(normalized.location, 100),
     capacity: normalized.capacity,
-    audience: scrubSensitiveText(normalized.audience, 120),
-    weather: scrubSensitiveText(normalized.weather, 100),
-    copy: scrubSensitiveText(normalized.copyText, 360),
-    notes: scrubSensitiveText(normalized.freeText, 240)
+    hasVenue: Boolean(normalized.location), hasTime: Boolean(normalized.dateText),
+    audience: [...new Set(normalized.audience.match(/亲子|少儿|老人|青少年|长者|儿童|学生/g)||[])],
+    weather: [...new Set(normalized.weather.match(/暴雨|雷电|大风|高温|冰雪|雨雪/g)||[])],
+    localChecks:Object.entries(local.checks).map(([key,item])=>({key,level:item.level})),
   };
 
   const remote = await judgeWithAI({

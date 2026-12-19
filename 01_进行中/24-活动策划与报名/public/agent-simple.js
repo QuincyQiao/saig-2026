@@ -8,32 +8,18 @@
     {
       icon: 'camera',
       label: '巴公房子 · 冬日老照片沙龙',
-      prompt: '这周日在巴公房子门口办一场20人的冬日老照片沙龙，预算内要有打卡和小红书文案'
+      prompt: '这周日14:30至17:00在巴公房子门口办一场20人的冬日老照片沙龙，预算内要有打卡和小红书文案'
     },
     {
       icon: 'brush',
       label: '汉口江滩 · 非遗手作微市集',
-      prompt: '下周六下午在汉口江滩三阳广场办一场35人的非遗手作市集，包含汉绣和漆扇体验，需要集章打卡和市集风海报'
+      prompt: '下周六下午两点到五点在汉口江滩三阳广场办一场35人的非遗手作市集，包含汉绣和漆扇体验，需要集章打卡和市集风海报'
     },
     {
       icon: 'landmark',
       label: '八七会址 · 红色剧本微研学',
-      prompt: '本周六上午在鄱阳街八七会址办一场18人的红色历史剧本微研学，要求史实严谨、展陈风设计并生成报名签到码'
+      prompt: '下周六上午九点半到十一点半在鄱阳街八七会址办一场18人的红色历史剧本微研学，要求史实严谨、展陈风设计并生成报名签到码'
     }
-  ];
-
-  const LANDMARK_MAP = [
-    { key: '巴公房子', full: '江岸区黎黄陂路巴公房子门口广场' },
-    { key: '黎黄陂路', full: '江岸区黎黄陂路街头博物馆及周边里份' },
-    { key: '咸安坊', full: '江岸区咸安坊民国里份文化空间' },
-    { key: '三阳广场', full: '江岸区汉口江滩三阳广场林荫步道' },
-    { key: '汉口江滩', full: '江岸区汉口江滩三阳广场林荫步道' },
-    { key: '八七会址', full: '江岸区鄱阳街139号八七会议会址纪念馆及周边街区' },
-    { key: '鄱阳街', full: '江岸区鄱阳街历史文化街区' },
-    { key: '古德寺', full: '江岸区工农兵路古德寺外广场及文创咖啡馆' },
-    { key: '同兴里', full: '江岸区同兴里老里份创意街区' },
-    { key: '江汉路', full: '江岸区江汉路步行街历史建筑广场' },
-    { key: '解放公园', full: '江岸区解放公园湿地科普与文化长廊' }
   ];
 
   // 内联 SVG 图标（线宽 1.65，圆角线帽），替代 emoji
@@ -208,220 +194,17 @@
     }
   }
 
-  function formatDateWithWeekday(dateObj) {
-    const weekNames = ['日', '一', '二', '三', '四', '五', '六'];
-    const y = dateObj.getFullYear();
-    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-    const d = String(dateObj.getDate()).padStart(2, '0');
-    const w = weekNames[dateObj.getDay()];
-    return `${y}年${m}月${d}日（周${w}）`;
-  }
-
-  function resolveRelativeDate(text) {
-    const iso=text.match(/(\d{4}[-.]\d{1,2}[-.]\d{1,2}\s+\d{1,2}:\d{2}(?:\s*[-~至到]\s*\d{1,2}:\d{2})?)/);
-    if(iso)return iso[1];
-    const explicitFull = text.match(/(\d{4}年\d{1,2}月\d{1,2}日(?:\s*[（(]周[一二三四五六日天][）)])?(?:\s*\d{1,2}[:：]\d{2}(?:\s*[-~至到]\s*\d{1,2}[:：]\d{2})?)?)/);
-    if (explicitFull) return explicitFull[1].replace(/\s+/g, ' ').trim();
-
-    const explicitShort = text.match(/(\d{1,2})月(\d{1,2})[日号]/);
-    let slot = '14:30 - 17:00';
-    if (/上午|早上|早间/.test(text)) slot = '09:30 - 12:00';
-    else if (/晚上|夜间|夜场|傍晚/.test(text)) slot = '19:00 - 21:00';
-    else if (/全天/.test(text)) slot = '10:00 - 16:30';
-
-    const now = new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Shanghai'}));
-    if (explicitShort) {
-      const m = Number(explicitShort[1]) - 1;
-      const d = Number(explicitShort[2]);
-      const candidate = new Date(now.getFullYear(), m, d);
-      if (candidate.getTime() < now.getTime() - 24 * 3600 * 1000) {
-        candidate.setFullYear(now.getFullYear() + 1);
-      }
-      return `${formatDateWithWeekday(candidate)} ${slot}`;
-    }
-
-    const cnWeekdayMap = { '日': 0, '天': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6 };
-    const relWeek = text.match(/(这|本|下)?周([一二三四五六日天])/);
-    if (relWeek) {
-      const prefix = relWeek[1] || '这';
-      const targetDay = cnWeekdayMap[relWeek[2]];
-      const curDay = now.getDay();
-      let diff = (targetDay - curDay + 7) % 7;
-      if (prefix === '下') {
-        diff += diff === 0 ? 7 : (targetDay <= curDay ? 0 : 7);
-        if (curDay === 0) diff = targetDay === 0 ? 7 : targetDay;
-      }
-      const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
-      return `${formatDateWithWeekday(target)} ${slot}`;
-    }
-
-    if (/周末/.test(text)) {
-      const curDay = now.getDay();
-      const diff = (6 - curDay + 7) % 7 || 7;
-      const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
-      return `${formatDateWithWeekday(target)} ${slot}`;
-    }
-
-    if (/元旦/.test(text)) {
-      const y = now.getMonth() === 0 && now.getDate() <= 3 ? now.getFullYear() : now.getFullYear() + 1;
-      const target = new Date(y, 0, 1);
-      return `${formatDateWithWeekday(target)} ${slot}`;
-    }
-
-    if (/明天/.test(text)) {
-      const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-      return `${formatDateWithWeekday(target)} ${slot}`;
-    }
-
-    if (/后天/.test(text)) {
-      const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
-      return `${formatDateWithWeekday(target)} ${slot}`;
-    }
-
-    // 默认取本周末周日
-    const curDay = now.getDay();
-    const sundayDiff = (7 - curDay) % 7 || 7;
-    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + sundayDiff);
-    return `${formatDateWithWeekday(target)} ${slot}`;
-  }
-
-  function extractFieldLine(text, keys) {
-    for (const key of keys) {
-      const re = new RegExp(`(?:^|\\n)\\s*(?:[-*]\\s*)?${key}\\s*[：:]\\s*([^\\n]+)`, 'i');
-      const m = text.match(re);
-      if (m && m[1]) return m[1].trim();
-    }
-    return '';
-  }
-
-  function detectIntent(rawText) {
-    const t = rawText.trim();
-    const asksCreate = /(?:办一场|办个|办一个|举办|策划|新建|生成|创建|组织|做一场|发起)/.test(t) || /\d+\s*(?:人|位|名|席)/.test(t);
-    const asksInspect = /^(?:查看|查询|看看|打开|切换到|调出|汇总)/.test(t) && !asksCreate;
-    if (asksInspect && cachedActivities.length > 0) {
-      const matched = cachedActivities.find((a) => {
-        const keywords = [a.title, a.location].join(' ');
-        return t.split(/[\s，。,.]+/).some((tok) => tok.length >= 2 && keywords.includes(tok));
-      });
-      if (matched) return { type: 'inspect', activity: matched };
-    }
-    return { type: 'create' };
-  }
-
-  function parseBossPrompt(rawText) {
-    const text = String(rawText || '').trim();
-
-    // 1. 优先识别结构化 Markdown / TXT 字段
-    const fieldTitle = extractFieldLine(text, ['活动主题', '主题', '名称', '标题']) ||
-      (text.match(/^#\s+([^\n]+)/m)?.[1] || '').trim();
-    const fieldDate = extractFieldLine(text, ['活动时间', '时间', '日期']);
-    const fieldLoc = extractFieldLine(text, ['活动地点', '地点', '场地', '地址']);
-    const fieldCap = extractFieldLine(text, ['人数上限', '人数', '规模']);
-    const fieldNotes = extractFieldLine(text, ['特别说明', '预算与需求', '预算', '需求', '备注']);
-
-    // 2. 人数解析
-    const capSource = fieldCap || text;
-    const capMatch = capSource.match(/(\d{1,3})\s*(?:人|位|名|席)/) || (fieldCap ? fieldCap.match(/(\d{1,3})/) : null);
-    const capacity = capMatch ? Math.max(5, Math.min(200, Number(capMatch[1]))) : 24;
-
-    // 3. 地点解析
-    let location = fieldLoc;
-    let matchedLandmark = '';
-    for (const item of LANDMARK_MAP) {
-      if (text.includes(item.key)) {
-        matchedLandmark = item.key;
-        if (!location) location = item.full;
-        break;
-      }
-    }
-    if (!location) {
-      const locMatch = text.match(/在([^，。；！？\n]{2,18}?)(?:门口|举办|办一场|办个|办|开展|举行)/);
-      if (locMatch && locMatch[1]) {
-        const rawLoc = locMatch[1].trim();
-        location = rawLoc.startsWith('江岸') ? rawLoc : `江岸区${rawLoc}`;
-      } else {
-        location = '江岸区黎黄陂路巴公房子周边文化空间';
-      }
-    }
-
-    // 4. 时间解析
-    const dateText = fieldDate || resolveRelativeDate(text);
-
-    // 5. 海报风格与调性解析
-    let posterStyle = 'magazine';
-    let styleLabel = '杂志风（红砖人文）';
-    if (/展陈风|美术馆|红色|八七|研学|史实|思辨/.test(text)) {
-      posterStyle = 'exhibition';
-      styleLabel = '展陈风（深靛纪实）';
-    } else if (/市集|手绘|非遗|手作|摆摊|漆扇|汉绣|剪纸/.test(text)) {
-      posterStyle = 'market';
-      styleLabel = '市集手绘风（印章票根）';
-    }
-
-    // 6. 主题解析
-    let title = fieldTitle;
-    if (!title) {
-      const actMatch = text.match(/(?:办一场|举办一场|策划一场|组织一场|开展一场|来一场|发起一场|办个|办一个|做一场|办)\s*([^，。；！？\n]+)/);
-      if (actMatch && actMatch[1]) {
-        title = actMatch[1]
-          .replace(/^(?:大约|约|限额|限定)?\s*\d+\s*(?:人|位|名|席)(?:左右)?的?/, '')
-          .replace(/^(?:一场|一次|一个)/, '')
-          .trim();
-      }
-    }
-    if (!title) {
-      const firstLine = text.split('\n')[0].replace(/^[#*\-\s]+/, '').trim();
-      title = firstLine.split(/[，。；！？]/)[0].slice(0, 26);
-    }
-    title = title.replace(/(?:，.*|要求.*|预算.*)$/, '').trim();
-    if (!title || title.length < 3) {
-      title = matchedLandmark ? `${matchedLandmark}在地文化沙龙` : '江岸冬日文化共创沙龙';
-    }
-    if (matchedLandmark && !title.includes(matchedLandmark) && title.length <= 12) {
-      title = `${matchedLandmark}${title}`;
-    }
-
-    // 7. 预算与特别需求抽取
-    const noteParts = [];
-    if (fieldNotes) noteParts.push(fieldNotes);
-    if (/预算内|控预算|低成本|性价比/.test(text)) {
-      noteParts.push('严控单场预算，优先轻量化复用物料');
-    }
-    if (/打卡|拍照|出片|机位/.test(text)) {
-      noteParts.push('设置现场光影打卡位与出片动线');
-    }
-    if (/小红书|种草|宣传文案/.test(text)) {
-      noteParts.push('配套可直接发布的小红书与朋友圈预热文案');
-    }
-    if (/集章|明信片|印章/.test(text)) {
-      noteParts.push('含现场集章打卡与文创纪念兑换');
-    }
-    if (/史实|严谨|静默/.test(text)) {
-      noteParts.push('史实严谨、馆内静默导览');
-    }
-    if (/零基础|新手/.test(text)) {
-      noteParts.push('零基础友好');
-    }
-    if (/亲子/.test(text)) {
-      noteParts.push('亲子家庭友好');
-    }
-
-    const customNotes = Array.from(new Set(noteParts)).join('；') || '轻量化筹备，报名信息严格仅限本次活动使用';
-
-    return {
-      title,
-      dateText,
-      location,
-      capacity,
-      posterStyle,
-      styleLabel,
-      host: '江岸区墨以文化',
-      customNotes
-    };
+  let briefContext = {}, lastBrief=null;
+  function detectIntent(text) {
+    if (!/^(?:查看|查询|看看|打开|切换到|调出|汇总)/.test(text)) return {type:'create'};
+    const keyword=text.replace(/^(?:查看|查询|看看|打开|切换到|调出|汇总)/,'')
+      .replace(/(?:的)?(?:活动)?(?:报名|签到|名额|进度|情况|人数|详情|数据|名单|了多少人|有多少人|怎么样|如何|[?？。])+/g,'').trim();
+    const matches=keyword?cachedActivities.filter(a=>a.title.includes(keyword) || a.location.includes(keyword)):[];
+    return {type:'inspect',activity:matches.length===1?matches[0]:null};
   }
 
   async function selectExistingInProWorkbench(activityId) {
-    return window.EventDesk.selectActivity(activityId);
+    return window.EventDesk.selectActivity(activityId,true);
   }
 
   function createUserBubble(text, fileMeta) {
@@ -645,7 +428,6 @@
                 <span class="saig-tag ${tone[c.level] || ''}">${svgIcon(c.level === 'pass' ? 'check' : 'alert')}${escapeHtml(c.label)}</span>
               </div>
               <p class="saig-review-reason">${escapeHtml(c.reasoning)}</p>
-              <div class="saig-review-conf"><span class="saig-review-bar"><i style="--fill:${(c.confidence / 100).toFixed(2)}"></i></span><span>${c.confidence}%</span></div>
             </div>`
             )
             .join('')}
@@ -668,7 +450,6 @@
     createUserBubble(displayUserText, attachedMeta);
 
     const intent = detectIntent(combinedText);
-    const parsed = parseBossPrompt(combinedText);
 
     const turn=voice.begin();
     const block=document.createElement('div'),reply=document.createElement('p');
@@ -677,8 +458,50 @@
     block.append(reply);chatFeedEl.append(block);
     try {
       const inspecting=intent.type==='inspect';
-      const activity=inspecting ? await selectExistingInProWorkbench(intent.activity.id) :
-        await window.EventDesk.createDraft(parsed);
+      if (inspecting && !intent.activity) {
+        reply.classList.remove('typing');
+        reply.textContent='请提供能唯一定位本场活动的名称或地点，或在活动簿选择具体场次。';
+        voice.say(reply.textContent,'zh','',turn);
+        return;
+      }
+      let activity;
+      if (inspecting) {
+        activity=await selectExistingInProWorkbench(intent.activity.id);
+        if(activity){lastBrief=null;briefContext={};}
+      } else {
+        const reset=/^(?:另外|重新|另|再)(?:办|开|策划|建)|^(?:换个活动|重新开始)/.test(combinedText);
+        const revise=lastBrief && !reset && /(?:改到|改成|改为|换成|换到|再改|不是|而是|不对|更正|调整为|取消原)/.test(combinedText);
+        const context=reset ? {} : Object.keys(briefContext).length ? briefContext : revise ? lastBrief : {};
+        const parsed=await apiJson('api/activities/interpret',{method:'POST',
+          body:JSON.stringify({prompt:combinedText,context})});
+        if (!parsed.ok) {
+          reply.className='saig-error-card';
+          reply.textContent=parsed.data.error||'请检查活动信息。';
+          voice.say(reply.textContent,'zh','',turn);
+          return;
+        }
+        const next=parsed.data.context;
+        if (!parsed.data.ready) {
+          briefContext=next;
+          if(reset)lastBrief=null;
+          const info=['title','day','time','location','capacity'].filter(key=>briefContext[key])
+            .map(key=>briefContext[key]+(key==='capacity'?' 人':'')).join(' · ');
+          reply.classList.remove('typing');
+          reply.textContent=(info?'已记下 '+info+'。':'')+parsed.data.question;
+          voice.say(reply.textContent,'zh','',turn);
+          return;
+        }
+        if(!Object.keys(parsed.data.evidence||{}).length || (revise &&
+            Object.keys(next).every(k=>next[k]===lastBrief[k]))) {
+          reply.classList.remove('typing');
+          reply.textContent='没有识别到新的活动信息。请说明要改的字段和新内容，原草稿已保留。';
+          voice.say(reply.textContent,'zh','',turn);
+          return;
+        }
+        activity=await window.EventDesk.createDraft(parsed.data.draft,true);
+        lastBrief=next;
+        briefContext={};
+      }
       if(!activity)throw Error('本场活动已切换，请重新选择。');
       const pos=activity.plan.positioning;
       const intro=inspecting? '「'+activity.title+'」已报名 '+activity.stats.registeredCount+' 人，已签到 '+activity.stats.checkedInCount+' 人。' :
@@ -732,7 +555,7 @@
 
   async function jumpToProWorkbench(activityId, tabName) {
     if (activityId) {
-      await selectExistingInProWorkbench(activityId);
+      await window.EventDesk.selectActivity(activityId);
     }
     setMode('pro');
     const targetTab = tabName || 'plan';
@@ -826,7 +649,7 @@
     textareaEl = document.createElement('textarea');
     textareaEl.className = 'saig-textarea';
     textareaEl.rows = 2;
-    textareaEl.placeholder = '例如：这周日在巴公房子门口办一场20人的冬日老照片沙龙，预算内要有打卡和小红书文案';
+    textareaEl.placeholder = '例如：这周日14:30至17:00在巴公房子门口办一场20人的冬日老照片沙龙，预算内要有打卡和小红书文案';
     textareaEl.setAttribute('aria-label', '描述你的活动想法，Enter 发送，Shift+Enter 换行');
 
     fileInputEl = document.createElement('input');
@@ -904,6 +727,7 @@
       if(isBusy)return;
       voice.hangup();voice.stop();chatFeedEl.replaceChildren();
       copyStore.clear();
+      briefContext={};lastBrief=null;
       clearAttachment();
       showNotice('');
     });

@@ -109,7 +109,7 @@ export function privacyVerdict() {
 export function redactNote(value) {
   return value.normalize('NFKC')
     .replace(/[^\s@]+@[^\s@]+|https?:\/\/\S+/gi, '…')
-    .replace(/(?:^我叫(?!车|出租|一辆)|姓名[是:]?|名字是)\s*[\p{Script=Han}a-z]{1,12}|(?:my name is|name:)\s+[a-z]+(?: [a-z]+)?/giu, '…')
+    .replace(/(?:我叫(?!车|出租|一辆)|姓名[是:]?|名字是)\s*[\p{Script=Han}a-z]{1,12}|(?:my name is|name:)\s+[a-z]+(?: [a-z]+)?/giu, '…')
     .replace(/(?:微信|\bwechat\b|\bphone\b|\btel\b|电话)\s*[:号]?\s*[\w.+-]+/gi, '…')
     .replace(/(?:\d[ -]?){5,}/g, '…');
 }

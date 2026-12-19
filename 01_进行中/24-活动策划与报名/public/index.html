@@ -555,6 +555,13 @@
         </button>
       </div>
 
+      <div class="field brief-card">
+        <label for="eventRequest">说说活动安排</label>
+        <textarea class="input" rows="2" id="eventRequest" maxlength="1200" placeholder="例如下周日下午在江汉关东门办一场三十人的读书会"></textarea>
+        <div><button type="button" id="readRequest" class="btn btn-sm">整理到表单</button>
+        <button type="button" id="useRequest" class="btn btn-sm btn-primary" hidden>采用</button></div>
+        <p id="briefReview" role="status" hidden></p>
+      </div>
       <div class="preset-label">参考场景</div>
       <div class="preset-chips" id="presetFillChips">
         <button type="button" class="btn btn-sm" data-preset="0">黎黄陂路摄影沙龙</button>
@@ -595,6 +602,10 @@
             <label for="newHost">主办方</label>
             <input id="newHost" class="input" value="江岸区墨以文化" />
           </div>
+        </div>
+        <div class="field">
+          <label for="newAudience">面向人群</label>
+          <input id="newAudience" class="input" maxlength="100" placeholder="例如亲子家庭" />
         </div>
         <div class="field">
           <label for="newNotes">特别说明（选填）</label>

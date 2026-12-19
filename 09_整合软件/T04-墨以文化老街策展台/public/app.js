@@ -191,7 +191,7 @@
         if (Visitor.bId===buildingId) {window.T04Voice.stop(); clear($('#v-answer')); Visitor.renderGuide();}
       } else {
         Act1.renderList();
-        if (S.bId===buildingId) {window.T04Voice.stop(); clear($('#qa-answer')); Act1.renderStage();}
+        if (S.bId===buildingId) {S.guideRef=null;guideFocus.delete(Act1.dialog);window.T04Voice.stop(); clear($('#qa-answer')); Act1.renderStage();}
       }
     } catch(e){toast(e.message,'bad');}
   }
@@ -567,13 +567,15 @@
     return String(txt ?? '').replace(/\[(?:SRC|CMS|G)-[^\]]+\]/g,'').replace(/[ \t]+/g,' ').trim();
   }
   const recentQuestions = new Map();
+  // Only the current page's guide keeps a focus. Never replay another visitor's log.
+  const guideFocus = new WeakMap();
   async function askArchive(dialog,slot,question,buildingId,lang,owner) {
     const d=window.SaigDialog, turn=dialog.begin();
     const key=JSON.stringify([buildingId,lang,question.trim().toLowerCase()]);
     const check=()=>dialog.current(turn) && (ROLE==='visitor' ? Visitor.bId===buildingId && Visitor.lang===lang : S.bId===buildingId && S.lang===lang);
     try {
       const response=await api('api/heritage/ask',{method:'POST',headers:{Accept:d.channel},raw:true,
-        body:{question,buildingId,lang,repeat:recentQuestions.get(key)||0}});
+        body:{question,buildingId,lang,context:guideFocus.get(dialog),repeat:recentQuestions.get(key)||0}});
       const preview=h('p',{class:'answer-text'});
       let started=false;
       const result=await d.receive(response,(text,language)=>{
@@ -585,6 +587,7 @@
         dialog.say(sentence,language,owner,turn);
       });
       if (!check()) return;
+      guideFocus.set(dialog,result.context||null);
       if (recentQuestions.size>80) recentQuestions.clear();
       recentQuestions.set(key,(recentQuestions.get(key)||0)+1);
       if (!started) for(const s of d.parts(withoutRefs(result.answer),lang)) dialog.say(s,lang,owner,turn);
@@ -643,10 +646,6 @@
   function renderJudge(slot, v, title) {
     clear(slot);
     const tn = tone(v.decision);
-    const pct = Math.max(0, Math.min(100, Math.round((Number(v.confidence) || 0) * 100)));
-    const fill = h('div', { class: 'conf-fill' + (tn === 'pass' ? '' : ' ' + tn) });
-    fill.style.transform = 'scaleX(0)';
-    requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.transform = `scaleX(${pct / 100})`; }));
     const ev = h('div', { class: 'chips' });
     (v.evidence || []).forEach(e => ev.append(h('span', { class: 'chip ev-chip', title: cleanText(e) }, cleanText(e))));
     const rk = h('div', { class: 'chips' });
@@ -683,7 +682,6 @@
       h('div', { class: 'judge-head' },
         h('span', { class: 'judge-title' }, icon('spark'), title),
         h('span', { class: 'badge ' + TONE_BADGE[tn] }, cleanText(v.verdict_label || v.decision))),
-      h('div', { class: 'conf' }, h('span', null, '置信度'), h('div', { class: 'conf-track' }, fill), h('span', { class: 'conf-val num' }, pct + '%')),
       v.reasoning ? h('p', { class: 'judge-reason' }, cleanText(v.reasoning)) : null,
       (v.evidence || []).length ? ev : null,
       (v.risk_flags || []).length ? rk : null,
@@ -696,13 +694,16 @@
   }
   async function runJudge(stage, input, slot, title, key) {
     slot.judgeKey=key;
+    const request=slot.judgeRequest=Symbol();
     clear(slot).append(h('div', { class: 'judge-loading' }, icon('spark'), '正在核对'+title+'…'));
     try {
       const v = await post('api/ai/judge', { stage, input });
+      if (slot.judgeRequest!==request || slot.judgeKey!==key) return null;
       if (key) S.judges.set(key, v);
       if (slot.judgeKey===key) renderJudge(slot, v, title);
       return v;
     } catch (e) {
+      if (slot.judgeRequest!==request || slot.judgeKey!==key) return null;
       clear(slot).append(h('div', { class: 'judge-loading err' }, icon('alert'), '裁决暂不可用：' + e.message));
       return null;
     }
@@ -982,6 +983,7 @@
       this.dialog=guidedConversation($('#qa-input'),q=>this.ask(q),()=>S.lang);
       $('#qa-form').addEventListener('submit', e => { e.preventDefault(); this.ask($('#qa-input').value.trim()); });
       $('#qa-chips').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) { $('#qa-input').value = b.dataset.q; this.ask(b.dataset.q); } });
+      $('#guide-to-event').addEventListener('click',()=>Act4.enterFromBuilding(S.bId,null,S.guideRef));
       $('#to-craft').addEventListener('click', () => Act2.enterFromBuilding());
       $('#cms-open').addEventListener('click', openEditor);
       $('#manual-review').checked = Boolean(S.ws.requireApproval);
@@ -1021,11 +1023,11 @@
       if (!B(id)) return;
       const changed = id !== S.bId;
       S.bId = id;
-      if (changed) this.dialog?.hangup();
+      if (changed) {S.guideRef=null;guideFocus.delete(this.dialog); this.dialog?.hangup();}
       if (changed && window.T04Voice && window.T04Voice.state().owner === 'story') window.T04Voice.stop();
       $$('#b-list .b-item').forEach(b => b.setAttribute('aria-current', String(b.dataset.id === id)));
       this.renderStage();
-      if (changed) { clear($('#qa-answer')); clear($('#qa-judge')); $('#qa-input').value = ''; }
+      if (changed) { clear($('#qa-answer')); clear($('#qa-judge')); $('#qa-judge').judgeRequest=null; $('#qa-input').value = ''; }
       updateFlow();
       if (focus) {
         try { const r = await post('api/workspace/focus', { buildingId: id }); S.ws = r.workspace; }
@@ -1075,17 +1077,27 @@
       const btn = $('#qa-form button[type=submit]');
       busy(btn, true);
       clear(slot).append(h('div', { class: 'judge-loading' }, icon('archive'), '检索已核验档案…'));
-      const judgeP = runJudge('heritage', { question: q, buildingId: b.id, lang: S.lang }, $('#qa-judge'), '史料出处核验', 'heritage');
+      const context=guideFocus.get(this.dialog);
+      const judgeSlot=clear($('#qa-judge'));
+      judgeSlot.judgeRequest=null;
       try {
         const ans = await askArchive(this.dialog,slot,q,b.id,S.lang,'answer-c');
         if(!ans) return;
+        S.guideRef=ans.guideRef||null;
+        const focus=ans.context?.buildingId;
+        if(focus && B(focus) && focus!==S.bId){
+          S.bId=focus;S.cat='all';
+          this.renderFilter();this.renderList();this.renderStage();updateFlow();
+        }
         renderAnswer(slot, ans, q, ans.lang || S.lang, 'answer-c', list => this.renderChips(list));
+        // Recheck the same locally normalized request that produced the answer.
+        runJudge('heritage', {question:ans.reviewQuestion||q,buildingId:b.id,lang:ans.lang,context},
+          judgeSlot,'史料出处核验','heritage');
       } catch (e) {
         clear(slot).append(h('p', { class: 'err' }, e.message));
       } finally {
         busy(btn, false);
       }
-      await judgeP;
     }
   };
 
@@ -1099,6 +1111,9 @@
       sel.append(h('option', { value: '' }, '自定义主题 · 不绑定建筑'));
       sel.value = (S.project && S.project.buildingId) || S.bId;
       $('#craft-notes').value = S.project?.notes || '';
+      for (const el of [sel,$('#craft-theme'),$('#craft-notes')]) el.addEventListener('input',()=>{
+        this.dirty=true;this.editVersion=(this.editVersion||0)+1;
+      });
       $('#craft-notes').addEventListener('input', debounce(() => {
         if (S.product === 'postcard' && this.view === 'mockup' && this.side === 'back') this.renderProof();
       }, 200));
@@ -1162,7 +1177,7 @@
       this.render();
     },
     onShow() {
-      if (!S.project) $('#craft-building').value = S.bId;
+      if (!S.project && !this.dirty) $('#craft-building').value = S.bId;
     },
     products() { return (S.project && S.project.products) || DEFAULT_PRODUCTS; },
     renderHistory() {
@@ -1172,12 +1187,17 @@
       S.projects.slice(0, 30).forEach(p => sel.append(h('option', { value: p.id }, `${fmtTime(p.createdAt)} · ${p.theme}`)));
       if (S.project) sel.value = S.project.id;
     },
-    enterFromBuilding(published = false) {
+    async enterFromBuilding(published = false) {
+      const target=S.bId;
+      if (this.dirty && !await review('当前文创有手填内容。确认用「'+bName(target)+'」的导览选题替换主题和备注？取消可保留原稿。')) return;
+      if (target!==S.bId) return;
+      this.dirty=false;
       setAct(2);
       $('#craft-building').value = S.bId;
       $('#craft-theme').value = '';
       $('#craft-notes').value = '';
-      const existing = !published && S.projects.find(p => p.buildingId===S.bId &&
+      const existing = !published && S.projects.find(p => p.buildingId===S.bId && !p.notes && p.theme===bName(S.bId) &&
+        (!S.guideRef || JSON.stringify(S.guideRef.keys)===JSON.stringify(p.guideRef?.keys)) &&
         (p.editionId || null)===(B(S.bId).edition?.id || null));
       if(existing) { this.setProject(existing); this.queueCheck(); }
       else this.generate();
@@ -1188,7 +1208,8 @@
       const notes=$('#craft-notes').value.trim()||undefined;
       if(!buildingId && !theme){toast('请选择建筑或填写主题','bad');$('#craft-theme').focus();return;}
       this.skeleton('正在编排纹样…');
-      await this.prepare({buildingId,theme,notes});
+      const guideRef=S.guideRef?.buildingId===buildingId?S.guideRef:undefined;
+      await this.prepare({buildingId,theme,notes,guideRef});
     },
     queueCheck() {
       if(!S.project)return;
@@ -1212,6 +1233,7 @@
       this.sequence=(this.sequence||0)+1;
       const seq=this.sequence;
       const fresh=!input.craftProjectId;
+      const editVersion=this.editVersion;
       const btn=$('#craft-go');
       if(fresh)busy(btn,true);
       this.setCheck('预检中…',true);
@@ -1223,7 +1245,10 @@
           '准备「'+subject+'」的'+VARIANT[variant]+' · '+pr.name+'，并查验版权标识。不会授权或对外发布。');
         if(seq!==this.sequence)return;
         S.projects=[project,...S.projects.filter(x=>x.id!==project.id)];
-        if(project.buildingId && project.buildingId!==S.bId){S.bId=project.buildingId;Act1.renderList();Act1.renderStage();}
+        if (fresh && editVersion!==this.editVersion) {
+          this.renderHistory();this.render();toast('新稿已存入历史，保留您刚刚编辑的内容');return;
+        }
+        if(fresh && project.buildingId && project.buildingId!==S.bId){S.guideRef=null;S.bId=project.buildingId;Act1.renderList();Act1.renderStage();}
         if(fresh)this.setProject(project);
         Act3.upsert(original);
         Act3.upsert(asset);
@@ -1312,8 +1337,9 @@
       $('#craft-meta').textContent = window.MoyiMockup.formatCaption(p.theme, fmtTime(p.createdAt)) + (unique ? ' · ' + unique : '');
     },
     setProject(p) {
+      this.dirty=false;
       S.project = p;
-      if(p.buildingId && B(p.buildingId) && p.buildingId!==S.bId){S.bId=p.buildingId;Act1.renderList();Act1.renderStage();}
+      if(p.buildingId && B(p.buildingId) && p.buildingId!==S.bId){S.guideRef=null;S.bId=p.buildingId;Act1.renderList();Act1.renderStage();}
       $('#craft-building').value=p.buildingId||'';
       $('#craft-theme').value=p.theme===bName(p.buildingId)?'':p.theme;
       $('#craft-notes').value = p.notes || '';
@@ -1713,6 +1739,7 @@
       kvRow('文件大小', h('span', { class: 'num' }, fmtBytes(row.bytes)));
       kvRow('登记', isSample ? '—' : h('span', { class: 'num' }, fmtTime(row.at)));
       if (!isSample && row.meta) {
+        if (row.origin?.guideRef) kvRow('导览出处',row.origin.guideRef.citations.join('、'));
         if (row.meta.source) kvRow('素材来源', cleanText(row.meta.source));
         if (row.meta.license) kvRow('权属声明（待核实）', window.MoyiReport.claim(row.meta.license),true);
       }
@@ -1864,7 +1891,7 @@
       $('#activity-select').addEventListener('change', e => this.choose(e.target.value, true));
       $('#toggle-new-activity').addEventListener('click', () => this.toggleForm());
       $('#new-activity').addEventListener('input',e=>{
-        if(e.target.id!=='publish-consent')$('#publish-consent').checked=false;
+        if(e.target.id!=='publish-consent'){this.dirty=true;$('#publish-consent').checked=false;}
       });
       for(const [id,target] of [['jump-ck','#ck-title'],['jump-roster','#roster-title']]){
         $('#'+id).addEventListener('click',()=>{
@@ -1873,6 +1900,7 @@
           $(target).focus({preventScroll:true});
         });
       }
+      $('#na-buildings').addEventListener('change',()=>this.renderGuideRef());
       $('#na-cancel').addEventListener('click', () => this.toggleForm(false));
       $('#new-activity').addEventListener('submit', e => { e.preventDefault(); this.create(); });
       $('#event-tabs').addEventListener('click', e => {
@@ -2004,7 +2032,7 @@
       }
       if ((p.route || []).length) {
         const ul = h('ul', { class: 'route-list' });
-        p.route.forEach((r, i) => ul.append(h('li', null, h('span', { class: 'idx' }, pad2(i + 1)), h('span', null, h('strong', { style: 'font-family:var(--serif);font-weight:500' }, r.name), h('span', { class: 'muted' }, ' · ' + (r.address || '') + (r.observation ? ' · ' + r.observation : ''))))));
+        p.route.forEach((r, i) => ul.append(h('li', null, h('span', { class: 'idx' }, pad2(i + 1)), h('span', null, h('strong', { style: 'font-family:var(--serif);font-weight:500' }, r.name), h('span', { class: 'muted' }, ' · ' + (r.address || '') + (r.observation ? ' · ' + r.observation : '')+(r.guideRef?.citations?.length?' · 出处 '+r.guideRef.citations.join('、'):''))))));
         root.append(h('section', { class: 'plan-sec' }, h('h4', null, '走读路线'), ul));
       }
       if ((p.timeline || []).length) {
@@ -2158,7 +2186,7 @@
       $('#toggle-new-activity').setAttribute('aria-expanded', String(open));
       $('#publish-consent').checked=false;
       if (open) {
-        this.renderBuildingsPick(); this.renderAssetsPick();
+        if(!this.dirty)this.renderBuildingsPick(); this.renderAssetsPick();
         if(!$('#na-date').value)$('#na-date').value=this.nextSaturday();
         $('#na-title').focus();
       }
@@ -2185,17 +2213,32 @@
     enterFromAsset() {
       const asset = Act3.pickApproved();
       if(!asset){toast('请先核实并授权当前物料','bad');return;}
+      const bId=asset.origin?.buildingId || S.bId;
+      this.enterFromBuilding(bId,asset,asset.origin?.guideRef);
+    },
+    async enterFromBuilding(bId,asset,ref) {
+      const b=B(bId);
+      if (!b) {toast('该地标已变动，请重新选取','bad');return;}
+      const label=L(b.name,'zh');
+      const selected=group=>$$('#na-'+group+' input:checked').map(i=>i.value);
+      const route=this.dirty?selected('buildings'):[];
+      const assets=this.dirty?selected('assets'):[];
+      if (this.dirty && !await review('把「'+label+'」'+(asset?'和这件已授权作品':'')+'加入现有活动草稿？已填写的主题、地点及其他选项均保留。')) return;
       setAct(4);
-      $('#publish-consent').checked=false;
-      const bId = (asset && asset.origin && asset.origin.buildingId) || (S.project && S.project.buildingId) || S.bId;
       this.toggleForm(true);
-      this.renderBuildingsPick([bId]);
-      this.renderAssetsPick(asset ? [asset.id] : []);
-      const b = B(bId);
-      if (!$('#na-title').value && b) $('#na-title').value = `${L(b.name, 'zh')}${b.motif ? ' · ' + b.motif.name.split(' · ')[0] : ''}纹样走读`.slice(0, 48);
-      if (!$('#na-date').value) $('#na-date').value = this.nextSaturday();
-      if (!$('#na-location').value && b) $('#na-location').value = L(b.address, 'zh').slice(0, 64);
-      if (!asset) toast('请先核对并登记物料授权', 'bad');
+      this.renderBuildingsPick([...route,bId]);
+      this.renderAssetsPick(asset ? [...assets,asset.id] : assets);
+      this.guideRef=ref?.buildingId===bId?ref:null;
+      if (!$('#na-title').value) $('#na-title').value=(label+' · '+(asset?'纹样走读':'建筑走读')).slice(0,48);
+      if (!$('#na-location').value && b.address?.raw!==null) $('#na-location').value=L(b.address,'zh').slice(0,64);
+      this.dirty=true;
+      this.renderGuideRef();
+    },
+    renderGuideRef() {
+      const ref=this.guideRef;
+      const active=ref && $$('#na-buildings input:checked').some(i=>i.value===ref.buildingId);
+      $('#na-references').textContent=active?'导览出处 · '+bName(ref.buildingId)+' · '+ref.citations.join('、'):'';
+      $('#na-references').hidden=!active;
     },
     async create() {
       const title = $('#na-title').value.trim();
@@ -2209,6 +2252,7 @@
         buildingIds: $$('#na-buildings input:checked').map(i => i.value),
         approvedAssetIds: $$('#na-assets input:checked').map(i => i.value)
       };
+      if(this.guideRef && body.buildingIds.includes(this.guideRef.buildingId)) body.guideRef=this.guideRef;
       if(!$('#publish-consent').checked)return;
       body.confirmed=true;
       const btn = $('#na-submit');
@@ -2219,7 +2263,7 @@
         S.aId = activity.id;
         S.tab = 'plan';
         this.toggleForm(false);
-        $('#new-activity').reset();
+        $('#new-activity').reset();this.dirty=false;this.guideRef=null;this.renderGuideRef();
         this.render();
         $('#act4-title').scrollIntoView({block:'start'});
         updateFlow();
@@ -2338,6 +2382,7 @@
       if (!B(id)) return;
       if (window.T04Voice && window.T04Voice.state().owner === 'v-story') window.T04Voice.stop();
       this.dialog?.hangup();
+      guideFocus.delete(this.dialog);
       this.bId = id;
       clear($('#v-answer'));
       $('#v-ask-input').value = '';
@@ -2383,6 +2428,8 @@
       try {
         const ans = await askArchive(this.dialog,slot,q,this.bId,this.lang,'answer-v');
         if(!ans) return;
+        const focus=ans.context?.buildingId;
+        if(focus && B(focus) && focus!==this.bId){this.bId=focus;this.renderGuide();}
         renderAnswer(slot, ans, q, ans.lang || this.lang, 'answer-v', list => this.renderChips(list));
       } catch (e) { clear(slot).append(h('p', { class: 'err' }, e.message)); } finally { busy(btn, false); }
     },
@@ -2630,7 +2677,7 @@ if (typeof window !== 'undefined' && window.self === window.top &&
     new URLSearchParams(window.location.search).get('embed') !== '1') {
   const mountExhibitGuide = () => {
     if (document.querySelector('script[src*="/saig26/ai-chat.js"]')) return;
-    import('/saig26/ai-chat-profiles.js').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
+    import('/saig26/ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
   else mountExhibitGuide();

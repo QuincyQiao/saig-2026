@@ -199,103 +199,10 @@
     if (fileLabelEl) fileLabelEl.textContent = '';
   }
 
-  function extractLineValue(text, keys) {
-    for (const key of keys) {
-      const re = new RegExp(`(?:^|\\n)\\s*(?:[-*]\\s*)?${key}\\s*[：:]\\s*([^\\n]+)`, 'i');
-      const m = text.match(re);
-      if (m && m[1]) return m[1].trim();
-    }
-    return '';
-  }
-
-  function parseBossIntent(rawText, fileObj) {
-    const fileText = fileObj?.isText ? String(fileObj.textContent || '') : '';
-    const merged = [rawText, fileText].filter(Boolean).join('\n').trim();
-
-    // 提取明信片背面自定义故事
-    let customStory = extractLineValue(merged, ['故事', '背面故事', '建筑故事', '短注', '文案']);
-    if (!customStory) {
-      const storyMatch = merged.match(/(?:背面写|附带故事|故事写)[：:，,\s]*([^。\n]{6,90})/);
-      if (storyMatch && storyMatch[1]) {
-        customStory = storyMatch[1].trim();
-      }
-    }
-
-    // 提取主题词（支持结构化字段或自然语言去指令前缀）
-    let theme = extractLineValue(merged, ['主题', '文创主题', '设计主题', '地标']);
-    if (!theme) {
-      const baseLine = (rawText || '').trim() || fileText.split(/\r?\n/).find((l) => l.trim()) || '';
-      theme = baseLine.split(/[,，。；;\n]/)[0]
-        .replace(/^(?:请帮我|帮我|给我|我要|想做|设计一套|设计一个|设计|生成一套|生成|定制一套|定制)\s*/i, '')
-        .replace(/[，,。；;].*?(?:配色|背面|附带|采用|风格|规格|去掉|隐藏).*$/g, '')
-        .trim();
-      if (!theme && fileObj?.name) {
-        theme = fileObj.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
-      }
-    }
-    if (!theme) {
-      theme = '巴公房子红砖秋日明信片';
-    }
-
-    theme = theme.replace(/(?:明信片|帆布袋|冰箱贴|磁贴|托特包)$/, '').trim() || theme;
-
-    // 判断载体偏好
-    let productId = 'postcard';
-    if (/帆布袋|布袋|托特包|手提袋/.test(merged)) {
-      productId = 'tote_bag';
-    } else if (/冰箱贴|磁贴|磁吸/.test(merged)) {
-      productId = 'fridge_magnet';
-    } else if (/明信片|邮票/.test(merged)) {
-      productId = 'postcard';
-    }
-
-    // 判断主图案风格偏好
-    let styleId = 'woodcut_engraving';
-    if (/扁平|几何|海报/.test(merged)) {
-      styleId = 'flat_geometric';
-    } else if (/印章|纹样|回纹|徽章/.test(merged)) {
-      styleId = 'emblem_pattern';
-    }
-
-    // 判断配色偏好
-    let paletteId = '';
-    if (/咸安坊|石库门/.test(merged)) {
-      paletteId = 'vintage_red_brick';
-    } else if (/古德寺|圆通宝殿/.test(merged)) {
-      paletteId = 'jiangtan_cyan';
-    } else if (/平和打包|水塔/.test(merged)) {
-      paletteId = 'warm_gold_foil';
-    } else if (/江滩|青绿|石青|黛青|青色/.test(merged)) {
-      paletteId = 'jiangtan_cyan';
-    } else if (/暖金|金箔|鎏金|金色|暖黄/.test(merged)) {
-      paletteId = 'warm_gold_foil';
-    } else if (/红砖|复古|朱砂|砖红|秋日/.test(merged)) {
-      paletteId = 'vintage_red_brick';
-    } else if (/江汉关|钟楼/.test(merged)) {
-      paletteId = 'jiangtan_cyan';
-    } else if (/黎黄陂|里份|拱门/.test(merged)) {
-      paletteId = 'warm_gold_foil';
-    } else {
-      paletteId = 'vintage_red_brick';
-    }
-
-    // 检查是否触碰关闭 AI 标识意图
-    const wantsHideAiLabel = /(?:隐藏|去掉|移除|关闭|不要|取消)\s*(?:AI|AIGC|SAIG-AIGC|生成|水印).*?(?:标识|水印|标记|标签)?/i.test(merged);
-
-    // 匹配内置预设（仅在主题完全匹配预设名时才绑定 presetId，避免覆盖自定义主题名）
-    const matchedPreset = cachedMeta?.presets?.find((p) => p.name === theme);
-
-    return {
-      theme,
-      presetId: matchedPreset ? matchedPreset.id : '',
-      customStory,
-      notes: fileObj ? `参考本地素材：${fileObj.name}` : '',
-      productId,
-      styleId,
-      paletteId,
-      hideAiLabel: wantsHideAiLabel,
-      rawMerged: merged
-    };
+  let designContext = {};
+  async function parseBossIntent(rawText, fileObj) {
+    const prompt = [rawText, fileObj?.isText ? fileObj.textContent : ''].filter(Boolean).join('\n');
+    return apiJson('./api/ai/ideate',{method:'POST',body:JSON.stringify({prompt,parseOnly:true,context:designContext})});
   }
 
   function appendUserBubble(text, fileObj) {
@@ -426,12 +333,12 @@
   async function generateAndSyncWorkbench(intent) {
     const result=await apiJson('./api/projects/generate',{method:'POST',body:JSON.stringify({
       theme:intent.theme,customStory:intent.customStory,paletteId:intent.paletteId,
-      notes:intent.rawMerged,hideAiLabel:intent.hideAiLabel
+      presetId:intent.presetId
     })});
     if(!result.ok) return result;
     const project=result.data.project;
-    await window.openStudioProject(project.id,intent.styleId,intent.productId);
-    return {ok:true,project};
+    const synced=await window.openStudioProject(project.id,intent.styleId,intent.productId,true);
+    return {ok:true,project,synced};
   }
 
   async function fetchAllCarrierPreviews(projectId, styleId) {
@@ -594,8 +501,24 @@
 
       const steps = createStepsCard();
 
-      const intent=parseBossIntent(rawText,fileSnapshot);
-      const aiIdeateReason='';
+      const parsed=await parseBossIntent(rawText,fileSnapshot);
+      if (!parsed.ok) {
+        const needsInput=parsed.data.code==='NEED_DESIGN_DETAILS';
+        const message=parsed.data.message||'请补充设计主题和载体。';
+        if (needsInput) designContext=parsed.data.context || {};
+        steps.setStep(1,'is-blocked',message);
+        steps.setStep(2,'is-skipped','未进入打样');
+        steps.setStep(3,'is-skipped','尚未生成');
+        steps.setOverallStatus(needsInput?'等待补充':'已暂停');
+        speak(message);
+        if (!needsInput) steps.msgEl.appendChild(buildBlockedCard(parsed.status,parsed.data,'核对设计需求'));
+        return;
+      }
+      const plan=parsed.data.plan;
+      const intent={...plan,customStory:plan.explicitStory};
+      designContext={theme:intent.theme,presetId:intent.presetId,productId:intent.productId,
+        styleId:intent.styleId,paletteId:intent.paletteId,customStory:intent.customStory};
+      const aiIdeateReason=plan.source || '原创图案，史实待核';
       const carrierShort = CARRIER_LABELS[intent.productId]?.split('（')[0] || '明信片';
       steps.setStep(1, 'is-done', `主题「${intent.theme}」 · 优先载体：${carrierShort}${aiIdeateReason ? ' · ' + aiIdeateReason : ''}`);
 
@@ -609,9 +532,7 @@
           presetId: intent.presetId,
           theme: intent.theme,
           customStory: intent.customStory,
-          notes: intent.rawMerged,
-          paletteId: intent.paletteId,
-          hideAiLabel: intent.hideAiLabel || undefined
+          paletteId: intent.paletteId
         })
       });
 
@@ -641,7 +562,7 @@
       const project = genResult.project;
       speak(`${project.themeSpec.shortName}的三套设计已完成。${project.palette.name}配色将用于${carrierShort}。`);
       const previews = await fetchAllCarrierPreviews(project.id, intent.styleId);
-      steps.setStep(3, 'is-done', `已生成 3 套主图 + ${previews.length} 种载体（已同步工作台）`);
+      steps.setStep(3, 'is-done', `已生成 3 套主图 + ${previews.length} 种载体（${genResult.synced?'已同步工作台':'已保留工作台手填内容，可在历史记录中打开新方案'}）`);
       steps.setOverallStatus('生成完成 · 合规已存证');
 
       const resultCard = buildResultCard(project, previews, intent);
@@ -852,6 +773,7 @@
     });
     clearBtnEl.addEventListener('click', () => {
       chatFeedEl.innerHTML = '';
+      designContext = {};
       clearAttachment();
       showNotice('');
     });

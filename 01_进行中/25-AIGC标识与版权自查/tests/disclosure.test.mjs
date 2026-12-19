@@ -63,3 +63,36 @@ test('补标须本人确认自有，重试返回同一个副本，原字节保�
   assert.equal((await call('mark',{...input,owned:true,image:first.image})).status,403);
 });
 
+
+test('按编号核验始终使用登记原件，客户端不能借样例、扫描值或批量列表替换原件',async t=>{
+  const call=await registry(t)
+  const row=await (await call('inspect',input)).json()
+  const forged={recordId:row.id,sampleName:'江岸-01.png',source:'原创手绘',name:'假记录',
+    scan:{complete:true,visible:true,implicit:true}}
+  const single=await (await call('ai/judge',forged)).json()
+  assert.equal(single.decision,'LABEL_REQUIRED')
+  assert.equal(single.inspection.sha256,row.sha256)
+  assert.equal(single.inspection.recordId,row.id)
+  assert.equal(single.inspection.name,row.name)
+  assert.equal(single.inspection.implicit,false)
+  const batch=await (await call('ai/judge',{items:[forged,{scan:{id:row.id,visible:false}}]})).json()
+  assert.equal(batch.batch_summary.counts.LABEL_REQUIRED,2)
+  assert.ok(batch.batch_summary.items.every(r=>r.sha256===row.sha256))
+  assert.equal((await call('ai/judge',{items:[{recordId:'not-in-registry'}]})).status,404)
+  const claim=await (await call('ai/judge',{source:'AI 生成',license:'自有版权',scan:forged.scan})).json()
+  assert.equal(claim.inspection.complete,false)
+  assert.ok(claim.needs_human_review && claim.risk_flags.includes('unverified_scan'))
+})
+
+test('更新作品类型、来源和许可仍保留已触发的版权拦截',async t=>{
+  const call=await registry(t)
+  const row=await (await call('inspect',{...input,declaration:'原图未经授权'})).json()
+  assert.equal(row.classification.code,'HIGH_RISK_BLOCKED')
+  const path='records/'+row.id
+  const updated=await (await call(path,{license:'自有版权',source:'自绘'},'curator',{},'PATCH')).json()
+  assert.equal(updated.classification.code,'HIGH_RISK_BLOCKED')
+  const check=await (await call('ai/judge',{recordId:row.id,scan:{visible:true,implicit:true}})).json()
+  assert.equal(check.decision,'HIGH_RISK_BLOCKED')
+  const {version}=await (await call(path+'/publication')).json()
+  assert.equal((await call(path+'/publish',{version,confirmed:true})).status,403)
+})

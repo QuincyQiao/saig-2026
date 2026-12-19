@@ -58,3 +58,21 @@ export function saveEdition(db, body, publish) {
   if (publish) db.change('catalog_published', {buildingId}, {buildingId, craftProjectId: null, assetId: null, activityId: null});
   return {...editor(db, buildingId), building: find(db.buildings, buildingId)};
 }
+
+// A handoff carries immutable passage keys. Rebuild names and source IDs
+// from this room's live catalog, even for direct requests to the API.
+export function guideReference(site,ref) {
+  if (!site && !ref) return null;
+  check(site && (!ref || (ref.buildingId===site.id && ref.editionId===(site.edition?.id||null))),
+    '导览点位或版本已经变动，请重新选取出处',409);
+  const rows=passages(site);
+  const keys=ref ? ref.keys : (site.edition?.sourceIndexes||rows.map((_,i)=>i)).map(i=>rows[i].key);
+  check(Array.isArray(keys) && keys.length && keys.length<=rows.length && new Set(keys).size===keys.length,
+    '请提供当前点位的导览出处',422);
+  const selected=keys.map(key=>rows.find(r=>r.key===key));
+  check(selected.every(Boolean),'引文不属于本点位或已经更新，请重新选取',409);
+  const sourceIds=selected.map(s=>s.id);
+  check(!ref?.sourceIds || JSON.stringify(sourceIds)===JSON.stringify(ref.sourceIds),'导览出处不匹配',422);
+  return {buildingId:site.id,editionId:site.edition?.id||null,keys:[...keys],sourceIds,
+    citations:selected.map(s=>s.page?s.id+' 第'+s.page+'页':s.id)};
+}

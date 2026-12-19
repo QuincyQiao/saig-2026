@@ -4,7 +4,7 @@ import { isWorkAiAvailable } from './lib/saig-work-ai.mjs';
 import { chatWithWorkAI } from './lib/work-ai.mjs';
 import { createEnterpriseKit, toCsv } from './lib/enterprise-kit.mjs';
 import { answerStream } from './lib/sentence-stream.mjs';
-import { guestAnswer } from './lib/concierge-answer.mjs';
+import { guestSessions, resolveGuest } from './lib/guest-session.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inspectPrivacyPayload, privacyVerdict, redactNote, PRIVACY_ALERT } from './lib/privacy.mjs';
-import { answerQuestion, inferIntent, routing, getKnowledgeBaseStats, loadKnowledgeBase } from './lib/qa.mjs';
+import { inferIntent, routing, getKnowledgeBaseStats, loadKnowledgeBase } from './lib/qa.mjs';
 import { qrSvg } from './lib/qr.mjs';
 import { handleTtsRequest } from './lib/tts-proxy.mjs';
 
@@ -92,31 +92,31 @@ function getLanIp() {
 
 const dispatch = ['DISPATCH_FRONT_DESK', 'DISPATCH_URGENT'];
 
-async function judge(message, qa) {
+async function judge(message, qa, preview = false) {
   const local = inferIntent(message, qa);
   const result = await judgeWithAI({
     orderId: 32, scenario: '巴公房子中英住客意图识别、隐私检查和工单分派',
-    input: { message: redactNote(message).replace(/\d+/g, '#'), language: qa.lang },
+    input: { language: qa.lang, category:local.category },
     context: {
       decisions: 'AUTO_ANSWER 仅指南可答；DISPATCH_FRONT_DESK 需服务或待核实；DISPATCH_URGENT 紧急设施医疗安全；REDLINE_BLOCKED 证件隐私。依据请用中英双语，禁止复述个人信息。',
-      topics: qa.matchedIds, signals: local.evidence,
+      topics: qa.matchedIds?.filter(id=>!id.startsWith('kb-')), signals: local.evidence.filter(e=>!e.startsWith('指南')),
     },
     // A missing gateway decision must not be reported as a model verdict.
     fallbackJudge: () => ({ ...local, decision: 'UNCLASSIFIED' }),
-    skipRemote: !process.env.SAIG_AI_SOCKET,
-    ...(local.ticket_priority === 'P1' ? { timeoutMs: 650 } : {}),
+    skipRemote: !process.env.SAIG_AI_SOCKET || qa.progress!==undefined || qa.sourceType==='desk',
+    timeoutMs: local.ticket_priority === 'P1' ? 650 : qa.matchedIds?.length===1 ? 400 : 1250,
   });
   const { decision, reasoning, evidence, risk_flags, confidence, latency_ms } = result;
   if (decision === 'REDLINE_BLOCKED') return { ...privacyVerdict(), model_source: 'deepseek-flash', latency_ms };
   // The gateway can escalate. It cannot suppress a local hazard or invent an FAQ answer.
   if (result.model_source !== 'local-reasoning-engine' &&
       (dispatch.includes(decision) || decision === 'AUTO_ANSWER') &&
+      (preview || decision===local.decision) &&
       !(local.ticket_priority === 'P1' && decision !== local.decision) &&
       !(decision === 'AUTO_ANSWER' && local.decision !== decision) &&
       !inspectPrivacyPayload([reasoning, evidence, risk_flags], true).blocked) {
     return {
-      ...local, ok: true, decision, reasoning, evidence, confidence, latency_ms,
-      risk_flags: [...new Set([...local.risk_flags, ...risk_flags])],
+      ...local, ok: true, decision, confidence, latency_ms,
       needs_human_review: result.needs_human_review || confidence < 0.7,
       model_source: 'deepseek-flash', ...routing(decision, local.category),
     };
@@ -193,6 +193,7 @@ async function readEnterpriseJson(req) {
 }
 
 export function createAppServer({ env = process.env, request = fetch, dataDir = env.DATA_DIR || path.join(__dirname, 'data') } = {}) {
+  const sessions = guestSessions();
   const deskToken = env.SAIG_DESK_TOKEN?.trim();
   const kitEnv = { ...process.env, ...env };
   let kit;
@@ -473,41 +474,31 @@ export function createAppServer({ env = process.env, request = fetch, dataDir = 
           return sendJson(res, 200, { ok: true, ticket: updated });
         }
 
+        function guestTurn(message) {
+          // A manually submitted card carries its own reviewed details. It can
+          // be an earlier message, so later draft items must not leak into it.
+          const reviewed = pathname==='/api/handoff' && Object.hasOwn(body,'contextSummary');
+          const previous = body.resetContext === true || reviewed ? {} : sessions.get(session);
+          if (reviewed && body.contextSummary) message=field('contextSummary',460)+'。'+message;
+          const tickets = session ? state.tickets.filter(t=>t.owner===session) : [];
+          return resolveGuest(message,{kb,lang:body.lang,previous,tickets,repeat:body.repeat});
+        }
+
         if (pathname === '/api/chat') {
           const message = typeof body.message === 'string' ? body.message.trim() : '';
           if (!message || body.message.length > 2000) {
             return sendJson(res, 400, { ok: false, error: 'Please enter a short question / 请输入简短问题' });
           }
-          const local = answerQuestion(message, { lang: body.lang, kb });
-          let result;
-          if (env.SAIG_AI_OFFLINE === '1') {
-            result = {
-              ...local,
-              needHandoff: Boolean(local.handoffRecommended),
-              handoffSummary: null,
-              model_source: 'local-kb-engine',
-              aiMode: 'local-fallback',
-              aiModel: 'local-fallback',
-            };
-          } else if (isWorkAiAvailable(env)) {
-            result = await chatWithWorkAI(message, { lang: body.lang, repeat:body.repeat, localQa: local, kb, env });
-          } else {
-            const polished = await polish(local, env, request);
-            result = {
-              ...polished,
-              needHandoff: Boolean(polished.handoffRecommended),
-              handoffSummary: null,
-              model_source: polished.polished ? (env.SAIG_AI_MODEL || 'external-polish') : 'local-kb-engine',
-              aiMode: polished.polished ? (env.SAIG_AI_MODEL || 'external-polish') : 'local-fallback',
-              aiModel: polished.polished ? (env.SAIG_AI_MODEL || 'external-polish') : 'local-fallback',
-            };
+          const turn = guestTurn(message);
+          const local = turn.qa;
+          let result = await chatWithWorkAI(message,{lang:body.lang,repeat:body.repeat,localQa:local,kb,env});
+          if (!isWorkAiAvailable(env) && !['1','true'].includes(env.SAIG_AI_OFFLINE) &&
+              !turn.readOnly && !turn.askDesk && !local.partial && !local.needHandoff &&
+              local.replyLang!=='bilingual' && local.sourceType!=='desk') {
+            result = await polish(result,env,request);
           }
-          return sendJson(res, 200, {
-            ok: true,
-            blocked: false,
-            timestamp: new Date().toISOString(),
-            ...result,
-          });
+          sessions.save(session,turn.next);
+          return await answerStream(req,res,{ok:true,blocked:false,timestamp:new Date().toISOString(),...result},sendJson);
         }
 
         const { tickets } = state;
@@ -546,20 +537,25 @@ export function createAppServer({ env = process.env, request = fetch, dataDir = 
           const manual = pathname === '/api/handoff';
           const execute = manual || override || body.auto_execute === true;
           if (execute && !demo && !session && !desk) return deny();
-          const contextSummary = manual ? field('contextSummary', 1000) ||
-            (Array.isArray(body.recentMessages) ? body.recentMessages.slice(-4)
-              .filter(m => m?.role === 'user' && typeof m.text === 'string')
-              .map(m => redactNote(m.text).slice(0, 140)).join(' ｜ ') : '') : '';
-          const message = manual ? field('guestNote', 500) || contextSummary || '转前台'
+          const supplied = manual ? field('contextSummary', 460) : '';
+          const message = manual ? field('guestNote', 500) || supplied || '转前台'
             : body.message ?? body.question ?? body.text ?? body.input?.message;
           if (typeof message !== 'string' || !message.trim() || message.length > 2000) return invalid();
-          const currentKb = kb;
-          let qa = answerQuestion(message, { lang: body.lang, kb: currentKb });
-          const urgent = inferIntent(message,qa).ticket_priority==='P1';
+          const turn = guestTurn(message);
+          let qa = turn.qa;
+          const contextSummary = manual && Object.hasOwn(body,'contextSummary') ? supplied : qa.handoffSummary || '';
+          // A status check always reads the owning session and never queues another ticket.
+          if (turn.readOnly && (ai || manual)) {
+            sessions.save(session,turn.next);
+            const verdict = {...inferIntent('',qa), ok:true, model_source:'local-reasoning-engine', latency_ms:0};
+            return await answerStream(req,res,{...verdict,qa,answer:qa.answer},sendJson);
+          }
+          const signal = turn.text || message;
+          const urgent = inferIntent(signal,qa).ticket_priority==='P1';
           const [verdict, assisted] = await Promise.all([
-            judge(message, qa),
-            ai && !urgent && isWorkAiAvailable(env)
-              ? chatWithWorkAI(message, { lang: body.lang, repeat:body.repeat, localQa: qa, kb: currentKb, env })
+            judge(signal, qa, ai && !execute),
+            ai && !urgent && !turn.readOnly && isWorkAiAvailable(env) && qa.matchedIds?.length>1
+              ? chatWithWorkAI(message, { lang:body.lang,repeat:body.repeat,localQa:qa,kb,env })
               : null
           ]);
           if (verdict.blocked) {
@@ -567,7 +563,7 @@ export function createAppServer({ env = process.env, request = fetch, dataDir = 
             return sendJson(res, manual ? 422 : 200, verdict);
           }
           // A guide match may be incidental (e.g. a trapped guest mentioning the lift).
-          if (verdict.ticket_priority === 'P1' && qa.entryId !== 'service_first_aid') {
+          if (verdict.ticket_priority === 'P1' && qa.entryId !== 'service_first_aid' && !qa.transferPreview) {
             const en = qa.lang === 'en';
             const local = text => text.split(' / ')[Number(en)] || text;
             const repair = verdict.category === 'maintenance' &&
@@ -579,13 +575,16 @@ export function createAppServer({ env = process.env, request = fetch, dataDir = 
               : /[\p{Script=Han}]/u.test(message) && /[a-z]{2}/i.test(message)
                 ? verdict.suggested_action.replace(' / ','\n')
                 : local(verdict.suggested_action);
-            qa = { lang: qa.lang, answer, title: local(verdict.verdict_label),
+            const others = repair && qa.matchedIds.some(id=>id!=='service_urgent_maintenance') ?
+              '\n\n'+qa.answer : '';
+            qa = { ...qa, lang: qa.lang, answer:answer+others, title: local(verdict.verdict_label),
               source: local(verdict.assigned_team), sourceType: 'service', handoffRecommended: true,
               handoffPrompt: repair ? (en ? 'Priority repair request' : '优先安排工程报修')
                 : (en ? 'Notify reception as well' : '同步通知前台') };
           } else if (ai) {
-            qa = guestAnswer(message,assisted || qa,body.repeat ?? 0);
+            qa = assisted || qa;
           }
+          if (ai) sessions.save(session,turn.next);
           if (!execute || (ai && verdict.decision === 'AUTO_ANSWER')) {
             return await answerStream(req,res,{ ...verdict, qa, answer: qa.answer },sendJson);
           }
@@ -600,7 +599,7 @@ export function createAppServer({ env = process.env, request = fetch, dataDir = 
             return sendJson(res, 503, { ok: false, error: 'Desk queue full / 请直接联系前台' });
           const now = new Date();
           const decision = manual && verdict.decision === 'AUTO_ANSWER' ? 'DISPATCH_FRONT_DESK' : verdict.decision;
-          const room = field('room', 24) || message.match(/(?:room\s*|房号[：: ]*)(\d{2,4})\b|\b(\d{2,4})\s*(?:房|室)/i)?.[0];
+          const room = field('room', 24) || turn.room;
           const ticket = commit(next => {
             if (evict >= 0) {
               const [removed]=next.tickets.splice(evict,1);
@@ -621,12 +620,20 @@ export function createAppServer({ env = process.env, request = fetch, dataDir = 
             next.tickets.unshift(t);
             return t;
           });
+          sessions.save(session,/^\d{2,4}$/.test(room || '') ? {room} : null);
           void notifyUrgent(ticket);
           const response = {
             ...verdict, decision: ticket.decision, ...routing(ticket.decision, ticket.category),
             needs_human_review: ticket.needs_human_review,
             auto_executed: ai, overridden: override, ticket: publicTicket(ticket),
           };
+          if (qa.transferPreview) {
+            qa.answerZh='已提交前台，可在本次会话查看进度。';
+            qa.answerEn='Your request has been submitted to reception. You can check its progress here.';
+            qa.answer=qa.replyLang==='bilingual'?qa.answerZh+'\n\n'+qa.answerEn:qa.lang==='en'?qa.answerEn:qa.answerZh;
+            qa.transferPreview=false;
+            qa.handoffRecommended=qa.needHandoff=false;
+          }
           return sendJson(res, manual ? 201 : 200, { ...response, blocked: false, qa, answer: qa.answer });
         }
 

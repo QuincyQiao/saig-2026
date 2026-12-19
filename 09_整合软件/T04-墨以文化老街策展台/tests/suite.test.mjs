@@ -489,7 +489,8 @@ test('本地模拟 Socket 对端验证 /work 与 /judge 请求、史实约束、
     const responses={
       '/work/23':{answer:'未经核实的虚构史实',sourceIds:['G-01','虚构来源'],followUps:['随意编造的问题']},
       '/work/22':{palette:['#874832','#ecbb47','#223344'],rhythm:42},
-      '/work/24':{subtitle:'街巷中的红砖摄影',highlights:['沿街寻找砖纹','拍摄对角线']}
+      '/work/24':{subtitle:'街巷中的红砖摄影',highlights:['沿街寻找砖纹','拍摄对角线'],
+        targetAudience:'编造的受邀者',copywriting:{poster:{headline:'摄影活动改期，限额一百人'},moments:{opening:'摄影免费接送'}}}
     };
     res.end(JSON.stringify(responses[req.url]?{ok:true,data:responses[req.url],model:'deepseek-flash'}:
       {ok:true,model:'deepseek-flash',decision:'ALLOW_WITH_GUIDE',confidence:.87,reasoning:'已核验输入'}));
@@ -523,6 +524,13 @@ test('本地模拟 Socket 对端验证 /work 与 /judge 请求、史实约束、
   assert.deepEqual(calls.map(c=>c.path),['/work/23','/work/22','/work/24','/judge/24','/judge/23','/judge/22','/judge/25']);
   for(const c of calls){assert.equal(c.method,'POST');assert.equal(c.body.consent,true);}
   assert.doesNotMatch(JSON.stringify(calls),/不能发给模型|私人联系方式|13800000000|不可信/);
+  assert.doesNotMatch(JSON.stringify(activity),/编造的受邀者|改期，限额一百人|摄影免费接送/);
+  const tagged=await ok('/api/craft/generate',{buildingId:'bagong',theme:'内测选题·红砖',notes:'内部备注仅供排版 金色'});
+  assert.doesNotMatch(JSON.stringify(tagged.project.variants),/内测选题|内部备注仅供排版/);
+  const hand=await ok(api,{title:'内测策展·建筑摄影',location:'手填集结位置',audience:'手填的小组',dateText:'策划备选日程',capacity:11});
+  assert.equal(hand.activity.location,'手填集结位置');
+  assert.equal(hand.activity.plan.positioning.targetAudience,'手填的小组');
+  assert.doesNotMatch(JSON.stringify(calls),/内测选题|内部备注|手填集结位置|内测策展|手填的小组|策划备选日程/);
   broken=true;
   assert.equal((await ok(ai,{stage:'craft',input:{theme:'老街茶香'}})).model_source,'local-reasoning-engine');
   assert.equal((await ok('/api/craft/generate',{theme:'街角手记'})).project.model_source,'local-pattern-engine');
@@ -582,4 +590,51 @@ test('文创实时生图端点通过共享 Socket 调用 POST /image (gpt-image-
   assert.match(pdfOut.text,/\/Subtype \/Image/);
   assert.equal(pdfOut.text.indexOf('\nxref\n')+1,Number(/startxref\n(\d+)/.exec(pdfOut.text)[1]));
   assert.match((await call(`/api/craft/projects/${project.id}/provenance.csv`)).text,/gpt-image-2/);
+});
+
+test('导览换楼后用同一组引文打样、授权、发布与复盘，海报绑定获准原件',async t=>{
+  const {ok,call,fails,start}=fixture(t);
+  const ask='/api/heritage/ask';
+  const a=await ok(ask,{question:'巴公房子哪年完工？'},visitor);
+  const stream=await call(ask,{question:'那江汉关大楼呢？',context:a.context},{...curator,accept:'application/x-ndjson'});
+  const parts=stream.text.trim().split('\n').map(JSON.parse);
+  const answer=parts.at(-1).data;
+  assert.equal(parts.slice(0,-1).map(m=>m.text).join(''),answer.answer);
+  assert.match(answer.answer,/1924/);
+  const {buildingId}=answer.context, {guideRef}=answer;
+  assert.deepEqual(guideRef.sourceIds,['G-03']);
+  assert.equal((await ok(ask,{question:'它何时竣工？'},visitor)).unverified,true);
+  const prep='/api/workflow/prepare',key={'Idempotency-Key':'prepare-exhibit-1',...curator};
+  await fails(409,prep,{buildingId,guideRef:a.guideRef},key);
+  await fails(409,prep,{buildingId,guideRef:{...guideRef,keys:['made-up']}},key);
+  await fails(422,prep,{buildingId,guideRef:{...guideRef,sourceIds:['FAKE']}},key);
+  const {project,asset}=await ok(prep,{buildingId,guideRef},key);
+  assert.deepEqual(project.guideRef,guideRef);
+  assert.deepEqual(asset.origin.guideRef,guideRef);
+  assert.equal(asset.approvedForEvent,false);
+  assert.ok(asset.visible && asset.complete && asset.implicit);
+  const vector=await call(craft+'/'+project.id+'/svg/flat');
+  assert.equal(inspect(vector.raw).complete,true);
+  assert.match((await call(craft+'/'+project.id+'/provenance.csv')).text,/G-03.*导览引文/);
+  const grant={inspectionId:asset.id,approvedForEvent:true};
+  await fails(422,comp+'/inspect',grant,{'Idempotency-Key':'missing-consent',...curator});
+  const approved=await ok(comp+'/inspect',{...grant,confirmed:true},{'Idempotency-Key':'approved-exhibit',...curator});
+  const draft={title:'江汉关大楼建筑走读',buildingIds:[buildingId],location:'已手填的集合点',
+    dateText:'2031-02-08 10:00',capacity:12,guideRef,approvedAssetIds:[approved.id],confirmed:true};
+  const {activity}=await ok(api,draft,{'Idempotency-Key':'publish-exhibit',...curator});
+  assert.equal(activity.location,draft.location);
+  assert.deepEqual(activity.plan.route[0].guideRef,guideRef);
+  assert.equal(activity.plan.materials.find(m=>m.assetId===approved.id).sha256,approved.sha256);
+  const edit=await ok(api+'/'+activity.id,{capacity:17,confirmed:true},curator,'PATCH');
+  assert.deepEqual(edit.activity.plan.route[0].guideRef,guideRef);
+  assert.equal(edit.activity.location,draft.location);
+  start();
+  const {summary:recap}=await ok(api+'/'+activity.id+'/summary');
+  assert.deepEqual(recap.assets[0].guideRef,guideRef);
+  const poster=await call(api+'/'+activity.id+'/poster.svg',null,visitor);
+  const report=inspect(poster.raw);
+  assert.ok(report.visible && report.complete && report.implicit);
+  const bytes=Buffer.from(poster.text.match(/data:image\/png;base64,([^"]+)/)[1],'base64');
+  assert.equal(hash(bytes),approved.sha256);
+  await fails(403,prep,{buildingId,guideRef},visitor);
 });

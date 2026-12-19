@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { guideQuery, narrate } from './narration.mjs';
+import { guideQuery } from './narration.mjs';
 import { getBuildings, loadArchive } from './qa.mjs';
-import { callWorkAI } from './saig-work-ai.mjs';
-import { check, str, redact } from './common.mjs';
+import { guideReference,passages } from './editions.mjs';
+import { selectArchive, clarifyArchive } from './work-ai.mjs';
+import { check, str } from './common.mjs';
 
 const manifest = JSON.parse(readFileSync(new URL('../public/audio/manifest.json', import.meta.url)));
 const byFile = new Map();
@@ -37,30 +38,28 @@ export const meta = loadArchive().meta;
 export function verified(input,sites=buildings) {
   const question = str(input.question,240,true);
   const invalid = input.buildingId && !sites.some(b=>b.id===input.buildingId);
-  const result = guideQuery({question:invalid?'':question,lang:input.lang,buildingId:input.buildingId},sites);
+  const result = guideQuery({question:invalid?'':question,lang:input.lang,buildingId:input.buildingId,context:input.context},sites);
   result.meta={...meta,buildingCount:sites.length};
   if (result.unverified) result.answer = result.lang==='en'
     ? 'No verified historical record found. 暂无确切资料。' : '暂无确切资料。已核验档案库未记载此项细节。';
   return result;
 }
 export async function ask(input,sites=buildings) {
-  const local = verified(input,sites);
-  const {lang, matchedBuildings, unverified} = local;
-  const site = sites.find(b=>b.id===matchedBuildings[0]?.id);
-  const offlineAudio = unverified ? audio(lang==='en'?[6]:[0,1]) :
-    site && matchedBuildings.length===1 && local.intents.includes('summary') ? site.audio[lang] : [];
-  const answer = {...local, audio:offlineAudio, model_source:'local-archive-engine'};
-  // 未知问题不出本地。模型负责从档案中选最切题的出处、追问，不接受生成的自由史实。
-  if (unverified) return narrate(answer,input,null,sites);
-  const remote = await callWorkAI('23',{
-    action:'heritage_qa',input:{question:redact(input.question),lang},
-    context:{answer:local.answer,archive:local.sources.slice(0,12).map(s=>({id:s.id,fact:s.factSummary})),followUps:local.followUps},
-    schema:{highlight:'最切题的展签句子序号，从0开始；没有时省略',sourceIds:['按相关性排序的已有来源编号'],followUps:['从给定追问中按相关性排序，原样返回']}
-  });
-  const d=remote.data;
-  const selected = d && !d.unverified && Array.isArray(d.sourceIds) && local.sources.some(s=>d.sourceIds.includes(s.id));
-  if(selected)answer.model_source=remote.model || 'gpt-6.3-astra';
-  return narrate(answer,input,selected?d:null,sites);
+  const local=verified(input,sites);
+  const found=await selectArchive(input,sites,local);
+  const answer=found.fallbackReason==='not_in_verified_archive'
+    ?await clarifyArchive(input,sites,found):found;
+  const {lang,matchedBuildings,unverified}=answer;
+  const site=sites.find(b=>b.id===matchedBuildings[0]?.id);
+  answer.meta=local.meta;
+  if (site && answer.context && !unverified) {
+    const keys=passages(site).filter(p=>answer.sources.some(s=>
+      s.buildingId===site.id && s.id===p.id && s.page===p.page)).map(p=>p.key);
+    if (keys.length) answer.guideRef=guideReference(site,{buildingId:site.id,editionId:site.edition?.id||null,keys});
+  }
+  answer.audio=unverified ? audio(lang==='en'?[6]:[0,1]) :
+    site && matchedBuildings.length===1 && answer.intents.includes('summary') ? site.audio[lang] : [];
+  return answer;
 }
 
 // 自定义档案只覆盖当前房间，原始档案与录音保持只读。
