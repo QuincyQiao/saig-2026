@@ -12,7 +12,7 @@ export async function judgeSynthetic(body, orderId, scenario, factors) {
     const normalized = k => ratio.includes(k) && input[k] > 1 ? input[k] / 100 : input[k];
     const above = k => input[k] != null && (k === 'duration' && orderId === '03'
       ? input[k] > factors[k][1] : normalized(k) >= factors[k][1]);
-    const evidence = values.map(k => factors[k][0] + ' ' +
+    const evidence = values.map(k => k==='aspectRatio' ? `物体长度约为宽度的 ${+input[k].toFixed(2)} 倍` : factors[k][0] + ' ' +
       (ratio.includes(k) ? Math.round(normalized(k)*100)+'%' : +input[k].toFixed(2) + (units[k] || '')));
     const rod = input.aspectRatio >= 13;
     const priority = !rod && above('bladeScore') && (above('confidence') || above('aspectRatio'));
@@ -26,7 +26,7 @@ export async function judgeSynthetic(body, orderId, scenario, factors) {
     return {
       decision: enough && priority ? 'PRIORITY_REVIEW' : 'MANUAL_REVIEW',
       verdict_label: !enough ? '等待有效观测' : priority ? '优先人工核对' : '供人工核对',
-      confidence: input.confidence == null ? 0 : Math.min(1,normalized('confidence')),
+      confidence: input.confidence == null ? null : Math.min(1,normalized('confidence')),
       evidence: evidence.length ? evidence : ['未提供可以核对的观测值'],
       reasoning: enough ? evidence.join('，') + '。' + reasoning : '缺少场景观测，请先选择合成样例。',
       risk_flags: flags, suggested_action: enough ? suggestion : '请补齐观测后再复核。',

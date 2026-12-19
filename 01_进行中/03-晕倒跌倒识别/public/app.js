@@ -327,6 +327,16 @@ function renderAlerts() {
   }).join('');
 
   for (const al of state.alerts) {
+    const field = document.getElementById(`note-${al.id}`);
+    if(field)field.saigAnswer=text=>{
+      if(!al.sequenceId?.startsWith('SEQ-') || al.sequenceId==='SEQ-CUSTOM')
+        return '请选择合成序列中的提示。现场画面和备注仅在本机处理。';
+      const duration=Number(al.durationSec), limit=Number(al.thresholdSec);
+      if(!Number.isFinite(duration)||!Number.isFinite(limit)) return '当前提示缺少连续时长或触发门槛，请回看序列。';
+      return `这条提示记录了 ${duration} 秒连续低姿，触发时门槛 ${limit} 秒。`+
+        (duration>limit?'当时已超过门槛。':'未超过门槛，请核对触发时间。')+
+        '请回看前后动作和是否自行起身，不能凭单帧或分数判断伤情。';
+    };
     const cv = document.getElementById(`alert-cv-${al.id}`);
     if (cv) {
       drawAnnotatedCanvas(cv, al.snapshotUrl, {
@@ -1008,21 +1018,22 @@ async function reviewMetrics(input) {
   box.replaceChildren();
   if (!payload) return;
   const marker = document.createElement('span');
-  marker.textContent = '正在核对观测数据…';
+  const sample=`最长连续倒地 ${input.duration} 秒。请回看低姿之前和之后的动作。`;
+  marker.textContent = sample+' 正在补充复核建议…';
   box.append(marker);
   try {
     const res = await fetch('./api/ai/judge', {method:'POST', headers:{'Content-Type':'application/json'},
-      body:payload, signal:AbortSignal.timeout(1500)});
+      body:payload, signal:AbortSignal.timeout(12000)});
     const advice = await res.json();
     if (!res.ok || !advice.needs_human_review || advice.auto_executed !== false || !advice.syntheticOnly) throw Error();
     if (!box.contains(marker)) return;
     const label = document.createElement('b');
-    label.textContent = '复核提示　';
+    label.textContent = advice.model_source==='local-reasoning-engine'?'本机复核提示　':'观测与 AI 建议　';
     box.replaceChildren(label,document.createTextNode([advice.reasoning,advice.suggested_action].filter(Boolean).join(' ')));
   } catch {
     if (!box.contains(marker)) return;
     box.requestBody = null;
-    marker.textContent = '研判暂不可用，可直接查看原始统计。';
+    marker.textContent = sample+' 暂未取得补充建议。';
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.textContent = '重试';

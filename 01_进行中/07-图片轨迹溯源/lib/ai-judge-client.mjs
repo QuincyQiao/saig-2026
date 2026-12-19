@@ -1,6 +1,6 @@
 import http from 'node:http';
 
-const DEFAULT_TIMEOUT_MS = Number(process.env.SAIG_AI_TIMEOUT_MS) || 1200;
+const DEFAULT_TIMEOUT_MS = Number(process.env.SAIG_AI_TIMEOUT_MS) || 5000;
 
 function normalizeDecision(raw, fallback) {
   const src = raw && typeof raw === 'object' ? raw : {};
@@ -88,7 +88,7 @@ export async function judgeWithAI({
   skipRemote = false
 }) {
   const started = Date.now();
-  timeoutMs = Math.min(1250, Math.max(50, Math.trunc(Number(timeoutMs)) || 1200));
+  timeoutMs = Math.min(8000, Math.max(50, Math.trunc(Number(timeoutMs)) || DEFAULT_TIMEOUT_MS));
   const local = typeof fallbackJudge === 'function' ? await fallbackJudge({ scenario, input, context }) : {};
 
   const offline = skipRemote || process.env.SAIG_AI_OFFLINE === '1' || local?.hard_override === true;

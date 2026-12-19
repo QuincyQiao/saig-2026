@@ -153,7 +153,8 @@ function renderStats() {
         <button class="del" data-roi-del="${i}" title="删除区域">✕</button>
       </div>
     </div>`).join('') : '<div class="muted">未设置区域：按整帧统计。用「绘制区域」在画面上圈定。</div>';
-  reviewMetrics(!S.preview && S.imgIsSynthetic && S.currentSample && S.det ? {count:a.primary.count,density:a.primary.density} : null);
+  const focus=a.rois.find(r=>r.level===a.level)||a.primary;
+  reviewMetrics(!S.preview && S.imgIsSynthetic && S.currentSample && S.det ? {count:focus.count,density:focus.density} : null);
   return a;
 }
 
@@ -722,21 +723,22 @@ async function reviewMetrics(input) {
   box.replaceChildren();
   if (!payload) return;
   const marker = document.createElement('span');
-  marker.textContent = '正在核对观测数据…';
+  const sample=`关注区域 ${input.count} 人，密度 ${+input.density.toFixed(2)} 人/㎡。`;
+  marker.textContent = sample+' 正在补充复核建议…';
   box.append(marker);
   try {
     const res = await fetch('./api/ai/judge', {method:'POST', headers:{'Content-Type':'application/json'},
-      body:payload, signal:AbortSignal.timeout(1500)});
+      body:payload, signal:AbortSignal.timeout(12000)});
     const advice = await res.json();
     if (!res.ok || !advice.needs_human_review || advice.auto_executed !== false || !advice.syntheticOnly) throw Error();
     if (!box.contains(marker)) return;
     const label = document.createElement('b');
-    label.textContent = '复核提示　';
+    label.textContent = advice.model_source==='local-reasoning-engine'?'本机复核提示　':'观测与 AI 建议　';
     box.replaceChildren(label,document.createTextNode([advice.reasoning,advice.suggested_action].filter(Boolean).join(' ')));
   } catch {
     if (!box.contains(marker)) return;
     box.requestBody = null;
-    marker.textContent = '研判暂不可用，可直接查看原始统计。';
+    marker.textContent = sample+' 暂未取得补充建议。';
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.textContent = '重试';
@@ -755,4 +757,38 @@ if (typeof window !== 'undefined' && window.self === window.top &&
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
   else mountExhibitGuide();
+}
+
+function frameAnswer(text) {
+  if(!S.imgIsSynthetic || !S.currentSample || !S.det || S.preview) return '请先选一张已检测的合成样例。现场图片仅在本机处理。';
+  const a=localAnalysis();
+  const region=a.rois.find(r=>r.level===a.level)||a.primary;
+  const rule=S.thresholds[a.level],count=region.count,density=region.density;
+  const why=!rule?'人数和密度都未到黄色门槛。':[
+    count>=rule.count?'人数达到 '+rule.count+' 人':'',
+    density>=rule.density?'密度达到 '+rule.density+' 人/平方米':''
+  ].filter(Boolean).join('，')+'。';
+  const intro=`全画面 ${a.total} 人。${a.rois.length>1?'等级最高区域':'统计区域'} ${count} 人，密度 ${density.toFixed(2)} 人/平方米，${levelMeta(a.level).text}。`;
+  if(/进出|进了|出去了|入口|出口|累计/.test(text)){
+    const c=S.flow?.cumulative;
+    return c?`当前累计进 ${c.in} 人、出 ${c.out} 人。跨线计数与单帧区域人数分别统计。`:'还没有连续的进出记录，请先运行合成序列。';
+  }
+  if(/多少人|人数|为什么|分级|等级|密度|区域|阈值|门槛|最挤/.test(text)){
+    const next=['yellow','orange','red'].find(k=>S.thresholds[k].count>count && S.thresholds[k].density>density);
+    return intro+why+(next?`${levelMeta(next).name}色门槛为 ${S.thresholds[next].count} 人或 ${S.thresholds[next].density} 人/平方米。`:'请结合通行宽度人工复核。');
+  }
+  return intro+'请先核对拥挤区域与出入口是否重合，再看连续帧中的通行方向。';
+}
+
+// 共享通话控件按需挂载。只读当前合成样例，换图后重新取值。
+{
+  const panel=document.querySelector('.right .grow');
+  function linkQuestion() {
+    const field=panel?.querySelector('.saig-alert-question :is(textarea,input)');
+    if(field)field.saigAnswer=frameAnswer;
+  }
+  if(panel){
+    new MutationObserver(linkQuestion).observe(panel,{childList:true});
+    linkQuestion();
+  }
 }

@@ -153,6 +153,56 @@ export function startAssistant({$,api,esc,toast,options,load,state}) {
       } catch(e) {toast(e.message)}
     }
   }
+  // 本机结果立即可用。在线核对只附在发起它的这次预览上。
+  async function organize(text,online) {
+    const {base,last}=state()
+    let local
+    try{local=parseMaterials(base,text)}
+    catch(e){if(!online)throw e}
+    if(local)propose(local)
+    if(!online)return
+    const marker=document.createElement('div')
+    marker.className='material-review'
+    marker.setAttribute('role','status')
+    marker.textContent=local?'可先核对本机结果。AI 正在比对物料和价目表…':'AI 正在核对新需求，原报价未改…'
+    preview.hidden=false
+    preview.prepend(marker)
+    const valid=()=>preview.contains(marker)&&state().base===base&&state().last===last&&!state().privateOnly
+    let other
+    try{other=await api('assistant',{text,useAI:true,comparePreview:true})}
+    catch{other=null}
+    if(!valid()){
+      if(preview.contains(marker))marker.textContent='原表已改变，请重新核对。'
+      return
+    }
+    if(other?.source!=='model'){
+      if(local){marker.textContent='未取得 AI 补充结果，以下为本机计算。';return}
+      marker.remove()
+      if(other?.rows?.length || other?.pendingReview?.length)return propose(other)
+      return answer('尚未写入','暂未匹配，请补充物料名称、件数或实测长宽。')
+    }
+    if(!local){marker.remove();propose(other);return}
+    const key=item=>[item.id,item.name,item.material,item.mode,item.length,item.width,item.qty,item.unitCents].join('/')
+    const shape=p=>JSON.stringify([p.rows.map(key).sort(),p.taxRate??null])
+    const same=shape(other)===shape(local)&&!other.pendingReview?.length
+    const render=(selected,alternate)=>{
+      if(!valid())return
+      propose(selected)
+      preview.prepend(marker)
+      compare(alternate,selected)
+    }
+    function compare(candidate,current) {
+      const button=document.createElement('button')
+      button.type='button'
+      button.textContent=current===local?'查看 AI 结果':'返回本机结果'
+      button.onclick=()=>render(candidate,current)
+      const n=other.pendingReview?.length||0
+      marker.replaceChildren(same?'AI 与本机的物料、规格和金额一致。':
+        '两份结果有差异。AI 匹配 '+other.rows.length+' 项'+(n?'，另有 '+n+' 项待核对':'')+'。请对照原话选择。',button)
+    }
+    compare(other,local)
+  }
+
   async function submit(raw,localOnly=false,spoken=false) {
     if(pending) return
     const text=raw.trim()
@@ -201,15 +251,10 @@ export function startAssistant({$,api,esc,toast,options,load,state}) {
         return diagnosis(text)
       }
       begin('正在整理物料和尺寸。')
-      let parsed
       if(useAI) {
-        try {parsed=await api('assistant',{text,useAI:true})}
-        catch {
-          parsed={...parseMaterials(base,text),fallback:'已改用本机核算。'}
-        }
-      } else parsed=parseMaterials(base,text)
-      if(state().base!==base||state().last!==last) throw Error('报价或基准已变化，请重新解析')
-      propose(parsed)
+        // 允许在等待期间继续改口或取消。不替换仍在核对的版本。
+        void organize(text,true).catch(()=>{if(state().last===last&&prompt.value.trim()===text)answer('尚未写入','请核实物料规格。')})
+      } else await organize(text,false)
     } catch(e) {
       answer('尚未写入',e instanceof SyntaxError?'请检查表格格式。':e.message+'。多项物料可用分号或换行分隔。')
     } finally {
@@ -221,7 +266,7 @@ export function startAssistant({$,api,esc,toast,options,load,state}) {
   $('collapse').onclick=()=>expand(false)
   $('remote').hidden=!options.model
   $('useAI').checked=Boolean(options.model)
-  $('useAI').onchange=()=>{$('engine').textContent=defaultEngineLabel()}
+  $('useAI').onchange=()=>{clearPreview();$('engine').textContent=defaultEngineLabel()}
   $('engine').textContent=defaultEngineLabel()
   $('example').onclick=()=>{
     if(pending) return
@@ -247,7 +292,7 @@ export function startAssistant({$,api,esc,toast,options,load,state}) {
   $('composer').ondrop=e=>{e.preventDefault();fileInput(e.dataTransfer.files[0])}
   talk=window.SaigDialogue.setup({input:prompt,mic:$('voice'),notice:toast,send:value=>{prompt.value=value;return submit(value,false,true)},
     // Voice never imports, repairs or overwrites a quotation.
-    onCall:text=>{
+    onCall:async text=>{
       if(state().privateOnly||privateText(text)){talk.stop();return toast('请仅在本机核对历史单据。')}
       localInput=false
       if(/^(取消|算了|不用了)[。！!]?$/u.test(text)){prior=null;clearPreview();return answer('已取消','报价未改。')}
@@ -263,7 +308,7 @@ export function startAssistant({$,api,esc,toast,options,load,state}) {
         return answer('核对当前报价',explain(base,q,last))
       }
       begin('正在整理口述需求。')
-      try{propose(parseMaterials(state().base,text))}
+      try{await organize(text,Boolean(state().base.event&&options.model&&$('useAI').checked))}
       catch{return answer('尚未写入','请核对物料、数量和规格后再说。')}
     },
     authorize:()=>{

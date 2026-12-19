@@ -447,7 +447,10 @@ async function start(){
   $('#threshold').value=threshold;$('#count').textContent=history.length
   stats()
   await select(samples[0].id)
-  for(const s of samples)await load(s.id).catch(()=>null)
+  // 优先显示当前图，其余样例共享小批量请求，复用正在查询的结果。
+  const queue=samples.values()
+  const fill=async()=>{for(const s of queue)await load(s.id).catch(()=>null)}
+  await Promise.all([fill(),fill(),fill()])
   setInterval(()=>{if(!document.hidden)void syncDispatches()},1800)
 }
 start().catch(()=>{
@@ -469,21 +472,22 @@ async function reviewMetrics(input) {
   box.replaceChildren();
   if (!payload) return;
   const marker = document.createElement('span');
-  marker.textContent = '正在核对观测数据…';
+  const sample=`当前画面综合参考 ${Math.round(input.confidence*100)}%。请对照局部图。`;
+  marker.textContent = sample+' 正在补充复核建议…';
   box.append(marker);
   try {
     const res = await fetch('./api/ai/judge', {method:'POST', headers:{'Content-Type':'application/json'},
-      body:payload, signal:AbortSignal.timeout(1500)});
+      body:payload, signal:AbortSignal.timeout(12000)});
     const advice = await res.json();
     if (!res.ok || !advice.needs_human_review || advice.auto_executed !== false || !advice.syntheticOnly) throw Error();
     if (!box.contains(marker)) return;
     const label = document.createElement('b');
-    label.textContent = '复核提示　';
+    label.textContent = advice.model_source==='local-reasoning-engine'?'本机复核提示　':'观测与 AI 建议　';
     box.replaceChildren(label,document.createTextNode([advice.reasoning,advice.suggested_action].filter(Boolean).join(' ')));
   } catch {
     if (!box.contains(marker)) return;
     box.requestBody = null;
-    marker.textContent = '研判暂不可用，可直接查看原始统计。';
+    marker.textContent = sample+' 暂未取得补充建议。';
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.textContent = '重试';
@@ -502,4 +506,40 @@ if (typeof window !== 'undefined' && window.self === window.top &&
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
   else mountExhibitGuide();
+}
+
+function frameAnswer(text) {
+  const r=results.get(current);
+  if(!r||!/^s\d+$/.test(current))return '请先选一张已分析的合成样例。';
+  const trial=text.normalize('NFKC').match(/(?:门槛|提示线|阈值|调到|调成|改到|换成|提高到|降到|改为|如果)[^\d]{0,6}(\d{1,3})(?![\d.])/);
+  if(trial || /误报|检出率|召回|漏报|多少张/.test(text)){
+    const limit=trial?Number(trial[1]):threshold;
+    const slider=$('#threshold');
+    if(limit<+slider.min||limit>+slider.max)return `门槛可在 ${slider.min}% 到 ${slider.max}% 之间试算，现有设置未改。`;
+    const n=samples.filter(s=>results.has(s.id)).length;
+    if(n<samples.length)return `已计算 ${n} / ${samples.length} 张合成样例，请等样例计算完成再比较。`;
+    function ratio(group) {
+      const a=samples.filter(s=>s.group===group);
+      const hits=a.filter(s=>results.get(s.id).confidence>=limit).length;
+      return a.length?`${hits} / ${a.length} 张`:'暂无样例';
+    }
+    return `门槛 ${limit}% 时，合成道具图检出 ${ratio('prop')}，常见长条物误报 ${ratio('long')}。日常图未计入分母。`+(trial?'仅作试算，当前门槛未改。':'');
+  }
+  const f=r.features;
+  if(!f)return '当前画面没有明显的连续轮廓，仍需人工查看原图。';
+  return `当前综合参考 ${r.confidence}%，${r.confidence>=threshold?'达到':'未达'} ${threshold}% 提示线。${f.grip>=45?'尾端疑似有握柄。':'握柄特征不明显。'}`+
+    (f.ratio>=13?'请放大两端核对伞面或伸缩节，排除伞柄、自拍杆。':'请对照边缘、末端和握持位置核实，不能单凭反光确定物品种类。');
+}
+
+// 共享通话控件按需挂载。只读当前合成样例，换图后重新取值。
+{
+  const panel=document.querySelector('main .evidence');
+  function linkQuestion() {
+    const field=panel?.querySelector('.saig-alert-question :is(textarea,input)');
+    if(field)field.saigAnswer=frameAnswer;
+  }
+  if(panel){
+    new MutationObserver(linkQuestion).observe(panel,{childList:true});
+    linkQuestion();
+  }
 }

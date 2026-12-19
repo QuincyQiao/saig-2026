@@ -24,6 +24,7 @@ export function isWorkAiAvailable(env = process.env) {
  */
 export async function callWorkAI(orderId, {
   action = 'generate',
+  comparePreview = false,
   input = {},
   context = {},
   schema = '',
@@ -31,7 +32,9 @@ export async function callWorkAI(orderId, {
   env = process.env,
 } = {}) {
   const t0 = Date.now();
-  timeoutMs=Math.min(1200,Math.max(1,Number(timeoutMs)||1200));
+  // 只给已在前端独立预览的物料核对更长窗口。台账、审价和同步接口保持短时限。
+  const limit=comparePreview===true && action==='parse_materials' ? 18000 : 1200;
+  timeoutMs=Math.min(limit,Math.max(1,Number(timeoutMs)||limit));
   if (env.SAIG_AI_OFFLINE === '1' || env.SAIG_AI_OFFLINE === 'true') {
     return { ok: false, latencyMs: 0, reason: 'offline-mode' };
   }

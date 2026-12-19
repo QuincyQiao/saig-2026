@@ -320,7 +320,7 @@ async function explainQuoteWithWorkAI(base, quote, budget, env) {
 
 // Only an explicitly submitted new description enters the model request.
 // Current quotes, local files, audit results and history never enter messages.
-export async function assist(base, {text, useAI, quote, budget, localOnly=false,reference} = {}, env = process.env, send = fetch) {
+export async function assist(base, {text, useAI, quote, budget, localOnly=false,reference,comparePreview=false} = {}, env = process.env, send = fetch) {
   const start=Date.now()
   const restricted=localOnly||!!reference||['1','true'].includes(env.SAIG_AI_OFFLINE)
   const workReady=!restricted&&isWorkAiAvailable(env)
@@ -347,6 +347,7 @@ export async function assist(base, {text, useAI, quote, budget, localOnly=false,
         try {
           const ai = await callWorkAI('27', {
             action: 'parse_materials',
+            comparePreview:comparePreview===true && useAI===true,
             input: {
               text: text.trim(),
               budgetSummary: toPositiveNumber(budget) != null ? safeAmountSummary(Math.round(toPositiveNumber(budget) * 100)) : null

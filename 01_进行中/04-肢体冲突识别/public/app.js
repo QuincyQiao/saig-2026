@@ -1145,11 +1145,13 @@ async function reviewMetrics(input) {
   box.replaceChildren();
   if (!payload) return;
   const marker = document.createElement('span');
-  marker.textContent = '正在核对观测数据…';
+  const sample=`本段 ${input.totalFrames} 帧，${input.highFrames} 帧达到 ${input.threshold} 分，最长连续 ${input.longestRun} 帧。`+
+    (input.gapCount ? `有 ${input.gapCount} 处时间间断，分段核对。` : '请对照峰值及相邻帧。');
+  marker.textContent = sample+' 正在补充复核建议…';
   box.append(marker);
   try {
     const res = await fetch('./api/ai/judge', {method:'POST', headers:{'Content-Type':'application/json'},
-      body:payload, signal:AbortSignal.timeout(1500)});
+      body:payload, signal:AbortSignal.timeout(12000)});
     const advice = await res.json();
     if (!res.ok || !advice.needs_human_review || advice.auto_executed !== false || !advice.syntheticOnly) throw Error();
     if (!box.contains(marker)) return;
@@ -1159,7 +1161,7 @@ async function reviewMetrics(input) {
   } catch {
     if (!box.contains(marker)) return;
     box.requestBody = null;
-    marker.textContent = '研判暂不可用，可直接查看原始统计。';
+    marker.textContent = sample+' 暂未取得补充建议。';
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.textContent = '重试';
