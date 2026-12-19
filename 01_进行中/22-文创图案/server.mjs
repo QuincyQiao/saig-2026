@@ -127,6 +127,8 @@ const STATIC_WHITELIST = new Set([
   'index.html',
   'app.js',
   'styles.css',
+  'ui-theme.js',
+  'ui-theme.css',
   'mockup.js','conversation.js','conversation.css','presentation.js','atelier.css',
   'agent-simple.js',
   'agent-simple.css',
@@ -138,7 +140,7 @@ const STATIC_WHITELIST = new Set([
   'qr.js'
 ]);
 
-const PROOF_SUB_ASSETS = new Set(['mockup.js','presentation.js','proof.js', 'proof.css', 'qr.js', 'styles.css']);
+const PROOF_SUB_ASSETS = new Set(['mockup.js','presentation.js','proof.js', 'proof.css', 'qr.js', 'styles.css', 'ui-theme.js', 'ui-theme.css']);
 
 function buildPublicProofPayload(project) {
   const provenance = project.provenance || buildProvenanceRecords(project);

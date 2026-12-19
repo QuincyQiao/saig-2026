@@ -231,7 +231,7 @@ test('三种 CSV 可下载，中文、引号与公式转义，人数、券码和
   }
 });
 
-test('根路径与房间子路径加载同一页面，两套脚本、样式和 API 均留在当前目录', async t => {
+test('根路径与房间子路径加载同一页面，业务与外观脚本、样式和 API 均留在当前目录', async t => {
   const { baseUrl } = await setup(t);
   for (const prefix of ['/', room]) {
     const page = await request(baseUrl, prefix);
@@ -239,13 +239,19 @@ test('根路径与房间子路径加载同一页面，两套脚本、样式和 A
     assert.equal(page.status, 200);
     assert.match(html, /value="none" checked/);
     const assets = Array.from(html.matchAll(/(?:href|src)="(?!data:)([^"]+)"/g), m => m[1]);
-    assert.equal(assets.length, 7);
+    assert.equal(assets.length, 9);
+    assert.ok(assets.includes('./ui-theme.css'));
+    assert.ok(assets.includes('./ui-theme.js'));
     for (const asset of assets) {
       assert.ok(asset.startsWith('./'));
       const url = new URL(asset, 'http://localhost' + prefix);
       const res = await request(baseUrl, url.pathname + url.search);
       assert.equal(res.status, 200, asset);
-      if (asset.endsWith('.js')) {
+      if (asset === './ui-theme.js') {
+        const theme = await res.text();
+        assert.match(theme, /prefers-color-scheme/);
+        assert.doesNotMatch(theme, /fetch\(|\/api\//);
+      } else if (asset.endsWith('.js')) {
         const js = await res.text();
         assert.doesNotMatch(js, /['"`][/]api\//);
         assert.match(js, /\.\/api\/state/);

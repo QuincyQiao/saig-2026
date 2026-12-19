@@ -751,7 +751,7 @@ export async function createServerContext(options = {}) {
           || urlObj.searchParams.get('role') === 'patrol';
         return serveStaticFile(res, path.join(PUBLIC_DIR, isPatrolQuery ? 'patrol.html' : 'index.html'));
       }
-      if (method === 'GET' && ['/patrol.html', '/split.html', '/qr.js', '/dual-shell.css', '/app.js', '/styles.css', '/patrol.js', '/split.js', '/live-synth.js', '/live-synth.css'].includes(pathname)) {
+      if (method === 'GET' && ['/patrol.html', '/split.html', '/qr.js', '/dual-shell.css', '/app.js', '/styles.css', '/ui-theme.js', '/ui-theme.css', '/patrol.js', '/split.js', '/live-synth.js', '/live-synth.css'].includes(pathname)) {
         return serveStaticFile(res, path.join(PUBLIC_DIR, pathname.slice(1)));
       }
       if (method === 'GET' && pathname.startsWith('/public/')) {

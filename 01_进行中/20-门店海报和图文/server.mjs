@@ -79,7 +79,7 @@ export function normalizePathname(rawPathname, base = process.env.BASE_PATH || '
   // 兼容反代子路径：/saig26/run/20/~room/... 与 /saig26/run/20/...
   let stripped = decoded.replace(/^\/saig26\/run\/[^/]+(?:\/~[A-Za-z0-9_-]+)?(?=\/|$)/, '') || '/';
   if (!stripped.startsWith('/deliverables/') && !stripped.startsWith('/art/')) {
-    const tail = stripped.match(/(\/api\/[\w./-]+|\/art\/[\w.-]+|\/(?:index\.html|app\.js|style\.css|qr\.js|favicon\.svg|demo-autoplay\.(?:js|css)|guide(?:\.html|\.pdf|\.md)?|docs|readme|一页说明(?:\.html|\.pdf|\.md)?))$/);
+    const tail = stripped.match(/(\/api\/[\w./-]+|\/art\/[\w.-]+|\/(?:index\.html|app\.js|style\.css|ui-theme\.(?:js|css)|qr\.js|favicon\.svg|demo-autoplay\.(?:js|css)|guide(?:\.html|\.pdf|\.md)?|docs|readme|一页说明(?:\.html|\.pdf|\.md)?))$/);
     if (tail) return tail[1];
   }
   return stripped || '/';
@@ -312,7 +312,7 @@ export async function handle(req, res) {
     checkSameOrigin(req);
 
     if (m === 'GET' && (path === '/' || path === '/index.html')) return serveStatic(res, PUBLIC, 'index.html');
-    if (m === 'GET' && /^\/(app\.js|style\.css|qr\.js|favicon\.svg|demo-autoplay\.js|demo-autoplay\.css)$/.test(path)) {
+    if (m === 'GET' && /^\/(app\.js|style\.css|ui-theme\.(?:js|css)|qr\.js|favicon\.svg|demo-autoplay\.js|demo-autoplay\.css)$/.test(path)) {
       return serveStatic(res, PUBLIC, path.slice(1));
     }
 

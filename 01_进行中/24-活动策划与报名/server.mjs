@@ -175,6 +175,8 @@ const STATIC_ASSETS = new Set([
   'event.css','enterprise-console.css','qr-scanner.js','conversation.js','conversation.css','presentation.js','event.js','ticket.js',
   'styles.css',
   'app.js',
+  'ui-theme.js',
+  'ui-theme.css',
   'register.js',
   'register.html',
   'demo-autoplay.css',

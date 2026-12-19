@@ -94,7 +94,7 @@ const STATIC_ASSETS=new Map([
   ['/',['index.html','text/html']],
   ['/index.html',['index.html','text/html']],
   ['/app.js',['app.js','text/javascript']],
-  ...['audit-paper.js','presentation.js','audit-paper.css','registry.css'].map(f=>['/'+f,[f,f.endsWith('.css')?'text/css':'text/javascript']]),
+  ...['ui-theme.js','ui-theme.css','audit-paper.js','presentation.js','audit-paper.css','registry.css'].map(f=>['/'+f,[f,f.endsWith('.css')?'text/css':'text/javascript']]),
   ['/style.css',['style.css','text/css']],
   ['/qr-browser.js',['qr-browser.js','text/javascript']],
   ['/demo-autoplay.js',['demo-autoplay.js','text/javascript']],

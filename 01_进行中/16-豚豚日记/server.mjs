@@ -16,7 +16,7 @@ const assets=new Map(['index.html','style.css','dual-shell.css','app.mjs','model
 assets.set('/',assets.get('/index.html'))
 assets.set('/engine.mjs',[readFileSync(new URL('./engine.mjs',import.meta.url)),'text/javascript'])
 assets.set('/public/model.mjs',assets.get('/model.mjs'))
-for (const extra of ['demo-autoplay.js','demo-autoplay.css']) {
+for (const extra of ['demo-autoplay.js','demo-autoplay.css','ui-theme.js','ui-theme.css']) {
  const u=new URL('./public/'+extra,import.meta.url)
  if (existsSync(u)) assets.set('/'+extra,[readFileSync(u),extra.endsWith('css')?'text/css':'text/javascript'])
 }

@@ -383,7 +383,7 @@ body.is-embed .intent-panel,body.is-embed #service{padding:14px 14px 16px}
  input,textarea,select,#link{font-size:16px}
  dialog{padding:20px}
 }
-@media(prefers-color-scheme:dark){
+@media (prefers-color-scheme:dark){@scope (:root:not([data-saig-appearance])){
  :root{
   --bg:#171411;--paper:#221E1A;--sunken:#1C1916;--text:#F2EBE1;--muted:#B6AA9B;--faint:#857A6E;
   --line:#3A332C;--line-strong:#4A4239;
@@ -396,12 +396,11 @@ body.is-embed .intent-panel,body.is-embed #service{padding:14px 14px 16px}
  #hero:after{border-color:rgba(255,240,220,.08)}
  #hero .kicker{color:#EFA085}
  #hero>svg{opacity:.9}
- figure>svg,#preview{filter:brightness(.93) saturate(.95)}
  #chat button{color:#10231F}
  nav [aria-current=true]{box-shadow:inset 0 0 0 1px var(--line-strong)}
  .judge-badge.warn{background:color-mix(in srgb,#E0A458 18%,var(--paper));color:#F0C078;border-color:color-mix(in srgb,#E0A458 34%,transparent)}
  dialog::backdrop{background:rgba(0,0,0,.55)}
-}
+}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 #hero .hero-photo{display:block;width:100%;max-height:200px;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin-bottom:14px;border:1px solid rgba(64,56,51,.12)}
 figure .market-photo{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px 10px 0 0;background:#efe6d6}

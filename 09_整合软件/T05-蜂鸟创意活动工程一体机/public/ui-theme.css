@@ -1,0 +1,469 @@
+/* 外观 · T05 */
+:root[data-saig-appearance]{--sa-day:#F4F6F8;--sa-night:#10171F;--sa-night-panel:#19232D;--sa-day-accent:#234B6E;--sa-night-accent:#92C8F5;--ui-canvas:#F4F6F8;--ui-panel:#FFFFFF;--ui-well:#EDF2F6;--ui-hover:#E3EBF1;--ui-ink:#152637;--ui-sub:#405363;--ui-muted:#546679;--ui-edge:#D8E0E8;--ui-outline:#8394A3;--ui-accent:#234B6E;--ui-action:#234B6E;--ui-on-action:#FFFFFF;--ui-tint:#E5EEF6;--ui-good:#116C52;--ui-warn:#90540C;--ui-danger:#B63227;color-scheme:light}
+@media screen {
+ :root[data-saig-appearance="dark"]{--ui-canvas:#10171F;--ui-panel:#19232D;--ui-well:#222F3C;--ui-hover:#2B3D4C;--ui-ink:#EFF6FC;--ui-sub:#CBD9E4;--ui-muted:#A4B7C7;--ui-edge:#314353;--ui-outline:#6D8498;--ui-accent:#92C8F5;--ui-action:#285D88;--ui-on-action:#FFFFFF;--ui-tint:#213C53;--ui-good:#7ED5AF;--ui-warn:#F7C274;--ui-danger:#FF968C;color-scheme:dark;background-color:var(--ui-canvas)}
+}
+/* 设置 · 外观。局部重置隔离各业务表单，保留原生单选与键盘语义。 */
+html[data-saig-appearance] button.sa-settings,
+html[data-saig-appearance] #sa-preferences .sa-close {
+  all:unset!important;box-sizing:border-box!important;display:inline-flex!important;
+  align-items:center!important;justify-content:center!important;position:relative!important;
+  flex:0 0 auto!important;gap:5px!important;min-width:36px!important;height:36px!important;
+  padding:0 8px!important;font:500 13px/1.2 system-ui,-apple-system,"PingFang SC",sans-serif!important;
+  border:1px solid transparent!important;border-radius:9px!important;white-space:nowrap!important;
+  color:var(--ui-sub)!important;background:transparent!important;cursor:pointer!important;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation!important;
+}
+html[data-saig-appearance] button.sa-settings:hover,
+html[data-saig-appearance] #sa-preferences button.sa-close:hover {color:var(--ui-ink)!important;background:var(--ui-well)!important;border-color:var(--ui-edge)!important}
+html[data-saig-appearance] button.sa-settings:focus-visible,
+html[data-saig-appearance] #sa-preferences button.sa-close:focus-visible,
+html .sa-appearance .sa-option input:focus-visible + .sa-tile {outline:2px solid var(--ui-accent)!important;outline-offset:3px!important}
+html[data-saig-appearance] .sa-settings svg,html[data-saig-appearance] #sa-preferences .sa-close svg,html[data-saig-appearance] .sa-appearance .sa-check svg {display:block!important;width:18px!important;height:18px!important;flex:none!important;fill:none!important;stroke:currentColor!important;pointer-events:none!important}
+html[data-saig-appearance] button.sa-settings span {all:unset!important;letter-spacing:.015em!important}
+html[data-saig-appearance] #sa-preferences:not([open]) {display:none!important}
+html[data-saig-appearance] #sa-preferences[open] {
+  position:fixed!important;inset:0!important;display:block!important;box-sizing:border-box!important;
+  margin:auto!important;padding:21px 24px 23px!important;border:1px solid var(--ui-edge)!important;
+  width:min(410px,calc(100vw - 28px))!important;min-width:0!important;
+  height:max-content!important;max-height:calc(100dvh - 32px)!important;
+  max-width:calc(100vw - 28px)!important;border-radius:20px!important;
+  color:var(--ui-ink)!important;background:var(--ui-panel)!important;
+  box-shadow:0 18px 64px #060e1a38,0 3px 15px #060e1a0d!important;text-align:left!important;
+  transform:none!important;overflow:auto!important;overscroll-behavior:contain;
+  font:400 14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif!important;
+}
+html #sa-preferences::backdrop {background:rgba(11,18,28,.33);backdrop-filter:blur(3px)}
+html[data-saig-appearance=dark] #sa-preferences::backdrop {background:rgba(2,6,12,.57)}
+html #sa-preferences .sa-head {display:flex;align-items:center;justify-content:space-between;margin:0 -6px 16px 0}
+html #sa-preferences #sa-title {font:650 20px/1.3 system-ui,-apple-system,"PingFang SC",sans-serif;letter-spacing:.02em;color:var(--ui-ink);margin:0}
+html[data-saig-appearance] fieldset.sa-appearance,
+html[data-saig-appearance] fieldset.sa-appearance :is(legend,div,label,span,i,p,input) {
+  all:unset;box-sizing:border-box;min-width:0;letter-spacing:normal;
+  font:inherit;color:inherit;text-align:left;
+}
+html[data-saig-appearance] fieldset.sa-appearance {
+  display:block;width:100%;color:var(--ui-ink);font:400 14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif;
+}
+html[data-saig-appearance] fieldset.sa-appearance legend {display:block;font-weight:600;margin:0 0 11px;padding:0;float:none}
+html[data-saig-appearance] fieldset.sa-appearance .sa-options {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
+html[data-saig-appearance] fieldset.sa-appearance .sa-option {
+  display:block;position:relative;cursor:pointer;border-radius:12px;touch-action:manipulation;
+}
+html[data-saig-appearance] fieldset.sa-appearance .sa-option input {
+  position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;
+  cursor:pointer!important;opacity:0!important;z-index:2!important;appearance:none!important;
+}
+html[data-saig-appearance] fieldset.sa-appearance .sa-tile {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;
+  border:1px solid var(--ui-edge);border-radius:12px;padding:9px 9px 10px;background:var(--ui-panel);
+}
+html[data-saig-appearance] fieldset.sa-appearance .sa-option:hover .sa-tile {border-color:var(--ui-outline)}
+html[data-saig-appearance] fieldset.sa-appearance input:checked + .sa-tile {border-color:var(--ui-accent);background:var(--ui-tint);box-shadow:inset 0 0 0 1px var(--ui-accent);color:var(--ui-accent)}
+html[data-saig-appearance] fieldset.sa-appearance .sa-caption {display:block;white-space:nowrap;text-align:center;font-size:13px;line-height:1.45;font-weight:550}
+html[data-saig-appearance] fieldset.sa-appearance .sa-note {display:block;color:var(--ui-muted);font-size:13px;line-height:1.55;margin-top:14px}
+html[data-saig-appearance] fieldset.sa-appearance .sa-check {
+  position:absolute;right:4px;top:4px;border:2px solid var(--ui-panel);width:20px;height:20px;
+  align-items:center;justify-content:center;display:none;border-radius:50%;color:var(--ui-panel);background:var(--ui-accent);
+}
+html[data-saig-appearance] fieldset.sa-appearance .sa-check svg {width:13px!important;height:13px!important;stroke-width:2.6px!important}
+html[data-saig-appearance] fieldset.sa-appearance input:checked + .sa-tile .sa-check {display:flex}
+html[data-saig-appearance] fieldset.sa-appearance .sa-window {
+  --sa-wall:var(--sa-day);--sa-paper:#fff;--sa-text:#384351;--sa-mark:var(--sa-day-accent);
+  display:grid;width:100%;max-width:108px;height:49px;grid-template-columns:24% 1fr;grid-template-rows:28% 1fr 1fr;
+  gap:4px;border:1px solid #80899852;background:var(--sa-wall);border-radius:6px;overflow:hidden;padding-bottom:5px;
+}
+html[data-saig-appearance] fieldset.sa-appearance .sa-window.sa-dark {--sa-wall:var(--sa-night);--sa-paper:var(--sa-night-panel);--sa-text:#dee5eb;--sa-mark:var(--sa-night-accent)}
+html[data-saig-appearance] fieldset.sa-appearance .sa-window.sa-system {
+  --sa-wall:linear-gradient(90deg,var(--sa-day) 50%,var(--sa-night) 50%);
+  --sa-paper:linear-gradient(90deg,#fff 50%,var(--sa-night-panel) 50%);
+  --sa-text:linear-gradient(90deg,#384351 45%,#dee5eb 45%);
+  --sa-mark:linear-gradient(90deg,var(--sa-day-accent) 36%,var(--sa-night-accent) 36%);
+}
+html[data-saig-appearance] fieldset.sa-appearance .sa-window i {display:block}
+html[data-saig-appearance] fieldset.sa-appearance .sa-window i:first-child {grid-column:1/-1;border-bottom:1px solid #80899833;background:var(--sa-paper);position:relative}
+html[data-saig-appearance] fieldset.sa-appearance .sa-window i:first-child::before {
+  content:"";display:block;position:absolute;left:5px;top:calc(50% - 1.5px);width:3px;height:3px;
+  color:#92a1b3;background:currentColor;border-radius:50%;box-shadow:5px 0 currentColor,10px 0 currentColor;
+}
+html[data-saig-appearance] fieldset.sa-appearance .sa-window i:nth-child(2) {grid-row:2/4;border-radius:3px;background:var(--sa-paper);margin-left:4px}
+html[data-saig-appearance] fieldset.sa-appearance .sa-system i:nth-child(2){background:white}
+html[data-saig-appearance] fieldset.sa-appearance .sa-window i:nth-child(3) {width:66%;height:3px;border-radius:2px;align-self:center;background:var(--sa-text)}
+html[data-saig-appearance] fieldset.sa-appearance .sa-window i:nth-child(4) {width:84%;height:100%;border-radius:2px;background:var(--sa-mark)}
+@media (max-width:1199px) {
+  html[data-saig-appearance] button.sa-settings {width:36px!important;padding:0!important;gap:0!important}
+  html[data-saig-appearance] button.sa-settings span {display:none!important}
+}
+@media (max-width:700px),(pointer:coarse) {
+  html[data-saig-appearance] button.sa-settings,html[data-saig-appearance] #sa-preferences .sa-close {min-width:40px!important;height:40px!important}
+  html[data-saig-appearance] button.sa-settings svg {width:20px!important;height:20px!important}
+}
+@media (max-width:600px) {
+  html[data-saig-appearance] #sa-preferences[open] {
+    inset:auto 0 0!important;margin:0!important;width:100%!important;max-width:100%!important;
+    border-radius:22px 22px 0 0!important;border-width:1px 0 0!important;
+    padding:17px 20px calc(24px + env(safe-area-inset-bottom))!important;
+  }
+  html[data-saig-appearance] fieldset.sa-appearance .sa-options {gap:8px}
+  html[data-saig-appearance] fieldset.sa-appearance .sa-tile {padding:8px}
+}
+@media(forced-colors:active) {
+  html[data-saig-appearance] fieldset.sa-appearance input:checked + .sa-tile {border:2px solid Highlight}
+}
+@media print {
+  html[data-saig-appearance] #sa-preferences[open],html[data-saig-appearance] button.sa-settings,
+  html[data-saig-appearance] fieldset.sa-appearance {display:none!important}
+  html #sa-preferences::backdrop {background:transparent;backdrop-filter:none}
+  :root[data-saig-appearance] {color-scheme:light!important}
+}
+
+
+@media screen {
+/* client.html */
+:root:where(html[data-saig-appearance="dark"][data-ui-page="client"]){--bg:var(--ui-canvas);--card:var(--ui-panel);--line:var(--ui-edge);--ink:var(--ui-ink);--sub:var(--ui-sub);--accent:var(--ui-accent);--soft:var(--ui-well);--warn:var(--ui-warn)}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) .pill{background:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) .pill.change{background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel))}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) .seg{background:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) .seg button.on{background:var(--ui-panel);box-shadow:0 1px 2px color-mix(in srgb,#020509 6%,transparent)}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) .shot{background:#0a111a}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) .shot .wm{background:color-mix(in srgb,#0a111a 72%,transparent);color:var(--ui-on-action)}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) .shot .wait{color:var(--ui-muted)}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) .chip{background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) button.chip{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) .sched li{border-bottom:1px solid var(--ui-edge)}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) .btn{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) .btn.primary{background:var(--ui-action);color:var(--ui-on-action)}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) .hist div{border-bottom:1px solid var(--ui-edge)}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) .toast{background:#0a111a;color:var(--ui-on-action)}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) #options button{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) #options button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 8%,var(--ui-panel))}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) #signError{color:var(--ui-danger)}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) #viewOnly{background:color-mix(in srgb,var(--ui-accent) 13%,var(--ui-panel));color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) #signature .sign-confirm input{accent-color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"][data-ui-page="client"]) #receipt summary{color:var(--ui-accent)}
+/* crew.html */
+:root:where(html[data-saig-appearance="dark"][data-ui-page="crew"]){--green:var(--ui-good);--muted:var(--ui-muted);--line:var(--ui-edge);--orange:var(--ui-warn);color:var(--ui-ink);background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) button,:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) label.pick{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) input,:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) textarea{border:1px solid var(--ui-edge);background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) :focus-visible,:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) .pick:focus-within{outline:3px solid var(--ui-warn)}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) header{color:var(--ui-on-action)}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) #online.live:before{background:color-mix(in srgb,var(--ui-good) 21%,var(--ui-panel))}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) .spec{color:var(--ui-on-action)}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) .spec svg{color:var(--ui-warn)}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) progress{background:#0a111a;accent-color:var(--ui-good)}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) progress::-webkit-progress-bar{background:#0a111a}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) progress::-webkit-progress-value{background:color-mix(in srgb,var(--ui-good) 21%,var(--ui-panel))}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) #finder #scan,:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) .primary{background:#176b55;color:var(--ui-on-action)}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) .group{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) .row strong{background:var(--ui-well);color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) .row svg{color:var(--ui-muted)}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) .repair strong,:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) .alert{background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel))}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) .done strong{background:color-mix(in srgb,var(--ui-good) 13%,var(--ui-panel))}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) #work .line{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) label.pick{border:1px dashed var(--ui-outline);background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) #preview{background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) .status label:has(:focus-visible){outline:2px solid var(--ui-warn)}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) .status label:has(:checked){background:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"][data-ui-page="crew"]) #toast{background:#0a111a;color:var(--ui-on-action)}
+/* dialogue.css */
+:where(html[data-saig-appearance="dark"]) .talk-control{color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) .talk-control button:hover,:where(html[data-saig-appearance="dark"]) .talk-control button:focus-visible{background:var(--ui-well);color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .talk-control .talk-hint{color:var(--ui-on-action);box-shadow:0 3px 12px color-mix(in srgb,#020509 15%,transparent)}
+:where(html[data-saig-appearance="dark"]) .talk-control.listening button:first-child,:where(html[data-saig-appearance="dark"]) .talk-control.calling button:nth-child(2){color:var(--ui-on-action)}
+:where(html[data-saig-appearance="dark"]) .talk-control button:nth-child(3)[aria-pressed=false]{color:var(--ui-sub)}
+/* index.html */
+:root:where(html[data-saig-appearance="dark"]){--bg:var(--ui-canvas);--card:var(--ui-panel);--line:var(--ui-edge);--accent-deep:var(--ui-accent);--ink:var(--ui-ink);--sub:var(--ui-sub);--accent:var(--ui-accent);--accent-soft:color-mix(in srgb,var(--ui-accent) 13%,var(--ui-panel));--warn:var(--ui-warn);--warn-soft:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel));--bad:var(--ui-danger);--bad-soft:color-mix(in srgb,var(--ui-danger) 13%,var(--ui-panel))}
+:where(html[data-saig-appearance="dark"]) .btn:hover{border-color:var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .btn.primary{background:var(--ui-action);color:var(--ui-on-action)}
+:where(html[data-saig-appearance="dark"]) .btn.primary:hover{background:var(--ui-action)}
+:where(html[data-saig-appearance="dark"]) .btn.danger,:where(html[data-saig-appearance="dark"]) .btn.ghost-bad:hover{border-color:var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .btn.ghost-bad{color:var(--ui-danger)}
+:where(html[data-saig-appearance="dark"]) .icon-btn:hover{background:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"]) input[type=number],:where(html[data-saig-appearance="dark"]) input:not([type]),:where(html[data-saig-appearance="dark"]) input[type=text]{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) input:focus,:where(html[data-saig-appearance="dark"]) select:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--ui-accent) 12%,transparent)}
+:where(html[data-saig-appearance="dark"]) .top{background:color-mix(in srgb,var(--ui-well) 92%,transparent)}
+:where(html[data-saig-appearance="dark"]) .steps button:hover{background:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"]) .steps .n{background:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"]) .steps button.on .n{background:var(--ui-action);color:var(--ui-on-action)}
+:where(html[data-saig-appearance="dark"]) .pop{box-shadow:0 8px 24px color-mix(in srgb,#020509 8%,transparent)}
+:where(html[data-saig-appearance="dark"]) .pop button:hover{background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"]) .tab:hover{background:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"]) .tab .x{color:var(--ui-muted)}
+:where(html[data-saig-appearance="dark"]) .tab .x:hover{background:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"]) .seg{background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"]) .seg button.on{box-shadow:0 1px 2px color-mix(in srgb,#020509 6%,transparent)}
+:where(html[data-saig-appearance="dark"]) .frame{background:#0a111a}
+:where(html[data-saig-appearance="dark"]) #planCanvas{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .cams button.on{background:color-mix(in srgb,var(--ui-panel) 95%,transparent)}
+:where(html[data-saig-appearance="dark"]) .wm{background:color-mix(in srgb,#0a111a 72%,transparent);color:var(--ui-on-action)}
+:where(html[data-saig-appearance="dark"]) .notice{box-shadow:0 8px 24px color-mix(in srgb,#020509 12%,transparent)}
+:where(html[data-saig-appearance="dark"]) .chip{color:var(--ui-ink)}
+:where(html[data-saig-appearance="dark"]) .sw{border:2px solid var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .it{border-bottom:1px solid var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .it:hover{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .it .del{color:var(--ui-muted)}
+:where(html[data-saig-appearance="dark"]) th{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) td{border-bottom:1px solid var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) td input.cell:focus{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .tag{background:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"]) .issue{border-bottom:1px solid var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .bar-track{background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"]) .pt{border-bottom:1px solid var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .pt:hover{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .pt img{background:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"]) .stepbox .h .n{background:var(--ui-action);color:var(--ui-on-action)}
+:where(html[data-saig-appearance="dark"]) .pair img,:where(html[data-saig-appearance="dark"]) .pair .ph{background:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"]) .result{background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"]) .pthumb{background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"]) .dlg{box-shadow:0 24px 60px color-mix(in srgb,#020509 18%,transparent)}
+:where(html[data-saig-appearance="dark"]) .share-phone{background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"]) .share-phone iframe{border:8px solid var(--ui-outline);background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .toast{background:#0a111a;color:var(--ui-on-action);box-shadow:0 8px 24px color-mix(in srgb,#020509 20%,transparent)}
+:where(html[data-saig-appearance="dark"]) .toast button{color:var(--ui-good)}
+:where(html[data-saig-appearance="dark"]) .proj-pill i{background:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"]) .proj-pill i.on{background:var(--ui-action)}
+:where(html[data-saig-appearance="dark"]) .proj-pill span{color:var(--ui-ink)}
+:where(html[data-saig-appearance="dark"]) .guide{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .guide.demo{background:linear-gradient(90deg,var(--ui-panel),var(--ui-panel) 60%)}
+:where(html[data-saig-appearance="dark"]) .gdot.on{background:var(--ui-action)}
+:where(html[data-saig-appearance="dark"]) .gstat{background:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"]) .gbtn{color:var(--ui-ink)}
+:where(html[data-saig-appearance="dark"]) .gbtn:hover{background:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"]) .gbtn.primary{background:var(--ui-action);color:var(--ui-on-action)}
+:where(html[data-saig-appearance="dark"]) .gbtn.primary:hover{background:var(--ui-action)}
+:where(html[data-saig-appearance="dark"]) .calib{color:var(--ui-on-action)}
+:where(html[data-saig-appearance="dark"]) .calib input[type=range]{accent-color:var(--ui-good)}
+:where(html[data-saig-appearance="dark"]) .calib .btn{background:color-mix(in srgb,var(--ui-panel) 14%,transparent);border-color:color-mix(in srgb,var(--ui-edge) 24%,transparent)}
+:where(html[data-saig-appearance="dark"]) .calib .btn:hover{background:color-mix(in srgb,var(--ui-panel) 24%,transparent)}
+:where(html[data-saig-appearance="dark"]) .calib .btn.primary{background:var(--ui-panel);border-color:var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .it-edit{border-bottom:1px solid var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .it-sec{background:var(--ui-panel);border-bottom:1px solid var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .it.toggle{color:var(--ui-ink)}
+:where(html[data-saig-appearance="dark"]) .sign{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .sign.ok{border-color:var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .brief textarea{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .brief textarea:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--ui-accent) 12%,transparent)}
+:where(html[data-saig-appearance="dark"]) .guide-steps li:hover{border-color:var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .phead.sub{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .wbbar{color:var(--ui-danger)}
+:where(html[data-saig-appearance="dark"]) .issues.warnings{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .rec{border-top:1px solid var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .rec-img{background:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"]) .photo-big{background:#0a111a}
+:where(html[data-saig-appearance="dark"]) .pbar{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) tr.off td{color:var(--ui-muted)}
+:where(html[data-saig-appearance="dark"]) .proof-art{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .lg.blue{border-color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .lg.red{border-color:var(--ui-danger)}
+:where(html[data-saig-appearance="dark"]) .lg.green{border-color:var(--ui-good)}
+@media (max-width:720px){
+:where(html[data-saig-appearance="dark"]) .calib{background:color-mix(in srgb,#0a111a 92%,transparent)}
+}
+:root:where(html[data-saig-appearance="dark"]){--copper:var(--ui-accent);--bg:var(--ui-canvas);--card:var(--ui-panel);--accent:var(--ui-accent);--line:var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) button:focus-visible,:where(html[data-saig-appearance="dark"]) a:focus-visible,:where(html[data-saig-appearance="dark"]) input:focus-visible,:where(html[data-saig-appearance="dark"]) select:focus-visible,:where(html[data-saig-appearance="dark"]) [tabindex]:focus-visible{outline:2px solid var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .top{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .guide,:where(html[data-saig-appearance="dark"]) .guide.demo{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .tab.on{border-color:var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .stage{background:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"]) .frame{background-color:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"]) .ask{background:var(--ui-panel);border:1px solid var(--ui-edge);box-shadow:0 1px 3px color-mix(in srgb,#020509 4%,transparent)}
+:where(html[data-saig-appearance="dark"]) .ask:focus-within{border-color:var(--ui-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--ui-accent) 5%,transparent)}
+:where(html[data-saig-appearance="dark"]) .chip{color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) .total{background:linear-gradient(118deg,var(--ui-panel) 60%,var(--ui-well))!important}
+:where(html[data-saig-appearance="dark"]) .total .num{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .stage-stats{border-top:1px solid var(--ui-edge);color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) .diff{color:var(--ui-good)}
+:where(html[data-saig-appearance="dark"]) .advice .who{color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) .look-row{color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) .it{border-color:var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .items{scrollbar-color:var(--ui-hover) transparent}
+:where(html[data-saig-appearance="dark"]) .dlg{box-shadow:0 18px 64px color-mix(in srgb,#020509 10%,transparent)}
+:where(html[data-saig-appearance="dark"]) .image-read{background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"]) #imageNotes,:where(html[data-saig-appearance="dark"]) #imageAdvice{color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) #imageNotes img{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) #historyStatus{background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"]) .vrow{border-bottom:1px solid var(--ui-edge)}
+@media (min-width:1101px){
+:where(html[data-saig-appearance="dark"]) .stage{background-color:var(--ui-hover);background-image:radial-gradient(var(--ui-hover) 0.7px,transparent .85px)}
+}
+:where(html[data-saig-appearance="dark"]) #paperDlg{background:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"]) #paperDlg>.dlg-head{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .paper-page{background:var(--ui-panel);box-shadow:0 3px 9px color-mix(in srgb,#020509 7%,transparent);color:var(--ui-ink)}
+:where(html[data-saig-appearance="dark"]) .paper-page header{border-bottom:2px solid var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .paper-page footer{border-top:1px solid var(--ui-outline);color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) .paper-sub{color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) .paper-page section,:where(html[data-saig-appearance="dark"]) .paper-page .party,:where(html[data-saig-appearance="dark"]) .paper-sum{background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"]) .paper-page section span,:where(html[data-saig-appearance="dark"]) .paper-sum span,:where(html[data-saig-appearance="dark"]) .party span{color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) .paper-page .party{background:var(--ui-panel);border:1px solid var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .paper-sum>div:last-child{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .paper-page .paper-customer{color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) .paper-page table td,:where(html[data-saig-appearance="dark"]) .paper-page table th{background:var(--ui-panel);border-bottom:1px solid var(--ui-edge);color:var(--ui-ink)}
+:where(html[data-saig-appearance="dark"]) .paper-page table th{color:var(--ui-on-action)}
+:where(html[data-saig-appearance="dark"]) .paper-page table td span{color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) .paper-page p{color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) .paper-page .clauses p{color:var(--ui-ink)}
+:where(html[data-saig-appearance="dark"]) .paper-page .paper-line{border-bottom:1px solid var(--ui-outline);color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) .paper-sign{border-top:1.5px solid var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .quote-summary{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) .quote-summary b{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .quote-summary p{color:var(--ui-ink)}
+:where(html[data-saig-appearance="dark"]) .sample-pictures{color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) #pDrop [data-release]{border-color:var(--ui-edge);color:var(--ui-warn);background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel))}
+:where(html[data-saig-appearance="dark"]) #shareBtn:disabled{background:var(--ui-hover);color:var(--ui-sub);border-color:var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) #shareHint{color:var(--ui-on-action)}
+:where(html[data-saig-appearance="dark"]) .material-group{border-bottom:1px solid var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .material-group summary{color:var(--ui-ink)}
+:where(html[data-saig-appearance="dark"]) .material-group summary:hover,:where(html[data-saig-appearance="dark"]) .material-group[open]>summary{background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"]) .material-group summary strong{color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) .material-group summary .ic{color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) .material-group .it{background:var(--ui-panel)}
+@media (max-width:720px){
+:where(html[data-saig-appearance="dark"]) .guide .gbtn[data-g=more]{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) #frameHint:not([hidden]){background:#0a111a}
+}
+:where(html[data-saig-appearance="dark"]) .private-quote{background:var(--ui-well);color:var(--ui-accent);border-bottom:1px solid var(--ui-edge)}
+@media screen and (max-width:820px){
+:where(html[data-saig-appearance="dark"]) .quote-glance{background:var(--ui-well);color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) .quote-glance b{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) .quote-glance a{color:var(--ui-accent)}
+:where(html[data-saig-appearance="dark"]) :is(#view-quote,#view-prepress) .qtable{background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"]) :is(#view-quote,#view-prepress) .qtable tr{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) :is(#view-quote,#view-prepress) .qtable td:before{color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) #view-quote .qtable :is(input.cell,select.cell){border:1px solid var(--ui-edge);background-color:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) #view-quote .qtable td.badcell input{border-color:var(--ui-danger);background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"]) #view-quote .qtable td.money{color:var(--ui-accent)}
+}
+:where(html[data-saig-appearance="dark"]) #alignPlan.needs-align{border-color:var(--ui-edge);color:var(--ui-warn);background:color-mix(in srgb,var(--ui-warn) 13%,var(--ui-panel))}
+:where(html[data-saig-appearance="dark"]) .align-well{background:var(--ui-hover)}
+:where(html[data-saig-appearance="dark"]) .align-fields input{background:var(--ui-panel)}
+:where(html[data-saig-appearance="dark"]) #alignNote.warnline{color:var(--ui-warn)}
+:where(html[data-saig-appearance="dark"]) .trial{border:1px solid var(--ui-edge);background:var(--card,var(--ui-panel))}
+:where(html[data-saig-appearance="dark"]) .trial-row [aria-pressed=true]{color:var(--ui-accent);border-color:var(--ui-good);background:var(--ui-well)}
+:where(html[data-saig-appearance="dark"]) .trial canvas{border:1px solid var(--ui-edge)}
+:where(html[data-saig-appearance="dark"]) .trial small{color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) .trial p{color:var(--ui-warn)}
+:where(html[data-saig-appearance="dark"]) .match-material select,:where(html[data-saig-appearance="dark"]) .match-material button{border:1px solid var(--ui-outline);background:var(--ui-panel);color:var(--ui-sub)}
+:where(html[data-saig-appearance="dark"]) .match-material button:first-of-type{border-color:var(--ui-good);color:var(--ui-on-action)}
+:where(html[data-saig-appearance="dark"]) .match-material input[type=number]{background:var(--ui-panel);border:1px solid var(--ui-outline);color:var(--ui-ink)}
+}
+
+@media screen {
+html[data-ui-page=crew] header .line #online{margin-left:auto}
+html[data-ui-page=crew] header button.sa-settings{color:#f5f9ff!important}
+html[data-ui-page=crew] header button.sa-settings:hover{background:#fff2!important}
+html[data-ui-page=client] .top{gap:8px}
+html[data-ui-page=client] #statusPill{white-space:nowrap;margin-left:auto}
+@media(max-width:440px){html[data-ui-page=client] .top .brand{font-size:14px}}
+}
+
+@media screen {
+/* 在输入区内换色，回复、语音状态、波形和焦点环沿用原组件的变量。 */
+html[data-saig-appearance="dark"][data-saig-id] .saig-field,
+html[data-saig-appearance="dark"][data-saig-id="34"].large .saig-field,
+html[data-saig-appearance="dark"][data-saig-id="T02"] #paneReq .saig-field:has(#f-text),
+html[data-saig-appearance="dark"][data-saig-id="T03"] .ask-row .saig-field {
+  --saig-ink: var(--ui-ink);
+  --saig-accent: var(--ui-accent);
+  --saig-soft: var(--ui-tint);
+  --saig-line: var(--ui-outline);
+  background: var(--ui-panel);
+  border-color: var(--ui-outline);
+}
+html[data-saig-appearance="dark"] .saig-field:is(:focus-within,[data-mode]),
+html[data-saig-appearance="dark"][data-saig-id="34"].large .saig-field {
+  border-color: var(--ui-accent) !important;
+}
+html[data-saig-appearance="dark"][data-saig-id] :is(.saig-field,[data-saig-native]) :is(input,textarea)::placeholder {
+  color: var(--ui-muted);
+}
+html[data-saig-appearance="dark"][data-saig-id] .saig-field .saig-output { border-color: var(--ui-edge); }
+html[data-saig-appearance="dark"][data-saig-id] .saig-field :is(.saig-origin,.saig-hold-actions,.saig-call-bar .saig-time),
+html[data-saig-appearance="dark"][data-saig-id] .saig-field .saig-answer:empty::before { color: var(--ui-sub); }
+html[data-saig-appearance="dark"][data-saig-id] .saig-field [data-choice="cancel"] .saig-caption { color: var(--ui-danger); }
+
+/* 原生通话栏只改普通态，录音、挂断保留语义色。 */
+html[data-saig-appearance="dark"][data-saig-id] [data-saig-native] {
+  --input-ink: var(--ui-accent);
+  --input-soft: var(--ui-tint);
+}
+html[data-saig-appearance="dark"][data-saig-id] [data-saig-native]:is(#askForm,#tourAskForm,#qa-form,#v-ask-form,#guestView #chatForm) {
+  background: var(--ui-panel);
+  border-color: var(--ui-outline);
+  color: var(--ui-ink);
+}
+html[data-saig-appearance="dark"][data-saig-id] [data-saig-native]:is(#askForm,#tourAskForm,#qa-form,#v-ask-form,#guestView #chatForm):focus-within {
+  border-color: var(--ui-accent);
+  box-shadow: 0 0 0 3px var(--ui-tint);
+}
+html[data-saig-appearance="dark"] [data-saig-native] :is(textarea,input:not([type]),input[type="text"]) {
+  color: var(--ui-ink) !important;
+}
+html[data-saig-appearance="dark"][data-saig-id] button[data-saig-brief],
+html[data-saig-appearance="dark"][data-saig-id="34"] .shop-command summary,
+html[data-saig-appearance="dark"][data-saig-id="T03"] .ask-row .saig-field :is(.saig-mic,.saig-phone) { color: var(--ui-accent); }
+html[data-saig-appearance="dark"][data-saig-id="32"] #chatForm[data-saig-native] .dialog-actions > [data-saig-phone][aria-pressed="false"]::before {
+  background: var(--ui-outline);
+}
+@media (max-width: 979px) {
+  html[data-saig-appearance="dark"][data-saig-id="32"] #guestView .quick-panel:has([data-saig-topics]) { background: var(--ui-panel); }
+  html[data-saig-appearance="dark"][data-saig-id="32"] #guestView [data-saig-topics] button {
+    background: var(--ui-well);
+    color: var(--ui-accent);
+    border-color: var(--ui-outline);
+  }
+  html[data-saig-appearance="dark"][data-saig-id="32"] #guestView [data-saig-topics] button:is(:hover,[aria-expanded="true"]) { background: var(--ui-tint); }
+}
+
+/* 确认卡、生成笔记与实色操作 */
+html[data-saig-appearance="dark"] button.ex-ai-btn,
+html[data-saig-appearance="dark"] #ex-ai-sheet button {
+  background: var(--ui-tint);
+  border-color: var(--ui-outline);
+  color: var(--ui-accent);
+  box-shadow: none;
+}
+html[data-saig-appearance="dark"] #ex-ai-sheet[open] { background: var(--ui-panel); color: var(--ui-ink); }
+html[data-saig-appearance="dark"] #ex-ai-sheet header { border-color: var(--ui-edge); }
+html[data-saig-appearance="dark"] #ex-ai-sheet h2 { color: var(--ui-ink); }
+html[data-saig-appearance="dark"] #ex-ai-sheet :is(p,div,[role="status"]) { color: var(--ui-sub); }
+html[data-saig-appearance="dark"] #ex-ai-sheet small,
+html[data-saig-appearance="dark"] .ex-ai-note > strong { color: var(--ui-accent); }
+html[data-saig-appearance="dark"] #ex-ai-sheet pre,
+html[data-saig-appearance="dark"] .ex-ai-note,
+html[data-saig-appearance="dark"] #ex-ai-sheet .ex-cancel {
+  color: var(--ui-ink);
+  background: var(--ui-well);
+  border-color: var(--ui-edge);
+}
+html[data-saig-appearance="dark"] button.ex-ai-btn:hover,
+html[data-saig-appearance="dark"] #ex-ai-sheet .ex-cancel:hover { background: var(--ui-hover); border-color: var(--ui-accent); }
+html[data-saig-appearance="dark"] #ex-ai-sheet[open] .ex-error {
+  color: var(--ui-danger);
+  background: color-mix(in srgb, var(--ui-danger) 10%, var(--ui-panel));
+  border-color: color-mix(in srgb, var(--ui-danger) 40%, var(--ui-panel));
+}
+html[data-saig-appearance="dark"][data-saig-id] .saig-field button:is(.saig-send,.saig-action,.saig-done),
+html[data-saig-appearance="dark"][data-saig-id] .saig-field .saig-tools > button:is([type="submit"],.inline-match),
+html[data-saig-appearance="dark"][data-saig-id="32"] #chatForm[data-saig-native] #btnSend,
+html[data-saig-appearance="dark"] #ex-ai-sheet .ex-confirm {
+  background: var(--ui-action);
+  border-color: var(--ui-action);
+  color: var(--ui-on-action);
+}
+html[data-saig-appearance="dark"][data-saig-id="T03"] .saig-field .saig-tools > button.inline-match:hover,
+html[data-saig-appearance="dark"] #ex-ai-sheet .ex-confirm:hover {
+  background: color-mix(in srgb, var(--ui-action) 90%, var(--ui-canvas));
+}
+
+/* 带饭互助的 AI 推荐与提示 */
+html[data-saig-appearance="dark"][data-saig-id="11"] #owner :is(.ai-work,.recommend) { background: var(--ui-tint); }
+html[data-saig-appearance="dark"][data-saig-id="11"] #owner :is(.ai-work,.recommend .row:first-child),
+html[data-saig-appearance="dark"][data-saig-id="11"] #task .meal-facts { color: var(--ui-good); }
+html[data-saig-appearance="dark"][data-saig-id="11"] #owner :is(.ai-action small,.recommend span),
+html[data-saig-appearance="dark"][data-saig-id="11"] #task .meal-facts span { color: var(--ui-sub); }
+html[data-saig-appearance="dark"][data-saig-id="11"] #owner .recommend .row:nth-child(2) { border-color: var(--ui-edge); }
+html[data-saig-appearance="dark"][data-saig-id="11"] #meal-hint {
+  color: var(--ui-warn);
+  background: color-mix(in srgb, var(--ui-warn) 10%, var(--ui-panel));
+}
+}
