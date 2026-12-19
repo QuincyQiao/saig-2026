@@ -1,3 +1,4 @@
+import { batch, dbPath } from '../sqlite-store.mjs';
 import { randomInt } from 'node:crypto'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -94,16 +95,19 @@ test('退出记录跨重启生效，保留其他已登录终端的合法会话',
 })
 
 test('台账被截断不得重建样例，也不能以旧内存覆盖签名备份', t=>{
-  const dataDir=temp(t), file=path.join(dataDir,'state.json')
+  const dataDir=temp(t)
   const store=createStore({dataDir})
-  const raw=fs.readFileSync(file,'utf8')
+  const db=dbPath(dataDir)
+  const read=()=>batch(db,[{sql:"SELECT header FROM documents WHERE name='district'",read:true}])[0][0].header
+  const set=value=>batch(db,[{sql:"UPDATE documents SET header=? WHERE name='district'",args:[value],expect:1}],{write:true})
+  const raw=read()
   for(const broken of ['',raw.slice(0,77),'null']){
-    fs.writeFileSync(file,broken)
+    set(broken)
     assert.throws(()=>store.getBackupPayload(),/台账已变化/)
     assert.throws(()=>createStore({dataDir}),/台账校验失败/)
-    assert.equal(fs.readFileSync(file,'utf8'),broken)
+    assert.equal(read(),broken)
   }
-  fs.writeFileSync(file,raw)
+  set(raw)
   assert.equal(createStore({dataDir}).verify().total,store.verify().total)
   const write=fs.writeFileSync
   t.mock.method(fs,'writeFileSync',(file,...args)=>{
@@ -111,5 +115,5 @@ test('台账被截断不得重建样例，也不能以旧内存覆盖签名备�
     return write(file,...args)
   })
   assert.throws(()=>createStore({dataDir}),/目录不可写/)
-  assert.equal(fs.readFileSync(file,'utf8'),raw)
+  assert.equal(read(),raw)
 })

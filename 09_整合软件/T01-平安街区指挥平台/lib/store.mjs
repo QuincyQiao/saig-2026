@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -102,7 +103,7 @@ function directory(requested) {
     // A fresh demo may use the temporary location. Do not replace an existing
     // duty ledger or locked installation with an empty demo when access fails.
     if (fs.statSync(requested, { throwIfNoEntry:false })?.isDirectory() &&
-        fs.readdirSync(requested).some(name => ['state.json','enterprise.json','.session-secret','ended-sessions.json'].includes(name)))
+        fs.readdirSync(requested).some(name => ['saig.sqlite','state.json','enterprise.json','.session-secret','ended-sessions.json'].includes(name)))
       throw Error('已存在值班台账或岗位配置，目录不可写，请恢复访问后重试')
     return writable(path.join(os.tmpdir(), 'saig-t01-' + digest(path.resolve(requested)).slice(0, 20)))
   }
@@ -227,23 +228,36 @@ export function dutyCode(value) {
 export function createStore({ dataDir = process.env.DATA_DIR || process.env.SAIG_DATA_DIR || defaultDir } = {}) {
   const dir = directory(dataDir)
   const file = path.join(dir, 'state.json')
-  let raw = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null
-  let state = raw === null ? fresh() : unpack(raw)
+  const ledger = new SqlState(path.join(dir,'district'))
+  // 台账的告警、回执和审计分行保存，仍校验原有整本摘要与事件链。
+  function snapshot() {
+    try {
+      const row=ledger.read()
+      if (row===undefined) return null
+      const { seal:hash, ...state }=row
+      return JSON.stringify({state,hash})
+    } catch (error) {
+      throw Error('台账校验失败，已停止写入',{cause:error})
+    }
+  }
+  let raw=snapshot()
+  const original=raw??(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null)
+  let state=original===null ? fresh() : unpack(original)
+  const current=()=>{
+    let body
+    try { body=snapshot() } catch { fail('台账已变化，已暂停写入',409) }
+    if (body!==raw) fail('台账已变化，请重新加载服务',409)
+    return body
+  }
   state.handovers ??= []
   state.automation ??= { requireApproval: false }
   state.receipts ??= []
   let request = null
   function save(next) {
-    if (raw !== null && fs.readFileSync(file, 'utf8') !== raw) fail('台账已变化，请重新加载服务', 409)
-    const encoded = JSON.stringify({ state: next, hash: digest(next) })
-    const tmp = file + '.' + randomUUID()
-    try {
-      fs.writeFileSync(tmp, encoded, { flag: 'wx', mode: 0o600, flush: true })
-      fs.renameSync(tmp, file)
-    } finally {
-      fs.rmSync(tmp, { force: true })
-    }
-    raw = encoded
+    current()
+    const hash=digest(next)
+    ledger.write({...next, seal:hash})
+    raw=JSON.stringify({state:next,hash})
     state = next
   }
   const interrupted = markInterrupted(state)
@@ -255,7 +269,7 @@ export function createStore({ dataDir = process.env.DATA_DIR || process.env.SAIG
   function change(fn) {
     const next = structuredClone(state)
     const result = fn(next)
-    // The business change and the replay receipt cross the rename boundary together.
+    // 业务变更与幂等回执在同一数据库事务内提交。
     if (request) {
       const ref = result?.runId || result?.id
       next.receipts.push({ ...request, ref, seq: next.auditLog.length })
@@ -280,12 +294,11 @@ export function createStore({ dataDir = process.env.DATA_DIR || process.env.SAIG
       try { return write() } finally { request = null }
     },
     verify() {
-      const disk = fs.readFileSync(file, 'utf8')
-      if (disk !== raw) fail('台账与已载入版本不一致，已暂停写入', 409)
+      const disk=current()
       return { total: unpack(disk).auditLog.length }
     },
     getBackupPayload() {
-      if (fs.readFileSync(file, 'utf8') !== raw) fail('台账已变化，未覆盖原备份', 409)
+      current()
       return backupPayload(state)
     },
     applyRestorePayload(data) {

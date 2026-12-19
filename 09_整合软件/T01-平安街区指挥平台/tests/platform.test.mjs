@@ -1,3 +1,4 @@
+import { batch, dbPath } from '../sqlite-store.mjs';
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
@@ -443,13 +444,14 @@ test('Socket 协议只传标量，异常与不合规裁决回退', async (t) => 
 test('篡改台账时拒绝覆盖，错误写入不污染内存', (t) => {
   const dataDir = temp(t)
   const store = createStore({ dataDir })
-  const file = path.join(dataDir, 'state.json')
-  const bad = fs.readFileSync(file, 'utf8').replace('合成演练入队', '已被修改')
-  fs.writeFileSync(file, bad)
+  const db=dbPath(dataDir)
+  const read=()=>batch(db,[{sql:"SELECT value FROM records WHERE document='district' AND collection='auditLog' AND position=0",read:true}])[0][0].value
+  const bad = JSON.stringify({...JSON.parse(read()),action:'已被修改'})
+  batch(db,[{sql:"UPDATE records SET value=? WHERE document='district' AND collection='auditLog' AND position=0",args:[bad],expect:1}],{write:true})
   assert.throws(() => store.configure('08', { enabled: true }), /台账已变化/)
   assert.equal(store.state.config.module08.enabled, false)
   assert.throws(() => createStore({ dataDir }), /校验失败/)
-  assert.equal(fs.readFileSync(file, 'utf8'), bad)
+  assert.equal(read(), bad)
 })
 test('九类建议可无图回送，关闭开关后旧建议无法绕过门控', async (t) => {
   const { put, post } = await setup(t)
