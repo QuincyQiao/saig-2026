@@ -40,6 +40,14 @@
         </div>
       </div>
     `;
+    if (document.documentElement.dataset.product === '07') {
+      const bar = host.querySelector('#ls-toggle');
+      const row = document.createElement('div');
+      row.className = 'ls-street-row';
+      bar.replaceWith(row);
+      row.append(bar);
+      row.insertAdjacentHTML('beforeend', '<a class="ls-street" href="/?view=street&amp;scene=backpack" target="_blank" rel="noopener noreferrer">摄像头与 AI 街景 ↗</a>');
+    }
     const ribbon = document.querySelector('.compliance-ribbon') || document.querySelector('header');
     if (ribbon && ribbon.parentNode) ribbon.parentNode.insertBefore(host, ribbon.nextSibling);
     else document.body.prepend(host);

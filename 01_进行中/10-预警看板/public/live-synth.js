@@ -81,6 +81,14 @@ import { eventNo, sceneLabel } from './labels.mjs';
         <div class="ls-compliance">合成场景 · 不接入真实监控与身份信息 · 仅作人工复核提示</div>
       </div>
     `;
+    if (document.documentElement.dataset.product === '10') {
+      const bar = host.querySelector('#ls-toggle');
+      const row = document.createElement('div');
+      row.className = 'ls-street-row';
+      bar.replaceWith(row);
+      row.append(bar);
+      row.insertAdjacentHTML('beforeend', '<a class="ls-street" href="/?view=street&amp;scene=crowd" target="_blank" rel="noopener noreferrer">摄像头与 AI 街景 ↗</a>');
+    }
 
     const slot = document.getElementById('lsMount');
     if (slot) {

@@ -48,6 +48,14 @@
         </div>
       </div>
     `;
+    if (document.documentElement.dataset.product === '03') {
+      const bar = host.querySelector('#ls-toggle');
+      const row = document.createElement('div');
+      row.className = 'ls-street-row';
+      bar.replaceWith(row);
+      row.append(bar);
+      row.insertAdjacentHTML('beforeend', '<a class="ls-street" href="/?view=street&amp;scene=fall" target="_blank" rel="noopener noreferrer">摄像头与 AI 街景 ↗</a>');
+    }
     const top = document.querySelector('header.topbar') || document.querySelector('header');
     if (top && top.parentNode) top.parentNode.insertBefore(host, top.nextSibling);
     else document.body.prepend(host);

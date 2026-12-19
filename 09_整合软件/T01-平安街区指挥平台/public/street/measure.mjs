@@ -17,7 +17,7 @@ export function selectBoxes(scores, coords) {
 export function mergeTiles(results,tiles) {
   const candidates=results.flatMap((rows,i)=>{
     const [x,y,w,h]=tiles[i]
-    return rows.filter(b=>!(x>0&&b.x<.02 || x+w<.999&&b.x+b.w>.98)).map(b=>({
+    return rows.filter(b=>!(x>0&&b.x<.02 || x+w<.999&&b.x+b.w>.98 || y>0&&b.y<.01 || y+h<.999&&b.y+b.h>.99)).map(b=>({
       ...b,x:x+w*b.x,y:y+h*b.y,w:w*b.w,h:h*b.h
     }))
   })

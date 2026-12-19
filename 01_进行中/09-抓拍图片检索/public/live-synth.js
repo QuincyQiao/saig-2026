@@ -52,6 +52,14 @@
         <p class="ls-compliance">${ICON('sym-review')}<span>全部为程序化合成图 · 先遮蔽顶部 20% 再提取衣着与物品特征 · 零身份检索</span></p>
       </div>
     `;
+    if (document.documentElement.dataset.product === '09') {
+      const bar = host.querySelector('#ls-toggle');
+      const row = document.createElement('div');
+      row.className = 'ls-street-row';
+      bar.replaceWith(row);
+      row.append(bar);
+      row.insertAdjacentHTML('beforeend', '<a class="ls-street" href="/?view=street&amp;scene=bicycle" target="_blank" rel="noopener noreferrer">摄像头与 AI 街景 ↗</a>');
+    }
     const slot = document.getElementById('ls-slot');
     if (slot) slot.append(host);
     else (document.querySelector('main') || document.body).append(host);
