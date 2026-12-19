@@ -613,6 +613,33 @@ function chooseMaterial(item,scene,current,say) {
   return msg
 }
 
+// A phone turn can compare the current scene with a copy. Only the existing
+// acceptance buttons may change the project, including signed versions.
+function previewCall(text){
+  talk?.start()
+  const say=message=>{
+    $('said').hidden=false;$('said').textContent=message
+    talk?.finish(message)
+  }
+  const scene=cur()
+  if(!scene||savingEdit)return say('请等方案准备好后再试。')
+  if(!text||text.length>300)return say('请分次说出物料和数量。')
+  if(/^(取消|算了|不要了|撤销)(试算|预览)?[。！!]?$/u.test(text)){
+    clearTrial();return say('已取消试算，方案未改。')
+  }
+  const context={...activeEditContext(scene),selected}
+  const intent=parseRequest(text,scene,context)
+  if(intent.confirmedPreview||intent.mode==='undo'||/确认采用|采用试算|应用试算|确认应用|确认执行|按刚才|恢复版本/.test(text))
+    return say('通话只做试算。请在页面上核对并确认。')
+  const query=['change','variant'].includes(intent.mode)?{...intent,mode:'preview',preview:intent}:intent
+  let copy
+  const result=planChange(scene,query,{context,letter:nextLetter()||null,paintPreview:value=>{copy=value}})
+  if(copy){
+    showTrial({...result,changed:true,next:copy,mode:'change'},scene,'口述试算，核对后再选择是否采用。')
+  }else if(query.mode!=='query')clearTrial()
+  say(result.message)
+}
+
 async function runText(text, { asVariant=false, quick=false, adjustment }={}) {
   text=String(text||'').trim()
   const input=$('askInput'), form=$('askForm'), output=$('said')
@@ -1322,7 +1349,7 @@ function bind() {
   $('steps').onclick = e => { const b = e.target.closest('button'); if (b) setStep(b.dataset.step) }
   $('viewSeg').onclick = e => { const b = e.target.closest('button'); if (b) setView(b.dataset.view) }
   $('origToggle').onchange = e => { original = e.target.checked; $('frameHint').hidden=original;if (original && calibrating) closeCalib(false); paintRender(true) }
-  talk=window.SaigDialogue?.setup({input:$('askInput'),before:$('undoBtn'),send:text=>runText(text),notice:toast})
+  talk=window.SaigDialogue?.setup({input:$('askInput'),before:$('undoBtn'),send:text=>runText(text),onCall:previewCall,notice:toast})
   $('askInput').addEventListener('input',()=>{if(trial)clearTrial()})
   $('askForm').onsubmit = e => { e.preventDefault(); runText($('askInput').value) }
   $('saveVariantBtn').onclick = () => runText($('askInput').value, { asVariant: true })

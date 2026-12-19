@@ -174,6 +174,9 @@ export function initGuest({ embed }) {
 
   const dialog=D.bind({
     input:chatInput, send:sendChatMessage, lang:uiLang, localOnly:true, toggle:byId('btnVoiceToggle'),
+    publicCall:()=>window.confirm(uiLang()==='en'
+      ? 'Use online voice for public questions about the hotel and its history? Do not say room numbers, names or ID details. Cancel to keep dictation on this device.'
+      : '使用联网通话咨询酒店设施、交通或历史？请勿说出房号、姓名和证件信息。取消则仅用本机听写。'),
     guard(text){ if(!inspectPrivacyText(text,true).blocked) return false;triggerGuestPrivacyAlert();return true; },
     unlock:()=>voice.unlock(), stop:()=>voice.stop(),
     onToggle(value){

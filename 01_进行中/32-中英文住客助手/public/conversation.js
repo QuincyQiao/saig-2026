@@ -64,6 +64,7 @@
     const call = button('call','<path d="M7.7 3.1 10 8.6l-2.2 2.1a15 15 0 0 0 5.6 5.6l2.2-2.3 5.4 2.3-.2 3.3c0 1-1.1 1.7-2 1.5A19.3 19.3 0 0 1 3 5.3c-.2-1.1.5-2 1.6-2.1z"/>');
     const toggle = opts.toggle || button('toggle','<path d="M3 9h4l5-4v14l-5-4H3zM16 9a4.2 4.2 0 0 1 0 6M19 6a8.5 8.5 0 0 1 0 12"/>');
     if (opts.container) opts.container.append(actions); else input.after(actions);
+    let callSession=null;
     let auto = true, calling = false, reader = null, idle = 0, hold = null, turn = 0, busy = false;
     let pending = [], playing = false, muteTurn = false, noticeTimer = 0;
     const en = () => lang()==='en';
@@ -98,9 +99,15 @@
       hold=null; refresh();
     }
     function hangup() {
+      const current=callSession;callSession=null;
       calling = false; abortInput(); stopAudio(); announce();
+      current?.end();
     }
     function resume() {
+      if(callSession){
+        if(!busy&&!playing&&!pending.length)callSession.ready();
+        return;
+      }
       if (calling && !busy && !playing && !pending.length && !reader) {
         clearTimeout(idle);
         idle = setTimeout(()=>{if (calling && !busy && !playing && !reader) listen('call');},260);
@@ -229,7 +236,26 @@
     call.addEventListener('click',()=>{
       if (calling) return hangup();
       if (busy) return;
-      abortInput();calling=true;auto=true;refresh();opts.unlock?.();listen('call');
+      abortInput();calling=true;auto=true;refresh();opts.unlock?.();
+      const voice=g.SaigVoiceCall;
+      if(voice?.openBusinessCall&&(!opts.localOnly||opts.publicCall?.())){
+        stopAudio();
+        callSession=voice.openBusinessCall({
+          lang,status:line=>announce(line,line),present:()=>call.isConnected&&calling,
+          busy:()=>busy,ownsPlayback:()=>busy||playing||pending.length>0,
+          interrupt:stopAudio,
+          onWords:words=>{
+            if(opts.guard?.(words)){hangup();return}
+            return send(words);
+          },
+          onEnd:line=>{
+            if(!calling)return;
+            callSession=null;hangup();
+            if(line)announce(line,line,true);
+          }
+        });
+      }
+      if(!callSession)listen('call');
     });
     toggle.addEventListener('click',()=>{
       auto=!auto; if (!auto) hangup(); else opts.unlock?.();refresh();

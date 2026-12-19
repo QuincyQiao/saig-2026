@@ -173,6 +173,21 @@ export function startAssistant({$,api,esc,toast,options,load,state}) {
   $('composer').ondragover=e=>e.preventDefault()
   $('composer').ondrop=e=>{e.preventDefault();fileInput(e.dataTransfer.files[0])}
   talk=window.SaigDialogue.setup({input:prompt,mic:$('voice'),notice:toast,send:value=>{prompt.value=value;return submit(value)},
+    // Voice never imports, repairs or overwrites a quotation.
+    onCall:text=>{
+      if(state().privateOnly||privateText(text)){talk.stop();return toast('请仅在本机核对历史单据。')}
+      localInput=false
+      if(/^(取消|算了|不用了)[。！!]?$/u.test(text)){clearPreview();return answer('已取消','报价未改。')}
+      if(/模拟|修复|覆盖|写入|导入|提交|发送|确认采用|^\{|点位编号,/.test(text))
+        return answer('请手动核对','通话只核对需求。请在页面确认修改。')
+      if(/核对|查错|审价|诊断|解释|解读|为什么|合计|税额|总价|总额/.test(text)){
+        const {base,q,last}=state()
+        return answer('核对当前报价',explain(base,q,last))
+      }
+      begin('正在整理口述需求。')
+      try{propose(parseMaterials(state().base,text))}
+      catch{return answer('尚未写入','请核对物料、数量和规格后再说。')}
+    },
     authorize:()=>{
       if(state().privateOnly){toast('本机文件核对不使用在线听写。');return false}
       consent=consent||confirm('浏览器听写可能使用在线服务。仅描述本次新需求，请勿口述历史报价和客户资料。确认使用听写？')
