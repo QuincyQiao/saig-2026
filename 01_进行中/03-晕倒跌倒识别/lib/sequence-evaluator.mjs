@@ -2,7 +2,7 @@
  * Continuous Fall Duration Gate & Temporal Sequence Evaluator
  * - Default duration threshold: 10 seconds (configurable)
  * - Ensures transient slips/falls (< threshold) reset cleanly without false alarms
- * - Emits "救助提醒 · 待人工复核" immediately once continuous fall duration > threshold
+ * - Emits "救助提醒 · 待人工复核" after continuous fall duration > threshold
  */
 // Use only adjacent regions to check continuity. No identity matching or persistent tracking.
 function sameRegion(a, b) {
@@ -19,6 +19,7 @@ export async function evaluateSequence({
   cameraId,
   cameraLocation,
   durationThresholdSec = 10,
+  plannedShots = 0,
   frames = []
 }) {
   const threshold = Math.max(1, Math.min(120, Number(durationThresholdSec) || 10));
@@ -62,7 +63,13 @@ export async function evaluateSequence({
         maxContinuousFallSec = elapsedFallSec;
       }
 
-      if (elapsedFallSec > threshold) {
+      // A fast burst can confirm recovery on the very next exposure. Never wait twice,
+      // past the end of a burst, or when the next shot could cost the response window.
+      const gap = tSec - Number(sorted[i-1]?.tSec);
+      const confirmNext = analysis.photoInput && i+1 < plannedShots &&
+        gap > 0 && gap <= 2.2 && elapsedFallSec + gap < 14 &&
+        frameResults[i-1]?.elapsedFallSec <= threshold;
+      if (elapsedFallSec > threshold && !confirmNext) {
         frameState = 'alert_triggered';
         if (!alertTriggered) {
           alertTriggered = true;

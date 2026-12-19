@@ -1017,7 +1017,7 @@ function renderUploadTab() {
   $('uploadAuditList').innerHTML = renderAuditHtml(b.auditLog);
 }
 
-async function runUploadDetection(dataUrl, filename, customZones) {
+async function runUploadDetection(dataUrl, filename, customZones, singleShot) {
   $('uplLatencyBadge').textContent = '在线模拟推理中...';
   const res = await fetch('/api/detect-upload', {
     method: 'POST',
@@ -1025,7 +1025,7 @@ async function runUploadDetection(dataUrl, filename, customZones) {
     body: JSON.stringify({
       filename,
       dataUrl,
-      cameraId: state.uploadCameraId, customZones
+      cameraId: state.uploadCameraId, customZones, singleShot
     })
   });
   const data = await res.json();
@@ -1422,7 +1422,7 @@ async function init() {
       const {mount} = await import('/camera/station.mjs');
       mount({task:2, anchor:$('uploadDropzone'),
         defaults:() => state.bootstrap.zonesByCamera[state.uploadCameraId] || [],
-        keep:(shot,zones) => runUploadDetection(shot.imageBase64,shot.filename,zones)});
+        keep:(shot,zones,singleShot) => runUploadDetection(shot.imageBase64,shot.filename,zones,singleShot)});
       $('btnOpenUploadModal').textContent = '现场测图 · 相机';
     }).catch(() => showToast('相机入口未就绪，仍可选择本机照片。'));
   }
