@@ -23,6 +23,57 @@ function message(text){
   clearTimeout(timer);timer=setTimeout(()=>$('#message').hidden=true,2800)
 }
 function sampleName(s){return '抓拍 '+s.id.slice(1)+' · '+s.label}
+// 品牌站 AI 摄影示意：合成样例只换展示层；评分、派单和现场换图仍用原始像素。
+let plateAlgo=false
+const plateLabels=[[/刀|刃|腰侧/,'prop'],[/伞/,'parasol'],[/自拍/,'selfie'],[/法棍|面包/,'bread'],[/团扇/,'hanfu'],[/折扇/,'fan'],[/拐杖|卷筒|海报/,'rod'],[/行人|日常/,'walk']]
+function plateKey(ref){
+  const s=samples.find(x=>x.id===ref),label=s?.label||''
+  for(const [re,key] of plateLabels)if(re.test(label))return key
+  return s?.group==='prop'?'prop':'busy'
+}
+const plateSample=ref=>!!window.StreetPlate&&/^s\d+$/.test(ref||'')
+const plateOn=ref=>plateSample(ref)&&!plateAlgo
+const thumbSrc=ref=>plateOn(ref)?window.StreetPlate.url(plateKey(ref)):'/samples/'+ref+'.png'
+function plateView(){
+  const overview=$('.overview')
+  let btn=$('#plateSwitch')
+  if(plateSample(current)&&overview){
+    if(!btn){
+      btn=element('button',undefined,'plate-switch');btn.id='plateSwitch';btn.type='button'
+      btn.style.cssText='position:absolute;right:8px;bottom:8px;z-index:3;padding:4px 10px;border-radius:7px;border:1px solid #ffffff66;background:#0B1220d0;color:#F1F5F9;font:600 12px -apple-system,"PingFang SC",sans-serif;cursor:pointer'
+      btn.onclick=()=>{plateAlgo=!plateAlgo;stats();render();plateView()}
+      if(getComputedStyle(overview).position==='static')overview.style.position='relative'
+      overview.append(btn)
+    }
+    btn.hidden=false
+    btn.textContent=plateAlgo?'切回 AI 示意画面':'切到算法图层核对'
+    btn.setAttribute('aria-pressed',String(plateAlgo))
+  }else if(btn)btn.hidden=true
+  const r=results.get(current),scene=$('#scene'),crop=$('#crop'),overlay=$('#overlay')
+  if(!plateSample(current)){overlay.style.visibility='';crop.style.objectFit='';crop.style.transform='';crop.style.transformOrigin='';return}
+  if(!r||$('.frames').dataset.loaded!==current)return
+  if(plateOn(current)){
+    const url=window.StreetPlate.url(plateKey(current))
+    if(scene.getAttribute('src')!==url)scene.src=url
+    if(crop.getAttribute('src')!==url)crop.src=url
+    crop.style.objectFit='cover'
+    const point={prop:[57,72],parasol:[49,75],selfie:[57,25],bread:[58,40],fan:[56,35],rod:[48,54]}[plateKey(current)]
+    crop.style.transformOrigin=point?point[0]+'% '+point[1]+'%':''
+    crop.style.transform=point?'scale(2.1)':''
+    overlay.style.visibility='hidden'
+    $('#frameLabel').textContent='AI 示意场景 · 定位框见算法图层'
+    $('#zoom').textContent=point?'AI 局部示意 · 2.1×':'AI 场景示意'
+    $('#engine').textContent='合成样例评分 · 画面为 AI 示意'
+  }else{
+    const original='/samples/'+current+'.png'
+    if(scene.getAttribute('src')!==original)scene.src=original
+    if(crop.getAttribute('src')!==r.detail.png)crop.src=r.detail.png
+    crop.style.objectFit='';crop.style.transform='';crop.style.transformOrigin=''
+    overlay.style.visibility=''
+    $('#zoom').textContent='局部放大　'+r.detail.zoom+'×'
+    $('#engine').textContent='合成样例'
+  }
+}
 function rowName(ref){
   const s=samples.find(item=>item.id===ref)
   return s?sampleName(s):'现场换图'
@@ -58,9 +109,9 @@ function buildQueueRow(s){
   const btn=element('button',undefined,'sample'+(active?' flagged':'')+(s.id===current?' selected':''))
   btn.dataset.id=s.id
   const thumb=element('img')
-  thumb.src='/samples/'+s.id+'.png';thumb.alt=''
+  thumb.src=thumbSrc(s.id);thumb.alt=''
   btn.append(thumb)
-  if(active&&r?.detail?.png){
+  if(active&&r?.detail?.png&&!plateOn(s.id)){
     const crop=element('img',undefined,'mini')
     crop.alt=r.detail.zoom+' 倍局部'
     crop.src=r.detail.png
@@ -137,7 +188,7 @@ function renderTuningModal(){
     const btn=element('button',undefined,'tuning-item')
     btn.type='button'
     const img=element('img')
-    img.src='/samples/'+s.id+'.png';img.alt=''
+    img.src=thumbSrc(s.id);img.alt=''
     const score=element('b',r?r.confidence+'%':'…',active?'alert':'')
     btn.append(img,element('span',sampleName(s)),score)
     btn.onclick=()=>{
@@ -195,6 +246,7 @@ async function select(ref,source){
     $('#context').textContent=[r.wrist?'靠近人员手部位置':'',r.salient?'画面重点显著目标':''].filter(Boolean).join(' · ')||'街区画面轮廓检出'
     $('.frames').dataset.loaded=ref
     render()
+    plateView()
   }catch{
     if(current!==ref)return
     $('#headline').textContent='图片未能载入'
@@ -271,6 +323,7 @@ function render(){
   $('#frameLabel').textContent=alert?'原图 · 提示定位框':r.features?'原图 · 最高分候选':'原图'
   draw(r,alert)
   evidence(r)
+  plateView()
   reviewMetrics(/^s\d+$/.test(current) && r.features ? {
     confidence:r.confidence/100, aspectRatio:r.features.ratio, bladeScore:Math.max(r.features.wide,r.features.tip)/100
   } : null)

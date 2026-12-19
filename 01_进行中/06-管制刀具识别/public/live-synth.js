@@ -36,6 +36,7 @@
           <div class="ls-stage">
             <canvas id="ls-canvas" width="720" height="450"></canvas>
             <div class="ls-watermark">合成演练 · 非实景</div>
+            <button type="button" class="ls-btn" id="ls-plate" hidden>切到算法图层核对</button>
           </div>
           <div class="ls-info">
             <div class="ls-metrics">
@@ -71,6 +72,11 @@
     const btnRun = document.getElementById('ls-run');
     const canvas = document.getElementById('ls-canvas');
     const ctx = canvas.getContext('2d');
+    // 品牌站 AI 摄影示意：检测仍跑在合成像素上，可切回算法图层核对定位框。
+    const plateBtn = document.getElementById('ls-plate');
+    const plateState = { algo: false, token: null, paint: null };
+    plateBtn.parentElement.style.position ||= 'relative';
+    plateBtn.addEventListener('click', () => { plateState.algo = !plateState.algo; plateState.paint?.(); });
     const toggle = host.querySelector('#ls-toggle');
     const detail = host.querySelector('#ls-truth');
     const proof = host.querySelector('.ls-proof');
@@ -85,6 +91,7 @@
       detail.textContent = '改变道具角度，观察相似物是否造成误报。';
       errEl.textContent = '';
       if(proof) {proof.open=false;proof.hidden=true;}
+      plateBtn.hidden=true; plateState.token=null; plateState.paint=null;
       if(result && !result.contains(detail)) result.hidden=true;
       host.querySelector('#ls-thumbs')?.replaceChildren();
     };
@@ -134,18 +141,38 @@
         document.getElementById('ls-meta').textContent =
           `演练编号 ${data.seed} · 图像 SHA-256${data.imageSha256?.length===16?'（前 16 位）':''}　${data.imageSha256 || '未返回校验值'}`;
 
-        const img = new Image();
-        img.onload = () => {
-          canvas.width = img.naturalWidth;
-          canvas.height = img.naturalHeight;
-          ctx.drawImage(img, 0, 0);
-          if (det.box) {
-            ctx.strokeStyle = det.triggered ? '#ef4444' : '#38bdf8';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(det.box.x, det.box.y, det.box.w, det.box.h);
-          }
+        const plateKey = payload.hasBlade ? 'prop'
+          : ({ umbrella: 'parasol', phone: 'selfie' })[payload.distractor] || 'walk';
+        const paintAlgo = () => {
+          const img = new Image();
+          img.onload = () => {
+            if (plateState.token !== token) return;
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+            ctx.drawImage(img, 0, 0);
+            if (det.box) {
+              ctx.strokeStyle = det.triggered ? '#ef4444' : '#38bdf8';
+              ctx.lineWidth = 3;
+              ctx.strokeRect(det.box.x, det.box.y, det.box.w, det.box.h);
+            }
+          };
+          img.src = data.imageDataUrl;
         };
-        img.src = data.imageDataUrl;
+        const paintPlate = () => {
+          if (plateState.token !== token) return;
+          if (canvas.width !== 960 || canvas.height !== 540) { canvas.width = 960; canvas.height = 540; }
+          window.StreetPlate.draw(ctx, plateKey, 0, 0, 960, 540, paintPlate);
+        };
+        const token = plateState.token = Symbol();
+        plateState.paint = () => {
+          const on = Boolean(window.StreetPlate);
+          plateBtn.hidden = !on;
+          plateBtn.textContent = plateState.algo ? '切回 AI 示意画面' : '切到算法图层核对';
+          plateBtn.setAttribute('aria-pressed', String(plateState.algo));
+          if (on && !plateState.algo) paintPlate(); else paintAlgo();
+        };
+        plateState.paint();
+        if (window.StreetPlate) detail.textContent += '。画面为 AI 示意场景，置信度与特征来自合成参数。';
         if (result) result.hidden=false;
         if (proof) proof.hidden=false;
       } catch (e) {

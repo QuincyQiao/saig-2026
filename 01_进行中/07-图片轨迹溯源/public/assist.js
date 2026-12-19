@@ -174,6 +174,17 @@ async function renderAssistView(payload) {
   $('#queryCaption').textContent = assistCard.headMasked ? '参考外观（头部22%强裁遮蔽）' : '目标参考外观（箱包/车辆）';
   $('#lastCapCaption').textContent = assistCard.headMasked ? '末次点位裁片（头部22%遮蔽）' : '末次点位外观裁片';
 
+  // 品牌站：协查卡外观参考换成同场景 AI 摄影示意（原帧框位与照片不对应，不叠框不裁切）；本地保持遮头裁片。
+  const plateUrl = file => {
+    const key = window.StreetPlate?.traceKey(file);
+    return key ? window.StreetPlate.url(key) : '';
+  };
+  const qPlate = plateUrl(assistCard.queryPreview);
+  const lPlate = plateUrl(assistCard.lastAppearance?.imageFile || assistCard.queryPreview);
+  if (qPlate || lPlate) {
+    $('#queryCaption').textContent = qPlate ? '目标参考外观 · AI合成演练示意' : $('#queryCaption').textContent;
+    $('#lastCapCaption').textContent = lPlate ? '末次点位 · AI合成演练示意（指标来自合成参数）' : $('#lastCapCaption').textContent;
+  }
   const [maskedQueryUrl, maskedLastUrl] = await Promise.all([
     buildMaskedAppearanceImage(assistCard.queryPreview, null, assistCard.headMasked),
     buildMaskedAppearanceImage(
@@ -182,8 +193,8 @@ async function renderAssistView(payload) {
       assistCard.headMasked
     )
   ]);
-  $('#assistQueryImg').src = maskedQueryUrl;
-  $('#assistLastImg').src = maskedLastUrl;
+  $('#assistQueryImg').src = qPlate || maskedQueryUrl;
+  $('#assistLastImg').src = lPlate || maskedLastUrl;
 
   const tags = (assistCard.appearanceTags || []).filter((t) => !String(t).includes('头部22%'));
   $('#appearanceTags').innerHTML = [

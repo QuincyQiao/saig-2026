@@ -65,6 +65,31 @@
     const btnRun = document.getElementById('ls-run');
     const canvas = document.getElementById('ls-canvas');
     const ctx = canvas.getContext('2d');
+
+    // 品牌站注入 window.StreetPlate 时，演练结果展示 AI 摄影示意画面（按设定场景匹配），
+    // 合成像素与检测结果不变，可一键切回算法图层核对框/骨架；本地无此对象保持原样。
+    const plate = () => (typeof window !== 'undefined' && window.StreetPlate) || null;
+    const plateKey = (p) => p.fallen ? (p.seed % 2 ? 'fall' : 'sidefall') : (p.seed % 2 ? 'walk' : 'sit');
+    const stageEl = host.querySelector('.ls-stage');
+    const markEl = host.querySelector('.ls-watermark');
+    const markText = markEl ? markEl.textContent : '';
+    let lastAlgo = null, lastKey = null, showAlgo = false;
+    const layerBtn = document.createElement('button');
+    layerBtn.type = 'button';
+    layerBtn.hidden = true;
+    layerBtn.style.cssText = 'position:absolute;top:10px;right:10px;padding:4px 9px;border:0;border-radius:5px;background:#ffffffeb;color:#112e4b;font-size:12px;cursor:pointer';
+    layerBtn.addEventListener('click', () => { showAlgo = !showAlgo; paint(); });
+    if (stageEl) stageEl.append(layerBtn);
+    function paint() {
+      const photo = !!(plate() && lastKey && !showAlgo);
+      layerBtn.hidden = !(plate() && lastKey && lastAlgo);
+      layerBtn.textContent = photo ? '切到算法图层核对' : '切回 AI 摄影画面';
+      if (markEl) markEl.textContent = photo ? 'AI 摄影示意 · 指标来自合成参数' : markText;
+      if (photo) {
+        if (canvas.width !== 960 || canvas.height !== 540) { canvas.width = 960; canvas.height = 540; }
+        plate().draw(ctx, lastKey, 0, 0, canvas.width, canvas.height, paint);
+      } else if (lastAlgo) lastAlgo();
+    }
     const toggle = host.querySelector('#ls-toggle');
     const detail = host.querySelector('#ls-truth');
     const proof = host.querySelector('.ls-proof');
@@ -130,7 +155,10 @@
           `演练编号 ${data.seed} · 图像 SHA-256${data.imageSha256?.length===16?'（前 16 位）':''}　${data.imageSha256 || '未返回校验值'}`;
 
         const img = new Image();
-        img.onload = () => {
+        lastAlgo = null;
+        lastKey = plateKey(payload);
+        showAlgo = false;
+        const drawAlgo = () => {
           canvas.width = img.naturalWidth;
           canvas.height = img.naturalHeight;
           ctx.drawImage(img, 0, 0);
@@ -149,6 +177,7 @@
             }
           }
         };
+        img.onload = () => { lastAlgo = drawAlgo; paint(); };
         img.src = data.imageDataUrl;
         if (result) result.hidden=false;
         if (proof) proof.hidden=false;

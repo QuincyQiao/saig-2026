@@ -44,6 +44,66 @@ const state = {
   galleryFilter: 'all'
 };
 
+// MARK: - AI 摄影演练画面（仅品牌站注入 window.StreetPlate 时启用）
+// 只替换内置合成样例的展示层：检测/计数/轨迹仍来自原合成像素，接口与上传不受影响。
+// 照片与原像素坐标不对应，照片模式下不叠检测框/区域/轨迹，可随时切回「算法图层」核对。
+state.algoLayer = false;
+const plate = () => (typeof window !== 'undefined' && window.StreetPlate) || null;
+function capByImage(file) {
+  return (state.bootstrap?.captures || []).find((c) => c.imageFile === file) || null;
+}
+function plateKeyForImage(file) {
+  const cap = capByImage(file);
+  if (!cap) return null;
+  const t = String(cap.title || '');
+  if (/电动车|配送/.test(t)) return 'scooter';
+  if (/电摩|轻摩/.test(t)) return 'bike';
+  if (/货车|三轮/.test(t)) return 'trike';
+  if (/纯行人|客流/.test(t)) return 'busy';
+  if (/无闯入|平峰|弱光/.test(t)) return 'quiet';
+  return 'cars';
+}
+function thumbSrc(file) {
+  const key = plate() && plateKeyForImage(file);
+  return key ? plate().url(key) : `./${file}`;
+}
+function rerenderLayer() {
+  renderAll();
+  if ($('modalUpload')?.open) renderUploadTab();
+}
+// 统一处理一个画面舞台：照片模式返回 true（调用方无需再写 SVG）。
+function applyStage(imgEl, svgEl, file, { editHint = false } = {}) {
+  const wrap = imgEl?.parentElement;
+  const key = file && plate() && plateKeyForImage(file);
+  const photo = !!(key && !state.algoLayer);
+  imgEl.src = photo ? plate().url(key) : (file ? `./${file}` : imgEl.src);
+  if (svgEl) {
+    svgEl.style.visibility = photo ? 'hidden' : '';
+    if (photo) svgEl.innerHTML = '';
+  }
+  if (wrap && plate()) {
+    let btn = wrap.querySelector(':scope > .plate-layer-btn');
+    let note = wrap.querySelector(':scope > .plate-note');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'plate-layer-btn';
+      btn.style.cssText = 'position:absolute;top:8px;right:8px;z-index:4;padding:5px 9px;border:0;border-radius:6px;background:rgba(255,255,255,.94);color:#0f172a;font-size:12px;font-weight:600;cursor:pointer';
+      btn.addEventListener('click', (e) => { e.stopPropagation(); state.algoLayer = !state.algoLayer; rerenderLayer(); });
+      note = document.createElement('div');
+      note.className = 'plate-note';
+      note.style.cssText = 'position:absolute;left:8px;bottom:8px;z-index:4;max-width:72%;padding:4px 8px;border-radius:6px;background:rgba(7,15,27,.74);color:#fff;font-size:11.5px;line-height:1.4;pointer-events:none';
+      wrap.append(btn, note);
+    }
+    btn.hidden = !key;
+    btn.textContent = photo ? (editHint ? '切到算法图层编辑区域' : '切到算法图层核对') : '切回 AI 摄影画面';
+    note.hidden = !photo;
+    note.textContent = editHint
+      ? 'AI 摄影示意画面 · 区域编辑与判定请切到算法图层'
+      : 'AI 摄影示意画面 · 计数/闯入/轨迹指标来自合成参数，非真实监控';
+  }
+  return photo;
+}
+
 // MARK: - Helpers
 
 const $ = (id) => document.getElementById(id);
@@ -438,7 +498,7 @@ function renderMonitorStage() {
   $('stageTitle').textContent = `${sceneLabel(cap.id)} · ${cap.title}`;
   $('stageMeta').textContent = `${sceneLabel(cap.cameraId)} ${cap.cameraName} · ${sceneLabel(cap.timestamp)}`;
   $('monitorImg').parentElement.dataset.frameLabel = sceneLabel(cap.cameraId) + ' · ' + sceneLabel(cap.timestamp).slice(11);
-  $('monitorImg').src = `./${cap.imageFile}`;
+  const monitorPhoto = applyStage($('monitorImg'), $('monitorSvg'), cap.imageFile);
   $('frameCountMotor').textContent = cap.counts.motor_vehicle;
   $('frameCountNonMotor').textContent = cap.counts.non_motor_vehicle;
   $('frameCountPed').textContent = cap.counts.pedestrian;
@@ -451,7 +511,7 @@ function renderMonitorStage() {
   let svg = svgDefs();
   if (showZones) svg += renderZonePolygonsSvg(zones, false);
   if (showBoxes) svg += renderDetectionsSvg(cap.detections);
-  $('monitorSvg').innerHTML = svg;
+  if (!monitorPhoto) $('monitorSvg').innerHTML = svg;
   reviewMetrics({vehicleCount:cap.counts.motor_vehicle + cap.counts.non_motor_vehicle,
     intrusions:cap.detections.filter(d=>d.intrusionType==='motor_intrusion'||d.intrusionType==='non_motor_intrusion').length});
 }
@@ -606,7 +666,7 @@ function renderZonesTab() {
   if (!cap) return;
 
   $('zoneImg').parentElement.dataset.frameLabel = sceneLabel(cap.cameraId) + ' · ' + sceneLabel(cap.timestamp).slice(11);
-  $('zoneImg').src = `./${cap.imageFile}`;
+  const zonePhoto = applyStage($('zoneImg'), $('zoneSvg'), cap.imageFile, { editHint: true });
   $('zoneSaveStatus').textContent = state.zonesDirty ? '● 有未保存修改' : '区域已保存';
 
   // Update toolbar buttons
@@ -651,7 +711,7 @@ function renderZonesTab() {
       svg += `<circle cx="${(p.x * W).toFixed(1)}" cy="${(p.y * H).toFixed(1)}" r="5.5" fill="${color}" stroke="#070f1b" stroke-width="1.5" />`;
     }
   }
-  $('zoneSvg').innerHTML = svg;
+  if (!zonePhoto) $('zoneSvg').innerHTML = svg;
 
   // Bind vertex drag listeners
   if (state.zoneMode === 'edit') {
@@ -804,7 +864,7 @@ function renderSequenceTab() {
   $('seqTitle').textContent = `${sceneLabel(sa.sequence.id)} · ${sceneLabel(sa.sequence.title)}（帧 ${state.activeFrameIdx + 1}/${sa.frames.length}）`;
   $('seqDesc').textContent = sceneLabel(sa.sequence.description);
   $('seqImg').parentElement.dataset.frameLabel = sceneLabel(sa.sequence.cameraId) + ' · ' + sceneLabel(frame.timestamp).slice(11);
-  $('seqImg').src = `./${frame.imageFile}`;
+  const seqPhoto = applyStage($('seqImg'), $('seqSvg'), frame.imageFile);
 
   // Primary track to highlight (prioritize weaving / motor_intrusion track)
   const primaryTrack =
@@ -875,13 +935,13 @@ function renderSequenceTab() {
       }
     }
   }
-  $('seqSvg').innerHTML = svg;
+  if (!seqPhoto) $('seqSvg').innerHTML = svg;
 
   // Filmstrip thumbnails
   $('seqFilmstrip').innerHTML = sa.frames
     .map((f, idx) => `
       <div data-frame-label="${esc(sceneLabel(sa.sequence.cameraId))}" class="film-thumb ${idx === state.activeFrameIdx ? 'active' : ''}" data-fidx="${idx}">
-        <img src="./${esc(f.imageFile)}" alt="帧 ${idx + 1}" />
+        <img src="${esc(thumbSrc(f.imageFile))}" alt="帧 ${idx + 1}" />
         <div class="film-thumb-cap">
           <b>帧 ${idx + 1} (${esc(sceneLabel(f.captureId))})</b>
           <span>${esc(f.timestamp.slice(11))}</span>
@@ -978,7 +1038,13 @@ function renderUploadTab() {
   if (res) {
     $('uploadPlaceholder').style.display = 'none';
     $('uploadImg').style.display = 'block';
-    $('uploadImg').src = res.upload.imageUrl;
+    const presetFile = state.uploadPresetFile && res === state.uploadPresetResult ? state.uploadPresetFile : null;
+    const uploadPhoto = presetFile ? applyStage($('uploadImg'), $('uploadSvg'), presetFile) : false;
+    if (!presetFile) {
+      $('uploadImg').src = res.upload.imageUrl;
+      $('uploadSvg').style.visibility = '';
+      $('uploadImg').parentElement?.querySelectorAll(':scope > .plate-layer-btn, :scope > .plate-note').forEach((el) => { el.hidden = true; });
+    }
     $('uplMotor').textContent = res.upload.counts.motor_vehicle;
     $('uplNonMotor').textContent = res.upload.counts.non_motor_vehicle;
     $('uplPed').textContent = res.upload.counts.pedestrian;
@@ -987,7 +1053,7 @@ function renderUploadTab() {
     let svg = svgDefs();
     svg += renderZonePolygonsSvg(res.zones, false);
     svg += renderDetectionsSvg(res.detections);
-    $('uploadSvg').innerHTML = svg;
+    if (!uploadPhoto) $('uploadSvg').innerHTML = svg;
 
     const alEl = $('uploadAlertList');
     if (!res.alerts.length) {
@@ -1018,6 +1084,10 @@ function renderUploadTab() {
 }
 
 async function runUploadDetection(dataUrl, filename, customZones, singleShot) {
+  const presetFile = state.nextPresetFile || null;
+  state.nextPresetFile = null;
+  state.uploadPresetFile = null;
+  state.uploadPresetResult = null;
   $('uplLatencyBadge').textContent = '在线模拟推理中...';
   const res = await fetch('/api/detect-upload', {
     method: 'POST',
@@ -1034,6 +1104,7 @@ async function runUploadDetection(dataUrl, filename, customZones, singleShot) {
     return;
   }
   state.lastUploadResult = data;
+  if (presetFile) { state.uploadPresetFile = presetFile; state.uploadPresetResult = data; }
   if (state.bootstrap) {
     state.bootstrap.recentUploads = data.recentUploads;
   }
@@ -1053,6 +1124,7 @@ async function runPresetUpload(captureId) {
     reader.onload = () => resolve(reader.result);
     reader.readAsDataURL(blob);
   });
+  state.nextPresetFile = cap.imageFile;
   await runUploadDetection(dataUrl, `导师现场测图_${cap.id}.png`);
 }
 
@@ -1125,7 +1197,7 @@ function renderOverviewTab() {
   $('galleryGrid').innerHTML = caps
     .map((c) => `
       <div class="gal-card" data-frame-label="${esc(sceneLabel(c.cameraId))}" data-gcap="${esc(c.id)}" data-gseq="${esc(c.sequenceId || '')}">
-        <img src="./${esc(c.imageFile)}" alt="${esc(sceneLabel(c.title))}" loading="lazy" />
+        <img src="${esc(thumbSrc(c.imageFile))}" alt="${esc(sceneLabel(c.title))}" loading="lazy" />
         <div class="gal-body">
           <div class="gal-title">${esc(sceneLabel(c.id))} · ${esc(sceneLabel(c.title))}</div>
           <div class="gal-meta">

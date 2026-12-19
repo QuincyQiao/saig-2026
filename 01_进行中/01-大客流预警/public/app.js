@@ -49,6 +49,46 @@ function toast(msg) {
 
 const point = () => S.points[S.pointId];
 
+// ---------------- AI 摄影演练画面（仅品牌站注入 window.StreetPlate 时启用） ----------------
+// 只替换内置合成样例的「展示层」：计数、热力、区域统计仍取自原合成样例的检测结果，
+// 上传/相机画面不替换，原始像素与检测接口不受影响。可随时切回「算法图层」核对人体框与热力。
+S.algoLayer = false;
+const plate = () => (typeof window !== 'undefined' && window.StreetPlate) || null;
+function plateKeyFor(file) {
+  const it = S.samples.find((x) => x.file === file);
+  if (!it) return null;
+  const n = +it.gtCount || 0;
+  if (it.scene === 'gate') return n >= 21 ? 'river' : 'busy';
+  if (n <= 8) return 'quiet';
+  if (n <= 24) return 'busy';
+  return it.scene === 'lihuangpi' ? 'river' : 'crowd';
+}
+function photoMode() {
+  return !!(plate() && S.img && S.imgIsSynthetic && S.currentSample && !S.algoLayer && S.mode !== 'edit' && plateKeyFor(S.currentSample));
+}
+function syncPlateUi() {
+  const sp = plate();
+  const wrap = document.getElementById('canvasWrap');
+  if (!sp || !wrap) return;
+  let btn = document.getElementById('plateLayerBtn');
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.type = 'button'; btn.id = 'plateLayerBtn';
+    btn.style.cssText = 'position:absolute;right:10px;top:10px;z-index:3;font:600 12px/1 -apple-system,"PingFang SC",sans-serif;padding:7px 10px;border-radius:8px;border:1px solid rgba(15,23,42,.18);background:rgba(255,255,255,.94);color:#0F172A;cursor:pointer';
+    btn.addEventListener('click', () => { S.algoLayer = !S.algoLayer; syncPlateUi(); draw(); });
+    const note = document.createElement('div');
+    note.id = 'plateNote';
+    note.style.cssText = 'position:absolute;left:10px;bottom:10px;z-index:3;max-width:70%;font:12px/1.45 -apple-system,"PingFang SC",sans-serif;padding:5px 9px;border-radius:7px;background:rgba(15,23,42,.72);color:#fff;pointer-events:none';
+    note.textContent = 'AI 摄影示意画面 · 人数/密度/热力指标来自合成样例参数，非真实监控';
+    wrap.append(btn, note);
+  }
+  const usable = !!(S.img && S.imgIsSynthetic && S.currentSample && plateKeyFor(S.currentSample));
+  btn.hidden = !usable;
+  btn.textContent = photoMode() ? '切到算法图层核对' : (S.mode === 'edit' ? '人工修正中 · 算法图层' : '切回 AI 摄影画面');
+  btn.disabled = usable && S.mode === 'edit';
+  document.getElementById('plateNote').hidden = !photoMode();
+}
+
 // ---------------- 初始化 ----------------
 async function init() {
   const [health, pts, th, samples] = await Promise.all([api('/api/health'), api('/api/points'), api('/api/thresholds'), api('/api/samples')]);
@@ -296,10 +336,13 @@ function buildHeat() {
 function draw() {
   ctx.clearRect(0, 0, cv.width, cv.height);
   ctx.fillStyle = '#F6F8FA'; ctx.fillRect(0, 0, cv.width, cv.height);
+  syncPlateUi();
   if (!S.img) return;
   const v = viewRect(); const dpr = window.devicePixelRatio || 1;
-  ctx.drawImage(S.img, v.x, v.y, v.w, v.h);
-  if (S.heatOn && S.heatCanvas && S.boxes.length) {
+  const photo = photoMode();
+  if (photo) plate().draw(ctx, plateKeyFor(S.currentSample), v.x, v.y, v.w, v.h, () => draw());
+  else ctx.drawImage(S.img, v.x, v.y, v.w, v.h);
+  if (!photo && S.heatOn && S.heatCanvas && S.boxes.length) {
     ctx.save(); ctx.globalAlpha = S.heatAlpha; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(S.heatCanvas, v.x, v.y, v.w, v.h); ctx.restore();
   }
@@ -312,7 +355,7 @@ function draw() {
     const [lx, ly] = toPx(roi.polygon[0], v);
     label(`${roi.name} · ${a.rois[i]?.count ?? 0} 人 · ${(a.rois[i]?.density ?? 0).toFixed(2)} 人/㎡`, lx + 6 * dpr, ly + 18 * dpr, col);
   });
-  if (S.boxOn) {
+  if (S.boxOn && !photo) {
     ctx.lineWidth = 1.5 * dpr;
     for (const b of S.boxes) {
       const [x, y] = toPx([b.x, b.y], v); const w = b.w * v.w, h = b.h * v.h;

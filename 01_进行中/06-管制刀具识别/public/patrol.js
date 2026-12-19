@@ -40,6 +40,32 @@ function drawBox(d){
   g.strokeRect(x-pad,y-pad,w+pad*2,h+pad*2)
 }
 
+// 品牌站 AI 摄影示意：合成样例派单只换展示层；现场换图与回传数据不变。
+let plateAlgo=false
+const plateLabels=[[/刀|刃|腰侧/,'prop'],[/伞/,'parasol'],[/自拍/,'selfie'],[/法棍|面包/,'bread'],[/团扇/,'hanfu'],[/折扇/,'fan'],[/拐杖|卷筒|海报/,'rod'],[/行人|日常/,'walk']]
+function plateKey(d){
+  for(const [re,key] of plateLabels)if(re.test(d?.label||''))return key
+  return 'busy'
+}
+const plateSample=d=>!!window.StreetPlate&&!d?.sceneDataUrl&&String(d?.sceneUrl||'').startsWith('/'+'samples/')
+const plateOn=d=>plateSample(d)&&!plateAlgo
+function plateSwitch(d){
+  const host=$('#pScene')?.parentElement
+  if(!host)return
+  let btn=host.querySelector('.plate-switch')
+  if(!plateSample(d)){if(btn)btn.hidden=true;return}
+  if(!btn){
+    btn=document.createElement('button')
+    btn.type='button';btn.className='plate-switch'
+    btn.style.cssText='position:absolute;right:8px;bottom:8px;z-index:3;padding:4px 10px;border-radius:7px;border:1px solid #ffffff66;background:#0B1220d0;color:#F1F5F9;font:600 12px -apple-system,"PingFang SC",sans-serif;cursor:pointer'
+    btn.onclick=()=>{plateAlgo=!plateAlgo;renderActive();renderList()}
+    if(getComputedStyle(host).position==='static')host.style.position='relative'
+    host.append(btn)
+  }
+  btn.hidden=false
+  btn.textContent=plateAlgo?'切回 AI 示意画面':'切到算法图层核对'
+  btn.setAttribute('aria-pressed',String(plateAlgo))
+}
 function sceneUrl(src){
   return String(src||'').startsWith('/'+'samples/')?'./'+src.slice(1):src
 }
@@ -62,6 +88,15 @@ function renderActive(){
   st.textContent=d.statusText
   $('#pTime').textContent='下发：'+new Date(d.dispatchedAt).toLocaleTimeString('zh-CN')
   $('#pZoom').textContent='高清局部放大 '+(d.detail?.zoom||2.5)+'×'
+  plateSwitch(d)
+  if(plateOn(d)){
+    const url=window.StreetPlate.url(plateKey(d))
+    $('#pCrop').src=url;$('#pCrop').style.objectFit='cover'
+    $('#pScene').onload=null;$('#pScene').src=url
+    $('#pOverlay').width=1
+    $('#pZoom').textContent='AI 示意画面 · 定位框与局部见算法图层'
+  }else{
+  $('#pCrop').style.objectFit=''
   if(d.detail?.png)$('#pCrop').src=d.detail.png
   const sceneSrc=d.sceneDataUrl||sceneUrl(d.sceneUrl)
   if(sceneSrc){
@@ -71,6 +106,7 @@ function renderActive(){
   }else{
     $('#pScene').removeAttribute('src')
     $('#pOverlay').width=1
+  }
   }
   $('#pEvidence').textContent=d.evidenceText||'请结合局部放大图与现场实物核查。'
 
@@ -108,7 +144,7 @@ function renderList(){
     btn.type='button'
     btn.className='p-item'+(d.id===selectedId?' active':'')
     const img=document.createElement('img')
-    img.src=d.detail?.png||sceneUrl(d.sceneUrl)||''
+    img.src=plateOn(d)?window.StreetPlate.url(plateKey(d)):d.detail?.png||sceneUrl(d.sceneUrl)||''
     img.alt=d.label
     const info=document.createElement('div')
     info.style.minWidth='0'

@@ -30,6 +30,7 @@
           <div class="ls-stage">
             <canvas id="ls-canvas" width="640" height="420"></canvas>
             <div class="ls-watermark">合成演练 · 非实景</div>
+            <button type="button" class="ls-btn" id="ls-plate" hidden style="position:absolute;right:8px;bottom:8px;padding:4px 10px;font-size:12px;z-index:2">切到算法图层核对</button>
           </div>
           <div class="ls-info">
             <div class="ls-metrics">
@@ -65,6 +66,10 @@
     const btnRun = document.getElementById('ls-run');
     const canvas = document.getElementById('ls-canvas');
     const ctx = canvas.getContext('2d');
+    const plateBtn = document.getElementById('ls-plate');
+    const plateState = { algo: false, token: null, paint: null };
+    plateBtn.parentElement.style.position ||= 'relative';
+    plateBtn.addEventListener('click', () => { plateState.algo = !plateState.algo; plateState.paint?.(); });
     const toggle = host.querySelector('#ls-toggle');
     const detail = host.querySelector('#ls-truth');
     const proof = host.querySelector('.ls-proof');
@@ -79,6 +84,7 @@
       detail.textContent = '对比三帧动作变化，核对风险提示与场景设定是否相符。';
       errEl.textContent = '';
       if(proof) {proof.open=false;proof.hidden=true;}
+      plateBtn.hidden=true; plateState.token=null; plateState.paint=null;
       if(result && !result.contains(detail)) result.hidden=true;
       host.querySelector('#ls-thumbs')?.replaceChildren();
     };
@@ -126,30 +132,52 @@
         document.getElementById('ls-meta').textContent =
           `演练编号 ${data.seed} · 图像 SHA-256${data.imageSha256?.length===16?'（前 16 位）':''}　${data.imageSha256 || '未返回校验值'}`;
 
-        const img = new Image();
-        img.onload = () => {
-          canvas.width = img.naturalWidth;
-          canvas.height = img.naturalHeight;
-          ctx.drawImage(img, 0, 0);
-          for (const p of det.persons || []) {
-            if (p.bbox) {
-              ctx.strokeStyle = det.isConflictSuspected ? '#f97316' : '#38bdf8';
-              ctx.lineWidth = 2;
-              ctx.strokeRect(p.bbox.x * canvas.width, p.bbox.y * canvas.height, p.bbox.width * canvas.width, p.bbox.height * canvas.height);
+        // 品牌站展示 AI 摄影示意；合成像素与检测结果不变，可切回算法图层核对框线与矢量。
+        const plateKey = payload.conflict
+          ? (data.seed % 2 ? 'conflict' : 'argue')
+          : ['dance', 'walk', 'playful', 'hug'][data.seed % 4];
+        const paintAlgo = () => {
+          const img = new Image();
+          img.onload = () => {
+            if (plateState.token !== token) return;
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+            ctx.drawImage(img, 0, 0);
+            for (const p of det.persons || []) {
+              if (p.bbox) {
+                ctx.strokeStyle = det.isConflictSuspected ? '#f97316' : '#38bdf8';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(p.bbox.x * canvas.width, p.bbox.y * canvas.height, p.bbox.width * canvas.width, p.bbox.height * canvas.height);
+              }
             }
-          }
-          for (const pair of det.pairInteractions || []) {
-            for (const v of pair.vectors || []) {
-              ctx.beginPath();
-              ctx.moveTo(v.fromX * canvas.width, v.fromY * canvas.height);
-              ctx.lineTo(v.toX * canvas.width, v.toY * canvas.height);
-              ctx.strokeStyle = pair.conflictScore >= 52 ? '#ef4444' : '#22c55e';
-              ctx.lineWidth = pair.conflictScore >= 52 ? 3 : 2;
-              ctx.stroke();
+            for (const pair of det.pairInteractions || []) {
+              for (const v of pair.vectors || []) {
+                ctx.beginPath();
+                ctx.moveTo(v.fromX * canvas.width, v.fromY * canvas.height);
+                ctx.lineTo(v.toX * canvas.width, v.toY * canvas.height);
+                ctx.strokeStyle = pair.conflictScore >= 52 ? '#ef4444' : '#22c55e';
+                ctx.lineWidth = pair.conflictScore >= 52 ? 3 : 2;
+                ctx.stroke();
+              }
             }
-          }
+          };
+          img.src = data.imageDataUrl;
         };
-        img.src = data.imageDataUrl;
+        const paintPlate = () => {
+          if (plateState.token !== token) return;
+          if (canvas.width !== 960 || canvas.height !== 540) { canvas.width = 960; canvas.height = 540; }
+          window.StreetPlate.draw(ctx, plateKey, 0, 0, 960, 540, paintPlate);
+        };
+        const token = plateState.token = Symbol();
+        plateState.paint = () => {
+          const on = Boolean(window.StreetPlate);
+          plateBtn.hidden = !on;
+          plateBtn.textContent = plateState.algo ? '切回 AI 示意画面' : '切到算法图层核对';
+          plateBtn.setAttribute('aria-pressed', String(plateState.algo));
+          if (on && !plateState.algo) paintPlate(); else paintAlgo();
+        };
+        plateState.paint();
+        if (window.StreetPlate) detail.textContent += '。画面为 AI 示意场景，人数与分数来自合成参数。';
         if (result) result.hidden=false;
         if (proof) proof.hidden=false;
       } catch (e) {

@@ -43,6 +43,7 @@
           <div class="ls-stage">
             <canvas id="ls-canvas" width="960" height="540" aria-label="程序化合成广场画面与检测框"></canvas>
             <div class="ls-watermark">程序化合成 · 匿名团簇检测</div>
+            <button type="button" id="ls-plate" class="ls-btn" hidden>切到算法图层核对</button>
           </div>
           <div class="ls-info">
             <div class="ls-metrics">
@@ -92,6 +93,11 @@
 
     ctx.fillStyle = '#0E1728';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // 品牌站 AI 摄影示意：检测仍跑在合成像素上，可切回算法图层核对人体框。
+    const plateBtn = document.getElementById('ls-plate');
+    const plate = { algo: false, token: null, paint: null };
+    plateBtn.parentElement.style.position ||= 'relative';
+    plateBtn.addEventListener('click', () => { plate.algo = !plate.algo; plate.paint?.(); });
 
     btnRun.addEventListener('click', async () => {
       btnRun.disabled = true;
@@ -129,24 +135,45 @@
 
         if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
         lastBlobUrl = dataUrlToBlobUrl(data.imageDataUrl);
-        const img = new Image();
-        img.onload = () => {
-          canvas.width = img.naturalWidth;
-          canvas.height = img.naturalHeight;
-          ctx.drawImage(img, 0, 0);
-          for (const b of det.boxes || []) {
-            const x = (b.cx - b.w / 2) * canvas.width;
-            const y = (b.cy - b.h / 2) * canvas.height;
-            const w = b.w * canvas.width, h = b.h * canvas.height;
-            ctx.strokeStyle = 'rgba(11,18,32,0.82)';
-            ctx.lineWidth = 4;
-            ctx.strokeRect(x, y, w, h);
-            ctx.strokeStyle = b.muted ? '#10B981' : (det.triggered ? '#EF4444' : '#38BDF8');
-            ctx.lineWidth = 2;
-            ctx.strokeRect(x, y, w, h);
-          }
+        const plateKey = payload.spread === 'tight'
+          ? (payload.groupCount >= 20 ? 'crowd' : (data.seed % 2 ? 'gather' : 'circle'))
+          : payload.spread === 'medium' ? 'busy' : (payload.groupCount >= 20 ? 'busy' : 'quiet');
+        const paintAlgo = () => {
+          const img = new Image();
+          img.onload = () => {
+            if (plate.token !== token) return;
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+            ctx.drawImage(img, 0, 0);
+            for (const b of det.boxes || []) {
+              const x = (b.cx - b.w / 2) * canvas.width;
+              const y = (b.cy - b.h / 2) * canvas.height;
+              const w = b.w * canvas.width, h = b.h * canvas.height;
+              ctx.strokeStyle = 'rgba(11,18,32,0.82)';
+              ctx.lineWidth = 4;
+              ctx.strokeRect(x, y, w, h);
+              ctx.strokeStyle = b.muted ? '#10B981' : (det.triggered ? '#EF4444' : '#38BDF8');
+              ctx.lineWidth = 2;
+              ctx.strokeRect(x, y, w, h);
+            }
+          };
+          img.src = lastBlobUrl;
         };
-        img.src = lastBlobUrl;
+        const paintPlate = () => {
+          if (plate.token !== token) return;
+          if (canvas.width !== 960 || canvas.height !== 540) { canvas.width = 960; canvas.height = 540; }
+          window.StreetPlate.draw(ctx, plateKey, 0, 0, 960, 540, paintPlate);
+        };
+        const token = plate.token = Symbol();
+        plate.paint = () => {
+          const on = Boolean(window.StreetPlate);
+          plateBtn.hidden = !on;
+          plateBtn.textContent = plate.algo ? '切回 AI 示意画面' : '切到算法图层核对';
+          plateBtn.setAttribute('aria-pressed', String(plate.algo));
+          if (on && !plate.algo) paintPlate(); else paintAlgo();
+        };
+        plate.paint();
+        if (window.StreetPlate) document.getElementById('ls-truth').textContent += '｜画面为 AI 示意场景，人数与聚拢度来自合成参数。';
       } catch (e) {
         errEl.textContent = `推演失败：${e.message}`;
       } finally {

@@ -1,6 +1,13 @@
 import { eventNo, sceneLabel } from './labels.mjs';
 // #10 统一预警看板 · 程序化多维演练流注入与街区动态风险重算（POST ./api/live-synth）
 (() => {
+  // 品牌站展示层：window.StreetPlate 存在时按告警类别/摘要匹配 AI 摄影示意，替换卡通示意抓拍（仅展示）。
+  // 原 /api/shot 示意图保留为「算法图层」可切回核对；本地无 StreetPlate 时保持原样。
+  const PLATE_NOTE = 'AI合成演练示意 · 按告警类别匹配场景，指标来自合成参数';
+  function plateUrlForAlert(alert) {
+    return window.StreetPlate?.alertUrl(alert) || '';
+  }
+
   const SVG =
     'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
   const ICON_WAVE = `<svg ${SVG}><path d="M3 12h3l2.5-6 4 12 3-9 2 3H21"/></svg>`;
@@ -170,7 +177,32 @@ import { eventNo, sceneLabel } from './labels.mjs';
         document.getElementById('ls-top').textContent = '队列顺序更新中…';
         document.getElementById('ls-meta').textContent =
           `演练编号 ${data.seed} · 图像 SHA-256${data.imageSha256?.length===16?'（前 16 位）':''}　${data.imageSha256 || '未返回校验值'}`;
-        imgEl.src = data.imageDataUrl;
+        const plateShot = plateUrlForAlert(data.alert);
+        const wm = imgEl.parentElement?.querySelector('.ls-watermark');
+        let layerBtn = document.getElementById('ls-layer');
+        if (plateShot) {
+          if (!layerBtn) {
+            layerBtn = document.createElement('button');
+            layerBtn.type = 'button'; layerBtn.id = 'ls-layer'; layerBtn.className = 'ls-btn';
+            layerBtn.style.cssText = 'margin-top:6px;font-size:12px';
+            imgEl.parentElement.after(layerBtn);
+          }
+          let algo = false;
+          const apply = () => {
+            imgEl.src = algo ? data.imageDataUrl : plateShot;
+            imgEl.alt = algo ? '演练告警模拟示意图' : '演练告警 AI合成演练示意';
+            imgEl.title = algo ? '' : PLATE_NOTE;
+            if (wm) wm.textContent = algo ? '程序化合成 · 模拟示意' : 'AI合成演练示意 · 指标来自合成参数';
+            layerBtn.textContent = algo ? '切回 AI 摄影示意' : '切到算法图层';
+          };
+          layerBtn.onclick = () => { algo = !algo; apply(); };
+          layerBtn.hidden = false;
+          apply();
+        } else {
+          if (layerBtn) layerBtn.hidden = true;
+          if (wm) wm.textContent = '程序化合成 · 模拟示意';
+          imgEl.src = data.imageDataUrl;
+        }
         document.getElementById('ls-result').hidden = false;
 
         window.dispatchEvent(new CustomEvent('saig:live-synth', { detail: data }));

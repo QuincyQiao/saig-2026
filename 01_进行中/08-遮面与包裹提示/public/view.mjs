@@ -14,6 +14,28 @@ export const scenarios=[
 ]
 export const comparisons=[23,29,35,38,44,51]
 export const source=id=>'/samples/'+String(id).padStart(2,'0')+'.png'
+// 品牌站展示层：window.StreetPlate 存在时用同场景 AI 摄影示意替换卡通样例（仅展示；检测仍读取 source() 原始合成像素）。
+const plateOf=id=>{
+  const n=Number(id)
+  if(n>=1&&n<=16)return 'helmet'
+  if(n>=17&&n<=22)return n%2?'nightbox':'nightcargo'
+  if(n>=53&&n<=55)return 'cargo'
+  if(n>=23&&n<=27||n>=56&&n<=58)return 'hanfu'
+  if(n>=28&&n<=32||n>=59&&n<=61)return 'cosplay'
+  if(n>=33&&n<=37||n>=62&&n<=64)return 'fan'
+  if(n>=38&&n<=42||n>=65&&n<=67)return 'snow'
+  if(n>=43&&n<=47||n>=68&&n<=70)return 'walk'
+  if(n>=48&&n<=52||n>=71&&n<=73)return 'busy'
+  return ''
+}
+const plateApi=()=>typeof window!=='undefined'&&window.StreetPlate&&typeof window.StreetPlate.url==='function'?window.StreetPlate:null
+export const plated=id=>Boolean(plateApi()&&plateOf(id))
+export const shown=id=>{
+  const sp=plateApi(),key=sp&&plateOf(id)
+  if(key)try{const u=sp.url(key);if(u)return u}catch{}
+  return source(id)
+}
+const PLATE_NOTE='AI合成演练示意 · 场景按样例匹配，提示与时长来自合成像素参数'
 export const clock=(start,i,step)=>new Date((start.split(':').reduce((s,n)=>s*60+Number(n),0)+i*step)*1000).toISOString().slice(11,19)
 export const initial=()=>({page:'desk',scene:0,set:0,frames:[],pos:0,settings:false,busy:false,uploads:[],draft:[],time:'21:36:00',step:10,synced:{},ai:null,aiOpen:false})
 // Identity of the frame the AI review card refers to; changes whenever the verdict must be refreshed.
@@ -113,23 +135,26 @@ function stage(s){
   const scene=scenarios[s.scene]
   const group=local?s.uploads:scene.sets[s.set]
   const f=s.frames[s.pos]
-  const url=local?group[s.pos]?.url:group[s.pos]!==undefined?source(group[s.pos]):''
+  const photo=!local&&group[s.pos]!==undefined&&plated(group[s.pos])&&!s.algo
+  const url=local?group[s.pos]?.url:group[s.pos]!==undefined?(photo?shown(group[s.pos]):source(group[s.pos])):''
   const at=i=>s.frames[i]?.time||clock(local?s.time:'21:36:00',i,local?s.step:10)
   const time=at(s.pos)
   const place=local?'本机测图':scene.place
   const meta=local?group.length+' 张 · 间隔 '+s.step+' 秒':'第 '+(s.set+1)+' / '+scene.sets.length+' 组 · '+group.length+' 帧'
   let marks=''
-  if(!local&&f?.gate==='inside'&&f.event&&f.marks?.length){
+  if(!local&&!photo&&f?.gate==='inside'&&f.event&&f.marks?.length){
     const tone=f.event.status==='pending'?'amber':'sky'
     marks=`<svg class="overlay" viewBox="0 0 1000 600" aria-hidden="true" focusable="false">${f.marks.map(([u,v,b,d])=>{
       const x=Math.round(1000*u)-6,y=Math.round(600*v)-6,w=Math.round(1000*b)+12,h=Math.round(600*d)+12,c=Math.min(22,w/3,h/3)
       return `<g class="mark t-${tone}"><rect class="mk-box" x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/><path class="mk-corner" d="M${x} ${y+c}V${y}H${x+c}M${x+w-c} ${y}H${x+w}V${y+c}M${x+w} ${y+h-c}V${y+h}H${x+w-c}M${x+c} ${y+h}H${x}V${y+h-c}"/></g>`
     }).join('')}</svg>`
   }
-  const view=url?`<img class="shot" src="${img(url)}" alt="${esc(place+' '+time+' 抓拍帧')}">${marks}`
+  const layer=!local&&group[s.pos]!==undefined&&plated(group[s.pos])
+    ?`<div class="vp-layer">${btn('algo',s.algo?'切回 AI 摄影示意':'切到算法图层核对框位',{glyph:'image'})}<small>${s.algo?'算法图层：合成像素原帧 + 检出框（检测实际输入）':PLATE_NOTE}</small></div>`:''
+  const view=url?`<img class="shot" src="${img(url)}" alt="${esc(place+' '+time+(photo?' AI合成演练示意':' 抓拍帧'))}"${photo?` title="${PLATE_NOTE}"`:''}>${marks}${layer}`
     :`<button type="button" class="empty" data-act="import">${icon('upload')}<strong>点击选择或拖入本地图片</strong><small>仅限合成图或经同意的自摄图片</small></button>`
   const film=group.map((item,i)=>{
-    const thumb=local?item.url:source(item),active=i===s.pos
+    const thumb=local?item.url:shown(item),active=i===s.pos
     return `<li><button type="button" class="frame${active?' active':''}" data-act="pos-${i}"${active?' aria-current="true"':''} aria-label="查看第 ${i+1} 帧 ${esc(at(i))}"><img src="${img(thumb)}" alt=""><span class="frame-meta"><i class="fdot t-${frameTone(s.frames[i])}"></i><span class="num">${esc(at(i))}</span></span></button></li>`
   }).join('')
   return `<section class="panel stage" aria-label="抓拍画幅">
@@ -258,7 +283,7 @@ function settings(s){
 function scenes(s){
   return `<nav class="scenes" aria-label="场景切换">${scenarios.map(({title,sets,place},i)=>{
     const on=i===s.scene
-    return `<button type="button" class="scene${on?' active':''}" data-act="scene-${i}" aria-pressed="${on}"><img src="${img(source(sets[0][0]))}" alt=""><span class="scene-text"><strong>${title}</strong><small class="num">${place} · ${sets.length} 组</small></span>${icon('more','scene-go')}</button>`
+    return `<button type="button" class="scene${on?' active':''}" data-act="scene-${i}" aria-pressed="${on}"><img src="${img(shown(sets[0][0]))}" alt=""><span class="scene-text"><strong>${title}</strong><small class="num">${place} · ${sets.length} 组</small></span>${icon('more','scene-go')}</button>`
   }).join('')}</nav>`
 }
 
@@ -271,7 +296,7 @@ function compare(s){
   <ol class="cmp-grid">${comparisons.map((id,i)=>{
     const f=s.frames[i]
     const [label,tone]=f?.gate==='inside'?f.event?['待人工复核','amber']:['零提示','green']:s.busy?['分析中','sky']:['未生效','mute']
-    return `<li class="cmp"><figure><img src="${img(source(id))}" alt="对照 0${i+1} 合成样例"><figcaption><strong>对照 0${i+1}</strong><span class="num">${esc(f?.time||'—')}</span>${pill(label,tone)}</figcaption></figure></li>`
+    return `<li class="cmp"><figure><img src="${img(shown(id))}" alt="对照 0${i+1} ${plated(id)?'AI合成演练示意':'合成样例'}"${plated(id)?` title="${PLATE_NOTE}"`:''}><figcaption><strong>对照 0${i+1}</strong><span class="num">${esc(f?.time||'—')}</span>${pill(label,tone)}</figcaption></figure></li>`
   }).join('')}</ol>
 </section>`
 }

@@ -7,6 +7,13 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
   // All requests are relative so the board works behind a sub-path reverse proxy.
   const API = './api';
 
+  // 品牌站展示层：window.StreetPlate 存在时按告警类别/摘要匹配 AI 摄影示意，替换卡通示意抓拍（仅展示）。
+  // 原 /api/shot 示意图保留为「算法图层」可切回核对；本地无 StreetPlate 时保持原样。
+  const PLATE_NOTE = 'AI合成演练示意 · 按告警类别匹配场景，指标来自合成参数';
+  function plateUrlForAlert(alert) {
+    return window.StreetPlate?.alertUrl(alert) || '';
+  }
+
   const STATUS_LABELS = {
     pending: '待复核',
     confirmed: '已确认',
@@ -957,7 +964,10 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
     el.detailStatusPill.textContent = statusLabel;
     el.detailStatusPill.className = `status-pill status-${alert.status}`;
 
-    const shotUrl = `${API}/shot/${encodeURIComponent(alert.id)}.svg?v=${encodeURIComponent(alert.updatedAt)}`;
+    const algoShotUrl = `${API}/shot/${encodeURIComponent(alert.id)}.svg?v=${encodeURIComponent(alert.updatedAt)}`;
+    const plateShot = plateUrlForAlert(alert);
+    const usePlate = Boolean(plateShot) && !appState.algoLayer;
+    const shotUrl = usePlate ? plateShot : algoShotUrl;
     const shotCaption = `${escapeHtml(alert.pointName)} · ${evidenceLabel(alert)}`;
 
     el.detailBody.setAttribute('data-alert-id', alert.id);
@@ -969,9 +979,10 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
       </div>
 
       <button type="button" class="shot-frame" id="shotPreviewTrigger" aria-label="放大查看模拟示意抓拍">
-        <img src="${shotUrl}" alt="${escapeHtml(eventNo(alert.id))} ${evidenceLabel(alert)}">
+        <img src="${shotUrl}" alt="${escapeHtml(eventNo(alert.id))} ${usePlate ? 'AI合成演练示意' : evidenceLabel(alert)}"${usePlate ? ` title="${PLATE_NOTE}"` : ''}>
         <span class="shot-caption"><span>${shotCaption}</span><span class="shot-zoom">${ICON.zoom}</span></span>
       </button>
+      ${plateShot ? `<div class="shot-layer" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 2px;font-size:12px;opacity:.85"><button type="button" class="quick-chip" id="shotLayerToggle">${appState.algoLayer ? '切回 AI 摄影示意' : '切到算法图层（示意抓拍）'}</button><span>${appState.algoLayer ? '算法图层：服务端程序化示意抓拍与检出依据' : PLATE_NOTE}</span></div>` : ''}
 
       <div class="detail-summary-box">${shown(alert.summary)}</div>
 
@@ -1026,7 +1037,7 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
     }
 
     appState.flashLogId = null;
-    bindDetail(alert, shotUrl);
+    bindDetail(alert, shotUrl, usePlate);
     bindAiCard(alert);
     ensureAiJudge(alert);
   }
@@ -1075,7 +1086,13 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
     dialog.showModal();
   }
 
-  function bindDetail(alert, shotUrl) {
+  function bindDetail(alert, shotUrl, usePlate) {
+    const layerToggle = document.getElementById('shotLayerToggle');
+    if (layerToggle) layerToggle.addEventListener('click', () => {
+      appState.algoLayer = !appState.algoLayer;
+      appState.detailSig = '';
+      renderDetail();
+    });
     const trigger = document.getElementById('shotPreviewTrigger');
     if (trigger) {
       const picture = trigger.querySelector('img');
@@ -1096,7 +1113,7 @@ import { cameraLabel, eventNo, evidenceLabel, sceneLabel } from './labels.mjs';
         if (picture.naturalWidth) return;
         e.stopImmediatePropagation();
         stage('loading');
-        picture.src = shotUrl + '&retry=' + Date.now();
+        picture.src = usePlate ? shotUrl : shotUrl + '&retry=' + Date.now();
       });
       trigger.addEventListener('click', () => {
         el.lightboxTitle.textContent = `${eventNo(alert.id)} · ${alert.categoryCode} ${alert.categoryName} · ${alert.pointName}`;
