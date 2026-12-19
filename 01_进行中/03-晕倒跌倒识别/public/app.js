@@ -584,7 +584,7 @@ let liveRevision = 0;
 async function runLiveAnalysis(payload, emitAlert = false) {
   const revision = ++liveRevision;
   const timing = document.getElementById('photo-timing');
-  if (timing) timing.hidden = !payload.frames;
+  if (timing) timing.hidden = !payload.frames || !!payload.measured;
   const emit = document.getElementById('btn-live-emit-alert');
   emit.disabled = true;
   const image = document.getElementById('live-canvas');
@@ -679,21 +679,25 @@ async function evaluatePhotos(payload, cameraLocation, emitAlert, revision) {
   chip.className = 'status-chip pending_review';
   document.getElementById('live-sim-duration').disabled = true;
   state.liveResult = null;
-  if (!Number.isFinite(seconds) || seconds < .001 || seconds > maxGap) {
+  if (!payload.measured && (!Number.isFinite(seconds) || seconds < .001 || seconds > maxGap)) {
     chip.textContent = '已选择 ' + payload.frames.length + ' 张照片';
     reason.textContent = '请填写等间隔采集的真实秒数，再点「重新本地复核」。当前门槛下相邻照片须在 ' + maxGap + ' 秒内，间隔过大无法判断持续时间。';
     interval.focus();
     return;
   }
-  const frames = payload.frames.map((f,i)=>({...f,tSec:Number((i*seconds).toFixed(6))}));
+  const frames = payload.measured ? payload.frames : payload.frames.map((f,i)=>({...f,tSec:Number((i*seconds).toFixed(6))}));
   analyze.disabled = true;
   interval.disabled = true;
   try {
-    const res = await fetch('/api/sequences/evaluate', {
+    const preview = !emitAlert && payload.measured ? await payload.preview(limit) : null;
+    const res = preview || await fetch('/api/sequences/evaluate', {
       method:'POST', headers:{'Content-Type':'application/json'},
       body:JSON.stringify({frames,cameraLocation,durationThresholdSec:limit,emitAlert})
     });
-    const data = await res.json();
+    const data = preview || await res.json();
+    if (payload.measured && data.ok) {
+      for (const frame of data.frames) frame.imageUrl ||= frames[frame.index].imageBase64;
+    }
     if (revision !== liveRevision) return;
     if (!res.ok || !data.ok) {
       chip.textContent = '连续图片核对未完成';
@@ -705,13 +709,15 @@ async function evaluatePhotos(payload, cameraLocation, emitAlert, revision) {
       data.frames.find(f=>f.visibilityReview) || data.frames.at(-1);
     drawAnnotatedCanvas(document.getElementById('live-canvas'),frame.imageUrl,frame.visibilityReview ? null : frame.primaryPerson);
     chip.textContent = data.alertTriggered ? '持续低姿超过 ' + limit + ' 秒 · 待人工复核' : '未达到持续提示条件';
-    reason.textContent = '按填写的采集间隔计算。画面为第 ' + (frame.index+1) + ' 张，' +
+    reason.textContent = (payload.measured
+      ? cameraLocation+' · '+new Date(frames[frame.index].capturedAt).toLocaleString('zh-CN')+'，按实际拍照时间计算。'
+      : '按填写的采集间隔计算。') + '画面为第 ' + (frame.index+1) + ' 张，' +
       (data.alertTriggered ? '请核对是否主动躺下或需要帮助。' : '请结合遮挡、动作和相邻画面复核。') +
       (data.visibilityReviewCount ? ' 有 ' + data.visibilityReviewCount + ' 张低位轮廓不清，需人工复核，未计入持续时间。' : '') +
       (data.continuityResets ? ' 低姿区域变化或采集间隔过长，已重新计时。' : '') +
       (data.createdAlert ? ' 已写入本机救助复核台。' : ' 未写入提醒。');
     const metrics = document.getElementById('live-metrics');
-    for (const [label,value] of [['连续图片',data.frameCount+' 张'],['实际间隔',seconds+' 秒'],
+    for (const [label,value] of [['连续图片',data.frameCount+' 张'],payload.measured ? ['拍摄跨度',frames.at(-1).tSec.toFixed(2)+' 秒'] : ['实际间隔',seconds+' 秒'],
       ['最长连续低姿',data.maxContinuousFallSec+' 秒'],['首次超过门槛',data.triggerInfo ? data.triggerInfo.triggerTSec+' 秒' : '未触发']]) {
       const box=document.createElement('div');
       box.className='meta-item';
@@ -930,7 +936,7 @@ function bindEvents() {
   });
   document.getElementById('photo-interval')?.addEventListener('input', () => {
     document.getElementById('btn-live-emit-alert').disabled = true;
-    if (state.liveResult && state.livePayload?.frames) {
+    if (state.liveResult && state.livePayload?.frames && !state.livePayload.measured) {
       document.getElementById('live-result-chip').textContent = '间隔已修改，请重新核对';
       document.getElementById('live-metrics').replaceChildren();
       document.getElementById('live-reason-box').replaceChildren();
@@ -981,6 +987,11 @@ async function init() {
   }
 
   await loadHealth();
+  if (state.health.stillCamera) import('/camera/station.mjs').then(({mount}) => mount({
+    task:3, anchor:document.getElementById('dropzone'),
+    threshold:() => state.config.durationThresholdSec,
+    review:(frames,cameraLocation,preview) => runLiveAnalysis({frames,cameraLocation,measured:true,preview})
+  })).catch(() => { document.getElementById('live-reason-box').textContent = '相机入口未就绪，仍可选择本机照片。'; });
   await loadAlerts();
   await loadSamplesAndSequences();
   if (initSeq && state.sequences.some(s => s.id === initSeq)) {
