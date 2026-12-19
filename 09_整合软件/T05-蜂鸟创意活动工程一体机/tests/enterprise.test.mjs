@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -38,7 +39,7 @@ async function fixture(t, options = {}) {
     assert.equal(res.status, status, route + ' ' + text.slice(0, 100));
     return res.headers.get('content-type').startsWith('text/csv') ? text : JSON.parse(text);
   }
-  return { api, restart, read: file => JSON.parse(fs.readFileSync(path.join(dataDir, file), 'utf8')) };
+  return { api, restart, read: file => new SqlState(path.join(dataDir,file)).read() };
 }
 const projects = '/api/projects', proposals = '/api/proposals', csv = '/api/t05/baseline.csv';
 const upload = '/api/t05/baseline/import-csv', audit = '/api/t05/quote-audit', checkins = '/api/t05/checkins';

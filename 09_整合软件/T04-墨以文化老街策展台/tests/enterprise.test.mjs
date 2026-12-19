@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -108,7 +109,7 @@ test('文献必填、点位增改删、问答引用、重启和房间隔离',asy
   }
   const {building}=await call(sites,point,auth);
   const key=building.id,url=sites+'/'+key;
-  assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'custom-buildings.json')))[0].id,key);
+  assert.equal(new SqlState(path.join(dir,'custom-buildings.json')).read()[0].id,key);
   restart();
   assert.equal((await call(sites)).meta.buildingCount,13);
   assert.equal((await call(room+sites)).buildings.length,12);

@@ -1,3 +1,4 @@
+import { stateFiles, writeTogether } from '../sqlite-store.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import { publishedCatalog } from './editions.mjs';
@@ -33,10 +34,16 @@ export function openStore(dir=defaultDir(),heartbeatMs=15000) {
     fs.writeFileSync(temp,typeof value==='string'||Buffer.isBuffer(value)?value:JSON.stringify(value),{mode:0o600});
     fs.renameSync(temp,dest);
   }
+  const state=stateFiles(base);
+  const table=k=>state(file(files[k]+(logs.includes(k)?'.rows':'')));
   const data={};
-  for(const [k,name] of Object.entries(files)){
-    if(fs.existsSync(file(name)))data[k]=logs.includes(k)?read(name).split('\n').filter(Boolean).map(s=>JSON.parse(s)):JSON.parse(read(name));
-    else data[k]=k==='workspace'?null:k==='flow'?initialFlow():[];
+  for (const [k,name] of Object.entries(files)) {
+    const t=table(k);
+    let current=t.read();
+    if(current===undefined && logs.includes(k) && fs.existsSync(file(name))) {
+      current=t.write(read(name).split('\n').filter(Boolean).map(row=>JSON.parse(row)));
+    }
+    data[k]=current??(k==='workspace'?null:k==='flow'?initialFlow():[]);
   }
   // 工作区焦点缺失时保留既有档案，不能按首次启动清空登记。
   if(!data.workspace && (data.activities.length||data.projects.length||data.ledger.length||data.qa.length)){
@@ -45,17 +52,38 @@ export function openStore(dir=defaultDir(),heartbeatMs=15000) {
       buildingId:focus?.buildingIds[0]??null,craftProjectId:data.projects[0]?.id??null,
       assetId:data.ledger.at(-1)?.id??null});
   }
-  function save(key,value) {
-    write(files[key],value);
-    data[key]=value;
+  function replace(patch,extra=[]) {
+    writeTogether([...Object.entries(patch).map(([key,value])=>[table(key),value]),...extra]);
+    Object.assign(data,patch);
   }
-  function append(key,entry) {
-    fs.appendFileSync(file(files[key]),JSON.stringify(entry)+'\n',{mode:0o600});
-    data[key].push(entry);
+  function save(key,value) { replace({[key]:value}); }
+  function append(key,entry) { save(key,[...data[key],entry]); }
+  function attendees(id) {
+    check(/^event-[a-f0-9-]+$/.test(id),'场次编号无效',400);
+    return state(file('registrations/'+id+'.json'));
   }
-  const regFile=key=>`registrations/${find(data.activities,key).id}.json`;
-  function registrations(key){return JSON.parse(read(regFile(key)));}
-  function saveRegistrations(key,record){write(regFile(key),record);}
+  function registrations(key) {
+    const row=attendees(find(data.activities,key).id).read();
+    check(row?.activityId===key,'登记记录缺失，已暂停登记',409);
+    return row;
+  }
+  function saveActivity(activities,record) {
+    replace({activities},[[attendees(record.activityId),record]]);
+  }
+  function saveRegistrations(key,record) {
+    const current=find(data.activities,key);
+    check(record.activityId===current.id,'登记记录与活动不符',409);
+    attendees(key).write(record,undefined,[table('activities').guard()]);
+  }
+  // 事务里同时清空撤下场次的登记，避免再次导入旧档案。
+  function rosterChanges(activities,records) {
+    const ids=new Set([...data.activities,...activities].map(a=>a.id));
+    return [...ids].map(id=>{
+      const t=attendees(id);
+      t.read();
+      return [t,records[id]??{}];
+    });
+  }
   function vault(row,bytes) {
     check(/^asset-[\da-f-]+$/.test(row.id));
     const name='vault/'+row.id;
@@ -117,16 +145,13 @@ export function openStore(dir=defaultDir(),heartbeatMs=15000) {
   function reset() {
     const revision=data.workspace?.revision||0;
     // 只清本工作区创建的登记和缓存，审计记录在演示重置后仍保留。
-    for(const row of data.ledger)if(/^asset-[\da-f-]+$/.test(row.id))fs.rmSync(file('vault/'+row.id),{force:true});
-    for(const a of data.activities)fs.rmSync(file(regFile(a.id)),{force:true});
+    const oldLedger=data.ledger;
+    replace({ledger:[],qa:[],flow:{...data.flow,actions:[]},projects:[],activities:[],
+      workspace:{revision,buildingId:null,activityId:null,craftProjectId:null,assetId:null}},rosterChanges([],{}));
+    for(const row of oldLedger)if(/^asset-[\da-f-]+$/.test(row.id))fs.rmSync(file('vault/'+row.id),{force:true});
     if(fs.existsSync(file('craft-art'))){
       for(const f of fs.readdirSync(file('craft-art')))fs.rmSync(file('craft-art/'+f),{force:true});
     }
-    for(const key of ['ledger','qa']){write(files[key],'');data[key]=[];}
-    if(!fs.existsSync(file(files.audits)))write(files.audits,'');
-    save('flow',{...data.flow,actions:[]});
-    save('projects',[]);save('activities',[]);
-    data.workspace={revision,buildingId:null,activityId:null,craftProjectId:null,assetId:null};
   }
   function backup() {
     return {...data,
@@ -136,7 +161,7 @@ export function openStore(dir=defaultDir(),heartbeatMs=15000) {
   function goLive({keepCatalog}) {
     reset();
     if(!keepCatalog){save('customBuildings',[]);save('flow',{...data.flow,editions:[]});}
-    write(files.audits,'');data.audits=[];
+    save('audits',[]);
     change('workspace_updated');
   }
   function restore(snapshot) {
@@ -169,20 +194,15 @@ export function openStore(dir=defaultDir(),heartbeatMs=15000) {
       assets.set(row.id,bytes);
     }
     valid(snapshot.activities.every(a=>a.approvedAssetIds.every(k=>assets.has(k))));
-    const oldActivities=data.activities,oldLedger=data.ledger;
+    const oldLedger=data.ledger;
+    valid(new Set(snapshot.activities.map(a=>a.id)).size===snapshot.activities.length);
     for(const row of snapshot.ledger)vault(row,assets.get(row.id));
-    for(const a of snapshot.activities)write('registrations/'+a.id+'.json',snapshot.registrations[a.id]);
-    save('customBuildings',custom);save('flow',flow);
-    for(const key of ['projects','activities'])save(key,snapshot[key]);
-    for(const key of logs){
-      write(files[key],snapshot[key].map(row=>JSON.stringify(row)+'\n').join(''));
-      data[key]=snapshot[key];
-    }
-    data.workspace={...snapshot.workspace,revision:Math.max(data.workspace.revision,snapshot.workspace.revision)};
+    const workspace={...snapshot.workspace,revision:Math.max(data.workspace.revision,snapshot.workspace.revision)};
+    replace({customBuildings:custom,flow,workspace,projects:snapshot.projects,activities:snapshot.activities,
+      ledger:snapshot.ledger,qa:snapshot.qa,audits:snapshot.audits},rosterChanges(snapshot.activities,snapshot.registrations??{}));
     change('workspace_updated');
     for(const row of oldLedger)if(!assets.has(row.id))fs.rmSync(file('vault/'+row.id),{force:true});
-    for(const a of oldActivities)if(!data.activities.some(x=>x.id===a.id))fs.rmSync(file('registrations/'+a.id+'.json'),{force:true});
   }
   return {data,get buildings(){return publishedCatalog(catalog(data.customBuildings), data.flow.editions);},
-    save,append,registrations,saveRegistrations,ticket,vault,craftArt,workspace,stream,change,reset,backup,goLive,restore};
+    save,append,registrations,saveActivity,saveRegistrations,ticket,vault,craftArt,workspace,stream,change,reset,backup,goLive,restore};
 }

@@ -1,5 +1,6 @@
+import { SqlState } from '../sqlite-store.mjs';
 import { generate, fresh, bill, categoriesOf, describe, highlights, schedule, inspectProduction, quoteDraft } from '../src/design.js'
-// 发给客户的方案：持久化与脱敏（data/proposals.json）
+// 发给客户的方案：持久化与脱敏（SQLite）
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -117,17 +118,17 @@ export function sanitizeForClient(record) {
 }
 
 export class ProposalStore {
-  constructor(dataDir, projectId = 'default') {
+  constructor(dataDir, projectId = 'default', root = dataDir) {
     this.prefix = projectId === 'default' ? 'P26-' : `P26-${projectId}-`;
     this.dataDir = dataDir;
-    this.filePath = path.join(dataDir, 'proposals.json');
+    this.state = new SqlState(path.join(dataDir, 'proposals.json'),root);
     fs.mkdirSync(dataDir, { recursive: true });
     this.db = this._load();
   }
 
   _load() {
-    if (fs.existsSync(this.filePath)) {
-      const parsed = JSON.parse(fs.readFileSync(this.filePath, 'utf8'));
+    const parsed = this.state.read();
+    if (parsed !== undefined) {
       if (!parsed?.proposals || typeof parsed.proposals !== 'object' || Array.isArray(parsed.proposals)) {
         throw new Error('方案数据无效');
       }
@@ -141,9 +142,12 @@ export class ProposalStore {
   }
 
   _save(db = this.db) {
-    const tmp = `${this.filePath}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(db, null, 2), 'utf8');
-    fs.renameSync(tmp, this.filePath);
+    try { this.state.write(db); }
+    catch(error) {
+      // 不把失败的内存改动返回给客户，下一次编辑从最新版本开始。
+      this.db = this._load();
+      throw error;
+    }
   }
 
   listSummaries({ role = 'designer' } = {}) {

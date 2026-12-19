@@ -1,3 +1,4 @@
+import { writeTogether } from '../../sqlite-store.mjs';
 // 每次业务变更保存一份可复算快照。历史和回执都只追加，不把展示状态写回原始数据。
 import { createHash } from 'node:crypto'
 import { bill, errors, printItems, quoteDraft, auditBase } from '../../src/design.js'
@@ -145,8 +146,8 @@ export function storeRevision(space,project,{catalog,source='方案编辑',baseK
     auditOk:audit.ok,preflight,project:clean}
   log.push(row)
   for(const item of preflight)if(!item.ok)log.push({type:'block',key:digest([key,item.id]),item:item.id,at:now()})
-  space.ledger.write(log)
-  space.project.write({...clean,savedAt:row.at})
+  if(!space.project.revision) space.project.read()
+  writeTogether([[space.ledger,log],[space.project,{...clean,savedAt:row.at}]])
   return {savedAt:row.at,workflow:workflow(space,log),duplicate:false}
 }
 export function confirmAction(space,body,staff) {

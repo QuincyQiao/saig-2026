@@ -1,11 +1,11 @@
+import { writeTogether } from '../../sqlite-store.mjs';
 import { createHash, randomUUID, randomBytes, timingSafeEqual } from 'node:crypto';
-import fs from 'node:fs';
 import { assetStore } from './assets.mjs';
 import { validateState } from '../prepress/table.mjs';
 import path from 'node:path';
 import { ProposalStore } from '../proposals.mjs';
 import { totals } from '../../src/quote27/calc.mjs';
-import { JsonFile } from './store.mjs';
+import { ProjectData } from './store.mjs';
 import { updateCatalog } from './baseline.mjs';
 
 const files = {
@@ -43,11 +43,11 @@ function emptyData() {
 }
 
 export function createWorkspaces(dataDir, disconnect) {
-  const indexFile = new JsonFile(dataDir, 'projects-index.json', null);
-  const catalog = new JsonFile(dataDir, 'custom-baseline.json', null);
+  const indexFile = new ProjectData(dataDir, 'projects-index.json', null);
+  const catalog = new ProjectData(dataDir, 'custom-baseline.json', null);
   let index = indexFile.read();
   if (!index) {
-    // 原工作台继续使用根目录下的文件，兼容已发出的 P26-001 等链接。
+    // 默认项目沿用原分区名，兼容已发出的 P26-001 等链接。
     index = indexFile.write({ activeProjectId: 'default', projects: [metadata({ name: '默认项目' }, 'default')] });
   }
   const cache = new Map();
@@ -55,12 +55,12 @@ export function createWorkspaces(dataDir, disconnect) {
     if (cache.has(id)) return cache.get(id);
     requireField(id === 'default' || /^[a-f0-9-]{36}$/.test(id), '项目编号无效');
     const dir = id === 'default' ? dataDir : path.join(dataDir, 'projects', id);
-    const space = { id, store: new ProposalStore(dir, id), tokens: new JsonFile(dir, 'tokens.json', null),
+    const space = { id, store: new ProposalStore(dir, id, dataDir), tokens: new ProjectData(dir, 'tokens.json', null, dataDir),
       assets: assetStore(dir, path.join(dataDir, 'backups', 'blobs', id)) };
     for (const [key, file] of Object.entries(files)) {
-      space[key] = new JsonFile(dir, file, emptyData()[key]);
+      space[key] = new ProjectData(dir, file, emptyData()[key], dataDir);
     }
-    if (!fs.existsSync(space.prepress.file)) space.prepress.write(emptyData().prepress);
+
     cache.set(id, space);
     return space;
   }
@@ -97,11 +97,12 @@ export function createWorkspaces(dataDir, disconnect) {
     for (const key of Object.keys(files)) data[key] = space[key].read();
     return data;
   }
-  function writeData(id, data) {
-    const space = open(id);
-    space.store._save(data.proposals);
-    space.store.db = data.proposals;
-    for (const key of Object.keys(files)) space[key].write(data[key]);
+  function writes(space,data) {
+    return [[space.store.state,data.proposals], ...Object.keys(files).map(key=>{
+      const part=space[key];
+      if (!part.revision) part.read();
+      return [part,data[key]];
+    })];
   }
   function create(input, sourceId) {
     const src = sourceId && find(sourceId, true);
@@ -131,7 +132,8 @@ export function createWorkspaces(dataDir, disconnect) {
         db.proposals[id] = { ...structuredClone(p), id, version: 1, status: 'pending_review',
           createdAt: now(), updatedAt: now(), feedbackHistory: [], latestFeedback: null, approvedAt: null };
       }
-      writeData(item.id, data);
+      writeTogether(writes(target,data));
+      target.store.db=data.proposals;
     }
     saveIndex([...index.projects, item], item.id);
     return item;
@@ -164,7 +166,8 @@ export function createWorkspaces(dataDir, disconnect) {
     const totalCents = variant?.totalCents ?? proposal.totalCents;
     const chosen = variant && proposal.internal?.variantQuotes?.[variant.id]
     if (chosen) requireField(totals(chosen.rows, chosen.taxRate).totalCents === totalCents, '选定方案金额已变更', 409)
-    const existing = space.signoffs.read().find(r => r.proposalId === proposal.id && r.proposalVersion === proposalVersion)
+    const history = space.signoffs.read();
+    const existing = history.find(r => r.proposalId === proposal.id && r.proposalVersion === proposalVersion)
     if(existing){
       requireField(existing.signerName===signerName && existing.company===company && existing.variantId===variant?.id && existing.totalCents===totalCents, '该版本已有签收回执，变更需重新发版',409)
       const {order, ...receipt}=existing
@@ -186,9 +189,10 @@ export function createWorkspaces(dataDir, disconnect) {
       signerName, company, note, signedAt: now(), staffId: staff?.id ?? null, totalCents };
     const order = { project: { id: projectId, name, venue, clientName, eventDate }, proposal, receipt };
     const signature = { ...receipt, sha256: digest(order) };
-    const history = space.signoffs.read();
-    space.signoffs.write([...history, { ...signature, order }]);
-    saveIndex(index.projects.map(p => p.id === id ? { ...p, latestSignoff: signature } : p), index.activeProjectId);
+    const next={projects:index.projects.map(p=>p.id===id ? {...p,latestSignoff:signature} : p),activeProjectId:index.activeProjectId};
+    // 只有被确认的方案仍是该版本时，才一起提交签收原件和项目摘要。
+    writeTogether([[space.signoffs,[...history,{...signature,order}]],[indexFile,next]], [space.store.state.guard()]);
+    index=next;
     return signature;
   }
   function getBackupPayload() {
@@ -231,17 +235,22 @@ export function createWorkspaces(dataDir, disconnect) {
       try { restored = updateCatalog(data.catalog); }
       catch { check(false, '基准价库无效'); }
     }
+    const nextIndex={projects,activeProjectId:data.index.activeProjectId};
+    catalog.read();
+    const changes=[[catalog,restored],[indexFile,nextIndex]];
+    const media=[];
+    for (const id of new Set([...index.projects, ...projects].map(p => p.id))) {
+      const next = spaces.find(w=>w.id===id);
+      const space = open(id);
+      space.tokens.read();
+      changes.push([space.tokens,null],...writes(space,next ?? emptyData()));
+      media.push([space.assets,next?.assets ?? []]);
+    }
+    writeTogether(changes);
     disconnect();
     cache.clear();
-    for (const id of new Set([...index.projects, ...projects].map(p => p.id))) {
-      const next = spaces.find(w => w.id === id);
-      const space = open(id);
-      fs.rmSync(space.tokens.file, { force: true });
-      space.assets.restore(next?.assets ?? []);
-      writeData(id, next ?? emptyData());
-    }
-    catalog.write(restored);
-    saveIndex(projects, data.index.activeProjectId);
+    index=nextIndex;
+    for (const [assets,list] of media) assets.restore(list);
   }
   function onGoLiveReset({ keepCatalog }) {
     const item = metadata({ name: '空白项目' });
