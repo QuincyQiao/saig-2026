@@ -176,7 +176,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
     if (method === 'GET' && p === '/api/health') {
       return json(res, 200, {
         ok: true,
-        service: 'fengniao-site-checkin',
+        storage:'sqlite', service: 'fengniao-site-checkin',
         order: '#28',
         engine: ENGINE_VERSION,
         points: POINTS.length,

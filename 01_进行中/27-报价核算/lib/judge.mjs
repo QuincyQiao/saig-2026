@@ -1,15 +1,5 @@
+import { SqlState } from '../sqlite-store.mjs';
 import {statedQuantity} from './assistant.mjs'
-import {
-  closeSync,
-  fsyncSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync
-} from 'node:fs'
-import {dirname} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {randomUUID} from 'node:crypto'
 import {audit, categories, repair, snapshot} from './audit.mjs'
@@ -223,10 +213,10 @@ function dedupeStrings(list, max = 8) {
 export function createAuditStore({auditFile, env = process.env} = {}) {
   const file = auditFile || env?.SAIG_JUDGE_AUDIT_FILE || DEFAULT_AUDIT_FILE
 
+  const db=new SqlState(file)
   function readAll() {
     try {
-      const raw = readFileSync(file, 'utf8')
-      const parsed = JSON.parse(raw)
+      const parsed = db.read({records:[]})
       if (parsed && Array.isArray(parsed.records)) return parsed.records
       throw conflict('审价记录格式不符')
     } catch (err) {
@@ -236,29 +226,13 @@ export function createAuditStore({auditFile, env = process.env} = {}) {
   }
 
   function writeAll(records) {
-    mkdirSync(dirname(file), {recursive: true})
     const trimmed = records.slice(0, MAX_AUDIT_RECORDS)
     const data = {
       version: 1,
       updated_at: new Date().toISOString(),
       records: trimmed
     }
-    const temp = `${file}.${randomUUID()}.tmp`
-    const fd = openSync(temp, 'wx', 0o600)
-    try {
-      try {
-        writeFileSync(fd, JSON.stringify(data, null, 2), 'utf8')
-        fsyncSync(fd)
-      } finally {
-        closeSync(fd)
-      }
-      renameSync(temp, file)
-    } catch (err) {
-      try {
-        unlinkSync(temp)
-      } catch {}
-      throw err
-    }
+    db.write(data)
     return trimmed
   }
 

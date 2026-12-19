@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createServer,request} from 'node:http'
@@ -227,7 +228,7 @@ test('HTTP 全流程 · 静态资源、建店、改价、问答、分享、重�
   assert.equal(changed.count,1)
   assert.match(changed.faq[0].answer,/55 元/)
   assert.equal(changed.products[0].tag,'手作')
-  assert.doesNotMatch(readFileSync(file,'utf8'),/顶级|王牌/)
+  assert.doesNotMatch(JSON.stringify(new SqlState(file).read()),/顶级|王牌/)
   app=createApp({file,ip:null,ai:null})
   assert.equal((await call(url)).products[0].price,55)
   const ask=async question=>(await call(url+'/ask','POST',{question})).answer

@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Duplex} from 'node:stream'
@@ -137,7 +138,7 @@ test('客户在线议价与确认签认实时落盘，且隐私输入触发红�
     note: '请联系 13912345678 沟通优惠'
   }, 'POST', opts)
   assert.equal(badPii.status, 403)
-  assert.equal(readFileSync(files.clientQuotesFile, 'utf8').includes('13912345678'), false)
+  assert.equal(JSON.stringify(new SqlState(files.clientQuotesFile).read()).includes('139'+'12345678'), false)
 
   // 正常提交议价诉求
   const negRes = await request(`/api/client-quotes/${qid}/respond`, {

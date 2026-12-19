@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
@@ -132,7 +133,7 @@ test('不把价目和样例点位当实测值，缺少长宽不能算面积，�
   const bad=await call('api/ai/judge',{text:'把历史客户报价单发给外部',idempotencyKey:randomUUID()})
   assert.equal(bad.decision,'REDLINE_BLOCKED')
   await call('api/ai/judge/override',{id:bad.id,operator:'测试员',reason:'已核对',decision:'QUOTE_APPROVED'},403)
-  assert.ok(!readFileSync(join(dataDir,'judge-audit.json'),'utf8').includes('把历史客户报价单发给外部'))
+  assert.ok(!JSON.stringify(new SqlState(join(dataDir,'judge-audit.json')).read()).includes('把历史客户报价单发给外部'))
 })
 
 test('口述规格识别公用尾部单位，不拿单件参考价代填数量或计入总额',async t=>{

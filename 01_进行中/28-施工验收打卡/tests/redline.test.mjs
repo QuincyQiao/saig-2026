@@ -1,3 +1,4 @@
+import { SqlLog } from '../sqlite-store.mjs';
 // 红线硬拦截：照片只用于项目内部 + 零外部依赖/CDN + AI 标识
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { startServer, login, authed, MANAGER, CREW, OTHER_MANAGER } from './helpers.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const auditOf = (dir) => fs.readFileSync(path.join(dir, 'audit.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+const auditOf = (dir) => new SqlLog(path.join(dir, 'audit.log')).read();
 
 async function setup(t) {
   const s = await startServer();

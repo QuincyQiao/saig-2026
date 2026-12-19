@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
@@ -176,8 +177,9 @@ test('顾客预约自提意向单全链路：提交、隐私红线拦截、摊�
   assert.ok(readyRes.data.revision > created.data.revision);
 
   // 验证落盘与重启恢复
-  assert.ok(existsSync(intentsFile));
-  assert.doesNotMatch(readFileSync(intentsFile, 'utf8'), /13812345678/);
+  const stored=new SqlState(intentsFile).read();
+  assert.equal(stored.length,1);
+  assert.doesNotMatch(JSON.stringify(stored), /1[3-9]\d{9}/);
   app = createApp({ file, auditFile, intentsFile, ip: null, ai: null });
   const listed = await call('/api/shops/nihuo/intents');
   assert.equal(listed.data.intents.length, 1);

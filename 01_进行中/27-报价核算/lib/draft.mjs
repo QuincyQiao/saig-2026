@@ -1,4 +1,4 @@
-import {readFileSync,openSync,closeSync,writeFileSync,fsyncSync,renameSync,unlinkSync} from 'node:fs'
+import {SqlState} from '../sqlite-store.mjs'
 import {randomUUID} from 'node:crypto'
 import {validateShape,createReference} from './audit.mjs'
 
@@ -6,13 +6,14 @@ import {validateShape,createReference} from './audit.mjs'
 export function draftStore(file,catalog) {
   if(!file) return null
   if(!file.endsWith('.json')) throw Error('草稿路径应以 .json 结尾')
+  const db=new SqlState(file)
   function validate(data) {
     validateShape(data.quote)
     if(data.reference) createReference(data.reference,catalog)
   }
   function read() {
     let data
-    try {data=JSON.parse(readFileSync(file,'utf8'))}
+    try {data=db.read();if(data===undefined)return null}
     catch(e) {if(e.code==='ENOENT') return null; throw Error('无法读取本机草稿')}
     if(data.kind!=='quote-v1') throw Error('目标不是本工具的草稿')
     validate(data)
@@ -26,13 +27,7 @@ export function draftStore(file,catalog) {
       projectTitle:String(projectTitle||'').slice(0,60),
       prices:Array.isArray(prices)?prices.map(({code,name})=>({code:String(code||'').slice(0,60),name:String(name||'').slice(0,80)})):undefined,
       budget:String(budget??'').slice(0,20),jobKey,publishKey,publishedId}
-    const temp=file+'.'+data.revision+'.tmp'
-    const fd=openSync(temp,'wx',0o600)
-    try {
-      try {writeFileSync(fd,JSON.stringify(data));fsyncSync(fd)}
-      finally {closeSync(fd)}
-      renameSync(temp,file)
-    } catch(e) {try {unlinkSync(temp)} catch {} throw e}
+    db.write(data)
     return {revision:data.revision}
   }
   return {read,save}

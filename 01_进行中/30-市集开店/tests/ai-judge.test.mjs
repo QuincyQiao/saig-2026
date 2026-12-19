@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
@@ -304,15 +305,16 @@ test('违禁品/烟酒药/三无/功效夸大词/隐私红线拦截 REDLINE_BLOC
   assert.ok(privacy.risk_flags.includes('privacy_payment_or_contact'));
 
   // 断言磁盘审计文件与响应中均不含原始敏感手机号/身份证号
-  assert.ok(existsSync(auditFile));
-  const diskText = readFileSync(auditFile, 'utf8');
+  const audit=new SqlState(auditFile).read();
+  assert.ok(audit.records.length);
+  const diskText=JSON.stringify(audit);
   assert.equal(diskText.includes(secretPhone), false, '磁盘审计文件严禁落盘手机号原文');
   assert.equal(diskText.includes(secretIdCard), false, '磁盘审计文件严禁落盘身份证号原文');
   assert.equal(JSON.stringify(privacy).includes(secretPhone), false);
   assert.equal(JSON.stringify(privacy).includes(secretIdCard), false);
 });
 
-test('人工覆写落盘持久化到 judge-audit.json，重启实例后记录完整不丢', async (t) => {
+test('人工覆写落盘持久化到 SQLite，重启实例后记录完整不丢', async (t) => {
   const prevOffline = process.env.SAIG_AI_OFFLINE;
   process.env.SAIG_AI_OFFLINE = '1';
   t.after(() => {
