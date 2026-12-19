@@ -20,7 +20,7 @@ function injectRecovery(html){
  return html.replace(anchor,'$&<script defer src="/saig26/recover.js"></script>');
 }
 const json=p=>JSON.parse(fs.readFileSync(p,'utf8'));
-const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',svg:'image/svg+xml',json:'application/json',pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',zip:'application/zip',woff2:'font/woff2',mp3:'audio/mpeg',ico:'image/x-icon'};
+const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',svg:'image/svg+xml',json:'application/json',pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',zip:'application/zip',woff2:'font/woff2',mp3:'audio/mpeg',mp4:'video/mp4',ico:'image/x-icon'};
 function send(r,n,data='',mime='application/json; charset=utf-8'){
  if(r.destroyed||r.writableEnded)return;
  r.writeHead(n,{'Content-Type':mime});
@@ -241,26 +241,28 @@ async function proxy(req,r,id,w,route,opts={}){
  if(id==='17'&&route.split('?')[0]==='/api/lan')return send(r,200,{urls:[],local:origin+w.mount});
  const host='127.0.0.1:'+w.port;
  const headers={host, 'x-forwarded-proto':'https'};
- for(const [k,v] of Object.entries(req.headers))if(/^(accept|content-type|content-length|authorization|idempotency-key|x-(?!real|forwarded)[\w-]+)$/.test(k))headers[k]=v;
+ for(const [k,v] of Object.entries(req.headers))if(/^(accept|range|content-type|content-length|authorization|idempotency-key|x-(?!real|forwarded)[\w-]+)$/.test(k))headers[k]=v;
  if(req.headers.origin)headers.origin='http://'+host;
  if(r.destroyed||r.writableEnded)return;
  w.busy++;
  const fail=()=>r.headersSent?r.destroy():deny(r,502);
  const p=http.request({host:'127.0.0.1',port:w.port,path:route,method:req.method,headers,agent:false},up=>{
    const mime=up.headers['content-type']||'application/octet-stream';
-   for(const k of ['content-type','content-disposition','content-security-policy','x-frame-options','x-tts-provider','x-tts-cache'])
+   for(const k of ['content-type','content-range','accept-ranges','content-length','content-disposition','content-security-policy','x-frame-options','x-tts-provider','x-tts-cache'])
      if(up.headers[k]){let v=k==='content-security-policy'?allowBlobMedia(up.headers[k]):up.headers[k];if(id==='01'&&k==='content-security-policy')v=v.replace("style-src 'self';","style-src 'self' 'unsafe-inline';");r.setHeader(k,v);}
    if(up.headers.location?.startsWith('/'))r.setHeader('Location',w.mount+up.headers.location);
    r.statusCode=up.statusCode;
    up.on('error',fail);
    if(!primary&&req.method==='GET'&&/^text\/event-stream\b/i.test(mime))w.feeds.add(r);
    const isSuite=/^T0[1-5]$/.test(id);
-   if(/javascript|html|css/.test(mime)||((isSuite||['02','03','04','05','07','20','22','24','25','26','30','33'].includes(id))&&/json|svg/.test(mime))){
+   if(req.method==="HEAD"||up.statusCode===206){r.flushHeaders();up.pipe(r)}
+   else if(/javascript|html|css/.test(mime)||((isSuite||['02','03','04','05','07','20','22','24','25','26','30','33'].includes(id))&&/json|svg/.test(mime))){
      let s='';up.setEncoding('utf8');up.on('data',x=>s+=x);up.on('end',()=>{
        if(['24','33'].includes(id))s=s.replaceAll('https://'+host+'/',origin+'/');
        if(id==='30')s=s.replace(/"lan":"[\d.]+"/g,'"lan":null');
        if((isSuite||['02','03','04','05','07'].includes(id))&&/json/.test(mime))s=s.replaceAll('"/samples/','"'+w.mount+'/samples/');
        if((isSuite||['20','22','24','25','26','30','33'].includes(id))&&/json/.test(mime))s=s.replace(/"(\/(?:api\/assets|api\/generated|generated|deliverables|samples)\/[^"]+)"/g,'"'+w.mount+'$1"');
+       r.removeHeader('content-length');
        r.end(rewrite(s,id,mime,w.mount,opts));
      });
    }else{r.flushHeaders();up.pipe(r)}

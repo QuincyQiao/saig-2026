@@ -11,14 +11,15 @@ const options=entries=>Object.entries(entries).map(([value,name])=>`<option valu
 function mount(){
   panel.innerHTML=`<div class="st-grid">
     <div class="panel st-left">
-      <div class="panel-head"><h2 id="st-title">巴公房子 · 晴日</h2><button class="btn" id="st-box" aria-pressed="true">隐藏标注</button></div>
+      <div class="panel-head"><h2 id="st-title">巴公房子 · 晴日</h2><span id="st-controls" hidden><time id="st-clock"></time><button class="btn" id="st-toggle">暂停</button></span><button class="btn" id="st-box" aria-pressed="true">隐藏标注</button></div>
       <div class="st-stage"><div class="st-media" id="st-media">
-        <img id="st-image" alt="AI 合成的武汉街景演练图"><video id="st-video" playsinline muted autoplay hidden></video><canvas id="st-overlay"></canvas>
+        <img id="st-image" alt="AI 合成的武汉街景演练图"><video id="st-video" loop playsinline muted autoplay hidden></video><canvas id="st-overlay"></canvas>
       </div><b id="st-label">AI 生成 · 合成演练</b></div>
       <div class="st-readings"><div>行人<strong id="st-person">—</strong></div><div>车辆<strong id="st-vehicle">—</strong></div><div>随身物品<strong id="st-item">—</strong></div><div>已分析帧数<strong id="st-samples">—</strong></div></div>
       <div class="st-line"><span id="st-status" role="status"></span><button class="btn" id="st-retry" hidden>重新加载</button></div>
     </div>
     <aside class="st-rail">
+      <div class="panel" id="st-clips" hidden><h2>动态演练视频</h2></div>
       <div class="panel"><h2>摄像头连续分析</h2>
         <p>请先征得入镜者同意。画面仅在本机逐帧分析，不录音、不保存、不上传。</p>
         <select aria-label="选择摄像头" id="st-device"><option value="">默认摄像头</option></select>
@@ -38,6 +39,18 @@ function mount(){
         <p id="st-gen" role="status">只发送上方四项选择。生成后独立检测图中目标。</p>
         <button class="btn" id="st-show" hidden>查看新生成的街景</button>
       </div>
+      <details class="st-byok" id="st-byok"><summary>自带密钥生成视频（BYOK 实测）</summary>
+        <div class="st-settings">
+          <label>厂商<select id="st-byok-provider">${options({dashscope:'阿里云百炼 · 国内直连',ark:'火山方舟 · 国内直连',minimax:'MiniMax 海螺 · 国内直连',gemini:'Google AI Studio · 需海外/本机直连'})}</select></label>
+          <label>API Key<input id="st-byok-key" type="password" autocomplete="off" spellcheck="false" placeholder="填入你自己的 API Key（仅存当前页面内存）"></label>
+          <label>模型名（可选）<input id="st-byok-model" type="text" autocomplete="off" placeholder="留空使用该厂商默认视频模型"></label>
+          <p>API Key 仅用于本次请求，不落盘、不写日志、不存本地存储；生成画面仅供合成演练复核。</p>
+          <p>生成可能产生厂商费用，取消轮询不会撤销已提交的任务。</p>
+          <button class="btn btn-primary" id="st-byok-start">按上方场景生成演练视频</button>
+          <button class="btn" id="st-byok-cancel" hidden>取消轮询</button>
+          <p id="st-byok-status" role="status"></p>
+        </div>
+      </details>
       <p>数字为当前画面估计值，遮挡和远景可能漏检。动作和风险需人工复核。切换视图即关闭摄像头。</p>
     </aside></div>`
   const preset = new URLSearchParams(location.search).get('scene')
@@ -48,6 +61,9 @@ function mount(){
     if (preset==='queue') fields.density.value='high'
     if (preset==='fall' || preset==='conflict') fields.density.value='low'
   }
+  loadClips(preset)
+  $('byok-start').onclick=generateVideo
+  $('byok-cancel').onclick=cancelVideo
   $('start').onclick=()=>{if(source==='camera') show(chosen);else openCamera()}
   $('device').onchange=()=>{if(source==='camera') openCamera()}
   $('box').onclick=()=>{
@@ -57,7 +73,7 @@ function mount(){
   }
   panel.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>show(b.dataset.pick))
   $('show').onclick=()=>show('generated')
-  $('retry').onclick=()=>{bootDetector(); if(source!=='camera') show(chosen)}
+  $('retry').onclick=()=>{bootDetector(); if(source==='image') show(chosen)}
   $('form').onsubmit=async e=>{
     e.preventDefault()
     if($('make').disabled) return
@@ -83,14 +99,25 @@ function clearSource(){
   clearTimeout(timer)
   stream?.getTracks().forEach(t=>t.stop())
   stream=null
-  $('video').srcObject=null
+  const video=$('video')
+  stopFrames(video)
+  video.onresize=video.onplaying=video.onpause=video.onerror=null
+  video.pause()
+  video.srcObject=null
+  if(video.hasAttribute('src')){
+    if(source==='byok') URL.revokeObjectURL(video.src)
+    video.removeAttribute('src')
+    video.load()
+  }
+  $('controls').hidden=true
+  panel.querySelectorAll('[data-clip],[data-pick]').forEach(b=>b.setAttribute('aria-pressed','false'))
   $('video').hidden=true
   $('image').hidden=true
   $('start').textContent='开启摄像头'
   $('err').textContent=''
   source=null
   ctx.clearRect(0,0,300,300)
-  last=[];samples=0
+  last=[];samples=peak=0
   render()
 }
 function show(name){
@@ -171,6 +198,11 @@ function bootDetector(){
       last=data.boxes
       samples++
       render()
+      if(isVideo()){
+        peak=Math.max(peak,last.filter(b=>b.kind==='person').length)
+        videoStatus()
+        return
+      }
       const live=source==='camera'
       status(live?'连续分析中 · 当前画面，仅本机可见':'本机检测完成 · 仅供人工复核')
       if(live) timer=setTimeout(analyze,110)
@@ -179,8 +211,8 @@ function bootDetector(){
 }
 function analyze(){
   if(!ready||busy||!source) return
-  const live=source==='camera', el=$(live?'video':'image')
-  if(el.hidden) return
+  const live=source!=='image', el=$(live?'video':'image')
+  if(el.hidden || (isVideo() && el.paused)) return
   if(live&&el.readyState<2){timer=setTimeout(analyze,150);return}
   const w=el.videoWidth||el.naturalWidth,h=el.videoHeight||el.naturalHeight
   const tiles=[[0,0,1,1]]
@@ -221,8 +253,167 @@ export function streetView(active){
     if(!worker)bootDetector()
     if(!source) show(chosen)
   }else if(panel.childElementCount){
+    cancelVideo()
+    $('byok-key').value=''
     clearSource()
     worker?.terminate();worker=null
     ready=busy=false
+  }
+}
+
+let animation, peak=0, summary='', pending
+const isVideo=()=>source==='clip'||source==='byok'
+const clock=seconds=>[Math.floor(seconds/60),Math.floor(seconds%60)].map(v=>String(v).padStart(2,'0')).join(':')
+async function loadClips(preset){
+  try {
+    const res=await fetch('./street/clips/manifest.json',{cache:'no-store'})
+    if(!res.ok)return
+    const manifest=await res.json()
+    if(manifest.version!==1||manifest.syntheticOnly!==true||!Array.isArray(manifest.clips))return
+    for(const clip of manifest.clips){
+      if(!/^\.\/street\/clips\/[\w-]+\.mp4$/.test(clip?.file))continue
+      const button=document.createElement('button'), note=document.createElement('small')
+      button.dataset.clip=clip.id
+      button.textContent=clip.title
+      if(clip.scene===preset){
+        button.className='st-match'
+        button.append(' · 点击播放')
+      }
+      note.textContent=clip.summary
+      button.append(note)
+      button.onclick=()=>{
+        $('form').elements.scene.value=clip.scene
+        playVideo('clip',clip.file,clip.title,clip.summary)
+        button.setAttribute('aria-pressed','true')
+      }
+      $('clips').append(button)
+      $('clips').hidden=false
+    }
+  } catch { /* 离线未附短片时保留图片演练 */ }
+}
+function videoStatus(){
+  if(!worker)return
+  const v=$('video')
+  const text=[(v.paused?'已暂停 ':'')+clock(v.currentTime),summary, samples?'本轮行人峰值 '+peak:'正在准备检测'].join(' · ')
+  if($('status').textContent!==text)status(text)
+}
+function stopFrames(video){
+  if(animation===undefined)return
+  if(video.cancelVideoFrameCallback)video.cancelVideoFrameCallback(animation)
+  else cancelAnimationFrame(animation)
+  animation=undefined
+}
+function playVideo(kind,url,title,note){
+  clearSource()
+  source=kind
+  summary=note
+  const v=$('video')
+  $('title').textContent=title
+  $('label').textContent='AI 生成 · 合成演练'+(kind==='byok'?' · 自带密钥实测':'')
+  $('controls').hidden=false
+  $('clock').textContent='00:00 / --:--'
+  $('toggle').textContent='暂停'
+  status('正在载入演练视频…')
+  let previous=-1
+  function tick(){
+    if(v.paused||!isVideo())return
+    if(v.currentTime<previous){
+      epoch++
+      last=[];samples=peak=0
+      render()
+    }
+    if(previous!==v.currentTime){
+      previous=v.currentTime
+      $('clock').textContent=clock(previous)+' / '+clock(v.duration||0)
+      videoStatus()
+      analyze()
+    }
+    animation=v.requestVideoFrameCallback?v.requestVideoFrameCallback(tick):requestAnimationFrame(tick)
+  }
+  v.onplaying=()=>{
+    fit(v.videoWidth,v.videoHeight)
+    $('toggle').textContent='暂停'
+    stopFrames(v)
+    tick()
+  }
+  v.onpause=()=>{stopFrames(v);$('toggle').textContent='继续';videoStatus()}
+  v.onerror=()=>status('视频载入失败，请重新选择演练。')
+  const resume=()=>{
+    const id=epoch
+    v.play().catch(()=>{
+      if(id!==epoch||!v.paused)return
+      $('toggle').textContent='继续'
+      status(v.error?'视频载入失败，请重新选择演练。':'点击继续播放演练视频')
+    })
+  }
+  $('toggle').onclick=()=>v.paused?resume():v.pause()
+  v.hidden=false
+  v.muted=true
+  v.src=url
+  resume()
+  if(matchMedia('(max-width:950px)').matches) $('title').scrollIntoView({block:'center'})
+}
+function cancelVideo(){
+  if(!pending)return
+  pending.abort()
+  $('byok-status').textContent='已停止等待，厂商任务可能仍在运行。'
+}
+async function generateVideo(){
+  const key=$('byok-key'), info=$('byok-status')
+  if(pending)return
+  const rawKey=key.value.trim()
+  if(!/^[!-~]{8,256}$/.test(rawKey)){info.textContent='请填写有效的 API Key';key.focus();return}
+  const fields=$('form').elements
+  const title=fields.scene.selectedOptions[0].text
+  const body={...Object.fromEntries(new FormData($('form'))),provider:$('byok-provider').value,model:$('byok-model').value.trim(),consent:true}
+  pending=new AbortController()
+  const {signal}=pending
+  $('byok-start').disabled=true
+  $('byok-cancel').hidden=false
+  info.textContent='正在提交合成演练…'
+  async function request(path,init={}){
+    const res=await window.DutyNet.request(path,{...init,signal})
+    if(!res.ok){
+      const data=await res.json().catch(()=>null)
+      info.textContent=res.status===401?'请检查登录状态和厂商密钥。':window.DutyNet.message(data?.error,res.status)
+      return null
+    }
+    return res
+  }
+  try {
+    const start=request('./api/street/video/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Byok-Key':rawKey},body:JSON.stringify(body)})
+    key.value=''
+    const response=await start
+    if(!response)return
+    const {jobId,accessToken}=await response.json()
+    const path='./api/street/video/jobs/'+jobId, query='?token='+encodeURIComponent(accessToken)
+    info.textContent='正在生成视频，可继续查看预置演练。'
+    while(!signal.aborted){
+      await new Promise(resolve=>{
+        const done=()=>{clearTimeout(timer);signal.removeEventListener('abort',done);resolve()}
+        const timer=setTimeout(done,3000)
+        signal.addEventListener('abort',done,{once:true})
+      })
+      if(signal.aborted)return
+      const poll=await request(path+query)
+      if(!poll)return
+      const job=await poll.json()
+      if(job.status==='failed'){info.textContent=job.error||'生成失败，请检查厂商配置后重试。';return}
+      if(job.status!=='ready')continue
+      // 代理登录依赖 Authorization，原生 video 无法附加该请求头。
+      const media=await request(path+'/media'+query)
+      if(!media)return
+      const blob=await media.blob()
+      if(signal.aborted)return
+      playVideo('byok',URL.createObjectURL(blob),title,'自带密钥实测 · 仅供合成演练复核')
+      info.textContent='已生成演练视频。'
+      return
+    }
+  } catch {
+    if(!signal.aborted)info.textContent='视频服务连接失败，请稍后重试。'
+  } finally {
+    pending=null
+    $('byok-start').disabled=false
+    $('byok-cancel').hidden=true
   }
 }

@@ -129,7 +129,7 @@ test('CSP 严格、拒绝越界、错误响应不暴露内部路径', async (t) 
     const r = await request('GET', url)
     assert.equal(
       r.headers['content-security-policy'],
-      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-ancestors 'self'",
+      "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-ancestors 'self'",
     )
     assert.equal(r.headers['x-content-type-options'], 'nosniff')
     assert.equal(r.headers['x-frame-options'], 'SAMEORIGIN')
