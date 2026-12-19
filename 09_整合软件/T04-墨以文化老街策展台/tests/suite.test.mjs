@@ -1,3 +1,4 @@
+import { SqlState, dbPath, batch } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -403,7 +404,7 @@ test('全链路与双端 SSE、票码唯一、提醒隔离、容量争用、重�
   assert.doesNotMatch(JSON.stringify(browser.messages),/MY-|name|contact|ticketCode|来客甲|私有联系字段|question|assetId|audit_id/);
   const {workspace}=await ok('/api/workspace');
   assert.equal(workspace.assetId,asset.id);assert.equal(workspace.activityId,a.id);
-  const reg=key=>fs.readFileSync(path.join(dataDir,'registrations',key+'.json'),'utf8');
+  const reg=key=>JSON.stringify(new SqlState(path.join(dataDir,'registrations',key+'.json'),dataDir).read());
   assert(reg(a.id).includes('私有联系字段'));assert(!reg(old.id).includes('私有联系字段'));
   await fails(409,url,{title:'挪用他场报名'},curator,'PATCH');
   start();
@@ -414,7 +415,7 @@ test('全链路与双端 SSE、票码唯一、提醒隔离、容量争用、重�
   assert.equal(summary.attendanceRate,.5);assert.equal(summary.assets[0].craftProjectId,project.id);
   assert.equal((await ok('/api/heritage/qa-log')).entries.length,1);
   assert.equal((await ok(ai+'/audits')).audits.length,1);
-  fs.unlinkSync(path.join(dataDir,'workspace.json'));
+  batch(dbPath(dataDir),[{sql:"DELETE FROM documents WHERE name='workspace.json'",expect:1}],{write:true});
   start();
   assert.equal((await ok(myPath,null,visitor)).checkedIn,true);
   await ok('/api/workspace/reset',{confirm:true});

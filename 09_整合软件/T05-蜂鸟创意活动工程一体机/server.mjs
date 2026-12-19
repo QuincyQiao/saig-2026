@@ -355,7 +355,7 @@ ENTERPRISE_ALLOW_LAN_WEBHOOK=0
       if (p === '/favicon.ico') return send(res, 204, Buffer.alloc(0), 'image/x-icon', {}, method);
       if (p === '/api/health') {
         return json(res, 200, {
-          ok: true, service: 'fengniao-t05', suite: 'T05', order: '#26', orders: ['#26', '#27', '#28', '#29'], port: port(),
+          ok: true, storage: 'sqlite', service: 'fengniao-t05', suite: 'T05', order: '#26', orders: ['#26', '#27', '#28', '#29'], port: port(),
           ...(!enterpriseKit.getSession(req).commercialMode && {
             proposalsCount: Object.keys(store.db.proposals).length, latestProposalId: proposalId }),
           watermark: WATERMARK_TEXT, aiSocket: aiAvailable(env), offline,

@@ -83,8 +83,7 @@ function finish(db,config,plan,prev) {
     craftProjectId:r.origin.craftProjectId,guideRef:r.origin.guideRef})));
   const activity={...config,posterUrl:`api/events/activities/${key}/poster.svg`,
     registrationPath:`?role=visitor&activityId=${key}`,plan,copy,model_source:plan.model_source};
-  db.save('activities',[activity,...db.data.activities.filter(a=>a!==prev)]);
-  db.saveRegistrations(key,reg);
+  db.saveActivity([activity,...db.data.activities.filter(a=>a!==prev)],reg);
   return activity;
 }
 export function seedEvent(db,b) {

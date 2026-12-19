@@ -152,7 +152,7 @@ export function createServer({dataDir=defaultDir(),heartbeatMs=15000}={}) {
         }));
         return staticFile(req,res,route);
       }
-      if(get&&route==='/api/health')return ok({service:suite.title,suite:suite.id,version,aiSocket:Boolean(process.env.SAIG_AI_SOCKET),imageAi:isImageAiAvailable()});
+      if(get&&route==='/api/health')return ok({storage:'sqlite',service:suite.title,suite:suite.id,version,aiSocket:Boolean(process.env.SAIG_AI_SOCKET),imageAi:isImageAiAvailable()});
       const room=load(prefix?.[1]);
       db=room.db;
       const {enterpriseKit}=room;
