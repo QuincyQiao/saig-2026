@@ -237,7 +237,7 @@ export class Service {
     // 时间序列（模拟采样时钟：每帧间隔 stepSec，默认 60 秒）
     const ser = this.series[point.id] || (this.series[point.id] = []);
     if (body.resetFlow || item?.frameIndex === 0) ser.length = 0;
-    const stepMs = Math.max(5, Math.min(600, +body.stepSec || 60)) * 1000;
+    let stepMs = Math.max(5, Math.min(600, +body.stepSec || 60)) * 1000;
     const t = ser.length ? ser[ser.length - 1].t + stepMs : Date.now();
     ser.push({ t, value: analysis.primary.count, total: analysis.total, netFlow: frameIn - frameOut, level: analysis.level, source: item ? item.file : det.engine === 'manual-review' ? 'manual-review' : 'upload' });
     if (ser.length > 240) ser.splice(0, ser.length - 240);

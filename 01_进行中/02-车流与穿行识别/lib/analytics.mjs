@@ -136,8 +136,8 @@ export function evaluateFrameIntrusion(detections, zones, meta = {}) {
 
 export function analyzeSequence(seqSpec, frameEntries, zones, camera) {
   const metersPerNormWidth = camera?.metersPerNormWidth || 24.0;
-  const imgW = 960;
-  const imgH = 540;
+  const imgW = camera?.frameWidth || 960;
+  const imgH = camera?.frameHeight || 540;
   const dtDefault = seqSpec.dtSec || 0.8;
 
   // Evaluate each frame against current saved zones

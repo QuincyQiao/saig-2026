@@ -66,6 +66,10 @@ async function init() {
   renderPointCfg();
   await Promise.all([refreshAlerts(), refreshTrend()]);
   bind();
+  if (health.stillCamera) import('/camera/station.mjs').then(({mount}) => mount({
+    task:1, anchor:$('#drop'), analyze:async (shot, first, step) =>
+      analyzeUpload(shot.file, {resetFlow:first, captureStepSec:step})
+  })).catch(() => toast('相机入口未就绪，仍可选择本机照片。'));
   resize();
 
   const q = new URLSearchParams(location.search);
