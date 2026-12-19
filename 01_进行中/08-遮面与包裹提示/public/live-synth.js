@@ -46,6 +46,14 @@
         <p class="ls-compliance"><span>公网版仅支持程序化合成演练，不接收真实监控图</span><span>仅关注行为与物品特征 · 待人工复核</span></p>
       </div>
     `;
+    if (document.documentElement.dataset.product === '08') {
+      const bar = host.querySelector('#ls-toggle');
+      const row = document.createElement('div');
+      row.className = 'ls-street-row';
+      bar.replaceWith(row);
+      row.append(bar);
+      row.insertAdjacentHTML('beforeend', '<a class="ls-street" href="/?view=street&amp;scene=parcel" target="_blank" rel="noopener noreferrer">摄像头与 AI 街景 ↗</a>');
+    }
     const anchor = document.querySelector('body > .foot');
     if (anchor) anchor.before(host);
     else document.body.append(host);

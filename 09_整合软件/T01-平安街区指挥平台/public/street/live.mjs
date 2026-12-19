@@ -40,6 +40,14 @@ function mount(){
       </div>
       <p>数字为当前画面估计值，遮挡和远景可能漏检。动作和风险需人工复核。切换视图即关闭摄像头。</p>
     </aside></div>`
+  const preset = new URLSearchParams(location.search).get('scene')
+  const fields = $('form').elements
+  if (preset && Array.from(fields.scene.options).some(o=>o.value===preset)) {
+    fields.scene.value=preset
+    if (preset==='umbrella') {fields.light.value='rain';fields.place.value='lihuang';chosen='rain'}
+    if (preset==='queue') fields.density.value='high'
+    if (preset==='fall' || preset==='conflict') fields.density.value='low'
+  }
   $('start').onclick=()=>{if(source==='camera') show(chosen);else openCamera()}
   $('device').onchange=()=>{if(source==='camera') openCamera()}
   $('box').onclick=()=>{
@@ -176,7 +184,10 @@ function analyze(){
   if(live&&el.readyState<2){timer=setTimeout(analyze,150);return}
   const w=el.videoWidth||el.naturalWidth,h=el.videoHeight||el.naturalHeight
   const tiles=[[0,0,1,1]]
-  if(!live&&w>1.3*h)tiles.push([0,0,.57,1],[.43,0,.57,1])
+  if(!live && w>1.25*h) {
+    // Include the middle of the frame as well as both sides. Drop cropped fragments before merging.
+    tiles.push([0,.08,.43,.84],[.285,.08,.43,.84],[.57,.08,.43,.84])
+  }
   const inputs=tiles.map(([x,y,a,b])=>{
     ctx.drawImage(el,x*w,y*h,a*w,b*h,0,0,300,300)
     return ctx.getImageData(0,0,300,300).data
@@ -187,12 +198,17 @@ function analyze(){
 function render(){
   const canvas=$('overlay'),c=canvas.getContext('2d'),W=canvas.width,H=canvas.height
   c.clearRect(0,0,W,H)
+  const placed=[]
   for (const b of last){
     const x=b.x*W,y=b.y*H,w=b.w*W,h=b.h*H
     c.fillStyle=c.strokeStyle={person:'#76f6dc',vehicle:'#ffd265',item:'#a9d8ff'}[b.kind]
     c.lineWidth=2.3;c.strokeRect(x,y,w,h)
     c.font='bold 16px sans-serif'
-    const tw=c.measureText(b.label).width+14,ty=Math.max(0,y-24),tx=Math.min(x,W-tw)
+    const tw=c.measureText(b.label).width+14,tx=Math.min(x,W-tw)
+    const ty=[y-24,y-50,y+h,y,y+h+26].find(top=>top>=0 && top+24<=H &&
+      placed.every(r=>tx+tw<r.x || tx>r.end || Math.abs(top-r.y)>24))
+    if(ty===undefined) continue
+    placed.push({x:tx,end:tx+tw,y:ty})
     c.fillRect(tx,ty,tw,24)
     c.fillStyle='#102238';c.fillText(b.label,tx+7,ty+18)
   }

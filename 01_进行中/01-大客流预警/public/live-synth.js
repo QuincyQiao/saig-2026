@@ -55,6 +55,14 @@
         </div>
       </div>
     `;
+    if (document.documentElement.dataset.product === '01') {
+      const bar = host.querySelector('#ls-toggle');
+      const row = document.createElement('div');
+      row.className = 'ls-street-row';
+      bar.replaceWith(row);
+      row.append(bar);
+      row.insertAdjacentHTML('beforeend', '<a class="ls-street" href="/?view=street&amp;scene=crowd" target="_blank" rel="noopener noreferrer">摄像头与 AI 街景 ↗</a>');
+    }
     const header = document.querySelector('header');
     if (header && header.parentNode) header.parentNode.insertBefore(host, header.nextSibling);
     else document.body.prepend(host);
