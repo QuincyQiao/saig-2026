@@ -8,10 +8,10 @@ async function start() {
   const weightData = Uint8Array.from(atob(weights), x => x.charCodeAt(0)).buffer
   await ready()
   const model = await loadGraphModel({load: async () => ({modelTopology,weightSpecs,weightData})})
+  const rgb = new Int32Array(300*300*3)
   async function infer(pixels) {
     let batch, out
     try {
-      const rgb = new Int32Array(300*300*3)
       for (let i=0,j=0;i<pixels.length;i+=4) {
         rgb[j++]=pixels[i]; rgb[j++]=pixels[i+1]; rgb[j++]=pixels[i+2]
       }
@@ -27,9 +27,10 @@ async function start() {
   }
   self.onmessage = async ({data:{inputs,tiles,id}}) => {
     try {
+      const started = performance.now()
       const results=[]
       for (const pixels of inputs) results.push(await infer(pixels))
-      self.postMessage({id,boxes:mergeTiles(results,tiles)})
+      self.postMessage({id,boxes:mergeTiles(results,tiles),elapsedMs:Math.round(performance.now()-started)})
     } catch (e) {
       console.warn('图像分析失败', e.message)
       self.postMessage({id,failed:true})

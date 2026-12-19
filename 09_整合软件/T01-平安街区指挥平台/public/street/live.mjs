@@ -1,8 +1,9 @@
 import { api } from '../core.js'
+import { planTiles } from './measure.mjs'
 
 const panel=document.querySelector('#view-street')
 const $=id=>panel.querySelector('#st-'+id)
-let stream, worker, timer, ready=false, busy=false, epoch=0, last=[], samples=0, source, chosen='bagong', latest
+let stream, worker, timer, ready=false, busy=false, epoch=0, last=[], samples=0, source, chosen='bagong', latest, tileMs=0, lastTileCount=1
 const frame=document.createElement('canvas')
 frame.width=frame.height=300
 const ctx=frame.getContext('2d',{willReadFrequently:true})
@@ -195,6 +196,10 @@ function bootDetector(){
       if(data.failed) return failed()
       if(data.ready) { ready=true;analyze();return }
       if(data.id!==epoch) {analyze();return}
+      if(typeof data.elapsedMs==='number' && lastTileCount>0){
+        const perTile=data.elapsedMs/lastTileCount
+        tileMs=tileMs?tileMs*.65+perTile*.35:perTile
+      }
       last=data.boxes
       samples++
       render()
@@ -209,17 +214,22 @@ function bootDetector(){
     }
   } catch {failed()}
 }
-function analyze(){
+function pickTileMode(forceFine){
+  if(source==='image'||forceFine) return 'fine'
+  if(source==='camera') return tileMs>140?'fast':'balanced'
+  if(!tileMs) return 'balanced'
+  if(tileMs<=55) return 'fine'
+  if(tileMs<=180) return 'balanced'
+  return 'fast'
+}
+function analyze(forceFine=false){
   if(!ready||busy||!source) return
   const live=source!=='image', el=$(live?'video':'image')
-  if(el.hidden || (isVideo() && el.paused)) return
-  if(live&&el.readyState<2){timer=setTimeout(analyze,150);return}
+  if(el.hidden || (isVideo() && el.paused && !forceFine)) return
+  if(live&&el.readyState<2){timer=setTimeout(()=>analyze(forceFine),150);return}
   const w=el.videoWidth||el.naturalWidth,h=el.videoHeight||el.naturalHeight
-  const tiles=[[0,0,1,1]]
-  if(!live && w>1.25*h) {
-    // Include the middle of the frame as well as both sides. Drop cropped fragments before merging.
-    tiles.push([0,.08,.43,.84],[.285,.08,.43,.84],[.57,.08,.43,.84])
-  }
+  const tiles=planTiles(w,h,pickTileMode(forceFine))
+  lastTileCount=tiles.length
   const inputs=tiles.map(([x,y,a,b])=>{
     ctx.drawImage(el,x*w,y*h,a*w,b*h,0,0,300,300)
     return ctx.getImageData(0,0,300,300).data
@@ -230,19 +240,26 @@ function analyze(){
 function render(){
   const canvas=$('overlay'),c=canvas.getContext('2d'),W=canvas.width,H=canvas.height
   c.clearRect(0,0,W,H)
+  const dense=last.length>18
+  const lh=dense?18:22, pad=dense?10:14, baseline=dense?13:16
+  const strokeColors={person:'#76f6dc',vehicle:'#ffd265',item:'#a9d8ff'}
+  const fillColors=dense
+    ?{person:'rgba(118,246,220,.88)',vehicle:'rgba(255,210,101,.9)',item:'rgba(169,216,255,.9)'}
+    :strokeColors
   const placed=[]
   for (const b of last){
     const x=b.x*W,y=b.y*H,w=b.w*W,h=b.h*H
-    c.fillStyle=c.strokeStyle={person:'#76f6dc',vehicle:'#ffd265',item:'#a9d8ff'}[b.kind]
-    c.lineWidth=2.3;c.strokeRect(x,y,w,h)
-    c.font='bold 16px sans-serif'
-    const tw=c.measureText(b.label).width+14,tx=Math.min(x,W-tw)
-    const ty=[y-24,y-50,y+h,y,y+h+26].find(top=>top>=0 && top+24<=H &&
-      placed.every(r=>tx+tw<r.x || tx>r.end || Math.abs(top-r.y)>24))
+    c.strokeStyle=strokeColors[b.kind]
+    c.lineWidth=dense?1.8:2.2;c.strokeRect(x,y,w,h)
+    c.font=(dense?'600 12px':'bold 15px')+' sans-serif'
+    const tw=c.measureText(b.label).width+pad,tx=Math.max(0,Math.min(x,W-tw))
+    const ty=[y-lh,y-lh*2-2,y+h,y,y+h+lh+2].find(top=>top>=0 && top+lh<=H &&
+      placed.every(r=>tx+tw<r.x || tx>r.end || Math.abs(top-r.y)>lh))
     if(ty===undefined) continue
     placed.push({x:tx,end:tx+tw,y:ty})
-    c.fillRect(tx,ty,tw,24)
-    c.fillStyle='#102238';c.fillText(b.label,tx+7,ty+18)
+    c.fillStyle=fillColors[b.kind]
+    c.fillRect(tx,ty,tw,lh)
+    c.fillStyle='#102238';c.fillText(b.label,tx+pad/2,ty+baseline)
   }
   for(const kind of ['person','vehicle','item']) $(kind).textContent=samples?last.filter(b=>b.kind===kind).length:'—'
   $('samples').textContent=samples
@@ -336,7 +353,7 @@ function playVideo(kind,url,title,note){
     stopFrames(v)
     tick()
   }
-  v.onpause=()=>{stopFrames(v);$('toggle').textContent='继续';videoStatus()}
+  v.onpause=()=>{stopFrames(v);$('toggle').textContent='继续';videoStatus();if(v.readyState>=2) analyze(true)}
   v.onerror=()=>status('视频载入失败，请重新选择演练。')
   const resume=()=>{
     const id=epoch
