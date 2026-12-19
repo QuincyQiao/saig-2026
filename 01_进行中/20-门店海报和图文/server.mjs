@@ -169,6 +169,7 @@ async function readBody(req) {
 }
 
 function handleError(res, e, ctx = '') {
+  if (e?.code==='STORE_CONFLICT') return json(res,409,{ok:false,error:e.message});
   if (e.status === 422 && e.hits) {
     logBlocked({ ctx, hits: e.hits.map((h) => ({ word: h.word, category: h.category, where: h.where })) });
     return json(res, 422, { ok: false, error: 'COMPLIANCE_BLOCKED', message: e.message, hits: e.hits });
@@ -363,7 +364,7 @@ export async function handle(req, res) {
       const actualPort = req.socket?.localPort || Number(process.env.PORT || 8820);
       return json(res, 200, {
         ok: true,
-        service: 'saig20-taoxianju-poster',
+        service: 'saig20-taoxianju-poster', storage:'sqlite',
         port: actualPort,
         aiSocket: Boolean(process.env.SAIG_AI_SOCKET),
         workAi: isWorkAiAvailable(),
@@ -481,7 +482,7 @@ export async function handle(req, res) {
         if(loadMeta().rev!==rev)return stale();
         result.rev=rev;
         // 兼容旧版一键生成。编辑器先预览，再由店主按版本确认保存。
-        if(!body.dryRun)Object.assign(result,saveCopy(result.copy),{previewOnly:false});
+        if(!body.dryRun)Object.assign(result,saveCopy(result.copy,null,rev),{previewOnly:false});
         return json(res, 200, { ...result, layoutLabels: LAYOUT_LABELS });
       } catch (e) {
         return handleError(res, e, 'AI 创意海报生成');
@@ -557,7 +558,7 @@ export async function handle(req, res) {
       }
       if(body.expectedRev!=null && body.expectedRev!==current.rev) return json(res,409,{ok:false,error:'已有新版本。请先保留改动，刷新后核对再保存。'});
       const next = m === 'PUT' ? (body.copy || body) : mergePatch(loadCopy(), body.patch || body);
-      try { const rec = saveCopy(next, key ? {key, fingerprint} : null); return json(res, 200, { ok: true, rev: rec.rev, updatedAt: rec.updatedAt, copy: rec.copy }); }
+      try { const rec = saveCopy(next, key ? {key, fingerprint} : null,current.rev); return json(res, 200, { ok: true, rev: rec.rev, updatedAt: rec.updatedAt, copy: rec.copy }); }
       catch (e) { return handleError(res, e, `保存文案（${m}）`); }
     }
     if (m === 'POST' && path === '/api/copy/reset') { const rec = resetCopy(); return json(res, 200, { ok: true, rev: rec.rev, copy: rec.copy }); }

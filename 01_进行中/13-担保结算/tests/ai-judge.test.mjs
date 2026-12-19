@@ -1,9 +1,11 @@
+import { batch } from '../sqlite-store.mjs';
+import { LedgerDB } from '../lib/ledger-db.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
-import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createApp } from '../server.mjs';
@@ -122,9 +124,10 @@ test('冲突证据冻结，覆写必须具名且有理由，重启留痕，篡�
   assert.equal(last.details.aiJudgment.decision, 'FREEZE_REVIEW');
   assert.deepEqual(restored.getOrder(orderId).settlement, { releasedCents: 401, refundedCents: 600 });
   assert.ok(restored.reconcile().ok);
-  const data = JSON.parse(readFileSync(opts.dataFile));
+  const db = new LedgerDB(opts.dataFile);
+  const data = db.read();
   data.audit.at(-1).details.arbitration.opinion = '改写';
-  writeFileSync(opts.dataFile, JSON.stringify(data));
+  batch(db.path,[{sql:'UPDATE audit SET value=? WHERE seq=?',args:[JSON.stringify(data.audit.at(-1)),data.audit.length]}],{write:true});
   assert.throws(() => createApp(opts), /校验失败/);
 });
 

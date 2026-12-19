@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
@@ -20,7 +21,7 @@ async function room(t){
   assert.equal((await req('link',{action:'join',ticket:tickets.requester})).target,'S01');
   assert.equal((await helper('link',{action:'join',ticket:tickets.runner})).target,'S02');
   assert.equal((await call('z')('link',{action:'join',ticket:tickets.runner})).http,403);
-  assert.equal(readFileSync(dataFile+'.relay','utf8').includes(tickets.runner),false);
+  assert.equal(JSON.stringify(new SqlState(dataFile+'.relay').read()).includes(tickets.runner),false);
   const make={requesterId:'S01',title:'图书交接',amount:'8.01',idempotencyKey:'join-escrow'};
   assert.equal((await desk('orders',make)).http,403);
   assert.equal((await helper('orders',make,{'x-demo-role':'requester:S01'})).http,403);

@@ -1,18 +1,17 @@
 // 每间房独立登记。地址栏中的角色只负责排版，扫码后以服务端持有的身份为准。
 // 密钥只存摘要。一次性票据通过片段传递，不经过访问日志。原始单机接口保留给未启用接力的虚拟房间。
 import {randomBytes,createHash} from 'node:crypto';
-import {readFileSync,writeFileSync,renameSync,existsSync} from 'node:fs';
+import {SqlState} from '../sqlite-store.mjs';
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const token=()=>randomBytes(24).toString('base64url');
 const failure='当前设备没有此项权限，请使用对应的手机。';
 export function relay(file,seatFor,disconnect=()=>{},requireDevice=false,changingSeat=()=>{}){
- let state=file&&existsSync(file)?JSON.parse(readFileSync(file,'utf8')):null;
+ const db=file?new SqlState(file):null;
+ let state=null;
  const signed=new Map();
- const save=()=>{
-  if(!file)return;
-  writeFileSync(file+'.tmp',JSON.stringify(state),{mode:0o600});
-  renameSync(file+'.tmp',file);
- };
+ const reload=()=>{if(db)state=db.read(null)};
+ const save=()=>{if(db)db.write(state)};
+ reload();
  function kick(role){
   for(const [r,k]of signed)if(!role||role===k){signed.delete(r);r.end()}
  }
@@ -28,12 +27,17 @@ export function relay(file,seatFor,disconnect=()=>{},requireDevice=false,changin
   if(!['GET','HEAD'].includes(req.method)&&((origin&&origin!==trustedOrigin&&origin!=='http://'+req.headers.host&&origin!=='https://'+req.headers.host)||req.headers['sec-fetch-site']==='cross-site'))return deny('请从本页操作。');
   const key=String(req.headers['x-room-key']||'');
   const code=/^[\w-]{32,64}$/.test(key)?hash(key):'';
-  const desk=!!code&&code===state?.desk;
-  const seat=code&&Object.values(state?.devices||{}).find(d=>d.id===code);
+  let input;
   if(pathname==='/api/link'){
    if(req.method!=='POST'||!/^application\/json\b/i.test(req.headers['content-type']||'')||!code)return deny();
    let raw='';for await(const piece of req){raw+=piece;if(raw.length>2400)return deny()}
-   let input;try{input=JSON.parse(raw)}catch{return deny()}
+   try{input=JSON.parse(raw)}catch{return deny()}
+  }
+  // Recheck the role and ticket after the asynchronous request body has arrived.
+  reload();
+  const desk=!!code&&code===state?.desk;
+  const seat=code&&Object.values(state?.devices||{}).find(d=>d.id===code);
+  if(pathname==='/api/link'){
    if(input?.action==='join'){
     const stamp=hash(String(input.ticket||''));
     const invite=state?.pending?.find(i=>i.stamp===stamp&&i.expiry>Date.now());

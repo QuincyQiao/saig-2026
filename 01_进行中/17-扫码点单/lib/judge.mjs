@@ -4,14 +4,13 @@
 // 3) 广告法极限词/功效词红线拦截（REDLINE_BLOCKED）
 // 4) 线上经 SAIG_AI_SOCKET 调 deepseek-flash（只可收紧不可放宽）；离线/单测回退本地多因子引擎，裁决与人工覆写持久化落盘。
 
-import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { judgeWithAI } from './ai-judge-client.mjs';
 import { parseQuestion, recommend } from './assistant.mjs';
 import { quote, formatPrice, yuanToCents, BOX_ID } from './pricing.mjs';
 import { sanitizeCopy, scanDeep } from './redline.mjs';
 import { getItemAllergens, findItemDietaryConflicts, hasDietaryConflict, allergenLabel } from './dietary.mjs';
-import { writeState } from './storage.mjs';
+import { openState, writeState } from './storage.mjs';
 import { HttpError } from './menu.mjs';
 
 const MAIN_CATS = new Set(['noodle', 'wonton']);
@@ -39,8 +38,8 @@ export class JudgementStore {
     this.persist = persist && !!stateFile;
     this.maxItems = maxItems;
     this.judgements = [];
-    if (this.persist && fs.existsSync(stateFile)) {
-      const parsed = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    const parsed = openState(this,stateFile,this.persist);
+    if (parsed !== undefined) {
       if (!Array.isArray(parsed?.judgements)) throw new Error('裁决台账存档损坏，请检查后重启');
       this.judgements = parsed.judgements;
     }
@@ -48,7 +47,7 @@ export class JudgementStore {
 
   #commit(list) {
     const trimmed = list.slice(0, this.maxItems);
-    if (this.persist) writeState(this.stateFile, { judgements: trimmed });
+    if (this.persist) writeState(this, { judgements: trimmed });
     this.judgements = trimmed;
   }
 

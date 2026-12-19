@@ -1,6 +1,6 @@
+import { SqlState, SqlLog } from '../sqlite-store.mjs';
 import {copyMenu,storeClaims,validHours} from './store-facts.mjs';
 // 文案与菜单数据（自拟菜品素材，价格为本方案拟定，上线前与店家逐项确认，可在页面现场改价/改字）
-import { readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, appendFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkDeep, ComplianceError } from './compliance.mjs';
@@ -260,24 +260,20 @@ export function comboDetail(c, cb) {
 // ---------- 持久化 ----------
 function file() { return join(dataDir(), 'copy.json'); }
 export function loadCopy() {
-  if (!existsSync(file())) return clone(DEFAULT_COPY);
-  try {
-    const d = JSON.parse(readFileSync(file(), 'utf8'));
-    return d.copy || clone(DEFAULT_COPY);
-  } catch { return clone(DEFAULT_COPY); }
+  return new SqlState(file()).read()?.copy ?? clone(DEFAULT_COPY);
 }
 export function loadMeta(includeReceipt=false) {
-  if (!existsSync(file())) return { rev: 0, updatedAt: null };
-  try { const d = JSON.parse(readFileSync(file(), 'utf8')); return { rev: d.rev || 0, updatedAt: d.updatedAt, ...(includeReceipt && d.write ? {write:d.write} : {}) }; } catch { return { rev: 0, updatedAt: null }; }
+  const d=new SqlState(file()).read({ rev:0,updatedAt:null });
+  return { rev:d.rev||0,updatedAt:d.updatedAt,...(includeReceipt&&d.write?{write:d.write}:{}) };
 }
-export function saveCopy(c, receipt) {
-  assertCopy(c, loadCopy());
-  mkdirSync(dataDir(), { recursive: true });
-  const meta = loadMeta();
-  const rec = { rev: meta.rev + 1, updatedAt: new Date().toISOString(), copy: c };
-  const staging=file()+'.writing-'+process.pid;
-  writeFileSync(staging, JSON.stringify(receipt ? {...rec,write:receipt} : rec, null, 2));
-  renameSync(staging,file());
+export function saveCopy(c, receipt, expectedRev) {
+  const db=new SqlState(file());
+  const previous=db.read({rev:0,copy:clone(DEFAULT_COPY)});
+  if (expectedRev!=null && previous.rev!==expectedRev)
+    throw Object.assign(Error('已有新版本，请刷新后核对'),{status:409,code:'STORE_CONFLICT'});
+  assertCopy(c,previous.copy);
+  const rec={rev:(previous.rev||0)+1,updatedAt:new Date().toISOString(),copy:c};
+  db.write(receipt ? {...rec,write:receipt} : rec);
   return rec;
 }
 export function resetCopy() { return saveCopy(clone(DEFAULT_COPY)); }
@@ -294,13 +290,9 @@ export function mergePatch(base, patch) {
 }
 
 export function logBlocked(entry) {
-  try {
-    mkdirSync(dataDir(), { recursive: true });
-    appendFileSync(join(dataDir(), 'blocked.jsonl'), JSON.stringify({ at: new Date().toISOString(), ...entry }) + '\n');
-  } catch { /* 记录失败不影响拦截 */ }
+  try { new SqlLog(join(dataDir(),'blocked.jsonl')).append({at:new Date().toISOString(),...entry}); }
+  catch { /* 记录失败不影响拦截 */ }
 }
 export function readBlocked(limit = 20) {
-  const p = join(dataDir(), 'blocked.jsonl');
-  if (!existsSync(p)) return [];
-  return readFileSync(p, 'utf8').trim().split('\n').filter(Boolean).slice(-limit).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).reverse();
+  return new SqlLog(join(dataDir(),'blocked.jsonl')).read(limit).reverse();
 }

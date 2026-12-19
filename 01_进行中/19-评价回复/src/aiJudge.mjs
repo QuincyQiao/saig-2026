@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import {reviewText} from './review-evidence.mjs';
 /**
  * #19 陶仙居 · 评价回复助手：生产级 AI 差评情绪归因与合规不逾矩回复定稿裁决引擎
@@ -10,7 +11,6 @@ import {reviewText} from './review-evidence.mjs';
  * 5. 原子持久化裁决记录与人工覆写审计轨迹到 data/judge-audit.json，重启不丢。
  */
 
-import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { classifyReview } from './classifier.mjs';
@@ -671,43 +671,19 @@ export function mergeRemoteWithLocal(local, remote, context = {}) {
 export function createJudgeAuditStore(auditFile) {
   const filePath = auditFile;
 
-  function ensureDir() {
-    const dir = path.dirname(filePath);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-  }
-
+  const db=new SqlState(filePath);
   function loadState() {
-    ensureDir();
-    if (fs.existsSync(filePath)) {
-      try {
-        const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-        if (parsed && Array.isArray(parsed.records)) {
-          return parsed;
-        }
-      } catch {
-        // 文件损坏时重建空台账
-      }
-    }
-    return {
-      version: 1,
-      orderId: '19',
-      service: 'taoxianju-review-assistant',
-      updatedAt: new Date().toISOString(),
-      records: []
-    };
+    const state=db.read({
+      version:1,orderId:'19',service:'taoxianju-review-assistant',
+      updatedAt:new Date().toISOString(),records:[]
+    });
+    if(!Array.isArray(state.records)) throw Error('评价裁决记录不完整');
+    return state;
   }
 
   function saveState(state) {
-    ensureDir();
-    const payload = {
-      ...state,
-      updatedAt: new Date().toISOString()
-    };
-    const tmp = `${filePath}.tmp.${process.pid}.${Date.now()}.${crypto.randomBytes(3).toString('hex')}`;
-    fs.writeFileSync(tmp, JSON.stringify(payload, null, 2), 'utf8');
-    fs.renameSync(tmp, filePath);
+    state.updatedAt = new Date().toISOString();
+    db.write(state);
   }
 
   function appendRecord(record) {

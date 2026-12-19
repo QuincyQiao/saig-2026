@@ -3,6 +3,7 @@
 // 启动：PORT=8813 node server.mjs   （默认 8813，默认仅监听 127.0.0.1，可用 HOST=0.0.0.0 开放局域网演示）
 
 import {createHash} from 'node:crypto';
+import { LedgerDB } from './lib/ledger-db.mjs';
 import {relay} from './lib/relay.mjs';
 import http from 'node:http';
 import os from 'node:os';
@@ -11,7 +12,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, extname } from 'node:path';
 import {
-  EscrowEngine, EscrowError, SANDBOX_NOTICE, HARD_SINGLE_CAP_CENTS, MAX_DAILY_CAP_CENTS, cnDate, loadJson, saveJsonAtomic, fmt,
+  EscrowEngine, EscrowError, SANDBOX_NOTICE, HARD_SINGLE_CAP_CENTS, MAX_DAILY_CAP_CENTS, cnDate, loadJson, fmt,
 } from './lib/escrow.mjs';
 
 import { adjudicate, checkRedline } from './lib/judge.mjs';
@@ -46,9 +47,9 @@ const SECURITY_HEADERS = {
   'X-Sandbox': 'virtual-points-only; no-real-payment',
 };
 
-/** 创建应用：加载 data/ledger.json（不存在则由 data/seed.json 初始化）。 */
+/** 创建应用：从 SQLite 读取，首次启动校验并迁移原有账本或初始化虚拟账户。 */
 export function createApp({
-  dataFile = process.env.LEDGER_FILE || join(ROOT, 'data', 'ledger.json'),
+  dataFile = process.env.LEDGER_FILE || join(process.env.SAIG_DATA_DIR || join(ROOT,'data'), 'ledger.json'),
   seedFile = join(ROOT, 'data', 'seed.json'),
   now = Date.now,
   persist = true,
@@ -93,8 +94,9 @@ export function createApp({
     }
     sseClients.clear();
   };
+  const db=persist ? new LedgerDB(dataFile) : null;
   const onChange = (state) => {
-    if (persist) saveJsonAtomic(dataFile, state);
+    db?.save(state);
     broadcastSse('state', { serverTime: Date.now(), orders: state.orders.length, guardLog: state.guardLog.length });
   };
   if (roles !== undefined && (!roles || !Object.keys(roles).length ||
@@ -108,16 +110,30 @@ export function createApp({
     if (!/^https?:/.test(publicOrigin)) throw new Error('ESCROW_ORIGIN 必须是 HTTP 或 HTTPS 源');
   }
   const opts = { now, onChange, auditKey };
-  const exists = existsSync(dataFile);
-  const engine = exists ? new EscrowEngine({ state: loadJson(dataFile), ...opts }) : EscrowEngine.fromSeed(seed, opts);
-  const { singleLimitCents, dailyLimitCents, timeoutSeconds } = engine.state.config;
-  if (![singleLimitCents, dailyLimitCents, timeoutSeconds].every(Number.isInteger) ||
-      singleLimitCents < 1 || singleLimitCents > HARD_SINGLE_CAP_CENTS || dailyLimitCents < 1 || dailyLimitCents > MAX_DAILY_CAP_CENTS ||
-      timeoutSeconds < 5 || timeoutSeconds > 86400 || !engine.reconcile().ok ||
-      engine.state.orders.some(o => !Number.isInteger(o.amountCents) || o.amountCents <= 0 || o.amountCents > HARD_SINGLE_CAP_CENTS)) {
-    throw new Error('账本校验失败，请核验审计链、密钥、限额和分录，原文件已保留');
+  function checked(state) {
+    const engine=state ? new EscrowEngine({state,...opts}) : EscrowEngine.fromSeed(seed,opts);
+    const { singleLimitCents, dailyLimitCents, timeoutSeconds } = engine.state.config;
+    if (![singleLimitCents, dailyLimitCents, timeoutSeconds].every(Number.isInteger) ||
+        singleLimitCents < 1 || singleLimitCents > HARD_SINGLE_CAP_CENTS || dailyLimitCents < 1 || dailyLimitCents > MAX_DAILY_CAP_CENTS ||
+        timeoutSeconds < 5 || timeoutSeconds > 86400 || !engine.reconcile().ok ||
+        engine.state.orders.some(o => !Number.isInteger(o.amountCents) || o.amountCents <= 0 || o.amountCents > HARD_SINGLE_CAP_CENTS)) {
+      throw new Error('账本校验失败，请核验审计链、密钥、限额和分录，原文件已保留');
+    }
+    return engine;
   }
-  if (!exists && onChange) onChange(engine.state);
+  const engine=checked(db?.read());
+  function refresh() {
+    if (!db) return;
+    const current=new LedgerDB(dataFile);
+    const snapshot=checked(current.read());
+    if (!current.version) throw Error('账本校验失败，主记录缺失');
+    engine.state=snapshot.state;
+    Object.assign(db,current);
+  }
+  if (db && !db.version) {
+    try { db.save(engine.state); }
+    catch (e) { if (e.code!=='STORE_CONFLICT') throw e; refresh(); }
+  }
 
   const room=relay(persist?dataFile+'.relay':null,(role,target)=>{
     if(role==='arb')return {role};
@@ -129,9 +145,11 @@ export function createApp({
   });
   const handler = async (req, res) => {
     try {
-      await route(req, res, { engine, seed, publicOrigin, roles, room,broadcastSse,sseClients, nextSseId: () => ++sseSeq });
+      await route(req, res, { engine, db, refresh, seed, publicOrigin, roles, room,broadcastSse,sseClients, nextSseId: () => ++sseSeq });
     } catch (err) {
-      if (err instanceof EscrowError) {
+      if (err.code==='STORE_CONFLICT') {
+        sendJson(res,409,{ok:false,error:{code:err.code,message:err.message}});
+      } else if (err instanceof EscrowError) {
         sendJson(res, err.httpStatus, { ok: false, error: err.toJSON(), reconciliation: engine.reconcile() });
       } else if (err instanceof URIError) {
         sendJson(res, 400, { ok: false, error: { code: 'INVALID_URL', message: 'URL 编码非法' } });
@@ -143,7 +161,7 @@ export function createApp({
       }
     }
   };
-  return { engine, seed, handler, dataFile, closeSse };
+  return { engine, seed, handler, dataFile:db?.path ?? dataFile, refresh, closeSse };
 }
 
 function sendJson(res, status, body) {
@@ -277,7 +295,7 @@ function checkDemoRole(req, engine, op, body, orderId = '') {
   }
 }
 
-async function route(req, res, { engine, seed, publicOrigin, roles, room,broadcastSse,sseClients, nextSseId }) {
+async function route(req, res, { engine, db, refresh, seed, publicOrigin, roles, room,broadcastSse,sseClients, nextSseId }) {
   if (!req.url.startsWith('/') || req.url.startsWith('//') || req.url.includes('\\')) {
     throw new URIError('invalid request target');
   }
@@ -320,6 +338,7 @@ async function route(req, res, { engine, seed, publicOrigin, roles, room,broadca
     if(path==='/api/reset'||path.endsWith('/timeout'))deny();
   }
   const body = write ? await readBody(req) : {};
+  refresh();
   const m = path.match(/^\/api\/orders\/([A-Za-z0-9-]+)(?:\/(accept|reserve|withdraw|deliver|release|timeout|dispute|evidence|resolve))?$/);
   const op = m?.[2] || ({ '/api/ai/judge': 'judge', '/api/ai/judge/override': 'override',
     '/api/receiving':'receiving', '/api/orders': 'create', '/api/reset': 'reset', '/api/config': 'config', '/api/config/reset': 'config' })[path];
@@ -393,7 +412,7 @@ async function route(req, res, { engine, seed, publicOrigin, roles, room,broadca
     const rec = engine.reconcile();
     return sendJson(res, 200, {
       ok: true, service: 'campus-escrow', aiSocket: Boolean(process.env.SAIG_AI_SOCKET), version: VERSION, notice: SANDBOX_NOTICE,
-      sandbox: true, realPayment: false, externalCalls: false,
+      storage: db ? 'sqlite' : 'memory', revision:db?.version, sandbox: true, realPayment: false, externalCalls: false,
       singleLimit: engine.getConfig().singleLimit, dailyLimit: engine.getConfig().dailyLimit,
       reconciliationOk: rec.ok, students: engine.state.accounts.length, orders: engine.state.orders.length, time: new Date().toISOString(),
     });
@@ -509,7 +528,9 @@ export function startServer({ port = DEFAULT_PORT, host = '127.0.0.1', sweepMs =
       app.engine.sweepReservations();
       if (ids.length) console.log(`[escrow] 超时自动退回：${ids.join(', ')}`);
     } catch (err) {
-      console.error('[escrow] 超时扫描失败', err);
+      if(err.code==='STORE_CONFLICT') {
+        try { app.refresh(); } catch { console.error('[escrow] 账本同步失败'); }
+      } else console.error('[escrow] 超时扫描失败', err);
     }
   }, sweepMs);
   timer.unref();

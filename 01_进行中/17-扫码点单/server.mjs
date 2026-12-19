@@ -259,7 +259,7 @@ export async function startServer({
       const scanAcked = [...todayOrders].reverse().find((o) => Number.isFinite(o.ackAt) && Number.isFinite(o.scanAt));
       return send(res, 200, {
         ok: true,
-        service: 'taoxianju-scan-order',
+        service: 'taoxianju-scan-order', storage:persist?'sqlite':'memory',
         aiSocket: Boolean(process.env.SAIG_AI_SOCKET),
         workAiAvailable: isWorkAiAvailable(ai),
         uptimeMs: Date.now() - startedAt,
@@ -402,7 +402,7 @@ export async function startServer({
           return send(res, 200, { order: publicOrder(previous), replayed: true });
         }
       }
-      const order = orders.create(body, menu.get(), fingerprint,receipt);
+      const order = orders.create(body, menu.get(), fingerprint,receipt,menu.store?.guard());
       broadcast('order', { kind: 'new', order });
       return send(res, 201, { order: publicOrder(order) });
     }
@@ -510,6 +510,13 @@ export async function startServer({
       else if (req.method === 'GET' || req.method === 'HEAD') serveStatic(req, res, pathname);
       else send(res, 405, { error: 'METHOD_NOT_ALLOWED' });
     } catch (e) {
+      if (e.code==='STORE_CONFLICT') {
+        // A second process changed the store. Discard stale objects before the next request.
+        Object.assign(menu, new MenuStore({seedFile:menu.seedFile,stateFile:menu.stateFile,persist}));
+        Object.assign(orders, new OrderStore({stateFile:orders.stateFile,persist}));
+        Object.assign(judgements, new JudgementStore({stateFile:judgements.stateFile,persist}));
+        return send(res,409,{error:e.code,message:e.message});
+      }
       if (e instanceof HttpError) return send(res, e.status, { error: e.code, message: e.message, ...e.extra });
       if (!quiet) console.error(e);
       send(res, 500, { error: 'SERVER_ERROR', message: '服务器出错了，请重试' });

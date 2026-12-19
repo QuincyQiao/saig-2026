@@ -325,7 +325,7 @@ export function createAppServer(options = {}) {
         return sendJson(res, 200, {
           ok: true,
           status: 'ok',
-          service: 'taoxianju-review-assistant',
+          service: 'taoxianju-review-assistant', storage:'sqlite',
           orderId: '19',
           storeName: '陶仙居鱼籽炸酱面',
           port: activePort,

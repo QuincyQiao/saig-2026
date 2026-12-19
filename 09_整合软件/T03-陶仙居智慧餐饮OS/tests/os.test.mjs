@@ -1,3 +1,4 @@
+import { batch, dbPath } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture} from './http-fixture.mjs';
@@ -144,7 +145,7 @@ test('17 → 18 → 21 单笔实收、积分跨档、优惠、备料与重载',a
   assert.equal(state.members[0].coupons[0].status,'used');
   assert.equal(state.forecast.liveOrderQty,4);
   assert.ok(state.forecast.items[0].requiredQty>before.forecast.items[0].requiredQty);
-  assert.deepEqual(readdirSync(app.dir).sort(),['.session-secret','backups','enterprise.json','store.json','webhook-log.json']);
+  assert.deepEqual(readdirSync(app.dir).sort(),['.session-secret','backups','enterprise.json','saig.sqlite','webhook-log.json']);
   assert.equal((await app.get('state?table=A1&memberId=M1002')).myOrders.length,0);
   assert.equal((await app.get('state?table=A1&memberId=M1001')).myOrders.length,2);
 });
@@ -367,10 +368,10 @@ test('五域离线裁决、人工覆写留痕、输入与存储异常',async t=>
   const store=createStore(app.dir);
   assert.throws(()=>store.commit('change','变动',s=>{s.orders.push({});throw new Error('中断');}));
   assert.equal(createStore(app.dir).state.orders.length,0);
-  const pathToFile=path.join(app.dir,'store.json');
-  writeFileSync(pathToFile,'{');
+  const db=dbPath(app.dir);
+  batch(db,[{sql:"UPDATE documents SET header='{' WHERE name='store.json'"}],{write:true});
   assert.throws(()=>createStore(app.dir));
-  assert.equal(readFileSync(pathToFile,'utf8'),'{');
+  assert.equal(batch(db,[{sql:"SELECT header FROM documents WHERE name='store.json'",read:true}])[0][0].header,'{');
 });
 
 test('AI 网关双通道路由、脱敏、红线冲突与故障回退（进程内替身）',async t=>{

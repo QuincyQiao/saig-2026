@@ -1,4 +1,4 @@
-import fs from 'node:fs';
+import { SqlState } from '../sqlite-store.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {
@@ -831,33 +831,20 @@ function mergeRemoteWithLocal(local, remoteResult) {
 // ============================================================
 // Disk-persisted Audit Store (data/judge-audit.json)
 // ============================================================
-function atomicWriteJson(filePath, data) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmpPath = `${filePath}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tmpPath, filePath);
-}
-
 export function createJudgeStore({ dataDir, auditFile = null } = {}) {
   const filePath = auditFile || path.join(dataDir, 'judge-audit.json');
   const MAX_RECORDS = 300;
 
+  const db = new SqlState(filePath);
   function loadState() {
-    if (!fs.existsSync(filePath)) {
-      return { version: 1, updatedAt: null, records: [] };
-    }
-    try {
-      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      if (parsed && Array.isArray(parsed.records)) return parsed;
-    } catch {
-      // Corrupt file fallback: start clean without crashing service
-    }
-    return { version: 1, updatedAt: null, records: [] };
+    const state=db.read({ version: 1, updatedAt: null, records: [] });
+    if (!Array.isArray(state.records)) throw Error('裁决记录损坏');
+    return state;
   }
 
   function saveState(state) {
     state.updatedAt = new Date().toISOString();
-    atomicWriteJson(filePath, state);
+    db.write(state);
   }
 
   function appendRecord(record) {

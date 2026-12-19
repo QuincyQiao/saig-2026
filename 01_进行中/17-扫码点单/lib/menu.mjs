@@ -1,6 +1,6 @@
 // 菜单存储：读种子菜单，店主改动落盘到 data/menu.state.json；所有对外文案保存前强制过红线守卫。
 import fs from 'node:fs';
-import { writeState } from './storage.mjs';
+import { openState, writeState } from './storage.mjs';
 import { sanitizeCopy } from './redline.mjs';
 import { yuanToCents, formatPrice, BOX_ID } from './pricing.mjs';
 import { getItemAllergens, normalizeAllergens } from './dietary.mjs';
@@ -55,9 +55,8 @@ export class MenuStore {
     this.stateFile = stateFile;
     this.persist = persist && !!stateFile;
     this.seed = JSON.parse(fs.readFileSync(seedFile, 'utf8'));
-    let state = null;
-    if (this.persist && fs.existsSync(stateFile)) {
-      state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    const state = openState(this,stateFile,this.persist);
+    if (state !== undefined) {
       if (!state?.items) throw new Error('菜单存档损坏，请检查后重启');
     }
     this.data = state ?? { ...clone(this.seed), version: 1, updatedAt: Date.now() };
@@ -87,7 +86,7 @@ export class MenuStore {
 
   #commit(change, patch) {
     const next = { ...this.data, ...patch, version: this.version + 1, updatedAt: Date.now() };
-    if (this.persist) writeState(this.stateFile, next);
+    if (this.persist) writeState(this, next);
     this.data = next;
     return { ...change, version: next.version, at: next.updatedAt };
   }

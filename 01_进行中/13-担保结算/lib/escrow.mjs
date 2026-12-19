@@ -3,9 +3,8 @@ import {offerFromTitle,validateOffer} from '../public/offer.mjs';
 // 仅虚拟校园互助积分沙盒 · 不接真实支付。全部金额以整数「分」计（1.00 积分 = 100 分）。
 // 纯确定性代码：状态机 + 复式记账 + 幂等防重放 + 单笔/每日限额，零外部依赖。
 
-import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync, unlinkSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { appendAudit, verifyAudit } from './audit.mjs';
-import { dirname } from 'node:path';
 
 export const SANDBOX_NOTICE = '仅虚拟校园互助积分沙盒 · 不接真实支付';
 const LEGACY_SCHEMA = 'saig13-escrow-ledger/v1';
@@ -161,24 +160,12 @@ export function loadJson(file) {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
-/** 原子写：先写临时文件再 rename，进程崩溃也不会留下半截 JSON（也不留任何备份文件）。 */
-export function saveJsonAtomic(file, data) {
-  mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  try {
-    writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', { encoding: 'utf8', mode: 0o600, flush: true });
-    renameSync(tmp, file);
-  } finally {
-    if (existsSync(tmp)) unlinkSync(tmp);
-  }
-}
-
 // ───────────────────────── 引擎 ─────────────────────────
 
 export class EscrowEngine {
   /**
    * @param {object} opts
-   * @param {object} opts.state  已有账本状态（来自 data/ledger.json）
+   * @param {object} opts.state  已验证的 SQLite 账本或待迁移的旧账本
    * @param {() => number} [opts.now]  可注入时钟（测试用）
    * @param {(state:object)=>void} [opts.onChange]  每次状态变化回调（用于持久化）
    */

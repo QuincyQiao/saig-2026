@@ -1,3 +1,4 @@
+import { stateFiles, SqlLog } from '../sqlite-store.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -52,12 +53,17 @@ function atomicWriteJson(filePath, data) {
 /**
  * Owner-isolated local storage & session authentication store.
  * Every owner's ledger lives in its own isolated file:
- *   <dataDir>/accounts/<accountId>/ledger.json
- *   <dataDir>/accounts/<accountId>/audit.jsonl
+ *   <dataDir>/accounts/<accountId>/saig.sqlite
  *   <dataDir>/accounts/<accountId>/backups/
  */
 export function createAuthStore({ dataDir }) {
   ensureDir(dataDir);
+  const table=stateFiles();
+  const logs=new Map();
+  const stream=file=>{
+    if (!logs.has(file)) logs.set(file,new SqlLog(file));
+    return logs.get(file);
+  };
   const accountsFile = path.join(dataDir, 'accounts.json');
   const globalAuditFile = path.join(dataDir, 'security-audit.jsonl');
 
@@ -85,8 +91,7 @@ export function createAuthStore({ dataDir }) {
   }
 
   function appendAuditLine(filePath, record) {
-    ensureDir(path.dirname(filePath));
-    fs.appendFileSync(filePath, `${JSON.stringify(record)}\n`, 'utf8');
+    stream(filePath).append(record);
     return record;
   }
 
@@ -105,9 +110,8 @@ export function createAuthStore({ dataDir }) {
 
   // Initialize accounts registry and per-account 30-day simulated ledgers if missing
   function loadOrInitAccounts() {
-    if (fs.existsSync(accountsFile)) {
-      return JSON.parse(fs.readFileSync(accountsFile, 'utf8'));
-    }
+    const existing=table(accountsFile).read();
+    if(existing) return existing;
     const records = DEFAULT_ACCOUNTS.map((acct) => {
       const salt = crypto.randomBytes(16).toString('hex');
       return {
@@ -123,7 +127,8 @@ export function createAuthStore({ dataDir }) {
         createdAt: new Date().toISOString()
       };
     });
-    atomicWriteJson(accountsFile, records);
+    try { table(accountsFile).write(records); }
+    catch(e) { if(e.code!=='STORE_CONFLICT') throw e; return table(accountsFile).read(); }
     return records;
   }
 
@@ -133,26 +138,14 @@ export function createAuthStore({ dataDir }) {
   for (const account of accounts) {
     if (account.demoHint !== '仅店主可解锁') { account.demoHint = '仅店主可解锁'; cleaned = true; }
   }
-  if (cleaned) atomicWriteJson(accountsFile, accounts);
+  if (cleaned) table(accountsFile).write(accounts);
   for (const account of accounts) {
     const pin = account.accountId === 'owner_taoxianju_main' ? process.env.SAIG_18_MAIN_PIN : process.env.SAIG_18_EAST_PIN;
     if (pin) account.pinHash = hashPin(pin, account.salt);
   }
   const accountsById = new Map(accounts.map((a) => [a.accountId, a]));
 
-  for (const acct of accounts) {
-    const lp = ledgerPath(acct.accountId);
-    if (!fs.existsSync(lp)) {
-      const seeded = generateSimulatedLedger({
-        accountId: acct.accountId,
-        shopName: acct.shopName,
-        seed: acct.seed,
-        scaleFactor: acct.scaleFactor,
-        days: 30
-      });
-      atomicWriteJson(lp, seeded);
-    }
-  }
+  for (const acct of accounts) readOwnerLedger(acct.accountId);
 
   function listPublicAccounts() {
     return accounts.map((a) => ({
@@ -161,7 +154,7 @@ export function createAuthStore({ dataDir }) {
       shopName: a.shopName,
       shortShopName: a.shortShopName,
       demoHint: '仅店主可解锁',
-      storagePath: `data/accounts/${a.accountId}/ledger.json`
+      storagePath: `data/accounts/${a.accountId}/saig.sqlite`
     }));
   }
 
@@ -225,7 +218,7 @@ export function createAuthStore({ dataDir }) {
         ownerName: acct.ownerName,
         shopName: acct.shopName,
         shortShopName: acct.shortShopName,
-        storagePath: `data/accounts/${acct.accountId}/ledger.json`
+        storagePath: `data/accounts/${acct.accountId}/saig.sqlite`
       },
       expiresAt: session.expiresAt
     };
@@ -316,7 +309,9 @@ export function createAuthStore({ dataDir }) {
 
   function readOwnerLedger(accountId) {
     const lp = ledgerPath(accountId);
-    if (!fs.existsSync(lp)) {
+    const db=table(lp);
+    const existing=db.read();
+    if (existing===undefined) {
       const acct = accountsById.get(accountId);
       const seeded = generateSimulatedLedger({
         accountId,
@@ -325,14 +320,17 @@ export function createAuthStore({ dataDir }) {
         scaleFactor: acct ? acct.scaleFactor : 1.0,
         days: 30
       });
-      atomicWriteJson(lp, seeded);
+      try { db.write(seeded); }
+      catch(e) { if(e.code!=='STORE_CONFLICT') throw e; return db.read(); }
       return seeded;
     }
-    return JSON.parse(fs.readFileSync(lp, 'utf8'));
+    if(!Array.isArray(existing.entries) || existing.entries.some(x=>x.accountId && x.accountId!==accountId))
+      throw new Error('流水归属或结构异常，已停止读取');
+    return existing;
   }
 
   function writeOwnerLedger(accountId, ledger) {
-    atomicWriteJson(ledgerPath(accountId), ledger);
+    table(ledgerPath(accountId)).write(ledger);
   }
 
   function addLedgerEntries(session, newItems, { source = 'voice_commit', rawTranscript = '', requestId = '', ownerConfirmed=false, manualCorrection=false } = {}) {
@@ -490,7 +488,7 @@ export function createAuthStore({ dataDir }) {
         accountId: session.accountId,
         ownerName: session.ownerName,
         shopName: session.shopName,
-        storageFile: `data/accounts/${session.accountId}/ledger.json`,
+        storageFile: `data/accounts/${session.accountId}/saig.sqlite`,
         exportedAt,
         notice: '本账本导出仅限店主本人账户使用，严禁跨店共享或上传至非授权第三方。'
       },
@@ -550,23 +548,7 @@ export function createAuthStore({ dataDir }) {
 
   function readAuditLogs(session, limit = 40) {
     // Owner can see their own account audit events plus recent security blocks tied to their account
-    const readJsonl = (fp) => {
-      if (!fs.existsSync(fp)) return [];
-      return fs
-        .readFileSync(fp, 'utf8')
-        .trim()
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => {
-          try {
-            return JSON.parse(line);
-          } catch {
-            return null;
-          }
-        })
-        .filter(Boolean);
-    };
-
+    const readJsonl = fp => stream(fp).read();
     const ownLogs = readJsonl(accountAuditPath(session.accountId));
     const globalBlocks = readJsonl(globalAuditFile).filter(
       (ev) =>

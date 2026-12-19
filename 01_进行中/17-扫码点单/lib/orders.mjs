@@ -1,6 +1,5 @@
 // 订单：后端以「当前菜单」重新核算，快照价不一致或含售罄菜品一律拒收并返回精确差异。
-import fs from 'node:fs';
-import { writeState } from './storage.mjs';
+import { openState, writeState } from './storage.mjs';
 import { parseDietaryConstraints,hasDietaryConflict } from './dietary.mjs';
 import { unknownAvoidance } from './meal-intent.mjs';
 import { sanitizeCopy } from './redline.mjs';
@@ -25,8 +24,8 @@ export class OrderStore {
     this.orders = [];
     this.requiresApproval = false;
     this.seq = { day: '', n: 0 };
-    if (this.persist && fs.existsSync(stateFile)) {
-      const s = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    const s = openState(this,stateFile,this.persist);
+    if (s !== undefined) {
       if (!Array.isArray(s?.orders) || !Number.isSafeInteger(s.seq?.n)) throw new Error('订单存档损坏，请检查后重启');
       this.orders = s.orders;
       this.requiresApproval = s.requiresApproval === true;
@@ -39,8 +38,8 @@ export class OrderStore {
     this.#commit(this.orders,this.seq,value);
   }
 
-  #commit(orders, seq = this.seq, requiresApproval = this.requiresApproval) {
-    if (this.persist) writeState(this.stateFile, { seq, orders, requiresApproval });
+  #commit(orders, seq = this.seq, requiresApproval = this.requiresApproval, guard) {
+    if (this.persist) writeState(this, { seq, orders, requiresApproval },guard);
     this.requiresApproval = requiresApproval;
     this.orders = orders;
     this.seq = seq;
@@ -64,7 +63,7 @@ export class OrderStore {
   /**
    * body: { mode:'dine'|'takeaway', table, items:[{id, qty, unitCents}], boxUnitCents?, clientTotalCents, notes[], remark, scanAt }
    */
-  create(body, menu, fingerprint, receipt = {}) {
+  create(body, menu, fingerprint, receipt = {}, guard) {
     const mode = body?.mode === 'takeaway' ? 'takeaway' : body?.mode === 'dine' ? 'dine' : null;
     if (!mode) throw new HttpError(400, 'BAD_INPUT', '请选择堂食或打包');
     let table = null;
@@ -146,7 +145,7 @@ export class OrderStore {
       menuVersion: menu.version,
       history: [{ status: 'pending', at: now }],
     };
-    this.#commit([...this.orders, order], seq);
+    this.#commit([...this.orders, order], seq, this.requiresApproval,guard);
     return structuredClone(order);
   }
 

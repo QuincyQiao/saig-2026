@@ -1,3 +1,4 @@
+import { SqlState } from './sqlite-store.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -189,7 +190,8 @@ function getLanUrls(port) {
 function createPrepSheetStore(dataDir, key = '', owner = false) {
   // A QR grants access only to the shopping list for this shop and date. No owner credentials leave the workbench.
   const sheetFile = path.join(dataDir, key ? 'sheets/'+crypto.createHash('sha256').update(key).digest('hex')+'.json' : 'prep-sheet.json');
-  if (key && !owner && !fs.existsSync(sheetFile))
+  const db=new SqlState(sheetFile);
+  if (key && !owner && !db.read())
     throw Object.assign(new Error('备料单链接已失效，请向店主获取新码'), {statusCode:403});
 
   function formatPurchaseHint(ingredientId, qty, fallbackHint) {
@@ -278,22 +280,12 @@ function createPrepSheetStore(dataDir, key = '', owner = false) {
   }
 
   function readPersisted() {
-    if (!fs.existsSync(sheetFile)) return null;
-    try {
-      const parsed = JSON.parse(fs.readFileSync(sheetFile, 'utf8'));
-      return sanitizePrepSheet(parsed);
-    } catch {
-      return null;
-    }
+    const record=db.read();
+    return record ? sanitizePrepSheet(record) : null;
   }
 
   function writePersisted(sheet) {
-    fs.mkdirSync(path.dirname(sheetFile), { recursive: true });
-    const clean = sanitizePrepSheet(sheet);
-    const tmp = `${sheetFile}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(clean, null, 2), 'utf8');
-    fs.renameSync(tmp, sheetFile);
-    return clean;
+    return db.write(sanitizePrepSheet(sheet));
   }
 
   function getSheet({ targetDate = '', weather = '' } = {}) {
@@ -448,7 +440,7 @@ export function createAppServer({
         const hasAiSocket = Boolean(process.env.SAIG_AI_SOCKET);
         return sendJson(res, 200, {
           ok: true,
-          service: 'taoxianju-voice-ledger-prep',
+          service: 'taoxianju-voice-ledger-prep', storage:'sqlite',
           orderId: '18',
           shopBrand: '陶仙居鱼籽炸酱面',
           dataMode: 'VIRTUAL_SIMULATED_DATA',
@@ -597,7 +589,7 @@ export function createAppServer({
               ownerName: session.ownerName,
               shopName: session.shopName,
               shortShopName: session.shortShopName,
-              storagePath: `data/accounts/${session.accountId}/ledger.json`
+              storagePath: `data/accounts/${session.accountId}/saig.sqlite`
             },
             expiresAt: session.expiresAt
           });

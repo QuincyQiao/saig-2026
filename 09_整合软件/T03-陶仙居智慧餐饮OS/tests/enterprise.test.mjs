@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -199,7 +200,8 @@ test('旧门店升级不重复记收入，隔日退菜只冲回原单备料',asy
   const app=fixture(t);
   const {order}=await app.post('orders',meal());
   const file=join(app.dir,'store.json');
-  const old=JSON.parse(readFileSync(file,'utf8'));
+  const db=new SqlState(file);
+  const old=db.read();
   delete old.tables;
   for (const d of old.menu) delete d.costCents;
   old.orders[0]={...order,createdAt:shopDate(-1)+'T04:00:00Z'};
@@ -207,7 +209,7 @@ test('旧门店升级不重复记收入，隔日退菜只冲回原单备料',asy
   const row=old.ledger[0];
   row.date=shopDate(-1);
   for (const key of ['costCents','orderDate','paymentMethod','action']) delete row[key];
-  writeFileSync(file,JSON.stringify(old));
+  db.write(old);
   app.restart();
   const state=await app.state();
   assert.equal(state.ledger.length,old.ledger.length);

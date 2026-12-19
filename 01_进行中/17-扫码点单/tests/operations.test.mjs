@@ -1,3 +1,4 @@
+import { batch, dbPath } from '../sqlite-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -113,23 +114,27 @@ test('原子写失败不发布新菜单、单号、接单回执或制作状态�
   m.updateItem('egg', { price: '3.50' });
   const before = m.get();
   assert.deepEqual(new MenuStore(opts).get(), before);
-  m.stateFile = dir;
+  const db=dbPath(dir);
+  const stop=()=>batch(db,[{sql:"CREATE TRIGGER no_store BEFORE UPDATE ON documents BEGIN SELECT RAISE(ABORT,'test'); END"}],{write:true});
+  const resume=()=>batch(db,[{sql:'DROP TRIGGER no_store'}],{write:true});
+  stop();
   assert.throws(() => m.updateItem('egg', { soldOut: true }));
   assert.deepEqual(m.get(), before);
+  resume();
   const file = path.join(dir, 'orders.json');
   const store = new OrderStore({ stateFile: file, persist: true });
   const body = ordersBody('egg', 1);
   const order = store.create(body, menu);
-  store.stateFile = dir;
+  stop();
   assert.throws(() => store.create(body, menu));
   assert.throws(() => store.ack(order.id));
   assert.throws(() => store.setStatus(order.id, 'cooking'));
   assert.deepEqual(store.get(order.id), order);
-  store.stateFile = file;
+  resume();
   assert.equal(store.create(body, menu).no, '002');
   assert.equal(new OrderStore({ stateFile: file, persist: true }).orders.length, 2);
   assert.ok(!fs.readdirSync(dir).some(f => f.endsWith('.tmp')));
-  fs.writeFileSync(file, '{');
+  batch(db,[{sql:"UPDATE documents SET header='{' WHERE name='orders.json'"}],{write:true});
   assert.throws(() => new OrderStore({ stateFile: file, persist: true }));
 });
 
@@ -262,4 +267,20 @@ test('营业模式下断线补单、改价、回执、出餐与 CSV 可核对，
   assert.equal(lines.length, 3);
   assert.ok(lines[1].includes('已取餐') && lines[1].endsWith('"' + (order.totalCents / 100).toFixed(2) + '"'));
   assert.ok(lines[2].endsWith('"0.00"'));
+});
+
+test('另一收银端已售罄或已写单时，不能基于过期快照入厨',t=>{
+  const dir=directory(t);
+  const options={seedFile,stateFile:path.join(dir,'menu.state.json'),persist:true};
+  const menuA=new MenuStore(options), menuB=new MenuStore(options);
+  const config={stateFile:path.join(dir,'orders.state.json'),persist:true};
+  const a=new OrderStore(config), b=new OrderStore(config);
+  const order=ordersBody('egg',1);
+  menuB.updateItem('egg',{soldOut:true});
+  assert.throws(()=>a.create(order,menuA.get(),undefined,{},menuA.store.guard()),{code:'STORE_CONFLICT'});
+  assert.equal(new OrderStore(config).orders.length,0);
+  menuB.updateItem('egg',{soldOut:false});
+  a.create(order,menuB.get(),undefined,{},menuB.store.guard());
+  assert.throws(()=>b.create(order,menuB.get(),undefined,{},menuB.store.guard()),{code:'STORE_CONFLICT'});
+  assert.equal(new OrderStore(config).orders.length,1);
 });
