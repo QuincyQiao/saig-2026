@@ -82,7 +82,8 @@ function listen(t,kind){
   };
   rec.onerror=e=>{
     if(t.record!==x)return;
-    const msg=e.error==='not-allowed'?'麦克风未获授权，可直接打字。':'没有听清，请重试或输入文字。';
+    const denied=e?.name==='NotAllowedError'||e?.error==='not-allowed'||e?.code==='not-allowed';
+    const msg=denied?'麦克风未获授权，可直接打字。':'没有听清，请重试或输入文字。';
     close(t,msg);
   };
   const finish=x.finish=()=>{
@@ -182,7 +183,8 @@ function mount(name,opts){
   mic.onpointercancel=cancel;
   mic.onclick=e=>{
     e.preventDefault();e.stopPropagation();
-    if(e.detail!==0)return;
+    // A touch can also dispatch a zero-detail click after pointerup. Keep keyboard activation.
+    if(e.detail!==0 || e.pointerType || e.sourceCapabilities?.firesTouchEvents)return;
     if(t.record){try{t.record.rec.stop();}catch{cancel();}}
     else listen(t,'edit');
   };

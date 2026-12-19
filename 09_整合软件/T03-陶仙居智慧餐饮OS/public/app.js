@@ -293,7 +293,7 @@ function renderTop() {
     h += `<button data-act="mode" data-mode="customer" aria-label="顾客点单"${pressed(eff === 'customer')}>${icon('phone')}<span class="txt">顾客点单</span></button>`;
     h += `<button data-act="mode" data-mode="owner" aria-label="店长工作台"${pressed(eff === 'owner')}>${icon('monitor')}<span class="txt">店长工作台</span></button>`;
   }
-  if (h) h=`<details class="view-picker"><summary>${icon('split')}切换视图</summary><div>${h}</div></details>`;
+  if (h) h=`<details class="view-picker"><summary aria-label="切换视图">${icon('split')}<span class="view-verb">切换</span>视图</summary><div>${h}</div></details>`;
   h += `<button data-act="qr" aria-label="桌台二维码" aria-pressed="false">${icon('qr')}<span class="txt">桌台码</span></button>`;
   if (m.dataset.h !== h) { m.innerHTML = h; m.dataset.h = h; }
   renderLive();
@@ -390,8 +390,8 @@ function renderCx() {
 function cxMenu(d) {
   const cats = (d.categories || []).filter(c => menuOf(d).some(x => x.category === c.id));
   const cur = S.cat || cats[0]?.id;
-  let h = `<div class="shop-hero"><img src="./img/taoxianju-morning.webp" alt="陶仙居晨光门店" decoding="async"></div><div class="ask" data-saig-native="T03"><div class="ask-row"><textarea rows="2" data-bind="ask" maxlength="200" placeholder="两人，免葱蒜，60 元内">${esc(val('ask'))}</textarea>
-    <button class="btn pri" data-act="recommend"${busy('rec')}>${icon('spark')}AI 配餐</button></div></div>`;
+  let h = `<div class="shop-hero"><img src="./img/taoxianju-morning.webp" alt="陶仙居晨光门店" decoding="async"></div><div class="ask" data-saig-native="T03"><div class="shop-compose saig-field"><textarea rows="2" aria-label="人数、口味和预算" data-bind="ask" maxlength="200" placeholder="两人，免葱蒜，60 元内">${esc(val('ask'))}</textarea>
+    <button class="btn pri" data-act="recommend"${busy('rec')}>帮我搭配</button></div></div>`;
   const avoidChip=k=>`<button class="chip" data-act="avoid" data-v="${k}"${pressed(S.avoid.has(k))}>${AVOID[k][0]}</button>`;
   const compact=AVOID_CHIPS.filter((k,i)=>i<4||S.avoid.has(k));
   const more=AVOID_CHIPS.filter(k=>!compact.includes(k));
@@ -594,15 +594,14 @@ function hitsHtml(hits) {
 }
 
 /* ----- #18 记账备料 ----- */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const spokenLines=new Map();
 function attachTalk(){
   for(const name of ['ask','voice']){
     const field=document.querySelector(`[data-bind="${name}"]`);
     if(!field){window.ShopTalk.close(name);spokenLines.delete(name);continue;}
-    const host=field.closest('.ask'),isOrder=name==='ask';
+    const host=field.closest('.shop-compose'),isOrder=name==='ask';
     window.ShopTalk.mount(name,{
-      field,host,mic:host.querySelector('[data-act=mic]'),busy:()=>!!S.busy[isOrder?'rec':'voice'],
+      field,host,busy:()=>!!S.busy[isOrder?'rec':'voice'],
       send:()=>isOrder?ACT.recommend():ACT.voice({dataset:{v:'preview'}})
     });
     const line=spokenLines.get(name);
@@ -651,8 +650,8 @@ function ws18(d) {
     <td class="r num">${i.todayQty || 0}</td><td class="r num">${money(i.estimatedCost * 100)}</td></tr>`).join('');
   const wx = d.weather || fc.weather;
   return `<div class="mod"><div class="col"><div class="sec"><div class="sec-h"><h3>${icon('mic')}语音记账</h3><span class="meta">口语、错字、多笔混说都能识别</span></div>
-    <div class="ask" data-saig-native="T03" style="margin:0 0 10px"><div class="ask-row"><textarea rows="3" data-bind="voice" maxlength="600" placeholder="例如：进了五花肉二十斤花了四百二">${esc(val('voice'))}</textarea>
-    ${SR ? `<button type="button" class="btn icon mic" data-act="mic" aria-label="语音输入">${icon('mic')}</button>` : ''}</div></div>
+    <div class="ask" data-saig-native="T03" style="margin:0 0 10px"><div class="shop-compose saig-field"><textarea rows="3" aria-label="收入和进货明细" data-bind="voice" maxlength="600" placeholder="例如：进了五花肉二十斤花了四百二">${esc(val('voice'))}</textarea>
+    </div></div>
     <div class="chips" style="margin-bottom:10px">${VOICE_SAMPLES.map((t, i) => `<button class="chip" data-act="voice-sample" data-v="${i}">${esc(t.slice(0, 14))}…</button>`).join('')}</div>
     <div class="row" style="flex-wrap:wrap"><input hidden id="receiptPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif"><button type="button" id="readReceipt" class="btn">拍进货单</button><span class="sp"></span><button class="btn" data-act="voice" data-v="preview"${busy('voice')}>${icon('eye')}解析预览</button><button class="btn pri" data-act="voice" data-v="commit"${verifiedReceipt()?'':' disabled'}>${icon('check')}确认入账</button></div>${res}</div>
     <div class="sec"><div class="sec-h"><h3>${icon('receipt')}账目报表</h3><span class="meta num">${esc(rep.date || (rep.start ? rep.start + ' 至 ' + rep.end : ''))}</span>
@@ -1145,7 +1144,6 @@ const ACT = {
   }),
   // 店长：#18
   'voice-sample': t => { S.f.voice = VOICE_SAMPLES[Number(t.dataset.v)]; render(); },
-  mic: () => document.querySelector('[data-act=mic]')?.focus(),
   voice: t => run('voice', async () => {
     const transcript = val('voice').trim();
     if (!transcript) { toast('先说一句或输入一笔账', 'err'); return; }

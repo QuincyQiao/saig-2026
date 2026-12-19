@@ -1180,33 +1180,33 @@
     if (intent.type === 'reminders') {
       stepsDef = [
         { title: '1. 读取熟客与生日档案', detail: '核对本月生日和消费记录' },
-        { title: '2. 红线1 门禁过滤', detail: '自动排除未授权与已退订熟客' },
-        { title: '3. 红线2 话术合规扫描', detail: '调用 ./api/compliance/check 预检话术' },
-        { title: '4. 生成店主确认清单', detail: '等待点击确认后才执行发送' }
+        { title: '2. 核对消息授权', detail: '自动排除未授权与已退订熟客' },
+        { title: '3. 检查提醒文案', detail: '检查是否包含不当承诺或夸张表述' },
+        { title: '4. 生成店主确认清单', detail: '确认后才会发送' }
       ];
     } else if (intent.type === 'redline') {
       stepsDef = [
-        { title: '1. 连接熟客与审计台账', detail: '读取 ./api/state 与违规拦截日志' },
-        { title: '2. 构建一步入会页面', detail: '对接 ./api/members/enroll 脱敏建档' },
-        { title: '3. 核对提醒权限', detail: '验证退订禁发与极限词硬拒绝' },
+        { title: '1. 查看授权记录', detail: '核对消息授权与退订情况' },
+        { title: '2. 检查入会流程', detail: '确认入会时由顾客自愿选择是否接收消息' },
+        { title: '3. 核对提醒权限', detail: '检查是否拦截已退订顾客和不当用语' },
         { title: '4. 同步手机端与审计视图', detail: '保持左右双端状态实时一致' }
       ];
     } else if (intent.type === 'copycheck') {
       stepsDef = [
-        { title: '1. 解析待检话术/文档', detail: '纯本地提取文本内容' },
-        { title: '2. 红线 2 禁用词扫描', detail: '调用 ./api/compliance/check 接口' }
+        { title: '1. 读取待检查的文案', detail: '在本机提取文字' },
+        { title: '2. 检查禁用词', detail: '标出需修改的用语' }
       ];
     } else if (intent.type === 'member') {
       stepsDef = [
-        { title: '1. 检索熟客完整档案', detail: `调用 ./api/members/${intent.memberId}` },
-        { title: '2. 同步工作台与手机卡', detail: '展示积分、可用券与授权门禁' }
+        { title: '1. 查找熟客', detail: '核对所选顾客的会员资料' },
+        { title: '2. 同步工作台与手机卡', detail: '核对积分、可用券和提醒权限' }
       ];
     } else {
       stepsDef = [
-        { title: '1. 拉取经营分析快照', detail: '查询 ./api/analytics 与 ./api/state' },
-        { title: '2. 核对复购率与客单价', detail: '汇总窗口消费与重复到店人头' },
-        { title: '3. 对比用券与未用券组', detail: '计算用券组 vs 未用券组复购差值' },
-        { title: '4. 同步复购看板视图', detail: '生成人话经营简报卡片' }
+        { title: '1. 整理门店记录', detail: '汇总所选时间内的到店和消费记录' },
+        { title: '2. 核对复购率与客单价', detail: '统计消费金额和再次到店人数' },
+        { title: '3. 对比用券与未用券组', detail: '比较两组顾客再次到店的比例' },
+        { title: '4. 同步复购看板视图', detail: '整理成门店经营简报' }
       ];
     }
 
@@ -1338,7 +1338,7 @@
           <div class="saig-welcome-eyebrow">陶仙居鱼籽炸酱面 · 老顾客复购 AI 助手</div>
           <h1 class="saig-welcome-title">今天，哪些熟客适合提醒？</h1>
           <p class="saig-welcome-sub">
-            <span class="saig-redline-switch" role="switch" aria-checked="true" aria-disabled="true" title="未授权或已退订的熟客，前后端双重硬拦截"><span class="saig-rs-track" aria-hidden="true"><span class="saig-rs-thumb"></span></span>未经同意不发消息${icon('lock', 'saig-i saig-rs-lock')}</span>
+            <span class="saig-redline-switch" role="switch" aria-checked="true" aria-disabled="true" title="不会向未授权或已退订的顾客发送提醒"><span class="saig-rs-track" aria-hidden="true"><span class="saig-rs-thumb"></span></span>未经同意不发消息${icon('lock', 'saig-i saig-rs-lock')}</span>
             <span class="saig-redline-switch" role="switch" aria-checked="true" aria-disabled="true" title="扫码一步自愿入会；一键或回复 TD 即刻退订"><span class="saig-rs-track" aria-hidden="true"><span class="saig-rs-thumb"></span></span>入会 / 退订一步完成${icon('lock', 'saig-i saig-rs-lock')}</span>
           </p>
         </div>
