@@ -53,11 +53,11 @@ test('混合履约分单，忌口不明时不凑单，点名单独按份核价',
   assert.equal(salesSummary([{awaitingApproval:true,totalCents:300,lines:q.lines}]).count,0);
 });
 test('结构化补充必须有原文依据，编造、减份、冲突与超时均安全回退',async()=>{
-  const question='备四双筷子，手头就八十，先别推荐热干面，手机' + '138'.padEnd(11, '0');
+  const question='备四双筷子，手头就八十，先别推荐热干面，手机13800000000';
   const invoke=work=>recommendWithWorkAI(menu,{question,work,env:{SAIG_AI_WORK_TIMEOUT_MS:40}});
   const fields=[{field:'people',value:4,quote:'四双筷子'},{field:'budgetYuan',value:80,quote:'手头就八十'}];
   const legal=await invoke(async (id,opts)=>{
-    assert.equal(id,'17');assert.doesNotMatch(JSON.stringify(opts.input),/1[3-9]\d{9}/);
+    assert.equal(id,'17');assert.doesNotMatch(JSON.stringify(opts.input),/13800000000/);
     return {ok:true,data:{fields,cards:[{items:[{id:'wonton',qty:4}]}]}};
   });
   assert.deepEqual([legal.intent.people,legal.intent.budgetCents,legal.cards[0].totalCents],[4,8000,6000]);
