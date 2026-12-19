@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#F5F7FA">
+  <title>平安街区 · 指挥台 &amp; 巡逻端双端联演</title>
+  <style>
+    :root {
+      --bg: #F5F7FA;
+      --surface: #FFFFFF;
+      --raised: #F8FAFD;
+      --hover: #EFF4FB;
+      --line: #DFE6F0;
+      --line-strong: #CCD7E6;
+      --text: #132139;
+      --text-2: #53637A;
+      --text-3: #627089;
+      --sky: #1D4ED8;
+      --green: #07805D;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+    body {
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+      font-variant-numeric: tabular-nums;
+    }
+    svg { flex-shrink: 0; }
+    :focus-visible { outline: 2px solid rgba(37,99,235, 0.7); outline-offset: 2px; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .mark {
+      display: inline-grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--raised);
+      border: 1px solid var(--line-strong);
+      color: var(--sky);
+    }
+    header h1 { font-size: 15px; margin: 0; font-weight: 650; white-space: nowrap; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 22px;
+      padding: 0 9px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text-2);
+      font-size: 11.5px;
+      white-space: nowrap;
+    }
+    .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16); }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 32px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 550;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 180ms var(--ease);
+    }
+    .pill svg { width: 16px; height: 16px; color: var(--text-2); }
+    .pill:hover { background: var(--raised); }
+    .pill:hover svg { color: var(--sky); }
+    .stage {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 404px;
+      gap: 12px;
+      padding: 12px 18px 18px;
+      min-height: 0;
+    }
+    .pane {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .pane-phone {
+      border-radius: 22px;
+      border: 1px solid var(--line-strong);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+    }
+    .pane-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 38px;
+      padding: 0 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      border-bottom: 1px solid var(--line);
+    }
+    .pane-head span:last-child {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-3);
+    }
+    iframe {
+      width: 100%;
+      flex: 1;
+      border: 0;
+      background: var(--bg);
+      min-height: 780px;
+    }
+    dialog {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--line-strong);
+      border-radius: 12px;
+      padding: 16px;
+      max-width: 360px;
+      width: 92vw;
+    }
+    dialog::backdrop { background: rgba(3, 7, 15, 0.72); }
+    .dlg-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .dlg-head strong { font-size: 14px; font-weight: 650; }
+    #qrCanvas { background: #FFFFFF; padding: 12px; border-radius: 10px; text-align: center; }
+    #qrCanvas svg { width: 220px; height: 220px; display: block; margin: 0 auto; }
+    #qrUrl { font-family: var(--font-mono); font-size: 11.5px; word-break: break-all; color: var(--text-2); margin: 10px 0 4px; text-align: center; }
+    .dlg-note { font-size: 11.5px; color: var(--text-3); margin: 0; text-align: center; }
+    footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 4px 16px;
+      padding: 7px 18px;
+      border-top: 1px solid var(--line);
+      font-size: 11px;
+      color: var(--text-3);
+    }
+    footer strong { color: var(--text-2); font-weight: 600; }
+    @media (max-width: 1020px) {
+      .stage { grid-template-columns: minmax(0, 1fr); padding: 10px 12px 16px; }
+      .pane-phone { max-width: 420px; width: 100%; justify-self: center; }
+    }
+    @media (max-width: 767px) {
+      header { padding: 8px 12px; }
+      .badge { display: none; }
+      .toolbar { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .pill { min-height: 40px; justify-content: center; padding: 0 6px; font-size: 12px; }
+      iframe { min-height: 720px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+    }
+    @media(prefers-reduced-motion:reduce),print{*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+  
+/* 独立街面端与同屏页的语音入口，避免遮住回执和证据。 */
+@supports (anchor-name:--voice-head) {
+  @media screen {
+    :where(header){position:relative}
+    body:has(#saig-ai-hub) :is(header.p-header,header.phone-header,header.mobile-head,header.p-head,header.assist-topbar,header.patrol-header),
+    body:has(#saig-ai-hub)>header {padding-inline-end:70px;min-height:52px;box-sizing:border-box;flex-wrap:wrap}
+    body:has(#saig-ai-hub) :is(header.p-header,header.phone-header,header.mobile-head,header.p-head,header.assist-topbar,header.patrol-header)::after,
+    body:has(#saig-ai-hub)>header::after {content:"";position:absolute;top:calc(50% - 22px);right:10px;width:48px;height:44px;anchor-name:--voice-head}
+    body #saig-ai-hub .saig-ai-dock {position:fixed;position-anchor:--voice-head;position-visibility:anchors-visible;inset:auto;left:anchor(center);top:anchor(center);translate:-50% -50%;padding:0;border:none;box-shadow:none;background:none;backdrop-filter:none}
+    body #saig-ai-hub .saig-ai-dock:not(.is-collapsed) .saig-ai-dock-toggle,body #saig-ai-hub .saig-ai-dock-main :is(.saig-ai-dock-app,.saig-ai-online-dot){display:none}
+    body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main,body #saig-ai-hub .saig-ai-dock.is-collapsed .saig-ai-dock-toggle {width:48px;min-height:44px;flex-direction:column;justify-content:center;gap:2px;font-size:11px;letter-spacing:0;padding:0 2px;background:#eaf2ff;border:1px solid #cbdffa;color:#174f9f;box-shadow:none;border-radius:10px;white-space:nowrap}
+  }
+}
+@media print{body #saig-ai-hub{display:none!important}}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img class="mark codex-brand-icon" src="data:image/jpeg;base64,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" width="32" height="32" alt="">
+      <h1>双端联演 · 指挥台 &amp; 巡逻端</h1>
+      <span class="badge" title="不做人脸识别与身份比对 · 公开模拟版 · 仅使用合成样例"><i class="live-dot" aria-hidden="true"></i>合成样例 · 同一台账</span>
+    </div>
+    <div class="toolbar" role="toolbar" aria-label="视图切换">
+      <a class="pill" href="./">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg>
+        指挥台
+      </a>
+      <a class="pill" href="./patrol.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/></svg>
+        巡逻端
+      </a>
+      <button class="pill" id="qrOpen" data-do="qr" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="6" height="6" rx="1"/><rect x="14.5" y="3.5" width="6" height="6" rx="1"/><rect x="3.5" y="14.5" width="6" height="6" rx="1"/><path d="M14.5 14.5h2v2M20.5 14.5v6h-3M14.5 18.5v2"/></svg>
+        局域网扫码
+      </button>
+    </div>
+  </header>
+  <main class="stage">
+    <section class="pane">
+      <div class="pane-head">
+        <span>指挥席 · 复核 / 研判 / 派警</span>
+        <span>指挥席</span>
+      </div>
+      <iframe src="./?embed=1" title="指挥中心大屏"></iframe>
+    </section>
+    <section class="pane pane-phone">
+      <div class="pane-head">
+        <span>巡逻端 · 接单 / 回传 / 结单</span>
+        <span>移动端</span>
+      </div>
+      <iframe src="./patrol.html" title="街面巡逻处置端"></iframe>
+    </section>
+  </main>
+  <footer>
+    <span>指挥席派警 → 巡逻端接单回传 → 同一操作记录</span>
+    <span>不做人脸识别与身份比对 · <strong>公开模拟版 · 仅使用合成样例</strong></span>
+  </footer>
+  <dialog id="qrDlg">
+    <div class="dlg-head">
+      <strong>巡逻端局域网扫码</strong>
+      <button class="pill" id="qrClose" type="button" aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div id="qrCanvas"></div>
+    <p id="qrUrl"></p>
+    <p class="dlg-note">同一局域网（10.x / 172.16-31.x / 192.168.x）扫码直连</p>
+  </dialog>
+  <script src="./qr.js" defer></script>
+  <script src="/split.js" defer></script>
+</body>
+</html>

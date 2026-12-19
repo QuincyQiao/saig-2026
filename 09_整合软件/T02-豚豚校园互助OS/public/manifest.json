@@ -1,0 +1,9 @@
+{
+  "name": "豚豚校园 · Agent 自主互助 OS",
+  "short_name": "豚豚校园",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#F6F9FC",
+  "background_color": "#F6F9FC"
+}

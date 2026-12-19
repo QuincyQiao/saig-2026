@@ -1,0 +1,13 @@
+{
+  "name": "taoxianju-scan-order",
+  "version": "1.0.0",
+  "private": true,
+  "description": "陶仙居鱼籽炸酱面 · 扫码点单智能体（顾客点单 / 后厨出单 / 店主后台），零外部依赖",
+  "type": "module",
+  "main": "server.mjs",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

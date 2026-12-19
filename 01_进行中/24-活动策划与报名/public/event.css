@@ -1,0 +1,203 @@
+/* 本期活动，沿用纸色与朱砂印记。 */
+:root{--bg-paper:#f6f3eb;--bg-card:#fffdf8;--ink-muted:#6a645a;--brick:#943b2b;--radius:8px;--shadow:none}
+[hidden],.ai-conf,.ai-check-foot,.model-source,.saig-review-conf{display:none!important}
+:is(button,a,input,select,textarea):focus-visible{outline:3px solid #ab4c38;outline-offset:3px}
+:where(.container,.workbench-split,.card,.topbar-inner,.grid-poster,.tab-panel,.poster-stage,.saig-composer-tools,.saig-composer-actions)>*{min-width:0}
+body.producer:not(.saig-mode-simple){padding-top:0}
+body.producer .topbar{position:relative;top:0;background:var(--bg-card);backdrop-filter:none;box-shadow:none}
+.topbar-inner,.container{max-width:1280px}
+.topbar-inner{padding-block:15px;gap:14px}
+.topbar-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.topbar-controls .activity-select{width:clamp(150px,19vw,260px);min-width:0}
+.topbar-controls .saig-mode-bar{position:static;transform:none;box-shadow:none;background:none;border:0;padding:0;z-index:1}
+.topbar-controls .saig-mode-btn{font-size:13px;color:var(--indigo);min-height:39px;border:1px solid var(--indigo-line);background:var(--indigo-soft);border-radius:7px;padding:6px 11px}
+.topbar-controls .saig-mode-btn.is-active{display:none}
+.topbar-controls .staff-exit{padding-inline:9px!important}
+.container{padding-top:26px}
+.hero-card{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(340px,1fr);align-items:stretch;gap:0;padding:0;border-radius:var(--radius) var(--radius) 0 0;margin:0;border-bottom:0}
+.hero-card::before,.h5-banner::after{display:none}
+.hero-main{grid-area:1/1;padding:25px 32px 16px}
+.hero-main h1{font-size:clamp(26px,2.55vw,39px);font-weight:650;letter-spacing:.01em;line-height:1.4;overflow-wrap:anywhere}
+.hero-meta{margin-top:14px;color:#524e44;gap:5px 18px}
+.hero-meta>span{min-width:0;overflow-wrap:anywhere}
+#editionArt{margin:0;grid-area:1/2/4/3;min-height:286px;position:relative;isolation:isolate;background:var(--bg-soft)}
+#editionArt img,#invitationArt img{position:absolute;inset:0;object-fit:cover;width:100%;height:100%;display:block}
+#editionArt figcaption,#invitationArt span{position:absolute;bottom:10px;right:12px;z-index:1;padding:3px 8px;background:#2d261dc9;color:#fffdf5;font:500 11px/1.6 var(--font-sans);letter-spacing:.06em;border-radius:4px}
+.hero-stats{grid-area:2/1;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:0;border-block:1px solid var(--hairline);background:transparent;margin:0 32px;border-radius:0}
+.stat-pill{min-width:0;padding:13px 14px 10px}
+.stat-pill:first-child{padding-left:0}
+.stat-pill strong{font:500 27px/1.2 Georgia,var(--font-serif);font-variant-numeric:tabular-nums}
+.stat-pill span{color:var(--ink-secondary)}
+.privacy-strip{grid-area:3/1;margin:0;padding:14px 32px;gap:4px 8px;background:none;border:0;color:var(--indigo)}
+.privacy-strip .privacy-detail{font-size:12px;color:var(--ink-secondary);opacity:1}
+.release-row,.release-row>div{display:flex;align-items:center;gap:6px 14px}
+.release-row{justify-content:space-between;background:#eee9db;border:1px solid var(--border);border-radius:0 0 var(--radius) var(--radius);padding:12px 24px 12px 32px;margin-bottom:14px}
+.release-row>div{flex-wrap:wrap}
+.release-row strong{color:var(--brick);font-size:14px}
+.release-row span{font-size:13px;color:#575148}
+.release-row button{flex-shrink:0;min-height:40px}
+.tabs{justify-content:space-around;gap:0;margin-bottom:20px}
+.tab-btn{display:flex;justify-content:center;flex:1;padding:16px 10px;gap:11px;font-size:16px}
+.tab-btn .tab-no{font:italic 19px Georgia,serif;color:inherit;opacity:.8}
+#aiReviewCard{background:transparent;border:0;padding:0;margin-bottom:25px}
+.ai-review-head{padding:0 0 12px}
+.ai-check{background:var(--bg-card);padding:18px 20px;box-shadow:none}
+.ai-reason{font-size:14px;line-height:1.8;color:#50483d}
+.card,.summary-sheet,.ticket-card{overflow-wrap:anywhere}
+.card h2,.ai-review h2{font-size:20px;font-family:var(--font-serif);font-weight:650}
+.card textarea,.card input{text-wrap:wrap}
+#posterCompositeCanvas,#posterPreview{width:100%;height:auto;max-width:480px;border-radius:3px}
+.poster-stage{min-width:0}
+#scanPass{flex-shrink:0}
+#dueInfo{font-size:13px}
+#regShareUrl,.ticket-code,.saig-url-box,.saig-response{overflow-wrap:anywhere;word-break:break-word}
+body.saig-mode-simple>dialog.operation-review[open]{display:block!important}
+.saig-response{font:500 18px/1.85 var(--font-serif);margin:8px 0 17px;color:#24493d}
+.saig-composer-wrap{position:relative;bottom:auto}
+.saig-composer-tools{flex-wrap:wrap}
+.saig-composer-actions{flex-wrap:wrap}
+.saig-quad-box{overflow-wrap:anywhere}
+.saig-composer-tools .saig-btn-voice[hidden]{display:none!important}
+.participant{background:#f3efe6}
+.h5-shell{max-width:580px;padding:28px 16px}
+.h5-card{border-radius:9px}
+.h5-banner{padding:22px 26px 18px;background:#213d36}
+#invitationArt{position:relative;height:clamp(154px,42vw,238px);margin:-22px -26px 21px}
+.h5-banner h1{font-family:var(--font-serif);font-size:clamp(25px,6vw,34px);line-height:1.38;overflow-wrap:anywhere;text-wrap:balance}
+.h5-body{padding:22px 26px}
+.h5-meta{font-size:14px}
+#entryNote,.pass-note{padding:10px 0;font-size:13px;color:var(--ink-secondary)}
+#entryNote{margin-bottom:15px;color:#903d23;padding:12px 13px;border-left:2px solid currentColor;background:var(--brick-soft)}
+.ticket-options{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding-top:16px}
+.ticket-code{font-size:18px;letter-spacing:.03em;user-select:all}
+.ticket-qr-wrap{background:white}
+.ticket-qr-img{height:auto;width:196px;max-width:100%}
+.pass-note{text-align:center}
+.ticket-meta{overflow-wrap:anywhere}
+#h5Form .field input{font-size:16px}
+#h5Error:empty{display:none}
+@media(max-width:1120px){
+ .topbar-inner{flex-wrap:wrap}
+ .hero-card{grid-template-columns:minmax(0,1.6fr) minmax(270px,1fr)}
+ .hero-main{padding:22px 23px 14px}
+ .hero-stats{margin-inline:23px}
+ .privacy-strip{padding:12px 23px}
+ .topbar-controls{gap:6px}
+ .release-row{padding-inline:23px}
+}
+@media(max-width:760px){
+ .topbar-inner{padding:13px 16px 12px;gap:9px;width:100%;display:block}
+ .brand{display:flex;gap:8px;align-items:center;min-height:38px}
+ .brand-title{font-size:17px}.brand-sub{font-size:11px}
+ .brand-mark{width:38px;height:38px}
+ .topbar-controls{display:grid;grid-template-columns:1fr 1fr auto;gap:6px 7px;width:100%;margin-top:6px}
+ .topbar-controls span[data-approval]{grid-area:1/1}
+ .topbar-controls .saig-mode-bar{grid-area:1/2}
+ .topbar-controls #btnComplianceDrawer{grid-area:1/3}
+ .topbar-controls .staff-exit{position:absolute;top:13px;right:15px}
+ .topbar-controls .activity-select{grid-area:2/1/3/3;width:100%;max-width:100%;height:44px;font-size:14px}
+ .topbar-controls #btnOpenNew{grid-area:2/3;min-height:44px}
+ .topbar-controls .btn,.topbar-controls .saig-mode-btn{padding:6px 10px;min-height:44px;white-space:nowrap;font-size:13px}
+ .topbar-controls #btnDualToggle{display:none}
+ .container{padding:14px}
+ .hero-card{grid-template-columns:minmax(0,1fr)}
+ #editionArt{grid-area:1/1;min-height:0;height:clamp(130px,33vw,194px)}
+ .hero-main{grid-area:2/1;padding:15px 16px 13px}
+ .hero-main h1{font-size:clamp(22px,5.9vw,29px)}
+ .hero-meta{font-size:13px;gap:3px;margin-top:9px;align-items:flex-start;flex-direction:column}
+ .hero-tags{margin-bottom:7px}
+ .hero-stats{grid-area:3/1;margin:0 16px}
+ .stat-pill{min-width:0;padding:10px 6px}
+ .stat-pill:last-child{padding-right:0}
+ .stat-pill span{font-size:11px;letter-spacing:0;white-space:nowrap}
+ .stat-pill strong{font-size:23px}
+ .privacy-strip{grid-area:4/1;padding:10px 16px;font-size:12px}
+ .privacy-detail{display:none}
+ .release-row{gap:6px;padding:11px 13px;margin-bottom:5px}
+ .release-row>div{gap:2px}
+ .release-row span{line-height:1.5;font-size:12px}
+ .release-row button{padding:8px;font-size:13px}
+ .tabs{display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:15px}
+ .tab-btn{display:flex;flex-direction:column;gap:3px;align-items:center;font-size:14px;padding:12px 0 10px}
+ .tab-btn .tab-no{font-size:14px}
+ .ai-check{padding:15px}
+ #posterCompositeCanvas,#posterPreview{max-width:100%}
+ .h5-shell{padding:0;min-height:100dvh}
+ .h5-card{border:0;border-radius:0}
+ .h5-body{padding:18px 20px 28px}
+ .h5-banner{padding:18px 20px}
+ #invitationArt{margin:-18px -20px 18px}
+ .ticket-code{font-size:16px}
+ .saig-composer-tools{width:100%}
+ .saig-simple-stage{width:100%}
+ .saig-mode-bar{max-width:98vw}
+ .saig-composer-card,.saig-quad-grid,.saig-quad-box,.saig-qr-row,.saig-kpi-grid{min-width:0;max-width:100%}
+}
+@media(prefers-reduced-motion:reduce),print{
+ *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+@page{size:A4 portrait;margin:12mm}
+@media print{
+ html,body{width:100%!important;min-height:0!important;height:auto!important;color:#221e18!important;background:white!important;margin:0!important;padding:0!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .saig-mode-bar,.saig-simple-shell,.topbar,.tabs,.no-print,.toast,.ticket-options,.pass-note,.h5-back,.modal-overlay,.dual-pane,#h5Form,.poster-mode-bar,.ai-actions,.saig-dialog{display:none!important}
+ .workbench-split,.container,.h5-shell,.h5-card,.grid-poster,.poster-stage,.summary-sheet{display:block!important;box-shadow:none!important;border:0!important;width:100%!important;margin:0!important;padding:0!important;max-width:100%!important;min-height:0!important;overflow:visible!important}
+ .grid-poster>.card{display:none!important}
+ #posterCompositeCanvas,#posterPreview{max-height:267mm!important;max-width:186mm!important;width:auto!important;height:260mm!important;object-fit:contain;margin:0 auto!important;box-shadow:none!important;border-radius:0!important}
+ #summarySheet{font-size:10.5pt;line-height:1.5}
+ #summarySheet h1{font-size:21pt;line-height:1.3}
+ #summarySheet h3{font-size:13pt;margin-top:3mm}
+ #summarySheet .summary-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:1.6mm;margin:3mm 0}
+ #summarySheet .summary-kpi{padding:2mm}
+ #summarySheet .summary-kpi strong{font-size:15pt}
+ #summarySheet section,#summarySheet p{margin-block:2mm}
+ .h5-shell{width:155mm!important;margin-inline:auto!important}
+ .h5-banner{padding:4mm 6mm}
+ #invitationArt{height:38mm;margin:-4mm -6mm 4mm}
+ .h5-banner h1{font-size:18pt}
+ .h5-body{padding:4mm 6mm}
+ .h5-subtitle,.h5-highlights,.h5-privacy-pill,.ticket-foot{display:none!important}
+ .ticket-qr-img{width:42mm}
+ .ticket-card,.ticket-reminders,.ticket-qr-wrap{padding:2mm;border-radius:0}
+ .ticket-status-pill,.ticket-qr-wrap,.ticket-reminders,.ticket-meta{margin-block:1mm}
+ .ticket-reminders-list{max-height:none;overflow:visible}
+}
+
+
+.topbar-controls .staff-exit{font:500 13px var(--font-sans);color:var(--ink-secondary);background:transparent;border:1px solid var(--border);border-radius:7px;min-height:39px;cursor:pointer}
+.topbar-controls .activity-select{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#h5Retry{display:block;margin:22px auto 4px;min-width:160px}
+#registrationsBody .ticket-mono{font-size:12.5px;line-height:1.45;letter-spacing:0;white-space:nowrap;user-select:all}
+#registrationsBody .num{white-space:nowrap}
+.table-wrap:has(#registrationsBody){container-type:inline-size}
+@container (max-width:850px){
+ table:has(#registrationsBody),#registrationsBody{display:block;width:100%}
+ table:has(#registrationsBody) thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+ #registrationsBody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;padding:14px;background:#fffdf8;border-bottom:1px solid var(--border)}
+ #registrationsBody tr.row-new-highlight{background:#eef5ed}
+ #registrationsBody tr:last-child{border:0}
+ #registrationsBody td{display:block;border:none;padding:0;min-width:0;background:none!important;text-align:left}
+ #registrationsBody td:nth-child(1){grid-area:3/1/4/-1}
+ #registrationsBody td:nth-child(2){grid-area:1/1}
+ #registrationsBody td:nth-child(3){grid-area:2/1}
+ #registrationsBody td:nth-child(4){grid-area:2/2;justify-self:end}
+ #registrationsBody td:nth-child(5){grid-area:1/2;justify-self:end}
+ #registrationsBody td:nth-child(6){grid-area:4/1/5/-1;display:flex;justify-content:flex-end;flex-wrap:wrap;gap:9px;border-top:1px dashed var(--border);padding-top:10px}
+ #registrationsBody .empty-row{grid-area:1/1/2/-1!important;text-align:center}
+ #registrationsBody .reg-name-line{font-size:16px;font-weight:600}
+ #registrationsBody .ticket-mono{white-space:normal;overflow-wrap:anywhere}
+ #registrationsBody .ticket-mono::before{content:'票号　';user-select:none;color:var(--ink-secondary)}
+ #registrationsBody .cell-actions .btn{margin:0;min-height:40px;padding-inline:16px}
+}
+@media screen{
+ .tabs{position:sticky;top:0;z-index:8;background:var(--bg-paper)}
+ .tab-panel,.card[id],.saig-response{scroll-margin-top:78px}
+ .sqr-mask .sqr-btn.is-primary{background:var(--indigo);border-color:var(--indigo)}
+ .sqr-mask .sqr-input:focus{border-color:var(--indigo);box-shadow:0 0 0 3px var(--indigo-soft)}
+}
+@media(max-width:760px){
+ .summary-kpi:last-child{grid-column:1/-1}
+ .tab-btn{min-height:55px}
+}
+@media screen and (max-width:760px){
+ .topbar-controls :is(.staff-exit,#activitySelect,.saig-mode-btn),#visitDesk{min-height:44px}
+}

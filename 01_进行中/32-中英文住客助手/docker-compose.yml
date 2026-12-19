@@ -1,0 +1,19 @@
+# 巴公房子 · 中英文住客礼宾助手 (32) · 8832
+name: saig-32
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      ENTERPRISE_LOCK: "1"
+      ENTERPRISE_ADMIN_PIN: "${ENTERPRISE_ADMIN_PIN:?Set ENTERPRISE_ADMIN_PIN in .env}"
+      HOST: "0.0.0.0"
+      PORT: "8832"
+      DATA_DIR: /app/data
+    ports:
+      - "127.0.0.1:8832:8832"
+    volumes:
+      - enterprise-data:/app/data
+    restart: unless-stopped
+volumes:
+  enterprise-data: {}

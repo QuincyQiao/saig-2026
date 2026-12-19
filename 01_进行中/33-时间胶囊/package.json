@@ -1,0 +1,15 @@
+{
+  "name": "markyin-time-capsule",
+  "version": "1.0.0",
+  "description": "Mark印时间胶囊：写给十年后的自己（SAIG 2026 #33 · 零外部依赖本地版）",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "screenshots": "node scripts/capture_screenshots.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

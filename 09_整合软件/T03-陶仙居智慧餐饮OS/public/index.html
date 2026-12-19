@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FAF6EE">
+<meta name="description" content="陶仙居 · AI 智慧餐饮门店经营系统：扫码点单、语音记账备料、评价合规回复、实价海报工坊、老客分层复购">
+<title>陶仙居 · AI 智慧餐饮门店经营系统</title>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./styles.css">
+<script src="./qr.js" defer></script>
+<script type="module" src="./app.js"></script>
+<link rel="stylesheet" href="./enterprise-console.css">
+<script defer src="./enterprise-console.js"></script>
+</head>
+<body class="mode-dual">
+<header class="topbar" id="topbar">
+  <a class="brand" href="./" id="brand" aria-label="陶仙居 首页"><span id="brandMark"></span><b>陶仙居</b><small>智慧餐饮门店经营系统</small></a>
+  <nav class="modes" id="modes" aria-label="视图切换"></nav>
+  <div class="live" id="live" role="status"><i class="dot"></i><span>连接中</span></div>
+</header>
+<main class="stage" id="stage">
+  <section class="pane pane-customer" id="customerPane" aria-label="顾客点单">
+    <div class="device"><div class="cx" id="cx"><div class="empty">正在打开菜单…</div></div></div>
+    <div class="cap" id="cap"></div>
+  </section>
+  <section class="pane pane-owner" id="ownerPane" aria-label="店长工作台">
+    <div class="ws" id="ws"><div class="empty">正在载入经营数据…</div></div>
+  </section>
+</main>
+<div id="layer"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<noscript><p class="empty">请启用浏览器脚本以使用陶仙居门店系统。</p></noscript>
+</body>
+</html>

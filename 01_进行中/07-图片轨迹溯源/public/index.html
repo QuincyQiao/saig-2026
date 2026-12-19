@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>平安街区 · 人与物跨摄像头图片轨迹溯源（合成演练）</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="./live-synth.css" />
+  <script>
+    if (new URLSearchParams(window.location.search).has('assist.html')) {
+      window.location.replace('/assist.html');
+    }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">07</div>
+      <div>
+        <h1>平安街区 · 人与物图片轨迹溯源工作台</h1>
+        <p class="subtitle">四个机位 · 按外观和时间核对关联点</p>
+      </div>
+    </div>
+    <div class="status-pills" id="statusPills">
+      <span class="pill pill-safe" id="pillOffline">● 画面本地处理</span>
+      <span class="pill pill-privacy">不识别身份 · 头部22%强制遮蔽</span>
+      <span class="pill pill-engine" id="pillEngine">加载样例…</span>
+      <button class="btn btn-ghost btn-sm saig-qr-btn" id="qrBtn" data-do="qr" title="打开街面协查手机端扫码弹窗">扫码协查</button>
+      <button class="btn btn-ghost btn-sm" id="btnOpenGallery">抓拍库</button>
+    </div>
+  </header>
+
+  <div class="compliance-ribbon">
+    <strong class="ribbon-tag">辅助线索提示 · 待人工复核</strong>
+    <span>合成样例，仅核对外观。平安街区 · 公开模拟版 · 仅使用合成样例</span>
+  </div>
+
+  <main class="workspace">
+    <!-- Left Column: Target Input & Search Controls -->
+    <section class="panel panel-left">
+      <div class="panel-header">
+        <h2>选择核对目标</h2>
+        <span class="badge-muted">不识别身份</span>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="presets">典型走失/遗失场景案例</button>
+        <button class="tab" data-tab="upload" hidden inert>现场上传/框选</button>
+        <button class="tab" data-tab="framecrop">抓拍库画框</button>
+      </div>
+
+      <!-- Tab 1: Typical Missing / Lost Scenarios -->
+      <div class="tab-pane active" id="pane-presets">
+        <p class="hint">选择合成目标，按抓拍时间比对外观。</p>
+        <div class="preset-list" id="presetList"></div>
+      </div>
+
+      <!-- Tab 2: Live Mentor Upload & Interactive Crop -->
+      <div class="tab-pane" id="pane-upload">
+        <label class="upload-dropzone" id="uploadDropzone" hidden inert>
+          <input type="hidden" disabled id="fileInput" accept="image/png,image/jpeg,image/webp" hidden />
+          <div class="dropzone-inner">
+            <div class="dropzone-icon">⬆</div>
+            <div><strong>点击或拖拽上传本地目标截图</strong></div>
+            <div class="hint-sm">支持 PNG / JPG / WebP · 仅本地处理不上传云端 · 上传后可在图上框选局部</div>
+          </div>
+        </label>
+        <div class="crop-stage hidden" id="uploadCropStage">
+          <div class="crop-toolbar">
+            <span class="hint-sm">在图上拖动鼠标框选目标（行人自动遮蔽顶部22%头部）</span>
+            <button class="btn btn-ghost btn-xs" id="btnResetUploadCrop">全图检索</button>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="uploadCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Crop from any existing camera frame -->
+      <div class="tab-pane" id="pane-framecrop">
+        <div class="field-row">
+          <label for="frameSelect">选择抓拍画面：</label>
+          <select id="frameSelect"></select>
+        </div>
+        <div class="crop-stage">
+          <div class="crop-toolbar">
+            <span class="hint-sm">拖动鼠标框选画面中任意人物、箱包或车辆</span>
+            <button class="btn btn-ghost btn-xs" id="btnClearFrameCrop">清除选框</button>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="frameCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shared Search Parameters -->
+      <div class="search-controls">
+        <div class="field-row">
+          <label for="categorySelect">目标类别</label>
+          <select id="categorySelect">
+            <option value="auto">自动判定（行人强制遮头22%）</option>
+            <option value="person">行人外观（强制遮蔽头部22%）</option>
+            <option value="object">物品/车辆（箱包/电动车）</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label for="thresholdRange">外观相似度阈值：<strong id="thresholdVal">74%</strong></label>
+          <input type="range" id="thresholdRange" min="55" max="90" step="1" value="74" />
+        </div>
+        <div class="field-row">
+          <label for="anonLabelInput">匿名目标代号</label>
+          <input type="text" id="anonLabelInput" placeholder="例如：外观目标-现场测试（禁止填真实姓名）" />
+        </div>
+        <button class="btn btn-primary btn-block" id="btnRunSearch">开始外观检索</button>
+      </div>
+
+      <!-- Active Query Preview with Head-Mask Visualization -->
+      <div class="query-preview-card" id="queryPreviewCard">
+        <div class="qp-header">
+          <span class="qp-title">当前检索目标（仅外观特征）</span>
+          <span class="qp-mask-badge" id="qpMaskBadge">头部22%已遮蔽</span>
+        </div>
+        <div class="qp-body">
+          <div class="qp-img-wrap" id="qpImgWrap">
+            <img id="qpImg" alt="检索目标预览" />
+            <div class="qp-head-mask hidden" id="qpHeadMask">
+              <span>头部22%遮蔽区</span>
+            </div>
+          </div>
+          <div class="qp-meta">
+            <div class="qp-label" id="qpLabel">请选择目标开始检索</div>
+            <div class="qp-tags" id="qpTags"></div>
+            <div class="qp-perf" id="qpPerf"></div>
+          <div id="reviewGuide" class="review-guide" role="status" hidden></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Center Column: Jiang'an Vector Street Map & Chronological Trajectory -->
+    <section class="panel panel-center">
+      <div class="panel-header">
+        <div>
+          <h2>街区轨迹</h2>
+          <span class="hint-sm" id="trajectoryChainText">按抓拍时间顺序自动串联 · 人工排除误检后实时重绘</span>
+        </div>
+        <div class="map-actions">
+          <button class="btn btn-assist btn-sm" id="btnAssistCard" disabled aria-label="生成街面协查卡（手机端）" title="确认两点后生成">生成协查卡 <span class="badge-count" id="assistNeedBadge">0/2</span></button>
+          <button class="btn btn-board10 btn-sm" id="btnPushBoard10" disabled title="推送匿名外观轨迹线索至 #10 统一看板">推送线索至 #10 统一看板</button>
+          <button class="btn btn-accent btn-sm" id="btnReplay">▶ 轨迹回放</button>
+          <button class="btn btn-ghost btn-sm" id="btnResetMap">清除高亮</button>
+          <button class="btn btn-ghost btn-sm" id="enlargeRoute" type="button">放大地图</button>
+        </div>
+      </div>
+
+      <!-- KPI Strip -->
+      <div id="handoverReceipt" class="review-receipt" role="status" hidden></div>
+      <div class="kpi-strip">
+        <div class="kpi-card">
+          <span class="kpi-label">待复核候选</span>
+          <strong class="kpi-val kpi-cyan" id="kpiLatency">--</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">有效轨迹点 / 候选</span>
+          <strong class="kpi-val" id="kpiHits">--</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">覆盖摄像头点位</span>
+          <strong class="kpi-val kpi-green" id="kpiCams">-- / 4</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">路径估算 / 间隔</span>
+          <strong class="kpi-val kpi-amber" id="kpiTravel">--</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">人工复核进度</span>
+          <strong class="kpi-val" id="kpiReview">--</strong>
+        </div>
+      </div>
+
+      <!-- Interactive SVG Map of Jiang'an Ping'an Block -->
+      <div class="map-container">
+        <svg id="streetMap" viewBox="0 0 960 540" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="江岸平安街区矢量平面图">
+          <defs>
+            <linearGradient id="riverGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#0e3a59" />
+              <stop offset="100%" stop-color="#145374" />
+            </linearGradient>
+            <linearGradient id="fovGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#2560aa" stop-opacity="0.34" />
+              <stop offset="100%" stop-color="#2560aa" stop-opacity="0.02" />
+            </linearGradient>
+            <marker id="arrowHead" markerWidth="10" markerHeight="10" refX="7" refY="3.5" orient="auto">
+              <path d="M0,0 L8,3.5 L0,7 L2,3.5 Z" fill="#b86b06" />
+            </marker>
+            <marker id="arrowHeadActive" markerWidth="10" markerHeight="10" refX="7" refY="3.5" orient="auto">
+              <path d="M0,0 L8,3.5 L0,7 L2,3.5 Z" fill="#0e805b" />
+            </marker>
+            <pattern id="gridPat" width="40" height="40" patternUnits="userSpaceOnUse">
+              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(148,163,184,0.08)" stroke-width="1" />
+            </pattern>
+            <filter id="glowSoft" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="3.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          <!-- Background & Tactical Grid -->
+          <rect width="960" height="540" fill="#eff4f9" />
+          <rect width="960" height="540" fill="url(#gridPat)" />
+
+          <!-- Yangtze River & Riverfront Park (Southeast) -->
+          <path d="M 730 540 L 960 355 L 960 540 Z" fill="url(#riverGrad)" />
+          <path d="M 685 540 L 960 315 L 960 355 L 730 540 Z" fill="#d1ecdd" opacity="0.85" />
+          <text x="855" y="492" fill="#255a98" font-size="14" font-weight="600" opacity="0.85">长江 · 汉口江滩</text>
+
+          <!-- Historic City Blocks -->
+          <g fill="#dce7f5" stroke="#c5d6e8" stroke-width="1.5">
+            <polygon points="45,45 270,45 225,135 45,135" rx="6" />
+            <rect x="295" y="45" width="215" height="120" rx="8" />
+            <rect x="535" y="45" width="220" height="150" rx="8" />
+            <rect x="45" y="180" width="160" height="145" rx="8" />
+            <polygon points="245,195 450,245 415,365 215,320" />
+            <polygon points="480,255 660,310 615,435 445,380" />
+            <polygon points="690,220 875,220 845,340 655,288" />
+            <rect x="45" y="365" width="215" height="130" rx="8" />
+          </g>
+
+          <!-- Landmark Footprints -->
+          <polygon points="145,105 215,105 188,142 145,142" fill="#f7e7de" stroke="#b45309" stroke-width="1.2" opacity="0.85" />
+          <text x="115" y="96" fill="#254866" font-size="11">巴公房子历史建筑</text>
+          <text x="342" y="112" fill="#506785" font-size="11">黎黄陂路历史风貌街区</text>
+          <text x="595" y="122" fill="#506785" font-size="11">洞庭街文保片区</text>
+          <text x="515" y="346" fill="#506785" font-size="11">延庆里老里份</text>
+          <text x="95" y="255" fill="#64748b" font-size="11">鄱阳街社区</text>
+
+          <!-- Main Streets Network -->
+          <g stroke-linecap="round" stroke-linejoin="round" fill="none">
+            <!-- Main corridor: Bagong -> Lihuangpi -> Yanqingli -> Yanjiang -->
+            <path d="M 30,118 L 185,155 L 420,225 L 620,318 L 790,432 L 860,485" stroke="#a7bed8" stroke-width="26" />
+            <path d="M 30,118 L 185,155 L 420,225 L 620,318 L 790,432 L 860,485" stroke="#3b82f6" stroke-opacity="0.22" stroke-width="2" stroke-dasharray="8 8" />
+
+            <!-- Cross Streets -->
+            <path d="M 275,20 L 210,165 L 155,340 L 125,525" stroke="#ffffff" stroke-width="18" />
+            <path d="M 520,20 L 460,235 L 385,485" stroke="#ffffff" stroke-width="18" />
+            <path d="M 765,20 L 660,310 L 560,525" stroke="#ffffff" stroke-width="16" />
+            <path d="M 555,540 L 950,245" stroke="#dceafe" stroke-width="22" />
+          </g>
+
+          <!-- Road Labels -->
+          <g fill="#506785" font-size="11" font-weight="500">
+            <text x="278" y="176" transform="rotate(17 278 176)">黎黄陂路步行街</text>
+            <text x="488" y="252" transform="rotate(24 488 252)">胜利街 · 延庆里段</text>
+            <text x="698" y="458" transform="rotate(-37 698 458)" fill="#2b527d">沿江大道</text>
+            <text x="194" y="295" transform="rotate(-72 194 295)">鄱阳街</text>
+            <text x="444" y="340" transform="rotate(-73 444 340)">洞庭街</text>
+          </g>
+
+          <!-- Dynamic Layers rendered by JS -->
+          <g id="layerCameraFovs"></g>
+          <g id="layerTrajectoryPaths"></g>
+          <g id="layerCameraNodes"></g>
+          <g id="layerTrajectoryNodes"></g>
+
+          <!-- Compass & Scale Bar -->
+          <g transform="translate(892, 56)">
+            <circle cx="0" cy="0" r="22" fill="#eaf5fe" stroke="#b9cde0" stroke-width="1.2" />
+            <polygon points="0,-15 5,3 0,-1 -5,3" fill="#2560aa" />
+            <polygon points="0,15 5,-3 0,1 -5,-3" fill="#8fa5bc" />
+            <text x="-4" y="-26" fill="#506785" font-size="10" font-weight="700">N</text>
+          </g>
+          <g transform="translate(36, 512)">
+            <line x1="0" y1="0" x2="100" y2="0" stroke="#506785" stroke-width="2" />
+            <line x1="0" y1="-5" x2="0" y2="4" stroke="#506785" stroke-width="2" />
+            <line x1="100" y1="-5" x2="100" y2="4" stroke="#506785" stroke-width="2" />
+            <text x="28" y="-7" fill="#506785" font-size="10">比例尺 100m</text>
+          </g>
+        </svg>
+
+        <div class="map-legend">
+          <span><i class="dot dot-cam"></i>摄像头点位与视角</span>
+          <span><i class="dot dot-node"></i>待复核轨迹点</span>
+          <span><i class="dot dot-ok"></i>已确认关联</span>
+          <span><i class="line-seg"></i>时间串联路径</span>
+        </div>
+      </div>
+
+      <!-- Chronological Timeline Strip -->
+      <div class="timeline-section">
+        <div class="section-subheader">
+          <h3>时间顺序串联明细</h3>
+          <span class="hint-sm" id="benchmarkBadge"></span>
+        </div>
+        <div class="timeline-track" id="timelineTrack">
+          <div class="empty-hint">选择目标后，按抓拍时间串联候选点。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Matched Captures & Manual Review Workbench -->
+    <section class="panel panel-right">
+      <div class="panel-header">
+        <div>
+          <h2>抓拍复核</h2>
+          <span class="hint-sm">仅作辅助提示 · 支持逐张确认或排除误检</span>
+        </div>
+        <select id="sortSelect" class="select-sm" title="排序方式">
+          <option value="score">按外观相似度</option>
+          <option value="time">按抓拍时间</option>
+        </select>
+      </div>
+
+      <div class="advisory-box">
+        <strong>人工复核提示：</strong>确认两个关联点后，可生成协查卡。排除的抓拍会从轨迹移除。
+      </div>
+
+      <div class="hits-list" id="hitsList">
+        <div class="empty-hint">等待发起外观检索...</div>
+      </div>
+
+      <details class="audit-panel">
+        <summary>复核审计日志与历史检索记录 (<span id="auditCount">0</span>)</summary>
+        <div class="audit-log" id="auditLog"></div>
+      </details>
+    </section>
+  </main>
+
+  <!-- Modal: Full Capture Inspection -->
+  <div class="modal-backdrop hidden" role="dialog" aria-modal="true" id="inspectModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="modalTitle">抓拍详情查验</h3>
+          <p class="hint-sm" id="modalSubtitle"></p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btnCloseInspect">关闭 ✕</button>
+      </div>
+      <div class="modal-body inspect-grid">
+        <div class="inspect-img-box" id="inspectImgBox">
+          <img id="inspectImg" alt="抓拍原图" />
+          <div class="bbox-overlay" id="inspectBbox">
+            <div class="bbox-headmask hidden" id="inspectHeadMask"></div>
+            <span class="bbox-tag" id="inspectBboxTag"></span>
+          </div>
+        </div>
+        <div class="inspect-side">
+          <div class="inspect-score-banner">
+            <span>纯外观综合相似度</span>
+            <strong id="inspectScore">--%</strong>
+          </div>
+          <div class="breakdown-bars" id="inspectBreakdown"></div>
+          <div class="inspect-privacy-note">
+            <strong>隐私合规说明：</strong>仅比较衣着、箱包或车辆的外观。行人目标顶部 22% 已在特征提取前遮蔽。不核对人脸与身份。
+          </div>
+          <div class="inspect-actions">
+            <label for="inspectNote">值班人员复核备注（可选）</label>
+            <input type="text" id="inspectNote" placeholder="例如：衣着与书包位置一致，确认同一目标" />
+            <div class="btn-group">
+              <button class="btn btn-confirm" id="btnModalConfirm">✓ 确认关联</button>
+              <button class="btn btn-reject" id="btnModalReject">✕ 排除误检</button>
+              <button class="btn btn-ghost" id="btnModalPending">↺ 待复核</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: All 28 Captures Gallery -->
+  <div class="modal-backdrop hidden" role="dialog" aria-modal="true" id="galleryModal">
+    <div class="modal modal-xl">
+      <div class="modal-header">
+        <div>
+          <h3>平安街区 4 点位全部抓拍图库（共 28 张 · AI 合成模拟图）</h3>
+          <p class="hint-sm">支持按摄像头筛选；点击任意图片可直接进入「抓拍库画框」检索</p>
+        </div>
+        <div class="gallery-controls">
+          <select id="galleryCamFilter" class="select-sm">
+            <option value="ALL">全部 4 个点位</option>
+          </select>
+          <button class="btn btn-ghost btn-sm" id="btnCloseGallery">关闭 ✕</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="gallery-grid" id="galleryGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Mobile Street Assist Card & QR Code -->
+  <div class="modal-backdrop hidden" role="dialog" aria-modal="true" id="assistQrModal">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <div>
+          <h3>街面协查卡 · 扫码查看</h3>
+          <p class="hint-sm" id="assistModalSubtitle">仅展示强制遮头 22% 后的衣着/箱包外观 + 最后出现点位/时间 + 推断去向路线</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btnCloseAssistQr">关闭 ✕</button>
+      </div>
+      <div class="modal-body assist-modal-body">
+        <div class="assist-qr-pane">
+          <div class="qr-box-card">
+            <div id="assistQrSvg" class="qr-svg-wrap"></div>
+            <div class="qr-url-text" id="assistQrUrl">--</div>
+            <div class="qr-btn-row">
+              <a class="btn btn-primary btn-sm" id="assistOpenLink" href="/assist.html" target="_blank" rel="noopener">直接打开手机端视图 ↗</a>
+              <button class="btn btn-ghost btn-sm" id="btnCopyAssistUrl" type="button">复制链接</button>
+            </div>
+          </div>
+        </div>
+        <div class="assist-preview-pane">
+          <div class="assist-status-pill" id="assistModalStatus">等待街面协查联动</div>
+          <div class="assist-masked-row">
+            <div class="assist-thumb-box">
+              <img id="assistModalImg" alt="遮头22%外观预览" />
+              <div class="qp-head-mask hidden" id="assistModalHeadMask"><span>头部22%强遮蔽</span></div>
+            </div>
+            <div class="assist-info-col">
+              <div class="assist-info-title" id="assistModalLabel">--</div>
+              <div class="assist-info-line" id="assistModalLast">--</div>
+              <div class="assist-info-route" id="assistModalRoute">--</div>
+            </div>
+          </div>
+          <div class="inspect-privacy-note">
+            <strong>仅供协查</strong>　人员目标已遮蔽头部。请在现场核实后回传，推测方向不能作为处置结论。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Push Clue to #10 Unified Board -->
+  <div class="modal-backdrop hidden" role="dialog" aria-modal="true" id="board10Modal">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <div>
+          <h3>统一看板 · 同步结果</h3>
+          <p class="hint-sm" id="board10ModalSub">纯外观匿名轨迹线索 · 人工核对</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btnCloseBoard10">关闭 ✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="board10-status-banner" id="board10StatusBanner">线索包已写入本地联动队列并记录审计日志</div>
+        <pre class="board10-json" id="board10JsonPreview"></pre>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="routeSheet" aria-label="放大街区轨迹"><div class="route-head"><strong>街区轨迹</strong><span>可滚动查看沿线机位</span><button type="button" class="btn btn-ghost" id="closeRoute">关闭</button></div></dialog>
+  <script src="/qr.js"></script>
+  <script src="/app.js"></script>
+  <script src="./live-synth.js" defer></script>
+</body>
+</html>

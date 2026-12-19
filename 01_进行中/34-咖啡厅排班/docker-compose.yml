@@ -1,0 +1,19 @@
+# 无障碍咖啡厅 · 智慧排班与薪酬系统 (34) · 8834
+name: saig-34
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      ENTERPRISE_LOCK: "1"
+      ENTERPRISE_ADMIN_PIN: "${ENTERPRISE_ADMIN_PIN:?Set ENTERPRISE_ADMIN_PIN in .env}"
+      HOST: "0.0.0.0"
+      PORT: "8834"
+      DATA_DIR: /app/data
+    ports:
+      - "127.0.0.1:8834:8834"
+    volumes:
+      - enterprise-data:/app/data
+    restart: unless-stopped
+volumes:
+  enterprise-data: {}

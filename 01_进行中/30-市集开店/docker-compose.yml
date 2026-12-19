@@ -1,0 +1,19 @@
+# 市集开店助手 (30) · 8830
+name: saig-30
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      ENTERPRISE_LOCK: "1"
+      ENTERPRISE_ADMIN_PIN: "${ENTERPRISE_ADMIN_PIN:?Set ENTERPRISE_ADMIN_PIN in .env}"
+      HOST: "0.0.0.0"
+      PORT: "8830"
+      DATA_DIR: /app/data
+    ports:
+      - "127.0.0.1:8830:8830"
+    volumes:
+      - enterprise-data:/app/data
+    restart: unless-stopped
+volumes:
+  enterprise-data: {}

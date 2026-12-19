@@ -1,0 +1,12 @@
+{
+  "name": "tuntun-demand-match",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SAIG 2026 #15 需求匹配：派给最合适的几个豚豚（零依赖）",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  }
+}

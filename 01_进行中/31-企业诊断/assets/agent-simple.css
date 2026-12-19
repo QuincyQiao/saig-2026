@@ -1,0 +1,940 @@
+/* SAIG 2026 双视图极简对话前台 · 知序企业 AI 快速诊断（纯离线 / 严格 CSP 兼容） */
+body.saig-mode-simple {
+  background: radial-gradient(circle at 18% 0%, #eef3fb 0%, #f6f4ef 46%, #f3f1ec 100%);
+  color: #16263f;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 68px 0 28px;
+}
+
+body.saig-mode-simple > *:not(.saig-mode-bar):not(.saig-simple-shell):not(.saig-demo-dock):not(.saig-demo-bar):not(.saig-demo-spot):not(.saig-demo-cursor):not(#saig-demo-bar):not(.saig-demo-toast):not(dialog) {
+  display: none !important;
+}
+
+/* 顶部模式切换胶囊（两种视图共享） */
+.saig-mode-bar {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147482900;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #d5deec;
+  box-shadow: 0 8px 24px rgba(14, 39, 71, 0.1);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  max-width: calc(100vw - 24px);
+}
+
+.saig-mode-btn {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #4b5e79;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.saig-mode-btn:hover {
+  background: #edf3fc;
+  color: #123566;
+}
+
+.saig-mode-btn.is-active {
+  background: #123566;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(18, 53, 102, 0.25);
+}
+
+.saig-mode-btn.is-active:hover {
+  background: #18468b;
+  color: #ffffff;
+}
+
+.saig-mode-sep {
+  font-size: 12px;
+  color: #9aa9be;
+  user-select: none;
+  padding: 0 1px;
+}
+
+/* 极简对话舞台 */
+.saig-simple-shell {
+  display: none;
+  max-width: 860px;
+  width: calc(100% - 28px);
+  margin: 0 auto;
+  flex-direction: column;
+  gap: 14px;
+}
+
+body.saig-mode-simple .saig-simple-shell {
+  display: flex;
+}
+
+/* 顶栏 */
+.saig-simple-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  background: #ffffff;
+  border: 1px solid #dfe6f0;
+  border-radius: 16px;
+  box-shadow: 0 4px 18px rgba(18, 53, 102, 0.04);
+}
+
+.saig-simple-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.saig-brand-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #123566 0%, #1d4e93 100%);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  font-weight: 700;
+  flex: none;
+  position: relative;
+}
+
+.saig-brand-mark::after {
+  content: "";
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fa702d;
+}
+
+.saig-brand-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #12294a;
+  line-height: 1.25;
+}
+
+.saig-brand-sub {
+  font-size: 12.5px;
+  color: #5c6f8a;
+  margin-top: 2px;
+}
+
+.saig-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.saig-dim-badge {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #eef4fc;
+  color: #18468b;
+  border: 1px solid #d5e2f5;
+  white-space: nowrap;
+}
+
+.saig-ghost-btn {
+  appearance: none;
+  border: 1px solid #d6dfea;
+  background: #ffffff;
+  color: #364b6a;
+  border-radius: 9px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.saig-ghost-btn:hover {
+  background: #f1f5fb;
+  border-color: #8ba5cc;
+}
+
+/* 对话主区 */
+.saig-chat-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* 欢迎卡片 */
+.saig-welcome-card {
+  background: #ffffff;
+  border: 1px solid #dfe6f0;
+  border-radius: 18px;
+  padding: 24px 26px;
+  box-shadow: 0 8px 28px rgba(18, 53, 102, 0.05);
+}
+
+.saig-welcome-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #c2571a;
+  background: #fdf0e7;
+  border: 1px solid #f7d8c3;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.saig-welcome-card h2 {
+  margin: 12px 0 8px;
+  font-size: 22px;
+  line-height: 1.35;
+  color: #102747;
+}
+
+.saig-welcome-desc {
+  margin: 0;
+  font-size: 14px;
+  color: #546680;
+  line-height: 1.65;
+}
+
+.saig-preset-label {
+  margin: 18px 0 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #5c6f8a;
+}
+
+.saig-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.saig-preset-chip {
+  appearance: none;
+  text-align: left;
+  border: 1px solid #dce4ef;
+  background: #fafbfd;
+  border-radius: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+}
+
+.saig-preset-chip:hover {
+  border-color: #2c62ae;
+  background: #f1f6fe;
+  transform: translateY(-1px);
+}
+
+.saig-preset-tag {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #c2571a;
+}
+
+.saig-preset-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #14325c;
+}
+
+.saig-preset-meta {
+  font-size: 12px;
+  color: #5c6f8a;
+  line-height: 1.45;
+}
+
+/* 消息气泡 */
+.saig-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.saig-msg-user {
+  align-items: flex-end;
+}
+
+.saig-msg-agent {
+  align-items: flex-start;
+}
+
+.saig-bubble-user {
+  max-width: 84%;
+  background: #143d78;
+  color: #ffffff;
+  border-radius: 16px 4px 16px 16px;
+  padding: 12px 16px;
+  font-size: 14.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  box-shadow: 0 6px 18px rgba(20, 61, 120, 0.16);
+}
+
+.saig-bubble-file-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 12px;
+  color: #e6f0ff;
+}
+
+.saig-bubble-agent {
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid #dfe6f0;
+  border-radius: 4px 16px 16px 16px;
+  padding: 18px 20px;
+  box-shadow: 0 6px 20px rgba(18, 53, 102, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Agent 分析步骤徽章 */
+.saig-steps-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+
+.saig-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f1f5fb;
+  color: #3e5575;
+  border: 1px solid #dce5f2;
+}
+
+.saig-step-pill.is-done {
+  background: #e8f5ee;
+  color: #1f6c4c;
+  border-color: #bfe3cf;
+}
+
+/* 已识别维度网格 */
+.saig-dims-box {
+  background: #f8fafd;
+  border: 1px solid #e2e9f3;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.saig-dims-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #214578;
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.saig-dims-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.saig-dim-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid #d5e1f2;
+  background: #ffffff;
+  color: #17345e;
+}
+
+.saig-dim-chip.is-hit {
+  border-color: #b7dcc8;
+  background: #f2fbf6;
+  color: #195f42;
+}
+
+.saig-dim-chip.is-miss {
+  border-style: dashed;
+  border-color: #e4c6a8;
+  background: #fffaf5;
+  color: #9e531b;
+}
+
+.saig-dim-k {
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+/* 追问快捷芯片区 */
+.saig-followup-box {
+  border-top: 1px solid #e7edf5;
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.saig-followup-q {
+  font-size: 14px;
+  font-weight: 650;
+  color: #14325c;
+}
+
+.saig-followup-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.saig-followup-sub {
+  font-size: 12.5px;
+  color: #5b6e88;
+}
+
+.saig-choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.saig-choice-btn {
+  appearance: none;
+  border: 1px solid #cfdbe9;
+  background: #ffffff;
+  color: #183d73;
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.saig-choice-btn:hover {
+  background: #eef4fe;
+  border-color: #2c62ae;
+}
+
+.saig-choice-btn.is-selected {
+  background: #143d78;
+  color: #ffffff;
+  border-color: #143d78;
+}
+
+.saig-autofill-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.saig-primary-btn {
+  appearance: none;
+  border: 1px solid #143d78;
+  background: #143d78;
+  color: #ffffff;
+  border-radius: 10px;
+  padding: 9px 16px;
+  font-size: 13.5px;
+  font-weight: 650;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.saig-primary-btn:hover {
+  background: #0f2f5e;
+}
+
+.saig-accent-btn {
+  appearance: none;
+  border: 1px solid #d46123;
+  background: #e2692a;
+  color: #ffffff;
+  border-radius: 10px;
+  padding: 9px 16px;
+  font-size: 13.5px;
+  font-weight: 650;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.saig-accent-btn:hover {
+  background: #c8581d;
+}
+
+/* 诊断结论摘要卡 */
+.saig-report-card {
+  border: 1px solid #cedaee;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.saig-report-head {
+  background: linear-gradient(135deg, #112e59 0%, #1b4684 100%);
+  color: #ffffff;
+  padding: 16px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.saig-report-company {
+  font-size: 17px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.saig-report-meta {
+  font-size: 12.5px;
+  color: #c9d9f0;
+  margin-top: 3px;
+}
+
+.saig-stage-pill {
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.saig-report-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.saig-summary-lead {
+  margin: 0;
+  padding: 11px 14px;
+  background: #f6f8fc;
+  border-left: 3px solid #e2692a;
+  border-radius: 0 8px 8px 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #1c3150;
+}
+
+.saig-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.saig-kpi-box {
+  border: 1px solid #e1e8f2;
+  border-radius: 10px;
+  padding: 11px 13px;
+  background: #fbfcfe;
+}
+
+.saig-kpi-k {
+  font-size: 12px;
+  color: #5c6f8a;
+}
+
+.saig-kpi-v {
+  font-size: 16px;
+  font-weight: 700;
+  color: #123566;
+  margin-top: 3px;
+}
+
+.saig-kpi-s {
+  font-size: 11.5px;
+  color: #677b96;
+  margin-top: 3px;
+}
+
+.saig-score-bar {
+  width: 100%;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 999px;
+  appearance: none;
+  border: 0;
+  background: #e2e9f4;
+  overflow: hidden;
+}
+
+.saig-score-bar::-webkit-progress-bar {
+  background: #e2e9f4;
+  border-radius: 999px;
+}
+
+.saig-score-bar::-webkit-progress-value {
+  background: linear-gradient(90deg, #1b4b91 0%, #e2692a 100%);
+  border-radius: 999px;
+}
+
+.saig-agents-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.saig-agent-mini {
+  border: 1px solid #dfe7f2;
+  border-radius: 11px;
+  padding: 12px 13px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.saig-agent-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.saig-agent-num {
+  display: inline-grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #e2692a;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  flex: none;
+}
+
+.saig-agent-cat {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #edf3fc;
+  color: #1c4a8d;
+}
+
+.saig-agent-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #122d54;
+  line-height: 1.35;
+}
+
+.saig-agent-desc {
+  font-size: 12.5px;
+  color: #546680;
+  line-height: 1.5;
+  flex: 1;
+}
+
+.saig-agent-foot {
+  border-top: 1px dashed #e3eaf3;
+  padding-top: 7px;
+  font-size: 11.5px;
+  color: #1f4477;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.saig-basis-note {
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: #3f5675;
+  background: #f3f6fb;
+  border: 1px dashed #b9c8de;
+  border-radius: 9px;
+  padding: 8px 11px;
+  overflow-wrap: anywhere;
+}
+
+.saig-redline-box {
+  background: #fdf6ef;
+  border: 1px solid #f0d7bf;
+  border-radius: 10px;
+  padding: 10px 13px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #7c4215;
+}
+
+.saig-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  align-items: center;
+  padding-top: 2px;
+}
+
+/* 投喂栏 */
+.saig-composer-wrap {
+  position: sticky;
+  bottom: 12px;
+  z-index: 50;
+  background: #ffffff;
+  border: 1.5px solid #cfdbea;
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: 0 12px 32px rgba(18, 53, 102, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.saig-composer-wrap.is-dragover {
+  border-color: #e2692a;
+  background: #fff9f4;
+}
+
+.saig-attach-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.saig-attach-bar[hidden] {
+  display: none;
+}
+
+.saig-attach-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #edf4fe;
+  color: #18468b;
+  border: 1px solid #c9dbf3;
+}
+
+.saig-attach-rm {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #546680;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.saig-textarea {
+  width: 100%;
+  min-height: 54px;
+  max-height: 180px;
+  resize: vertical;
+  border: 0;
+  outline: none;
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: #16263f;
+  background: transparent;
+  padding: 2px 4px;
+}
+
+.saig-composer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid #ebf0f6;
+  padding-top: 8px;
+}
+
+.saig-tool-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.saig-tool-btn {
+  appearance: none;
+  border: 1px solid #d7e0ed;
+  background: #f8fafd;
+  color: #2f4566;
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.saig-tool-btn:hover {
+  background: #edf3fc;
+  border-color: #7ea0d0;
+}
+
+.saig-tool-btn.is-recording {
+  background: #feece8;
+  border-color: #e45a3d;
+  color: #b42c12;
+}
+
+.saig-file-input {
+  display: none;
+}
+
+.saig-composer-hint {
+  font-size: 11.5px;
+  color: #6b7f9a;
+}
+
+.saig-send-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.saig-status-note {
+  font-size: 12px;
+  color: #b5541b;
+  padding: 4px 8px;
+  background: #fff6ed;
+  border-radius: 6px;
+}
+
+.saig-status-note[hidden] {
+  display: none;
+}
+
+.saig-footer-note {
+  text-align: center;
+  font-size: 12px;
+  color: #6b7d96;
+  padding: 2px 0 8px;
+}
+
+.saig-qa-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0 2px;
+  border-top: 1px dashed #dce4f0;
+}
+
+.saig-qa-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #466085;
+}
+
+.saig-qa-card {
+  background: #f8fbff;
+  border: 1px solid #d5e2f4;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.saig-qa-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #143668;
+  margin-bottom: 8px;
+}
+
+.saig-qa-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: #263852;
+  line-height: 1.65;
+}
+
+/* 专业模式下，避免顶部胶囊压住原 header 内容 */
+body:not(.saig-mode-simple) header {
+  padding-top: 42px;
+}
+
+@media (max-width: 760px) {
+  body.saig-mode-simple {
+    padding-top: 60px;
+  }
+  .saig-mode-btn {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .saig-simple-head {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 12px 15px;
+  }
+  .saig-preset-grid,
+  .saig-kpi-strip,
+  .saig-agents-list {
+    grid-template-columns: 1fr;
+  }
+  .saig-bubble-user {
+    max-width: 96%;
+  }
+  .saig-composer-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .saig-send-row {
+    margin-left: 0;
+    justify-content: space-between;
+  }
+}

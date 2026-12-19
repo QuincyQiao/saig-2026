@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>平安街区 · 车流统计与穿行识别模拟工作台</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="./live-synth.css" />
+</head>
+<body>
+  <!-- Top Command Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">02</div>
+      <div>
+        <h1>平安街区 · 车流统计与机动车/非机动车穿行识别</h1>
+        <div class="subtitle">三类目标计数 · 禁行区与高速穿行提示</div>
+      </div>
+    </div>
+    <div class="status-pills">
+      <button class="pill-btn pill-btn-accent" id="btnOpenUploadModal" type="button">现场单图</button>
+      <button class="pill-btn pill-btn-accent" id="btnOpenBenchmarkModal" type="button">样例核对</button>
+      <button class="pill-btn" id="qrBtn" data-do="qr" type="button">扫码劝导</button>
+      <a class="pill-btn" href="/split.html" target="_blank" rel="noopener">双端分屏</a>
+      <span class="pill pill-safe">● 画面本地处理</span>
+      <span class="pill pill-privacy">不识别身份</span>
+      <span class="pill pill-engine" id="enginePill">正在读取样例…</span>
+    </div>
+  </header>
+
+  <!-- Mandatory Red-Line Compliance Ribbon -->
+  <div class="compliance-ribbon">
+    <span class="ribbon-tag ribbon-warn">人工复核</span>
+    <span>只提示车流与区域风险，派发和处置由值班人员确认。</span>
+    <span class="ribbon-sep">·</span>
+    <span>AI合成模拟图 · 非真实监控画面 · 平安街区公开模拟版 · 仅使用合成样例</span>
+  </div>
+
+  <!-- Navigation Tabs (3 Focused Practical Views) -->
+  <nav class="tabbar" role="tablist">
+    <button class="tab-btn active" data-tab="monitor">车流监测</button>
+    <button class="tab-btn" data-tab="zones">区域配置</button>
+    <button class="tab-btn" data-tab="sequence">穿行回放</button>
+    <div class="tabbar-spacer"></div>
+    <span class="tabbar-meta" id="headerMeta">28 样本 · 3 点位 · 4 连续帧序列</span>
+  </nav>
+
+  <!-- TAB 1: Real-time Detection & Traffic Flow Monitoring -->
+  <main class="view active" id="view-monitor">
+    <div class="grid-monitor">
+      <!-- Left Sidebar: Cameras, KPIs, Sample Picker -->
+      <aside class="panel">
+        <div class="panel-header">
+          <h2>街区点位与三类车流统计</h2>
+          <span class="badge-muted" id="monitorCamCount">3 点位</span>
+        </div>
+        <div class="camera-tabs" id="monitorCameraTabs"></div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-motor">
+            <div class="kpi-label">机动车</div>
+            <div class="kpi-value" id="kpiMotor">0</div>
+          </div>
+          <div class="kpi-card kpi-nonmotor">
+            <div class="kpi-label">非机动车</div>
+            <div class="kpi-value" id="kpiNonMotor">0</div>
+          </div>
+          <div class="kpi-card kpi-ped">
+            <div class="kpi-label">行人</div>
+            <div class="kpi-value" id="kpiPed">0</div>
+          </div>
+          <div class="kpi-card kpi-alert">
+            <div class="kpi-label">闯入/穿行提示</div>
+            <div class="kpi-value" id="kpiAlerts">0</div>
+          </div>
+        </div>
+
+        <div class="subhead">选择抓拍画面</div>
+        <div class="sample-list" id="monitorSampleList"></div>
+      </aside>
+
+      <!-- Center Stage: Annotated Street Frame + Traffic Flow Chart -->
+      <section class="center-stack">
+        <div class="panel stage-panel">
+          <div class="panel-header">
+            <div>
+              <h2 id="stageTitle">正在加载抓拍画面...</h2>
+              <div class="meta-line" id="stageMeta"></div>
+            </div>
+            <div class="stage-controls">
+              <label class="toggle-chip"><input type="checkbox" id="toggleZones" checked /> 显示步行/禁行区</label>
+              <label class="toggle-chip"><input type="checkbox" id="toggleBoxes" checked /> 显示目标框</label>
+              <button class="btn btn-sm btn-primary" id="btnReRunSingle">重新计数</button>
+            </div>
+          </div>
+
+          <div class="stage-wrap">
+            <img id="monitorImg" alt="平安街区模拟抓拍图" />
+            <svg id="monitorSvg" viewBox="0 0 960 540" preserveAspectRatio="none"></svg>
+          </div>
+
+          <div class="legend-bar">
+            <span class="legend-item"><i class="dot dot-motor"></i>机动车 <b id="frameCountMotor">0</b></span>
+            <span class="legend-item"><i class="dot dot-nonmotor"></i>非机动车 <b id="frameCountNonMotor">0</b></span>
+            <span class="legend-item"><i class="dot dot-ped"></i>行人 <b id="frameCountPed">0</b></span>
+            <span class="legend-sep">|</span>
+            <span class="legend-item"><i class="swatch swatch-ped"></i>步行区</span>
+            <span class="legend-item"><i class="swatch swatch-noentry"></i>禁行区</span>
+            <span class="legend-spacer"></span>
+            <span class="latency-badge" id="frameLatencyBadge">等待样例</span>
+          </div>
+          <div id="reviewGuide" class="review-guide" role="status" hidden></div>
+        </div>
+
+        <div class="panel chart-panel">
+          <div class="panel-header">
+            <h2>各时段三类流量与穿行高发趋势</h2>
+            <span class="badge-amber" id="peakHourBadge">高发时段: 17:00</span>
+          </div>
+          <div class="chart-row">
+            <div class="chart-box">
+              <svg id="hourlyChartSvg" viewBox="0 0 640 165" class="chart-svg"></svg>
+            </div>
+            <div class="cam-flow-bars" id="camFlowBars"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: Advisory Alert Queue, Patrol Dispatch & Review Trail -->
+      <aside class="panel alert-panel">
+        <div class="panel-header">
+          <h2>预警提示与劝导派发</h2>
+          <span class="badge-warn">提示 · 待人工复核</span>
+        </div>
+        <div class="filter-pills" id="alertFilterPills">
+          <button class="chip active" data-filter="all">全部</button>
+          <button class="chip" data-filter="pending">待复核</button>
+          <button class="chip" data-filter="confirmed">已确认</button>
+          <button class="chip" data-filter="dismissed">已排除</button>
+        </div>
+        <div class="alert-list" id="monitorAlertList"></div>
+
+        <div class="subhead">值班人工复核与劝导闭环留痕</div>
+        <div class="audit-list" id="monitorAuditList"></div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- TAB 2: Interactive Polygon Zone Drawing & Immediate Re-evaluation -->
+  <main class="view" id="view-zones">
+    <div class="grid-two">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>交互式手绘 / 拖拽编辑「步行区」与「禁行区」</h2>
+            <div class="meta-line">点击画布添加多边形顶点，支持拖拽顶点微调；保存后立即重新判定闯入事件</div>
+          </div>
+          <div class="zone-cam-select">
+            <select id="zoneCameraSelect"></select>
+            <select id="zoneSampleSelect"></select>
+          </div>
+        </div>
+
+        <div class="zone-toolbar">
+          <button class="btn btn-sm active" id="btnModeEdit">✋ 拖拽顶点编辑</button>
+          <button class="btn btn-sm btn-teal" id="btnDrawPed">手绘步行区</button>
+          <button class="btn btn-sm btn-danger-outline" id="btnDrawNoEntry">手绘禁行区</button>
+          <button class="btn btn-sm btn-amber" id="btnFinishPoly" disabled>✓ 闭合多边形</button>
+          <button class="btn btn-sm" id="btnUndoVertex" disabled>↩ 撤销顶点</button>
+          <div class="toolbar-spacer"></div>
+          <button class="btn btn-sm" id="btnResetZones">↺ 恢复默认</button>
+          <button class="btn btn-sm btn-primary" id="btnSaveZones">保存区域并立即重判</button>
+        </div>
+
+        <div class="zone-hint-bar" id="zoneHintBar">
+          当前模式：拖拽编辑顶点。直接拖动画面上的圆形顶点即可调整区域边界，点击「保存区域并立即重判」保存。
+        </div>
+
+        <div class="stage-wrap stage-interactive" id="zoneStageWrap">
+          <img id="zoneImg" alt="区域绘制底图" />
+          <svg id="zoneSvg" viewBox="0 0 960 540" preserveAspectRatio="none"></svg>
+        </div>
+      </section>
+
+      <aside class="panel">
+        <div class="panel-header">
+          <h2>当前点位区域配置</h2>
+          <span class="badge-muted" id="zoneSaveStatus">区域已保存</span>
+        </div>
+        <div class="zone-list" id="zoneList"></div>
+
+        <div class="subhead">区域实时判定结果（提示 · 待人工复核）</div>
+        <div class="zone-eval-summary" id="zoneEvalSummary"></div>
+        <div class="alert-list compact" id="zoneEvalAlerts"></div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- TAB 3: Continuous Frame Sequence High-Speed Weaving Analysis -->
+  <main class="view" id="view-sequence">
+    <div class="seq-selector-bar" id="seqSelectorBar"></div>
+    <div class="grid-two">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 id="seqTitle">连续帧时序穿行分析</h2>
+            <div class="meta-line" id="seqDesc"></div>
+          </div>
+          <div class="stage-controls">
+            <button class="btn btn-sm btn-primary" id="btnSeqPlay">▶ 播放连续帧</button>
+            <span class="badge-warn">提示 · 待人工复核</span>
+          </div>
+        </div>
+
+        <div class="stage-wrap">
+          <img id="seqImg" alt="连续帧画面" />
+          <svg id="seqSvg" viewBox="0 0 960 540" preserveAspectRatio="none"></svg>
+        </div>
+
+        <div class="filmstrip" id="seqFilmstrip"></div>
+      </section>
+
+      <aside class="panel">
+        <div class="panel-header">
+          <h2>时序穿行研判报告</h2>
+          <span class="badge-warn" id="seqRiskBadge">待人工复核</span>
+        </div>
+        <div id="seqVerdictCard" class="verdict-card"></div>
+
+        <div class="subhead">逐帧质心速度与行人安全距遥测</div>
+        <div class="table-wrap">
+          <table class="data-table" id="seqTelemetryTable">
+            <thead>
+              <tr>
+                <th>帧序</th>
+                <th>时刻</th>
+                <th>瞬时速度</th>
+                <th>最小行人距</th>
+                <th>区域状态</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <div class="subhead">连续帧预警人工复核与劝导派发</div>
+        <div class="alert-list compact" id="seqAlertList"></div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- MODAL 1: Live Judge Image Upload & Review -->
+  <dialog class="saig-modal modal-wide" id="modalUpload">
+    <div class="modal-head">
+      <div>
+        <h2>本机图片分析</h2>
+        <div class="meta-line">图片只在本机保存与分析。</div>
+      </div>
+      <div class="modal-head-actions">
+        <select id="uploadZoneCamSelect"></select>
+        <button class="btn btn-sm" id="btnCloseUploadModal" type="button">✕ 关闭</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="grid-two">
+        <section class="panel">
+          <div class="upload-dropzone" id="uploadDropzone" hidden inert>
+            <input type="hidden" disabled id="uploadFileInput" accept="image/png,image/jpeg,image/webp" hidden />
+            <div class="drop-title">拖拽本地图片到此处，或 <button type="button" class="link-btn" id="btnPickFile">点击选择本地文件</button></div>
+            <div class="drop-sub">支持 PNG / JPG / WebP · 实时输出三类目标计数、禁行区侵入提示</div>
+            <div class="quick-preset-row">
+              <span>快速现场模拟测图：</span>
+              <button type="button" class="btn btn-xs" data-preset-cap="CAP-07">双车闯入延庆里样本</button>
+              <button type="button" class="btn btn-xs" data-preset-cap="CAP-10">轿车闯入江汉路广场</button>
+              <button type="button" class="btn btn-xs" data-preset-cap="CAP-09">高峰合规零误报对照</button>
+            </div>
+          </div>
+
+          <div class="stage-wrap" id="uploadStageWrap">
+            <div class="upload-placeholder" id="uploadPlaceholder">请选择或拖入本地街景图片，或点击上方「快速现场模拟测图」预设</div>
+            <img id="uploadImg" alt="现场上传测试图" style="display:none;" />
+            <svg id="uploadSvg" viewBox="0 0 960 540" preserveAspectRatio="none"></svg>
+          </div>
+
+          <div class="legend-bar" id="uploadResultBar">
+            <span class="legend-item"><i class="dot dot-motor"></i>机动车 <b id="uplMotor">0</b></span>
+            <span class="legend-item"><i class="dot dot-nonmotor"></i>非机动车 <b id="uplNonMotor">0</b></span>
+            <span class="legend-item"><i class="dot dot-ped"></i>行人 <b id="uplPed">0</b></span>
+            <span class="legend-spacer"></span>
+            <span class="latency-badge" id="uplLatencyBadge">等待传图</span>
+          </div>
+        </section>
+
+        <aside class="panel">
+          <div class="panel-header">
+            <h2>本次测图侵入提示（待人工复核）</h2>
+            <span class="badge-warn">不自动定性与处置</span>
+          </div>
+          <div class="alert-list compact" id="uploadAlertList"></div>
+
+          <div class="subhead">最近现场上传记录</div>
+          <div class="upload-history" id="uploadHistoryList"></div>
+
+          <div class="subhead">值班人员人工复核闭环日志</div>
+          <div class="audit-list tall" id="uploadAuditList"></div>
+        </aside>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL 2: 28 Synthetic Samples Benchmark & Compliance Overview -->
+  <dialog class="saig-modal modal-wide" id="modalBenchmark">
+    <div class="modal-head">
+      <div>
+        <h2>样例核对</h2>
+        <div class="meta-line">本批标注与当前检测结果逐一对照，仅反映合成场景。</div>
+      </div>
+      <div class="modal-head-actions">
+        <span class="badge-safe" id="bmStatusBadge">待核对</span>
+        <button class="btn btn-sm" id="btnCloseBenchmarkModal" type="button">✕ 关闭</button>
+      </div>
+    </div>
+    <div class="modal-body modal-stack">
+      <div class="overview-top">
+        <section class="panel">
+          <div class="panel-header">
+            <h2>合成样例统计</h2>
+            <span class="badge-safe">按当前区域配置计算</span>
+          </div>
+          <div class="bm-kpi-grid" id="bmKpiGrid"></div>
+          <div class="table-wrap">
+            <table class="data-table" id="bmClassTable">
+              <thead>
+                <tr>
+                  <th>目标类别</th>
+                  <th>真值总数</th>
+                  <th>命中</th>
+                  <th>误检</th>
+                  <th>漏检</th>
+                  <th>精确率</th>
+                  <th>召回率</th>
+                  <th>类别准确率</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2>使用范围</h2>
+            <span class="badge-safe">合成演练</span>
+          </div>
+          <div class="redline-list">
+            <div class="redline-item">
+              <div class="rl-check">✓</div>
+              <div>
+                <div class="rl-title">不识别人脸和身份</div>
+                <div class="rl-desc">只统计类别与位置，不输出个人身份信息。</div>
+              </div>
+            </div>
+            <div class="redline-item">
+              <div class="rl-check">✓</div>
+              <div>
+                <div class="rl-title">所有结果仅作「提示 · 待人工复核」</div>
+                <div class="rl-desc">值班人员核对后派单或排除误报。街口人员到场后确认结果。</div>
+              </div>
+            </div>
+            <div class="redline-item">
+              <div class="rl-check">✓</div>
+              <div>
+                <div class="rl-title">画面本地处理，保留样本标识</div>
+                <div class="rl-desc">样例均为本地合成，画面保留原标识。仅用于演练，不能当作真实现场。</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>平安街区 28 张本地 AI 合成模拟抓拍样本库（点击跳转实战视图）</h2>
+          <div class="filter-pills" id="galleryFilterPills">
+            <button class="chip active" data-gfilter="all">全部 (28)</button>
+            <button class="chip" data-gfilter="CAM-01">机位 01 黎黄陂路</button>
+            <button class="chip" data-gfilter="CAM-02">机位 02 延庆里</button>
+            <button class="chip" data-gfilter="CAM-03">机位 03 江汉路广场</button>
+            <button class="chip" data-gfilter="alert">含闯入/穿行事件</button>
+          </div>
+        </div>
+        <div class="gallery-grid" id="galleryGrid"></div>
+      </section>
+    </div>
+  </dialog>
+
+  <!-- MODAL 3: LAN QR Code for Street Patrol Phone Terminal -->
+  <dialog class="saig-modal modal-qr" id="modalQr">
+    <div class="modal-head">
+      <div>
+        <h2>步行街口劝导手机端 · 局域网扫码连线</h2>
+        <div class="meta-line">同一局域网手机扫码即开劝导端</div>
+      </div>
+      <button class="btn btn-sm" id="btnCloseQrModal" type="button">✕ 关闭</button>
+    </div>
+    <div class="modal-body qr-modal-body">
+      <div class="qr-svg-wrap" id="qrCanvasBox"></div>
+      <div class="qr-url-text" id="qrTargetUrl">正在获取局域网地址...</div>
+      <div class="qr-actions-row">
+        <a class="btn btn-sm btn-primary" href="/patrol.html" target="_blank" rel="noopener">进入街口劝导端</a>
+        <a class="btn btn-sm" href="/split.html" target="_blank" rel="noopener">打开双端分屏</a>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast"></div>
+  <script src="/qr.js"></script>
+  <script type="module" src="/app.js"></script>
+  <script src="./live-synth.js" defer></script>
+</body>
+</html>

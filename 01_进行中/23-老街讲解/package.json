@@ -1,0 +1,14 @@
+{
+  "name": "jiangan-old-street-story-agent",
+  "version": "1.0.0",
+  "description": "江岸老街故事讲解智能体 — 覆盖江岸老街及周边12处历史建筑的中英双语语音讲解与出处核验系统（零外部依赖）",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {}
+}

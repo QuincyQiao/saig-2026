@@ -1,0 +1,65 @@
+/* AI 智能录项 · 核价助理 */
+.assistant{padding:12px 14px 14px;margin-bottom:12px}
+.assistant-head{margin-bottom:10px;flex-wrap:wrap;gap:8px}
+.assistant h2{font-size:14px}
+.assistant h2 span{color:var(--mute);font-weight:500}
+.assistant .actions{gap:6px;flex-wrap:wrap}
+.assistant button:not(.primary){font-size:12.5px;height:28px;padding:0 10px;border-color:transparent;background:#F1F4F7;color:var(--ink-2)}
+.assistant button:not(.primary):hover{background:var(--steel-50);color:var(--steel);border-color:var(--steel-100)}
+.assistant .live{margin-right:6px}
+.saig-composer{display:flex;gap:8px;align-items:stretch}
+.saig-textarea{width:100%;min-width:0;padding:9px 12px;border:1px solid var(--line);border-radius:var(--r-sm);font:inherit;resize:vertical;line-height:22px;min-height:42px;color:var(--ink);background:var(--sunken)}
+.saig-textarea:focus{outline:none;background:var(--panel);border-color:var(--steel-300);box-shadow:0 0 0 2px #234B6E1F}
+.saig-textarea::placeholder{color:var(--faint)}
+.saig-textarea:disabled{opacity:.6}
+.saig-send-btn{height:auto;min-height:42px;padding:0 14px}
+#more,#preview{margin-top:10px}
+#more small{color:var(--mute);font-size:12px;margin-left:auto}
+#more kbd{display:inline-block;font-size:11px;line-height:16px;padding:0 4px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;background:var(--panel);color:var(--ink-2)}
+#remote{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12.5px;color:var(--amber-700)}
+#remote input{accent-color:var(--amber);margin:0}
+
+/* 对话记录 */
+.saig-chat-feed:not(:empty){background:var(--sunken);border:1px solid var(--line);border-radius:var(--r);padding:4px 12px;max-height:260px;overflow:auto;margin-bottom:10px;overflow-wrap:anywhere}
+.saig-chat-feed>div{padding:8px 0;border-bottom:1px solid var(--line-soft);animation:rise 150ms var(--ease)}
+.saig-chat-feed>div:last-child{border-bottom:0}
+.saig-chat-feed strong{display:block;color:var(--steel);font-size:12.5px;font-weight:650}
+.saig-chat-feed p{white-space:pre-line;line-height:1.7;margin:3px 0 0;font-size:13px;color:var(--ink-2)}
+
+/* AI 物料整理 · 结果卡 */
+#preview .ai-card{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);overflow:hidden;animation:rise 150ms var(--ease)}
+.ai-head{padding:8px 10px 8px 12px;background:var(--sunken);border-bottom:1px solid var(--line);justify-content:flex-start;gap:8px;flex-wrap:wrap}
+.ai-label{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:650;color:var(--steel)}
+.ai-label svg{width:14px;height:14px}
+.ai-head>b{font-size:13px;font-weight:600;color:var(--ink)}
+.ai-head #cancelEntry{margin-left:auto}
+#preview ul{max-height:200px;overflow:auto;list-style:none;margin:0;padding:0;overflow-wrap:anywhere}
+#preview li{display:grid;grid-template-columns:64px minmax(0,1fr) auto 104px;align-items:center;gap:10px;padding:0 12px;min-height:36px;border-bottom:1px solid var(--line-soft);font-size:13px}
+#preview li code{font-size:12px;font-weight:600;color:var(--ink-2)}
+#preview li .nm{font-weight:600;min-width:0}
+#preview li .nm small{font-weight:400;color:var(--mute);font-size:12px;margin-left:8px}
+#preview li .qx{color:var(--ink-2);text-align:right;white-space:nowrap}
+#preview li strong{text-align:right;font-weight:650;white-space:nowrap}
+.ai-sum{display:flex;justify-content:space-between;align-items:baseline;padding:8px 12px;border-bottom:1px solid var(--line-soft)}
+.ai-sum span{font-size:12px;color:var(--mute)}
+.ai-sum strong{font-size:15px;font-weight:700;color:var(--steel)}
+#preview .ai-card .basis{margin:8px 12px 0}
+#preview .actions{justify-content:flex-end;padding:10px 12px 12px;gap:6px}
+#mergeMode{height:32px;padding:0 8px;background:var(--panel);color:var(--ink);border-radius:var(--r-sm);border:1px solid var(--line);font:inherit;font-size:12.5px}
+#applyEntry svg{width:15px;height:15px}
+
+@media(max-width:700px){
+  .assistant{padding:12px}
+  .assistant .live{margin-right:0}
+  .assistant button:not(.primary){padding:0 8px;font-size:12px;min-height:40px}
+  .saig-send-btn{padding:0 10px}
+  .saig-send-btn i{display:none}
+  .saig-textarea{min-height:64px}
+  #more small{display:none}
+  #preview li{grid-template-columns:52px minmax(0,1fr) auto;row-gap:0;padding:6px 12px}
+  #preview li .qx{grid-column:2;text-align:left;font-size:12px;color:var(--mute)}
+  #preview li strong{grid-column:3;grid-row:1}
+  #preview li .nm small{display:block;margin-left:0}
+  #preview .actions{display:grid;grid-template-columns:1fr}
+  #mergeMode{height:40px}
+}

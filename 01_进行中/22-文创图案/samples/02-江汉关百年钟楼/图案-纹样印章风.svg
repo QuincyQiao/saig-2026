@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="1600" height="1200" role="img" aria-label="江汉关百年钟楼 - 纹样印章风">
+  <title>江汉关百年钟楼 · 纹样印章风</title>
+  <desc>落成于1924年，花岗岩古典主义立面配科林斯柱廊，高耸四面大钟钟楼与八角穹顶风向标塔尖庄重典雅。 | AI 辅助生成矢量图案标识（SAIG-AIGC） | 选手原创程序矢量绘制 + 公有领域历史测绘参考</desc>
+  <metadata>
+    <saig-provenance xmlns="urn:saig2026:jiangan:cultural-pattern">
+      <theme>江汉关百年钟楼</theme>
+      <style>纹样印章风</style>
+      <sourceType>选手原创程序矢量绘制 / 公有领域历史测绘参考</sourceType>
+      <historicalReference>公有领域历史测绘参考（1924年江汉关大楼公开建筑立面比例与全国重点文物保护单位公开建档资料）</historicalReference>
+      <aiLabel>AI 辅助生成矢量图案标识（SAIG-AIGC）</aiLabel>
+      <aiCode>SAIG-AIGC</aiCode>
+      <heritageRespect>尊重历史建筑原貌与比例</heritageRespect>
+    </saig-provenance>
+  </metadata>
+  
+    <g class="style-emblem-pattern">
+      <defs>
+        <pattern id="p3-emblem_pattern-lattice" width="40" height="40" patternUnits="userSpaceOnUse">
+          <rect width="40" height="40" fill="#F6F8F6"/>
+          <path d="M 20 0 L 40 20 L 20 40 L 0 20 Z" fill="none" stroke="#B58A4A" stroke-width="0.9" opacity="0.34"/>
+          <rect x="14" y="14" width="12" height="12" fill="none" stroke="#2A5C55" stroke-width="0.7" opacity="0.28"/>
+          <circle cx="20" cy="20" r="2" fill="#2A5C55" opacity="0.25"/>
+        </pattern>
+        <clipPath id="p3-emblem_pattern-medallion-clip">
+          <circle cx="400" cy="288" r="204"/>
+        </clipPath>
+      </defs>
+
+      <!-- Repeating Jiang'an geometric brick-diamond textile background -->
+      <rect x="0" y="0" width="800" height="600" fill="url(#p3-emblem_pattern-lattice)"/>
+
+      <!-- Outer ornamental Chinese fretwork border -->
+      <rect x="24" y="24" width="752" height="552" fill="none" stroke="#2A5C55" stroke-width="3.5"/>
+      <rect x="34" y="34" width="732" height="532" fill="none" stroke="#B58A4A" stroke-width="1.4"/>
+      
+  <g transform="translate(44, 44) scale(1.15, 1.15)" fill="none" stroke="#2A5C55" stroke-width="1.8" stroke-linecap="square">
+    <path d="M 0 0 H 34 V 10 H 10 V 24 H 24 V 16 H 16"/>
+    <path d="M 0 0 V 34 H 10"/>
+  </g>
+      
+  <g transform="translate(756, 44) scale(-1.15, 1.15)" fill="none" stroke="#2A5C55" stroke-width="1.8" stroke-linecap="square">
+    <path d="M 0 0 H 34 V 10 H 10 V 24 H 24 V 16 H 16"/>
+    <path d="M 0 0 V 34 H 10"/>
+  </g>
+      
+  <g transform="translate(44, 556) scale(1.15, -1.15)" fill="none" stroke="#2A5C55" stroke-width="1.8" stroke-linecap="square">
+    <path d="M 0 0 H 34 V 10 H 10 V 24 H 24 V 16 H 16"/>
+    <path d="M 0 0 V 34 H 10"/>
+  </g>
+      
+  <g transform="translate(756, 556) scale(-1.15, -1.15)" fill="none" stroke="#2A5C55" stroke-width="1.8" stroke-linecap="square">
+    <path d="M 0 0 H 34 V 10 H 10 V 24 H 24 V 16 H 16"/>
+    <path d="M 0 0 V 34 H 10"/>
+  </g>
+
+      <!-- Four symmetrical corner heritage badges -->
+      
+        <g transform="translate(108, 108)">
+          <polygon points="0,-24 24,0 0,24 -24,0" fill="#E9F0EC" stroke="#2A5C55" stroke-width="1.6"/>
+          <polygon points="0,-14 14,0 0,14 -14,0" fill="#B58A4A" opacity="0.7"/>
+          <circle cx="0" cy="0" r="4.5" fill="#2A5C55"/>
+        </g>
+        <g transform="translate(692, 108)">
+          <polygon points="0,-24 24,0 0,24 -24,0" fill="#E9F0EC" stroke="#2A5C55" stroke-width="1.6"/>
+          <polygon points="0,-14 14,0 0,14 -14,0" fill="#B58A4A" opacity="0.7"/>
+          <circle cx="0" cy="0" r="4.5" fill="#2A5C55"/>
+        </g>
+        <g transform="translate(108, 492)">
+          <polygon points="0,-24 24,0 0,24 -24,0" fill="#E9F0EC" stroke="#2A5C55" stroke-width="1.6"/>
+          <polygon points="0,-14 14,0 0,14 -14,0" fill="#B58A4A" opacity="0.7"/>
+          <circle cx="0" cy="0" r="4.5" fill="#2A5C55"/>
+        </g>
+        <g transform="translate(692, 492)">
+          <polygon points="0,-24 24,0 0,24 -24,0" fill="#E9F0EC" stroke="#2A5C55" stroke-width="1.6"/>
+          <polygon points="0,-14 14,0 0,14 -14,0" fill="#B58A4A" opacity="0.7"/>
+          <circle cx="0" cy="0" r="4.5" fill="#2A5C55"/>
+        </g>
+
+      <!-- Side decorative key-fret ribbons -->
+      <g stroke="#2A5C55" stroke-width="1.4" fill="none" opacity="0.72">
+        <line x1="78" y1="288" x2="176" y2="288"/>
+        <circle cx="126" cy="288" r="14" fill="#F6F8F6"/>
+        <circle cx="126" cy="288" r="7" fill="#B58A4A"/>
+        <line x1="624" y1="288" x2="722" y2="288"/>
+        <circle cx="674" cy="288" r="14" fill="#F6F8F6"/>
+        <circle cx="674" cy="288" r="7" fill="#B58A4A"/>
+      </g>
+
+      <!-- Central Circular Architectural Medallion -->
+      <circle cx="400" cy="288" r="222" fill="#F6F8F6" stroke="#2A5C55" stroke-width="3.5"/>
+      <circle cx="400" cy="288" r="213" fill="none" stroke="#B58A4A" stroke-width="1.6" stroke-dasharray="8 4"/>
+      <circle cx="400" cy="288" r="204" fill="#E2ECE7" stroke="#1E2A29" stroke-width="1.4"/>
+
+      <!-- Clipped centered architectural landmark inside medallion -->
+      <g clip-path="url(#p3-emblem_pattern-medallion-clip)">
+        <circle cx="400" cy="260" r="120" fill="#E9F0EC"/>
+        <g transform="translate(88, 66) scale(0.78)">
+          
+  <g class="architecture-jianghan">
+    <!-- Yangtze River ripples along base -->
+    <g stroke="#2A5C55" fill="none" stroke-width="1.3" opacity="0.5">
+      <path d="M 110 492 Q 160 484 210 492 T 310 492 T 410 492 T 510 492 T 610 492 T 690 492"/>
+      <path d="M 145 502 Q 195 496 245 502 T 345 502 T 445 502 T 545 502 T 655 502"/>
+    </g>
+
+    <!-- Main 4-story neoclassical building body -->
+    <rect x="152" y="314" width="496" height="162" fill="#EEF4F0" stroke="#1E2A29" stroke-width="1.5"/>
+    <rect x="152" y="414" width="496" height="62" fill="#E2ECE7" stroke="#1E2A29" stroke-width="1.3"/>
+    <line x1="154" y1="326" x2="646" y2="326" stroke="#1E2A29" stroke-width="0.6" opacity="0.16"/><line x1="154" y1="340" x2="646" y2="340" stroke="#1E2A29" stroke-width="0.6" opacity="0.16"/><line x1="154" y1="354" x2="646" y2="354" stroke="#1E2A29" stroke-width="0.6" opacity="0.16"/><line x1="154" y1="368" x2="646" y2="368" stroke="#1E2A29" stroke-width="0.6" opacity="0.16"/><line x1="154" y1="382" x2="646" y2="382" stroke="#1E2A29" stroke-width="0.6" opacity="0.16"/><line x1="154" y1="396" x2="646" y2="396" stroke="#1E2A29" stroke-width="0.6" opacity="0.16"/><line x1="154" y1="410" x2="646" y2="410" stroke="#1E2A29" stroke-width="0.6" opacity="0.16"/><line x1="154" y1="424" x2="646" y2="424" stroke="#1E2A29" stroke-width="0.6" opacity="0.16"/><line x1="154" y1="438" x2="646" y2="438" stroke="#1E2A29" stroke-width="0.6" opacity="0.16"/><line x1="154" y1="452" x2="646" y2="452" stroke="#1E2A29" stroke-width="0.6" opacity="0.16"/><line x1="154" y1="466" x2="646" y2="466" stroke="#1E2A29" stroke-width="0.6" opacity="0.16"/>
+
+    <!-- Roof balustrade parapet & cornice -->
+    <rect x="144" y="302" width="512" height="12" fill="#B58A4A" opacity="0.85" stroke="#1E2A29" stroke-width="1.3"/>
+    <rect x="152" y="292" width="496" height="10" fill="#EEF4F0" stroke="#1E2A29" stroke-width="1.1"/>
+
+    <!-- Side wing windows -->
+    
+      <path d="M 171 392 V 356 A 13 13 0 0 1 197 356 V 392 Z" fill="#1D3E3A" stroke="#1E2A29" stroke-width="1.1"/>
+      <line x1="184" y1="344" x2="184" y2="392" stroke="#EEF4F0" stroke-width="1"/>
+      <line x1="171" y1="368" x2="197" y2="368" stroke="#EEF4F0" stroke-width="1"/>
+      <!-- Ground arched window -->
+      <path d="M 172 458 V 426 A 12 12 0 0 1 196 426 V 458 Z" fill="#1D3E3A" opacity="0.88" stroke="#1E2A29" stroke-width="1.1"/>
+      <path d="M 219 392 V 356 A 13 13 0 0 1 245 356 V 392 Z" fill="#1D3E3A" stroke="#1E2A29" stroke-width="1.1"/>
+      <line x1="232" y1="344" x2="232" y2="392" stroke="#EEF4F0" stroke-width="1"/>
+      <line x1="219" y1="368" x2="245" y2="368" stroke="#EEF4F0" stroke-width="1"/>
+      <!-- Ground arched window -->
+      <path d="M 220 458 V 426 A 12 12 0 0 1 244 426 V 458 Z" fill="#1D3E3A" opacity="0.88" stroke="#1E2A29" stroke-width="1.1"/>
+      <path d="M 267 392 V 356 A 13 13 0 0 1 293 356 V 392 Z" fill="#1D3E3A" stroke="#1E2A29" stroke-width="1.1"/>
+      <line x1="280" y1="344" x2="280" y2="392" stroke="#EEF4F0" stroke-width="1"/>
+      <line x1="267" y1="368" x2="293" y2="368" stroke="#EEF4F0" stroke-width="1"/>
+      <!-- Ground arched window -->
+      <path d="M 268 458 V 426 A 12 12 0 0 1 292 426 V 458 Z" fill="#1D3E3A" opacity="0.88" stroke="#1E2A29" stroke-width="1.1"/>
+      <path d="M 507 392 V 356 A 13 13 0 0 1 533 356 V 392 Z" fill="#1D3E3A" stroke="#1E2A29" stroke-width="1.1"/>
+      <line x1="520" y1="344" x2="520" y2="392" stroke="#EEF4F0" stroke-width="1"/>
+      <line x1="507" y1="368" x2="533" y2="368" stroke="#EEF4F0" stroke-width="1"/>
+      <!-- Ground arched window -->
+      <path d="M 508 458 V 426 A 12 12 0 0 1 532 426 V 458 Z" fill="#1D3E3A" opacity="0.88" stroke="#1E2A29" stroke-width="1.1"/>
+      <path d="M 555 392 V 356 A 13 13 0 0 1 581 356 V 392 Z" fill="#1D3E3A" stroke="#1E2A29" stroke-width="1.1"/>
+      <line x1="568" y1="344" x2="568" y2="392" stroke="#EEF4F0" stroke-width="1"/>
+      <line x1="555" y1="368" x2="581" y2="368" stroke="#EEF4F0" stroke-width="1"/>
+      <!-- Ground arched window -->
+      <path d="M 556 458 V 426 A 12 12 0 0 1 580 426 V 458 Z" fill="#1D3E3A" opacity="0.88" stroke="#1E2A29" stroke-width="1.1"/>
+      <path d="M 603 392 V 356 A 13 13 0 0 1 629 356 V 392 Z" fill="#1D3E3A" stroke="#1E2A29" stroke-width="1.1"/>
+      <line x1="616" y1="344" x2="616" y2="392" stroke="#EEF4F0" stroke-width="1"/>
+      <line x1="603" y1="368" x2="629" y2="368" stroke="#EEF4F0" stroke-width="1"/>
+      <!-- Ground arched window -->
+      <path d="M 604 458 V 426 A 12 12 0 0 1 628 426 V 458 Z" fill="#1D3E3A" opacity="0.88" stroke="#1E2A29" stroke-width="1.1"/>
+
+    <!-- Clock Tower Rising Center -->
+    <!-- Spire & Weathervane -->
+    <line x1="400" y1="68" x2="400" y2="112" stroke="#1E2A29" stroke-width="2.2"/>
+    <path d="M 388 80 H 416 M 408 76 L 416 80 L 408 84" fill="none" stroke="#1E2A29" stroke-width="1.6"/>
+    <circle cx="400" cy="96" r="4.5" fill="#B58A4A" stroke="#1E2A29" stroke-width="1.2"/>
+
+    <!-- Octagonal Dome Cupola -->
+    <path d="M 366 156 Q 368 114 400 108 Q 432 114 434 156 Z" fill="#2A5C55" stroke="#1E2A29" stroke-width="1.5"/>
+    <path d="M 400 108 Q 384 128 382 156 M 400 108 Q 416 128 418 156" fill="none" stroke="#EEF4F0" stroke-width="1" opacity="0.6"/>
+
+    <!-- Belfry Lantern Arcade -->
+    <rect x="358" y="156" width="84" height="36" fill="#EEF4F0" stroke="#1E2A29" stroke-width="1.5"/>
+    <path d="M 369 190 V 168 A 7 7 0 0 1 383 168 V 190 Z" fill="#1D3E3A"/>
+    <path d="M 392 190 V 166 A 8 8 0 0 1 408 166 V 190 Z" fill="#1D3E3A"/>
+    <path d="M 417 190 V 168 A 7 7 0 0 1 431 168 V 190 Z" fill="#1D3E3A"/>
+    <rect x="350" y="190" width="100" height="8" fill="#B58A4A" opacity="0.9" stroke="#1E2A29" stroke-width="1.2"/>
+
+    <!-- Square Clock Face Section -->
+    <rect x="354" y="198" width="92" height="68" fill="#EEF4F0" stroke="#1E2A29" stroke-width="1.5"/>
+    <circle cx="400" cy="230" r="30" fill="#B58A4A" opacity="0.85" stroke="#1E2A29" stroke-width="1.5"/>
+    <circle cx="400" cy="230" r="26" fill="#FAF7F2" stroke="#1E2A29" stroke-width="1.3"/>
+    <line x1="421.0" y1="230.0" x2="426.0" y2="230.0" stroke="#1E2A29" stroke-width="1.8"/><line x1="418.2" y1="240.5" x2="422.5" y2="243.0" stroke="#1E2A29" stroke-width="1"/><line x1="410.5" y1="248.2" x2="413.0" y2="252.5" stroke="#1E2A29" stroke-width="1"/><line x1="400.0" y1="251.0" x2="400.0" y2="256.0" stroke="#1E2A29" stroke-width="1.8"/><line x1="389.5" y1="248.2" x2="387.0" y2="252.5" stroke="#1E2A29" stroke-width="1"/><line x1="381.8" y1="240.5" x2="377.5" y2="243.0" stroke="#1E2A29" stroke-width="1"/><line x1="379.0" y1="230.0" x2="374.0" y2="230.0" stroke="#1E2A29" stroke-width="1.8"/><line x1="381.8" y1="219.5" x2="377.5" y2="217.0" stroke="#1E2A29" stroke-width="1"/><line x1="389.5" y1="211.8" x2="387.0" y2="207.5" stroke="#1E2A29" stroke-width="1"/><line x1="400.0" y1="209.0" x2="400.0" y2="204.0" stroke="#1E2A29" stroke-width="1.8"/><line x1="410.5" y1="211.8" x2="413.0" y2="207.5" stroke="#1E2A29" stroke-width="1"/><line x1="418.2" y1="219.5" x2="422.5" y2="217.0" stroke="#1E2A29" stroke-width="1"/>
+    <!-- Clock hands set to 10:10 (dignified symmetry) -->
+    <line x1="400" y1="230" x2="387" y2="220" stroke="#1E2A29" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="400" y1="230" x2="416" y2="217" stroke="#1E2A29" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="400" cy="230" r="3" fill="#2A5C55"/>
+
+    <!-- Lower Tower Pedestal -->
+    <rect x="344" y="266" width="112" height="36" fill="#E2ECE7" stroke="#1E2A29" stroke-width="1.5"/>
+    <rect x="378" y="274" width="44" height="18" fill="#2A5C55" stroke="#1E2A29" stroke-width="1.1"/>
+    <text x="400" y="287" font-family="'Songti SC','STSong',serif" font-size="11" font-weight="700" fill="#FAF7F2" text-anchor="middle" letter-spacing="3">江汉关</text>
+
+    <!-- Central Classical Portico & Pediment -->
+    <polygon points="302,326 400,290 498,326" fill="#E2ECE7" stroke="#1E2A29" stroke-width="1.5"/>
+    <polygon points="322,322 400,298 478,322" fill="#2A5C55" opacity="0.25" stroke="#1E2A29" stroke-width="1"/>
+    <rect x="306" y="326" width="188" height="90" fill="#1D3E3A" opacity="0.26"/>
+    
+      <rect x="317" y="336" width="14" height="72" fill="#EEF4F0" stroke="#1E2A29" stroke-width="1.2"/>
+      <line x1="321.5" y1="340" x2="321.5" y2="404" stroke="#1E2A29" stroke-width="0.6" opacity="0.45"/>
+      <line x1="326.5" y1="340" x2="326.5" y2="404" stroke="#1E2A29" stroke-width="0.6" opacity="0.45"/>
+      <rect x="313" y="330" width="22" height="7" fill="#B58A4A" stroke="#1E2A29" stroke-width="1"/>
+      <rect x="314" y="408" width="20" height="6" fill="#E2ECE7" stroke="#1E2A29" stroke-width="1"/>
+      <rect x="353" y="336" width="14" height="72" fill="#EEF4F0" stroke="#1E2A29" stroke-width="1.2"/>
+      <line x1="357.5" y1="340" x2="357.5" y2="404" stroke="#1E2A29" stroke-width="0.6" opacity="0.45"/>
+      <line x1="362.5" y1="340" x2="362.5" y2="404" stroke="#1E2A29" stroke-width="0.6" opacity="0.45"/>
+      <rect x="349" y="330" width="22" height="7" fill="#B58A4A" stroke="#1E2A29" stroke-width="1"/>
+      <rect x="350" y="408" width="20" height="6" fill="#E2ECE7" stroke="#1E2A29" stroke-width="1"/>
+      <rect x="433" y="336" width="14" height="72" fill="#EEF4F0" stroke="#1E2A29" stroke-width="1.2"/>
+      <line x1="437.5" y1="340" x2="437.5" y2="404" stroke="#1E2A29" stroke-width="0.6" opacity="0.45"/>
+      <line x1="442.5" y1="340" x2="442.5" y2="404" stroke="#1E2A29" stroke-width="0.6" opacity="0.45"/>
+      <rect x="429" y="330" width="22" height="7" fill="#B58A4A" stroke="#1E2A29" stroke-width="1"/>
+      <rect x="430" y="408" width="20" height="6" fill="#E2ECE7" stroke="#1E2A29" stroke-width="1"/>
+      <rect x="469" y="336" width="14" height="72" fill="#EEF4F0" stroke="#1E2A29" stroke-width="1.2"/>
+      <line x1="473.5" y1="340" x2="473.5" y2="404" stroke="#1E2A29" stroke-width="0.6" opacity="0.45"/>
+      <line x1="478.5" y1="340" x2="478.5" y2="404" stroke="#1E2A29" stroke-width="0.6" opacity="0.45"/>
+      <rect x="465" y="330" width="22" height="7" fill="#B58A4A" stroke="#1E2A29" stroke-width="1"/>
+      <rect x="466" y="408" width="20" height="6" fill="#E2ECE7" stroke="#1E2A29" stroke-width="1"/>
+
+    <!-- Grand Triple Arched Entrance Portal -->
+    <rect x="306" y="414" width="188" height="62" fill="#EEF4F0" stroke="#1E2A29" stroke-width="1.4"/>
+    <path d="M 382 476 V 438 A 18 18 0 0 1 418 438 V 476 Z" fill="#1D3E3A" stroke="#1E2A29" stroke-width="1.3"/>
+    <path d="M 332 476 V 444 A 14 14 0 0 1 360 444 V 476 Z" fill="#1D3E3A" stroke="#1E2A29" stroke-width="1.2"/>
+    <path d="M 440 476 V 444 A 14 14 0 0 1 468 444 V 476 Z" fill="#1D3E3A" stroke="#1E2A29" stroke-width="1.2"/>
+
+    <!-- Granite Grand Steps -->
+    <rect x="316" y="476" width="168" height="5" fill="#E2ECE7" stroke="#1E2A29" stroke-width="1"/>
+    <rect x="304" y="481" width="192" height="5" fill="#EEF4F0" stroke="#1E2A29" stroke-width="1"/>
+  </g>
+        </g>
+        <rect x="190" y="446" width="420" height="60" fill="#2A5C55"/>
+        <text x="400" y="472" font-family="'Georgia',serif" font-size="11.5" font-weight="700" fill="#F6F8F6" text-anchor="middle" letter-spacing="3">JIANGHAN CUSTOMS · 1924</text>
+      </g>
+
+      <!-- Bottom ribbon plaque -->
+      <rect x="210" y="514" width="380" height="40" rx="4" fill="#2A5C55" stroke="#1E2A29" stroke-width="1.4"/>
+      <rect x="215" y="519" width="370" height="30" rx="2" fill="none" stroke="#B58A4A" stroke-width="1"/>
+      <text x="400" y="540" font-family="'Songti SC','STSong','Noto Serif CJK SC',serif" font-size="19" font-weight="700" fill="#F6F8F6" text-anchor="middle" letter-spacing="5">江汉关百年钟楼</text>
+
+      <!-- Seal stamp -->
+      
+  <g class="jiangan-seal" transform="translate(606, 510)">
+    <rect x="0" y="0" width="44" height="44" rx="3" fill="#2A5C55" stroke="#2A5C55" stroke-width="1.5"/>
+    <rect x="2.5" y="2.5" width="39" height="39" rx="1.5" fill="none" stroke="#FAF7F2" stroke-width="1.2" opacity="0.9"/>
+    <text x="30.8" y="18.48" font-family="'Songti SC','STSong','Noto Serif CJK SC',serif" font-size="16" font-weight="700" fill="#FAF7F2" text-anchor="middle">江</text>
+    <text x="30.8" y="37.84" font-family="'Songti SC','STSong','Noto Serif CJK SC',serif" font-size="16" font-weight="700" fill="#FAF7F2" text-anchor="middle">汉</text>
+    <text x="13.2" y="18.48" font-family="'Songti SC','STSong','Noto Serif CJK SC',serif" font-size="16" font-weight="700" fill="#FAF7F2" text-anchor="middle">钟</text>
+    <text x="13.2" y="37.84" font-family="'Songti SC','STSong','Noto Serif CJK SC',serif" font-size="16" font-weight="700" fill="#FAF7F2" text-anchor="middle">声</text>
+  </g>
+
+      <!-- Required AIGC Label -->
+      <text x="400" y="590" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="9.5" fill="#5D736E" text-anchor="middle" letter-spacing="0.8">AI 辅助生成矢量图案标识（SAIG-AIGC） · 选手原创程序矢量绘制 · 公有领域历史测绘参考</text>
+    </g>
+</svg>

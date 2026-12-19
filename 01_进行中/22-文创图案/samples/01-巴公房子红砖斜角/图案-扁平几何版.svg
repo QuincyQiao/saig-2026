@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="1600" height="1200" role="img" aria-label="巴公房子红砖斜角 - 扁平几何版">
+  <title>巴公房子红砖斜角 · 扁平几何版</title>
+  <desc>始建于1910年，红砖清水墙呈经典锐角三角形展开，三层配坡屋顶老虎窗与连续半圆拱券外廊，白色窗套勾勒立面韵律。 | AI 辅助生成矢量图案标识（SAIG-AIGC） | 选手原创程序矢量绘制 + 公有领域历史测绘参考</desc>
+  <metadata>
+    <saig-provenance xmlns="urn:saig2026:jiangan:cultural-pattern">
+      <theme>巴公房子红砖斜角</theme>
+      <style>扁平几何版</style>
+      <sourceType>选手原创程序矢量绘制 / 公有领域历史测绘参考</sourceType>
+      <historicalReference>公有领域历史测绘参考（1910年汉口巴公房子公开历史立面比例与武汉市优秀历史建筑公开档案）</historicalReference>
+      <aiLabel>AI 辅助生成矢量图案标识（SAIG-AIGC）</aiLabel>
+      <aiCode>SAIG-AIGC</aiCode>
+      <heritageRespect>尊重历史建筑原貌与比例</heritageRespect>
+    </saig-provenance>
+  </metadata>
+  
+    <g class="style-flat-geometric">
+      <rect x="0" y="0" width="800" height="600" fill="#FAF7F2"/>
+      <!-- Geometric museum poster background bands -->
+      <rect x="34" y="34" width="732" height="532" fill="#EDE4D6" stroke="#2B2320" stroke-width="2"/>
+      <!-- Warm sun / moon disk behind architectural skyline -->
+      <circle cx="400" cy="252" r="168" fill="#F3ECE1"/>
+      <circle cx="400" cy="252" r="136" fill="#B58A4A" opacity="0.22"/>
+      <!-- Stylized cloud bands -->
+      <path d="M 96 156 H 224 A 12 12 0 0 1 224 180 H 136 A 12 12 0 0 1 136 156 Z" fill="#FAF7F2" opacity="0.72"/>
+      <path d="M 564 134 H 694 A 11 11 0 0 1 694 156 H 604 A 11 11 0 0 1 604 134 Z" fill="#FAF7F2" opacity="0.72"/>
+
+      <!-- Geometric top editorial banner -->
+      <rect x="34" y="34" width="732" height="44" fill="#9B3B2B"/>
+      <text x="58" y="61" font-family="'Georgia',serif" font-size="13" font-weight="700" fill="#FAF7F2" letter-spacing="3.5">BA GONG HOUSE · 1910</text>
+      <text x="742" y="61" font-family="'Songti SC','STSong',serif" font-size="13" fill="#F2EAE0" text-anchor="end" letter-spacing="2">武汉江岸 · 墨以文创</text>
+
+      <!-- Architectural hero illustration -->
+      <g transform="translate(0, -4)">
+        
+  <g class="architecture-bagong">
+    <!-- Ground plinth & perspective street curb -->
+    <polygon points="116,466 400,486 684,466 684,484 400,502 116,484" fill="#7B6A5E" opacity="0.45" stroke="#2B2320" stroke-width="1.2"/>
+    <line x1="94" y1="484" x2="706" y2="484" stroke="#2B2320" stroke-width="1.6"/>
+
+    <!-- Chimneys -->
+    <rect x="266" y="168" width="18" height="44" fill="#9B3B2B" stroke="#2B2320" stroke-width="1.5"/>
+    <rect x="262" y="164" width="26" height="6" fill="#F2EAE0" stroke="#2B2320" stroke-width="1.2"/>
+    <rect x="516" y="168" width="18" height="44" fill="#5E2820" stroke="#2B2320" stroke-width="1.5"/>
+    <rect x="512" y="164" width="26" height="6" fill="#F2EAE0" stroke="#2B2320" stroke-width="1.2"/>
+
+    <!-- Steep pitched mansard roof wings -->
+    <polygon points="400,152 162,226 144,274 400,236" fill="#5E2820" opacity="0.94" stroke="#2B2320" stroke-width="1.5"/>
+    <polygon points="400,152 638,226 656,274 400,236" fill="#5E2820" stroke="#2B2320" stroke-width="1.5"/>
+
+    <!-- Roof tile rib lines -->
+    <line x1="352.4" y1="166.8" x2="348.8" y2="243.6" stroke="#F2EAE0" stroke-width="1" opacity="0.5"/>
+              <line x1="447.6" y1="166.8" x2="451.2" y2="243.6" stroke="#F2EAE0" stroke-width="1" opacity="0.38"/><line x1="304.8" y1="181.6" x2="297.6" y2="251.2" stroke="#F2EAE0" stroke-width="1" opacity="0.5"/>
+              <line x1="495.2" y1="181.6" x2="502.4" y2="251.2" stroke="#F2EAE0" stroke-width="1" opacity="0.38"/><line x1="257.2" y1="196.4" x2="246.4" y2="258.8" stroke="#F2EAE0" stroke-width="1" opacity="0.5"/>
+              <line x1="542.8" y1="196.4" x2="553.6" y2="258.8" stroke="#F2EAE0" stroke-width="1" opacity="0.38"/><line x1="209.6" y1="211.2" x2="195.2" y2="266.4" stroke="#F2EAE0" stroke-width="1" opacity="0.5"/>
+              <line x1="590.4" y1="211.2" x2="604.8" y2="266.4" stroke="#F2EAE0" stroke-width="1" opacity="0.38"/>
+
+    <!-- Roof dormer windows -->
+    <g stroke="#2B2320" stroke-width="1.2">
+      <polygon points="278,222 296,204 314,222 314,244 278,244" fill="#F2EAE0"/>
+      <rect x="287" y="218" width="18" height="22" rx="8" fill="#2B2320"/>
+      <polygon points="486,222 504,204 522,222 522,244 486,244" fill="#F2EAE0"/>
+      <rect x="495" y="218" width="18" height="22" rx="8" fill="#2B2320"/>
+    </g>
+
+    <!-- Left & Right main red-brick facades forming iconic acute prow -->
+    <polygon points="400,238 144,276 144,468 400,484" fill="#9B3B2B" stroke="#2B2320" stroke-width="1.5"/>
+    <polygon points="400,238 656,276 656,468 400,484" fill="#5E2820" stroke="#2B2320" stroke-width="1.5"/>
+
+    <!-- Brick courses -->
+    <line x1="400" y1="248.0" x2="146" y2="282.0" stroke="#FAF7F2" stroke-width="0.7" opacity="0.16"/><line x1="400" y1="248.0" x2="654" y2="282.0" stroke="#FAF7F2" stroke-width="0.7" opacity="0.12"/><line x1="400" y1="263.1" x2="146" y2="294.7" stroke="#FAF7F2" stroke-width="0.7" opacity="0.16"/><line x1="400" y1="263.1" x2="654" y2="294.7" stroke="#FAF7F2" stroke-width="0.7" opacity="0.12"/><line x1="400" y1="278.3" x2="146" y2="307.4" stroke="#FAF7F2" stroke-width="0.7" opacity="0.16"/><line x1="400" y1="278.3" x2="654" y2="307.4" stroke="#FAF7F2" stroke-width="0.7" opacity="0.12"/><line x1="400" y1="293.4" x2="146" y2="320.1" stroke="#FAF7F2" stroke-width="0.7" opacity="0.16"/><line x1="400" y1="293.4" x2="654" y2="320.1" stroke="#FAF7F2" stroke-width="0.7" opacity="0.12"/><line x1="400" y1="308.6" x2="146" y2="332.9" stroke="#FAF7F2" stroke-width="0.7" opacity="0.16"/><line x1="400" y1="308.6" x2="654" y2="332.9" stroke="#FAF7F2" stroke-width="0.7" opacity="0.12"/><line x1="400" y1="323.7" x2="146" y2="345.6" stroke="#FAF7F2" stroke-width="0.7" opacity="0.16"/><line x1="400" y1="323.7" x2="654" y2="345.6" stroke="#FAF7F2" stroke-width="0.7" opacity="0.12"/><line x1="400" y1="338.9" x2="146" y2="358.3" stroke="#FAF7F2" stroke-width="0.7" opacity="0.16"/><line x1="400" y1="338.9" x2="654" y2="358.3" stroke="#FAF7F2" stroke-width="0.7" opacity="0.12"/><line x1="400" y1="354.0" x2="146" y2="371.0" stroke="#FAF7F2" stroke-width="0.7" opacity="0.16"/><line x1="400" y1="354.0" x2="654" y2="371.0" stroke="#FAF7F2" stroke-width="0.7" opacity="0.12"/><line x1="400" y1="369.1" x2="146" y2="383.7" stroke="#FAF7F2" stroke-width="0.7" opacity="0.16"/><line x1="400" y1="369.1" x2="654" y2="383.7" stroke="#FAF7F2" stroke-width="0.7" opacity="0.12"/><line x1="400" y1="384.3" x2="146" y2="396.4" stroke="#FAF7F2" stroke-width="0.7" opacity="0.16"/><line x1="400" y1="384.3" x2="654" y2="396.4" stroke="#FAF7F2" stroke-width="0.7" opacity="0.12"/><line x1="400" y1="399.4" x2="146" y2="409.1" stroke="#FAF7F2" stroke-width="0.7" opacity="0.16"/><line x1="400" y1="399.4" x2="654" y2="409.1" stroke="#FAF7F2" stroke-width="0.7" opacity="0.12"/><line x1="400" y1="414.6" x2="146" y2="421.9" stroke="#FAF7F2" stroke-width="0.7" opacity="0.16"/><line x1="400" y1="414.6" x2="654" y2="421.9" stroke="#FAF7F2" stroke-width="0.7" opacity="0.12"/><line x1="400" y1="429.7" x2="146" y2="434.6" stroke="#FAF7F2" stroke-width="0.7" opacity="0.16"/><line x1="400" y1="429.7" x2="654" y2="434.6" stroke="#FAF7F2" stroke-width="0.7" opacity="0.12"/><line x1="400" y1="444.9" x2="146" y2="447.3" stroke="#FAF7F2" stroke-width="0.7" opacity="0.16"/><line x1="400" y1="444.9" x2="654" y2="447.3" stroke="#FAF7F2" stroke-width="0.7" opacity="0.12"/><line x1="400" y1="460.0" x2="146" y2="460.0" stroke="#FAF7F2" stroke-width="0.7" opacity="0.16"/><line x1="400" y1="460.0" x2="654" y2="460.0" stroke="#FAF7F2" stroke-width="0.7" opacity="0.12"/>
+
+    <!-- Horizontal white stone belt courses -->
+    <polygon points="400,234 138,272 138,282 400,246 662,282 662,272" fill="#F2EAE0" stroke="#2B2320" stroke-width="1.3"/>
+    <polygon points="400,316 142,344 142,352 400,325 658,352 658,344" fill="#F2EAE0" stroke="#2B2320" stroke-width="1.1"/>
+    <polygon points="400,388 142,404 142,412 400,396 658,412 658,404" fill="#F2EAE0" stroke="#2B2320" stroke-width="1.1"/>
+
+    <!-- Rhythmic arched windows -->
+    
+        <g>
+          <path d="M 339.4 310.9 V 284.2 A 20.0 15.6 0 0 1 379.4 284.2 V 310.9 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 342.4 308.9 V 284.9 A 17.0 14.3 0 0 1 376.4 284.9 V 308.9 Z" fill="#B58A4A" opacity="0.9" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="359.4" y1="271.9" x2="359.4" y2="308.9" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="342.4" y1="292.9" x2="376.4" y2="292.9" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 420.6 310.9 V 284.2 A 20.0 15.6 0 0 1 460.6 284.2 V 310.9 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 423.6 308.9 V 284.9 A 17.0 14.3 0 0 1 457.6 284.9 V 308.9 Z" fill="#2B2320" opacity="0.88" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="440.6" y1="271.9" x2="440.6" y2="308.9" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="423.6" y1="292.9" x2="457.6" y2="292.9" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 285.2 316.3 V 290.0 A 18.4 14.2 0 0 1 322.0 290.0 V 316.3 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 288.2 314.3 V 290.6 A 15.4 12.9 0 0 1 319.0 290.6 V 314.3 Z" fill="#2B2320" opacity="0.9" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="303.6" y1="279.1" x2="303.6" y2="314.3" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="288.2" y1="299.0" x2="319.0" y2="299.0" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 478.0 316.3 V 290.0 A 18.4 14.2 0 0 1 514.8 290.0 V 316.3 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 481.0 314.3 V 290.6 A 15.4 12.9 0 0 1 511.8 290.6 V 314.3 Z" fill="#2B2320" opacity="0.88" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="496.4" y1="279.1" x2="496.4" y2="314.3" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="481.0" y1="299.0" x2="511.8" y2="299.0" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 231.1 321.6 V 295.8 A 16.8 12.7 0 0 1 264.7 295.8 V 321.6 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 234.1 319.6 V 296.4 A 13.8 11.6 0 0 1 261.7 296.4 V 319.6 Z" fill="#B58A4A" opacity="0.9" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="247.9" y1="286.2" x2="247.9" y2="319.6" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="234.1" y1="305.2" x2="261.7" y2="305.2" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 535.3 321.6 V 295.8 A 16.8 12.7 0 0 1 568.9 295.8 V 321.6 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 538.3 319.6 V 296.4 A 13.8 11.6 0 0 1 565.9 296.4 V 319.6 Z" fill="#2B2320" opacity="0.88" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="552.1" y1="286.2" x2="552.1" y2="319.6" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="538.3" y1="305.2" x2="565.9" y2="305.2" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 177.0 327.0 V 301.6 A 15.2 11.2 0 0 1 207.4 301.6 V 327.0 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 180.0 325.0 V 302.1 A 12.2 10.2 0 0 1 204.4 302.1 V 325.0 Z" fill="#2B2320" opacity="0.9" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="192.2" y1="293.4" x2="192.2" y2="325.0" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="180.0" y1="311.3" x2="204.4" y2="311.3" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 592.6 327.0 V 301.6 A 15.2 11.2 0 0 1 623.0 301.6 V 327.0 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 595.6 325.0 V 302.1 A 12.2 10.2 0 0 1 620.0 302.1 V 325.0 Z" fill="#2B2320" opacity="0.88" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="607.8" y1="293.4" x2="607.8" y2="325.0" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="595.6" y1="311.3" x2="620.0" y2="311.3" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 339.4 379.8 V 351.2 A 20.0 15.6 0 0 1 379.4 351.2 V 379.8 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 342.4 377.8 V 351.8 A 17.0 14.3 0 0 1 376.4 351.8 V 377.8 Z" fill="#B58A4A" opacity="0.9" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="359.4" y1="338.9" x2="359.4" y2="377.8" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="342.4" y1="360.9" x2="376.4" y2="360.9" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 420.6 379.8 V 351.2 A 20.0 15.6 0 0 1 460.6 351.2 V 379.8 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 423.6 377.8 V 351.8 A 17.0 14.3 0 0 1 457.6 351.8 V 377.8 Z" fill="#2B2320" opacity="0.88" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="440.6" y1="338.9" x2="440.6" y2="377.8" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="423.6" y1="360.9" x2="457.6" y2="360.9" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 285.2 383.2 V 355.1 A 18.4 14.2 0 0 1 322.0 355.1 V 383.2 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 288.2 381.2 V 355.7 A 15.4 12.9 0 0 1 319.0 355.7 V 381.2 Z" fill="#2B2320" opacity="0.9" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="303.6" y1="344.1" x2="303.6" y2="381.2" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="288.2" y1="365.1" x2="319.0" y2="365.1" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 478.0 383.2 V 355.1 A 18.4 14.2 0 0 1 514.8 355.1 V 383.2 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 481.0 381.2 V 355.7 A 15.4 12.9 0 0 1 511.8 355.7 V 381.2 Z" fill="#2B2320" opacity="0.88" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="496.4" y1="344.1" x2="496.4" y2="381.2" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="481.0" y1="365.1" x2="511.8" y2="365.1" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 231.1 386.5 V 358.9 A 16.8 12.7 0 0 1 264.7 358.9 V 386.5 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 234.1 384.5 V 359.5 A 13.8 11.6 0 0 1 261.7 359.5 V 384.5 Z" fill="#B58A4A" opacity="0.9" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="247.9" y1="349.4" x2="247.9" y2="384.5" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="234.1" y1="369.3" x2="261.7" y2="369.3" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 535.3 386.5 V 358.9 A 16.8 12.7 0 0 1 568.9 358.9 V 386.5 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 538.3 384.5 V 359.5 A 13.8 11.6 0 0 1 565.9 359.5 V 384.5 Z" fill="#2B2320" opacity="0.88" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="552.1" y1="349.4" x2="552.1" y2="384.5" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="538.3" y1="369.3" x2="565.9" y2="369.3" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 177.0 389.9 V 362.8 A 15.2 11.2 0 0 1 207.4 362.8 V 389.9 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 180.0 387.9 V 363.3 A 12.2 10.2 0 0 1 204.4 363.3 V 387.9 Z" fill="#2B2320" opacity="0.9" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="192.2" y1="354.6" x2="192.2" y2="387.9" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="180.0" y1="373.5" x2="204.4" y2="373.5" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 592.6 389.9 V 362.8 A 15.2 11.2 0 0 1 623.0 362.8 V 389.9 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 595.6 387.9 V 363.3 A 12.2 10.2 0 0 1 620.0 363.3 V 387.9 Z" fill="#2B2320" opacity="0.88" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="607.8" y1="354.6" x2="607.8" y2="387.9" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="595.6" y1="373.5" x2="620.0" y2="373.5" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 339.4 450.5 V 419.9 A 20.0 15.6 0 0 1 379.4 419.9 V 450.5 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 342.4 448.5 V 420.5 A 17.0 14.3 0 0 1 376.4 420.5 V 448.5 Z" fill="#B58A4A" opacity="0.9" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="359.4" y1="407.6" x2="359.4" y2="448.5" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="342.4" y1="430.7" x2="376.4" y2="430.7" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 420.6 450.5 V 419.9 A 20.0 15.6 0 0 1 460.6 419.9 V 450.5 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 423.6 448.5 V 420.5 A 17.0 14.3 0 0 1 457.6 420.5 V 448.5 Z" fill="#2B2320" opacity="0.88" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="440.6" y1="407.6" x2="440.6" y2="448.5" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="423.6" y1="430.7" x2="457.6" y2="430.7" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 285.2 451.4 V 421.4 A 18.4 14.2 0 0 1 322.0 421.4 V 451.4 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 288.2 449.4 V 422.0 A 15.4 12.9 0 0 1 319.0 422.0 V 449.4 Z" fill="#2B2320" opacity="0.9" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="303.6" y1="410.4" x2="303.6" y2="449.4" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="288.2" y1="432.5" x2="319.0" y2="432.5" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 478.0 451.4 V 421.4 A 18.4 14.2 0 0 1 514.8 421.4 V 451.4 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 481.0 449.4 V 422.0 A 15.4 12.9 0 0 1 511.8 422.0 V 449.4 Z" fill="#2B2320" opacity="0.88" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="496.4" y1="410.4" x2="496.4" y2="449.4" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="481.0" y1="432.5" x2="511.8" y2="432.5" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 231.1 452.3 V 422.9 A 16.8 12.7 0 0 1 264.7 422.9 V 452.3 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 234.1 450.3 V 423.4 A 13.8 11.6 0 0 1 261.7 423.4 V 450.3 Z" fill="#B58A4A" opacity="0.9" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="247.9" y1="413.3" x2="247.9" y2="450.3" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="234.1" y1="434.2" x2="261.7" y2="434.2" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 535.3 452.3 V 422.9 A 16.8 12.7 0 0 1 568.9 422.9 V 452.3 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 538.3 450.3 V 423.4 A 13.8 11.6 0 0 1 565.9 423.4 V 450.3 Z" fill="#2B2320" opacity="0.88" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="552.1" y1="413.3" x2="552.1" y2="450.3" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="538.3" y1="434.2" x2="565.9" y2="434.2" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 177.0 453.1 V 424.4 A 15.2 11.2 0 0 1 207.4 424.4 V 453.1 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 180.0 451.1 V 424.9 A 12.2 10.2 0 0 1 204.4 424.9 V 451.1 Z" fill="#2B2320" opacity="0.9" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="192.2" y1="416.1" x2="192.2" y2="451.1" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="180.0" y1="436.0" x2="204.4" y2="436.0" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+        <g>
+          <path d="M 592.6 453.1 V 424.4 A 15.2 11.2 0 0 1 623.0 424.4 V 453.1 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1"/>
+          <path d="M 595.6 451.1 V 424.9 A 12.2 10.2 0 0 1 620.0 424.9 V 451.1 Z" fill="#2B2320" opacity="0.88" stroke="#2B2320" stroke-width="0.9"/>
+          <line x1="607.8" y1="416.1" x2="607.8" y2="451.1" stroke="#F2EAE0" stroke-width="1"/>
+          <line x1="595.6" y1="436.0" x2="620.0" y2="436.0" stroke="#F2EAE0" stroke-width="1"/>
+        </g>
+
+    <!-- Central acute prow tower & ornate corner entrance + spire -->
+    <polygon points="376,228 400,218 424,228 424,484 400,490 376,484" fill="#9B3B2B" stroke="#2B2320" stroke-width="1.5"/>
+    <polygon points="400,218 424,228 424,484 400,490" fill="#5E2820" opacity="0.65"/>
+    <!-- Prow roof pavilion & finial -->
+    <polygon points="372,226 400,116 428,226" fill="#5E2820" stroke="#2B2320" stroke-width="1.5"/>
+    <line x1="400" y1="88" x2="400" y2="118" stroke="#2B2320" stroke-width="2.2"/>
+    <circle cx="400" cy="96" r="4.5" fill="#B58A4A" stroke="#2B2320" stroke-width="1.2"/>
+    <!-- Prow corner decorative windows & main entrance arch -->
+    <rect x="387" y="182" width="26" height="32" rx="13" fill="#F2EAE0" stroke="#2B2320" stroke-width="1.2"/>
+    <rect x="392" y="188" width="16" height="22" rx="8" fill="#B58A4A" stroke="#2B2320" stroke-width="1"/>
+    <rect x="388" y="254" width="24" height="44" rx="12" fill="#F2EAE0" stroke="#2B2320" stroke-width="1.2"/>
+    <rect x="392" y="259" width="16" height="35" rx="8" fill="#2B2320"/>
+    <rect x="388" y="330" width="24" height="44" rx="12" fill="#F2EAE0" stroke="#2B2320" stroke-width="1.2"/>
+    <rect x="392" y="335" width="16" height="35" rx="8" fill="#B58A4A" stroke="#2B2320" stroke-width="0.9"/>
+    <!-- Ground corner archway portal -->
+    <path d="M 382 486 V 426 A 18 18 0 0 1 418 426 V 486 Z" fill="#F2EAE0" stroke="#2B2320" stroke-width="1.4"/>
+    <path d="M 387 486 V 429 A 13 13 0 0 1 413 429 V 486 Z" fill="#2B2320"/>
+    <!-- Prow vertical edge highlight -->
+    <line x1="400" y1="218" x2="400" y2="490" stroke="#2B2320" stroke-width="1.4" opacity="0.55"/>
+  </g>
+      </g>
+
+      <!-- Layered ground bar -->
+      <rect x="34" y="482" width="732" height="84" fill="#FAF7F2"/>
+      <rect x="34" y="482" width="732" height="6" fill="#B58A4A"/>
+      <text x="64" y="524" font-family="'Songti SC','STSong','Noto Serif CJK SC',serif" font-size="25" font-weight="700" fill="#2B2320" letter-spacing="4">巴公房子红砖斜角</text>
+      <text x="64" y="546" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="11.5" fill="#7B6A5E" letter-spacing="1">1910年 · 武汉市江岸区鄱阳街与洞庭街交汇处</text>
+
+      <!-- Color swatch bars (editorial print aesthetic) -->
+      <g transform="translate(550, 514)">
+        <rect x="0" y="0" width="24" height="10" fill="#9B3B2B"/>
+        <rect x="30" y="0" width="24" height="10" fill="#5E2820"/>
+        <rect x="60" y="0" width="24" height="10" fill="#B58A4A"/>
+        <rect x="90" y="0" width="24" height="10" fill="#2B2320"/>
+      </g>
+
+      
+  <g class="jiangan-seal" transform="translate(692, 498)">
+    <rect x="0" y="0" width="48" height="48" rx="3" fill="#9B3B2B" stroke="#9B3B2B" stroke-width="1.5"/>
+    <rect x="2.5" y="2.5" width="43" height="43" rx="1.5" fill="none" stroke="#FAF7F2" stroke-width="1.2" opacity="0.9"/>
+    <text x="33.6" y="20.16" font-family="'Songti SC','STSong','Noto Serif CJK SC',serif" font-size="17" font-weight="700" fill="#FAF7F2" text-anchor="middle">巴</text>
+    <text x="33.6" y="41.28" font-family="'Songti SC','STSong','Noto Serif CJK SC',serif" font-size="17" font-weight="700" fill="#FAF7F2" text-anchor="middle">公</text>
+    <text x="14.399999999999999" y="20.16" font-family="'Songti SC','STSong','Noto Serif CJK SC',serif" font-size="17" font-weight="700" fill="#FAF7F2" text-anchor="middle">红</text>
+    <text x="14.399999999999999" y="41.28" font-family="'Songti SC','STSong','Noto Serif CJK SC',serif" font-size="17" font-weight="700" fill="#FAF7F2" text-anchor="middle">砖</text>
+  </g>
+
+      <!-- Required AIGC Label -->
+      <text x="400" y="586" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="9.5" fill="#7B6A5E" text-anchor="middle" letter-spacing="0.8">AI 辅助生成矢量图案标识（SAIG-AIGC） · 选手原创程序矢量绘制 · 公有领域历史测绘参考</text>
+    </g>
+</svg>

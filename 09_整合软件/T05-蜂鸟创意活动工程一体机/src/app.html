@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>蜂鸟活动</title>
+<link rel="icon" href="./img/brand-logo.png" type="image/png">
+<link rel="stylesheet" href="./enterprise-console.css">
+<link rel="stylesheet" href="./dialogue.css">
+<script src="./dialogue.js"></script>
+<style>/* app-style */</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span id="logo"></span><span id="brandName">蜂鸟活动</span></div>
+  <button class="proj-pill" id="projPill" type="button" aria-haspopup="dialog" title="切换或新建项目"><i></i><b>样例</b><span>载入中</span></button>
+  <nav class="steps" id="steps" aria-label="四个步骤">
+    <button data-step="plan" class="on"><span class="n">1</span>活动方案</button>
+    <button data-step="quote"><span class="n">2</span>报价核对</button>
+    <button data-step="checkin"><span class="n">3</span>施工打卡</button>
+    <button data-step="prepress"><span class="n">4</span>印刷出图</button>
+  </nav>
+  <div class="tools">
+    <select id="venueSel" aria-label="场地"></select>
+    <span class="publish-control" tabindex="0"><button class="btn primary" id="shareBtn" type="button" disabled></button><span id="shareHint" role="tooltip"></span></span>
+    <div class="menu">
+      <button class="btn" id="exportBtn" type="button">导出</button>
+      <div class="pop" id="exportPop" hidden>
+        <button data-export="paper">报价单 · A4 打印</button>
+        <button data-export="contract">合同及附件 · A4 打印</button>
+        <button data-export="render">效果图</button>
+        <button data-export="plan">平面图</button>
+        <button data-export="materials">物料清单（Excel）</button>
+        <button data-export="quote">报价表（Excel）</button>
+        <button data-export="dxf">平面图（DXF）</button>
+        <button data-export="zip">全套文件（ZIP）</button>
+      </div>
+    </div>
+  </div>
+</header>
+<div class="guide" id="guideBar" role="status"></div>
+
+<main>
+  <section class="view on" id="view-plan">
+    <div class="work">
+      <div class="bar">
+        <div class="variants" id="variants"></div>
+        <div class="bar-right">
+          <div class="seg" id="viewSeg">
+            <button data-view="render" class="on">效果图</button>
+            <button data-view="3d">3D 视角</button>
+            <button data-view="plan">平面图</button>
+          </div>
+          <label class="check"><input type="checkbox" id="origToggle">原图</label>
+          <button type="button" id="alignPlan" class="btn small" hidden>导入底图</button>
+        </div>
+      </div>
+      <div class="stage" id="stage">
+        <div class="frame" id="frame">
+          <canvas id="renderCanvas" width="1600" height="1000"></canvas>
+          <canvas id="fadeCanvas" class="fade" width="1600" height="1000"></canvas>
+          <div id="frameHint" class="wm" aria-hidden="true">效果图示意 · AI 生成合成</div>
+          <canvas id="planCanvas" width="1600" height="1000" hidden></canvas>
+          <div id="view3d" class="v3d" hidden>
+            <div class="cams" id="cams"></div>
+            <div class="wm">效果图示意 · AI 生成合成</div>
+          </div>
+          <div class="calib" id="calibBar" hidden>
+            <b>透视校准</b>
+            <label>地平线<input type="range" id="cVy" min="0.25" max="0.8" step="0.002"><output id="oVy"></output></label>
+            <label>水平偏移<input type="range" id="cVx" min="0.25" max="0.75" step="0.002"><output id="oVx"></output></label>
+            <label>拍摄距离<input type="range" id="cZ0" min="0.3" max="8" step="0.05"><output id="oZ0"></output></label>
+            <label>视角<input type="range" id="cF" min="0.28" max="1.2" step="0.005"><output id="oF"></output></label>
+            <button class="btn small" id="calibReset" type="button">复位</button>
+            <button class="btn small primary" id="calibDone" type="button">完成校准</button>
+          </div>
+        </div>
+        <div class="notice" id="clientNote" hidden></div>
+      </div>
+      <form class="ask" id="askForm" autocomplete="off">
+        <input id="askInput" maxlength="200" aria-label="修改方案" placeholder="说说想怎么改，例如增加打卡墙、换暖光">
+        <button type="button" class="icon-btn" id="undoBtn" title="撤销"></button>
+        <button type="button" class="btn" id="saveVariantBtn">存为新方案</button>
+        <button type="submit" class="btn primary" id="askBtn">立即更新</button>
+      </form>
+      <div class="chips" id="chips"></div>
+      <div class="said" id="said" hidden></div>
+    </div>
+    <aside class="side">
+      <div class="total">
+        <div class="label">含税总价 <button type="button" id="openPaper" class="paper-link">报价与合同</button></div>
+        <div class="num" id="totalNum">¥0.00</div>
+        <div class="diff" id="budgetDiff"></div>
+        <div class="stage-stats" id="stageStats"></div>
+      </div>
+      <div class="advice" id="advice"></div>
+      <div class="look">
+        <div class="look-row"><span>配色</span><div class="swatches" id="swatches"></div></div>
+        <div class="look-row"><span>灯光</span><div class="seg small" id="lightSeg"></div></div>
+      </div>
+      <div class="list-head">
+        <span>物料清单</span>
+        <div class="list-tools">
+          <select id="addSel" aria-label="添加物品"></select>
+          <button class="btn small" id="extraBtn" type="button" title="摄影摄像、主持、异形木作、场地押金等">自定义增项</button>
+          <button class="btn small" id="siteBtn" type="button">场地</button>
+        </div>
+      </div>
+      <div class="items" id="items"></div>
+    </aside>
+  </section>
+
+  <section class="view" id="view-quote"></section>
+  <section class="view" id="view-checkin"></section>
+  <section class="view" id="view-prepress"></section>
+</main>
+
+<dialog id="moreDlg" class="dlg">
+  <div class="dlg-head"><b>项目工具</b><button class="icon-btn" data-close type="button"></button></div>
+  <div class="more-tools">
+    <button class="btn" data-g="versions">版本与审批</button><button class="btn" data-g="baseline">公司价目表</button>
+    <button class="btn" data-g="site">场地与测量</button><button class="btn" data-g="guide">使用指引</button>
+    <button class="btn" data-g="new">新建活动</button><button class="btn" data-g="quote">报价核对</button>
+  </div>
+</dialog>
+<dialog id="sampleDlg" class="dlg">
+  <div class="dlg-head"><b>样例提案 · 仅预览</b><button class="icon-btn" data-close type="button"></button></div>
+  <figure><img id="sampleShot" alt="样例效果图示意"><figcaption id="sampleText"></figcaption></figure>
+  <p>新建活动并核对报价后，可生成甲方专属链接。</p>
+</dialog>
+<dialog id="shareDlg" class="dlg">
+  <div class="dlg-head"><b>发给客户</b><button class="icon-btn" data-close type="button"></button></div>
+  <div class="seg small" id="shareSeg"><button data-tab="qr" class="on">二维码</button><button data-tab="phone">手机预览</button></div>
+  <div class="share-qr" id="shareQr">
+    <div class="qr" id="qrBox"></div>
+    <div class="share-side">
+      <div class="field"><input id="shareUrl" readonly aria-label="客户专属链接"><button class="btn small" id="copyBtn" type="button">复制</button><button class="btn small" id="rotateBtn" type="button" title="旧链接立即失效">重置链接</button></div>
+      <label class="check"><input type="checkbox" id="shareAll"><span id="shareAllText">同时发送全部方案，客户手机上可对比选版</span></label>
+      <p class="muted" id="shareState"></p>
+      <button class="btn primary" id="publishBtn" type="button">发布当前提案</button>
+      <p class="muted small">客户只看到效果图、平面图、总价和分类占比，看不到单价。</p>
+    </div>
+  </div>
+  <div class="sign-box" id="signBox"></div>
+  <div class="share-phone" id="sharePhone" hidden><iframe id="phoneFrame" title="客户手机预览"></iframe></div>
+</dialog>
+
+<dialog id="alignDlg" class="dlg" aria-labelledby="alignHeading">
+  <div class="dlg-head"><b id="alignHeading">校准平面底图</b><button class="icon-btn" data-close type="button" aria-label="关闭"></button></div>
+  <div class="align-inner">
+    <div id="alignSize"></div>
+    <div class="align-well"><canvas id="alignImage" aria-label="在图上依次选择场地两个对角"></canvas></div>
+    <div class="align-fields">
+      <label>左边界<input type="number" id="alignLeft" inputmode="numeric"></label>
+      <label>上边界<input type="number" id="alignTop" inputmode="numeric"></label>
+      <label>右边界<input type="number" id="alignRight" inputmode="numeric"></label>
+      <label>下边界<input type="number" id="alignBottom" inputmode="numeric"></label>
+    </div>
+    <p id="alignNote" role="status"></p>
+  </div>
+  <div class="dlg-actions"><button class="btn small" id="alignReplace" type="button">更换图纸</button><button class="btn small" id="alignAll" type="button">采用全图</button><span class="grow"></span><button class="btn small primary" id="alignApply" type="button">确认对齐</button></div>
+</dialog>
+<dialog id="siteDlg" class="dlg">
+  <div class="dlg-head"><b>场地与需求</b><button class="icon-btn" data-close type="button"></button></div>
+  <div class="form">
+    <label>活动名<input id="fTitle" maxlength="60"></label>
+    <label>场地名<input id="fVenue" maxlength="40"></label>
+    <label>宽（米）<input id="fW" type="number" min="4" max="80" step="0.01" required></label>
+    <label>进深（米）<input id="fD" type="number" min="4" max="80" step="0.01" required></label>
+    <label>人数<input id="fPeople" type="number" min="1" max="3000" step="1" required></label>
+    <label>地平线高度<input id="fHorizon" type="range" min="0.25" max="0.8" step="0.002"></label>
+    <label>拍摄距离<input id="fDist" type="range" min="0.3" max="8" step="0.05"></label>
+    <label>预算（元）<input id="fBudget" type="number" min="0" step="0.01"></label>
+  </div>
+  <div class="dlg-actions">
+    <label class="btn small file">上传场地照<input type="file" id="photoFile" accept="image/*" hidden></label>
+    <label class="btn small file">上传平面图<input type="file" id="planFile" accept="image/*" hidden></label>
+    <button class="btn small" id="calibOpen" type="button">实时校准透视</button>
+    <span class="grow"></span>
+    <button class="btn primary" id="siteApply" type="button">应用</button>
+  </div>
+</dialog>
+
+<dialog id="projDlg" class="dlg wide">
+  <div class="dlg-head"><b>项目管理</b><button class="icon-btn" data-close type="button"></button></div>
+  <div class="proj-acts">
+    <button class="btn primary" id="projNew" type="button">新建活动</button>
+    <button class="btn" id="projDup" type="button">用当前案例开新单</button>
+  </div>
+  <div class="proj-list" id="projList"></div>
+</dialog>
+
+<dialog id="newDlg" class="dlg wide">
+  <div class="dlg-head"><b>新建活动</b><button class="icon-btn" data-close type="button"></button></div>
+  <div class="brief">
+    <textarea id="nBrief" rows="3" maxlength="4000" placeholder="把客户微信或邮件里的原话粘贴进来，例如：下月 18 号在万象城中庭办新品快闪，场地 12x8 米，预计 150 人，预算 3 万，想要暖色灯光和拍照打卡墙"></textarea>
+    <div class="brief-acts"><button class="btn small primary" id="nParse" type="button">识别需求并填入</button><span class="muted small" id="nHint"></span></div>
+  </div>
+  <div class="form three">
+    <label>项目名称<input id="nName" maxlength="60" required></label>
+    <label>客户单位<input id="nClient" maxlength="60"></label>
+    <label>活动日期<input id="nDate" type="date"></label>
+    <label>活动类型<select id="nKind"><option>市集</option><option>展览</option><option>发布会</option><option>快闪</option><option>沙龙</option><option>年会</option><option>论坛</option><option>婚礼</option><option>庆典</option><option>路演</option><option>会议</option><option>开幕式</option><option>展会</option></select></label>
+    <label>场地名称<input id="nVenue" maxlength="40"></label>
+    <label>预计人数<input id="nPeople" type="number" min="1" max="3000" step="1" required></label>
+    <label>场地宽（米）<input id="nW" type="number" min="4" max="80" step="0.01" required></label>
+    <label>场地进深（米）<input id="nD" type="number" min="4" max="80" step="0.01" required></label>
+    <label>预算（元）<input id="nBudget" type="number" min="0" step="0.01"></label>
+    <label class="span3">备注<input id="nNotes" maxlength="300" placeholder="进场时间、限高、电源位置等"></label>
+  </div>
+  <div class="image-read" id="imageRead" hidden>
+    <div id="imageNotes"></div>
+    <label class="check"><input type="checkbox" id="imageConsent">授权本次提交场地参考图，补充动线建议</label>
+    <button class="btn small" type="button" id="readVenue">分析参考图</button>
+    <p id="imageAdvice" role="status"></p>
+  </div>
+  <div class="dlg-actions">
+    <label class="btn small file">场地实拍图<input type="file" id="nPhoto" accept="image/*" hidden></label>
+    <label class="btn small file">平面参考图<input type="file" id="nPlan" accept="image/*" hidden></label>
+    <span class="muted small" id="nFiles"></span>
+    <span class="grow"></span>
+    <button class="btn primary" id="nCreate" type="button">创建项目并生成方案</button>
+  </div>
+</dialog>
+
+<dialog id="baseDlg" class="dlg wide">
+  <div class="dlg-head"><b>公司价目表</b><button class="icon-btn" data-close type="button"></button></div>
+  <div class="base-bar">
+    <span class="tag" id="baseTag"></span>
+    <label class="inline">整单税率<input id="baseRate" type="number" min="0" max="100" step="0.01">%</label>
+    <span class="grow"></span>
+    <button class="btn small" id="baseAdd" type="button">新增物料</button>
+    <label class="btn small file">导入 CSV<input type="file" id="baseCsv" accept=".csv,text/csv" hidden></label>
+    <button class="btn small" id="baseExport" type="button">导出 CSV</button>
+    <button class="btn small" id="baseReset" type="button">恢复示例价库</button>
+  </div>
+  <div class="qtable base-table" id="baseTable"></div>
+  <div class="dlg-actions"><span class="muted small" id="baseNote">保存后，当前项目全部方案按新价目和税率重算</span><span class="grow"></span><button class="btn primary" id="baseSave" type="button">保存价目表</button></div>
+</dialog>
+
+<dialog id="extraDlg" class="dlg">
+  <div class="dlg-head"><b id="extraTitle">自定义增项</b><button class="icon-btn" data-close type="button"></button></div>
+  <div class="form">
+    <label>名称<input id="xName" maxlength="40" placeholder="摄影摄像、主持、异形木作、场地押金"></label>
+    <label>分类<select id="xCat"><option value="X">其他物料与服务</option><option value="M">美陈与印刷</option><option value="F">桌椅家具</option><option value="L">灯光音响</option><option value="S">搭建与运输</option><option value="D">设计服务</option></select></label>
+    <label>计价方式<select id="xMode"><option value="count">按数量</option><option value="area">按面积</option></select></label>
+    <label>单位<select id="xUnit"></select></label>
+    <label data-x="count">数量<input id="xQty" type="number" min="1" step="1" value="1"></label>
+    <label data-x="area">长（米）<input id="xLen" type="number" min="0.1" step="0.1"></label>
+    <label data-x="area">宽（米）<input id="xWid" type="number" min="0.1" step="0.1"></label>
+    <label>单价（元）<input id="xPrice" type="number" min="0.01" step="0.01"></label>
+  </div>
+  <div class="dlg-actions"><button class="btn small" id="xDel" type="button">删除此项</button><span class="grow"></span><button class="btn primary" id="xSave" type="button">保存</button></div>
+</dialog>
+
+<dialog id="guideDlg" class="dlg wide">
+  <div class="dlg-head"><b>使用指引</b><button class="icon-btn" data-close type="button"></button></div>
+  <ol class="guide-steps" id="guideSteps"></ol>
+</dialog>
+
+<dialog id="versionDlg" class="dlg wide">
+  <div class="dlg-head"><b>版本与审批</b><button class="icon-btn" data-close type="button"></button></div>
+  <div id="historyStatus"></div>
+  <div class="history-actions">
+    <div><label class="check"><input type="checkbox" id="strictMode">需人工审批</label><small id="approvalText"></small></div>
+    <button type="button" class="btn primary small" id="humanApproval">复核本版</button>
+    <button type="button" class="btn small" id="safeCheck">现场安全验收</button>
+  </div>
+  <div id="versionRows"></div>
+</dialog>
+<dialog id="snapshotDlg" class="dlg wide">
+  <div class="dlg-head"><b id="snapshotTitle"></b><button class="icon-btn" data-close type="button"></button></div>
+  <div id="snapshotBody"></div>
+  <div class="dlg-actions"><button class="btn small" id="snapshotPrint">打印历史报价</button></div>
+</dialog>
+<dialog id="reviewDlg" class="dlg">
+  <div class="dlg-head"><b id="reviewTitle"></b><button class="icon-btn" data-close type="button"></button></div>
+  <p id="reviewText"></p>
+  <div id="reviewInputs"><label>本人姓名<input id="reviewPerson" maxlength="40" autocomplete="off" placeholder="填写实际经办人"></label>
+  <label>复核依据<textarea id="reviewNote" rows="3" maxlength="200" placeholder="已核对的现场情况、整改内容或凭证"></textarea></label></div>
+  <label class="check"><input type="checkbox" id="reviewCheck"><span id="reviewClause"></span></label>
+  <div id="reviewErr" role="alert"></div>
+  <div class="dlg-actions"><button type="button" class="btn primary" id="reviewGo">确认复核</button></div>
+</dialog>
+<dialog id="paperDlg" class="dlg">
+  <div class="dlg-head"><b id="paperTitle"></b><span class="muted" id="paperCount"></span><span class="grow"></span><button class="btn primary" id="printReady">打印 / 另存为 PDF</button><button class="icon-btn" data-close type="button"></button></div>
+  <div id="paperStack"><div id="printBook"></div></div>
+</dialog>
+<div class="toast" id="toast" hidden></div>
+<script defer src="./enterprise-console.js"></script>
+<script>/* inject */</script>
+</body>
+</html>

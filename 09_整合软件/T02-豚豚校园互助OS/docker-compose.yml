@@ -1,0 +1,19 @@
+# 豚豚校园 (tuntun-t02) · 8902
+name: tuntun-t02
+services:
+  tuntun-t02:
+    build: .
+    env_file: .env
+    environment:
+      ENTERPRISE_LOCK: "1"
+      ENTERPRISE_ADMIN_PIN: "${ENTERPRISE_ADMIN_PIN:?Set ENTERPRISE_ADMIN_PIN in .env}"
+      HOST: "0.0.0.0"
+      PORT: "8902"
+      DATA_DIR: /app/data
+    ports:
+      - "127.0.0.1:8902:8902"
+    volumes:
+      - enterprise-data:/app/data
+    restart: unless-stopped
+volumes:
+  enterprise-data: {}

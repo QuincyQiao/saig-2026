@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <link rel="icon" href="data:," />
+  <title>江岸老街 · 手机扫码导览</title>
+  <script defer src="./voice-player.js"></script>
+  <style>
+    :root {
+      --bg: #F6F2E9;
+      --bg-subtle: #EFE9DC;
+      --surface: #FFFDF8;
+      --ink: #1E1D1A;
+      --ink-2: #45413A;
+      --ink-muted: #7A7368;
+      --border: #DFD7C8;
+      --border-strong: #CABFAB;
+      --brick: #9E3B2E;
+      --brick-hover: #832F24;
+      --brick-soft: #F7ECE7;
+      --bronze: #234B45;
+      --bronze-soft: #E8EFEB;
+      --bronze-line: #C6D5CF;
+      --guard-bg: #F7EEDD;
+      --guard-line: #E5D2AE;
+      --guard-ink: #8A4B12;
+      --font-serif: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --radius: 14px;
+      --radius-sm: 9px;
+      --shadow: 0 2px 6px rgba(30, 29, 26, 0.05), 0 12px 28px -18px rgba(30, 29, 26, 0.2);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select { font-family: inherit; font-size: inherit; color: inherit; }
+    button { -webkit-tap-highlight-color: transparent; cursor: pointer; }
+    a { color: inherit; text-decoration: none; }
+
+    .tour-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(246, 242, 233, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .tour-header-inner {
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .plaque-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .plaque-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 7px;
+      background: var(--brick);
+      color: #FFFDF8;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      flex-shrink: 0;
+    }
+    .plaque-name {
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .lang-pill {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px;
+    }
+    .lang-pill button {
+      border: 0;
+      background: transparent;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      min-height: 30px;
+    }
+    .lang-pill button[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--brick);
+      box-shadow: 0 1px 2px rgba(30, 29, 26, 0.12);
+    }
+    .home-link {
+      font-size: 12.5px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-2);
+      white-space: nowrap;
+    }
+    body.is-embed .home-link { display: none; }
+    body.is-embed .tour-main { padding-top: 10px; }
+
+    .tour-main {
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 14px 14px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px;
+    }
+
+    /* Hero 风貌卡 */
+    .hero-top {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+    .hero-plate {
+      width: 68px;
+      height: 68px;
+      flex-shrink: 0;
+      border-radius: 12px;
+      background: var(--brick-soft);
+      border: 1px solid #EBD3CA;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--brick);
+    }
+    .hero-plate svg {
+      width: 48px;
+      height: 48px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.65;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .hero-meta { min-width: 0; flex: 1; }
+    .hero-era {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--bronze);
+      background: var(--bronze-soft);
+      border: 1px solid var(--bronze-line);
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .hero-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 22px;
+      line-height: 1.28;
+      color: var(--ink);
+    }
+    .hero-sub {
+      margin-top: 3px;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+    .hero-summary {
+      margin: 14px 0 0;
+      padding-left: 12px;
+      border-left: 3px solid var(--brick);
+      font-size: 15.5px;
+      line-height: 1.72;
+      color: var(--ink-2);
+    }
+
+    /* 大号语音听讲卡 */
+    .audio-card {
+      background: linear-gradient(135deg, #FFFDF8 0%, #FBF3EB 100%);
+      border-color: #E3CEBF;
+    }
+    .audio-main-btn {
+      width: 100%;
+      min-height: 50px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--brick);
+      color: #FFFDF8;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 4px 14px -4px rgba(158, 59, 46, 0.45);
+      transition: background 160ms;
+    }
+    .audio-main-btn:hover { background: var(--brick-hover); }
+    .audio-controls-row {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .audio-status-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+    .wave {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      height: 14px;
+    }
+    .wave span {
+      width: 3px;
+      height: 6px;
+      border-radius: 2px;
+      background: var(--brick);
+      opacity: 0.45;
+    }
+    .wave.active span {
+      opacity: 1;
+      animation: pulseBar 0.7s ease-in-out infinite alternate;
+    }
+    .wave.active span:nth-child(2) { animation-delay: 0.15s; }
+    .wave.active span:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes pulseBar {
+      from { height: 4px; }
+      to { height: 14px; }
+    }
+    .audio-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .chip-btn, .rate-sel {
+      min-height: 34px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+    .chip-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* 核实档案 */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .section-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 17px;
+      color: var(--ink);
+    }
+    .verified-pill {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--bronze);
+      background: var(--bronze-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .facts-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    .fact-item {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+    .fact-label {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      margin-bottom: 2px;
+    }
+    .fact-val {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+    .fact-val.is-null {
+      color: var(--guard-ink);
+      font-weight: 400;
+    }
+
+    details.cite-fold {
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: #FAF6ED;
+      padding: 8px 12px;
+    }
+    details.cite-fold summary {
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--bronze);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    details.cite-fold summary::-webkit-details-marker { display: none; }
+    .cite-items {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+    .cite-code {
+      display: inline-block;
+      font-weight: 700;
+      color: var(--brick);
+      margin-right: 4px;
+    }
+
+    /* 顺路下一栋 */
+    .next-stop {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .next-select {
+      width: 100%;
+      margin-top: 10px;
+      min-height: 38px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      font-size: 13.5px;
+    }
+    .next-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--bronze);
+      background: var(--bronze);
+      color: #FFFDF8;
+      font-size: 13.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* 问答区 */
+    .scope-toggle {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .scope-toggle button {
+      border: 0;
+      background: transparent;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .scope-toggle button[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--brick);
+    }
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .quick-chip {
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+      text-align: left;
+    }
+    .quick-chip:hover { border-color: var(--brick); color: var(--brick); }
+
+    .qa-stream {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+    .qa-bubble-q {
+      align-self: flex-end;
+      max-width: 88%;
+      background: var(--brick);
+      color: #FFFDF8;
+      padding: 8px 12px;
+      border-radius: 12px 12px 2px 12px;
+      font-size: 14px;
+    }
+    .qa-bubble-a {
+      background: #FAF6ED;
+      border: 1px solid var(--border);
+      border-radius: 12px 12px 12px 2px;
+      padding: 12px;
+      font-size: 14px;
+    }
+    .qa-bubble-a.is-guard {
+      background: var(--guard-bg);
+      border-color: var(--guard-line);
+    }
+    .qa-bubble-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .qa-form {
+      display: flex;
+      gap: 8px;
+    }
+    .qa-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 42px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 14.5px;
+    }
+    .qa-send {
+      min-height: 42px;
+      padding: 0 16px;
+      border-radius: 10px;
+      border: 0;
+      background: var(--brick);
+      color: #FFFDF8;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .tour-foot {
+      text-align: center;
+      font-size: 12px;
+      color: var(--ink-muted);
+      padding-top: 4px;
+    }
+  </style>
+<link rel="stylesheet" href="./conversation.css">
+  <link rel="stylesheet" href="./guide.css">
+  <script src="./conversation.js"></script>
+  <script src="./guide.js"></script>
+</head>
+<body class="walk">
+  <header class="tour-header">
+    <div class="tour-header-inner">
+      <div class="plaque-badge">
+        <span class="plaque-num" id="plaqueNum">#01</span>
+        <span class="plaque-name" id="plaqueTitle">江岸老街导览</span>
+      </div>
+      <div class="header-actions">
+        <div class="lang-pill" role="group" aria-label="语言切换">
+          <button type="button" id="langZhBtn" aria-pressed="true">中文</button>
+          <button type="button" id="langEnBtn" aria-pressed="false">EN</button>
+        </div>
+        <a class="home-link" href="./index.html" id="homeLink">街区总览</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="tour-main">
+    <section class="card" aria-label="建筑风貌卡">
+      <figure class="tour-photo"><img id="tourScene" alt=""><figcaption id="tourSceneLabel">AI 辅助生成示意 · 非实景</figcaption></figure>
+      <div class="hero-top">
+        <div class="hero-plate" id="heroPlate" aria-hidden="true"></div>
+        <div class="hero-meta">
+          <span class="hero-era" id="heroEra">核验历史建筑</span>
+          <h1 class="hero-title" id="heroTitle">正在加载建筑档案…</h1>
+          <div class="hero-sub" id="heroAddr"></div>
+        </div>
+      </div>
+      <p class="hero-summary" id="heroSummary"></p>
+    </section>
+
+    <section class="card audio-card" aria-label="语音听讲控制台">
+      <button type="button" class="audio-main-btn" id="playStoryBtn">
+        <span id="playStoryLabel">🔊 语音听讲本栋故事</span>
+      </button>
+      <div class="audio-controls-row">
+        <div class="audio-status-wrap">
+          <div class="wave" id="audioWave" aria-hidden="true"><span></span><span></span><span></span></div>
+          <span id="audioStatus">语音导览待命</span>
+        </div>
+        <div class="audio-btns">
+          <select class="rate-sel" id="tourRateSelect" aria-label="语速">
+            <option value="0.85">0.85×</option>
+            <option value="1" selected>1.0×</option>
+            <option value="1.2">1.2×</option>
+          </select>
+          <button type="button" class="chip-btn" id="tourPauseBtn" disabled>暂停</button>
+          <button type="button" class="chip-btn" id="tourStopBtn" disabled>停止</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="核实建筑档案">
+      <div class="section-head">
+        <h2 class="section-title" id="dossierTitle">核实建筑档案</h2>
+        <span class="verified-pill" id="verifiedBadge">已核验档案</span>
+      </div>
+      <div class="facts-list" id="factsList"></div>
+      <details class="cite-fold" id="buildingCitesFold">
+        <summary>
+          <span id="citesFoldTitle">展开史料核验依据</span>
+          <span>▾</span>
+        </summary>
+        <div class="cite-items" id="buildingCitesBody"></div>
+      </details>
+    </section>
+
+    <section class="card" aria-label="顺路下一栋切换">
+      <div class="next-stop">
+        <div>
+          <div class="fact-label" id="nextStopLabel">顺路下一栋推荐</div>
+          <strong id="nextStopName">—</strong>
+        </div>
+        <button type="button" class="next-btn" id="nextStopBtn">顺路下一栋 →</button>
+      </div>
+      <select class="next-select" id="buildingSelect" aria-label="切换老街建筑"></select>
+    </section>
+
+    <section class="card" aria-label="游客实景问答">
+      <div class="section-head">
+        <h2 class="section-title" id="qaTitle">问一问这栋老房子</h2>
+        <div class="scope-toggle" role="group" aria-label="问答范围">
+          <button type="button" id="scopeLocalBtn" aria-pressed="true">本栋</button>
+          <button type="button" id="scopeAllBtn" aria-pressed="false">全街区</button>
+        </div>
+      </div>
+      <div class="quick-chips" id="tourQuickChips"></div>
+      <div class="qa-stream" id="tourQaStream" aria-live="polite"></div>
+      <form class="qa-form" id="tourAskForm">
+        <input class="qa-input" id="tourAskInput" type="text" maxlength="200" autocomplete="off" placeholder="问建造年代、建筑师、交通路线或开放时间…" />
+        <button class="qa-send" id="tourSendBtn" type="submit">提问</button>
+      </form>
+    </section>
+
+    <footer class="tour-foot" id="tourFoot">
+      江岸老街手机扫码导览 · 所载史实以公开档案与场馆公告为准
+    </footer>
+  </main>
+
+  <script>
+    const GLYPHS = {
+      lifen: '<path d="M14 54V26h36v28"/><path d="M10 26h44"/><path d="M18 26c0-6 6-10 14-10s14 4 14 10"/><path d="M26 54V36h12v18"/><path d="M32 36v18"/><path d="M8 54h48"/>',
+      museum: '<path d="M10 24L32 12l22 12z"/><path d="M12 28h40"/><path d="M17 28v20M25 28v20M39 28v20M47 28v20"/><path d="M29 48V38h6v10"/><path d="M12 48h40"/><path d="M9 52h46"/>',
+      red: '<path d="M10 54V22h44v32"/><path d="M8 22h48"/><path d="M10 38h44"/><path d="M16 36v-7a4 4 0 0 1 8 0v7M28 36v-7a4 4 0 0 1 8 0v7M40 36v-7a4 4 0 0 1 8 0v7"/><path d="M32 22V8"/><path d="M6 54h52"/>',
+      industrial: '<path d="M8 54V32l9-8v8l9-8v8l9-8v8h17v22"/><path d="M44 32V12h5v20"/><path d="M13 40h6v6h-6zM24 40h6v6h-6z"/><path d="M6 54h52"/>'
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+    function parseQueryParams() {
+      const rawSearch = window.location.search || '';
+      const clean = rawSearch.replace(/^\?tour\.html\??/i, '?');
+      return new URLSearchParams(clean.startsWith('?') ? clean : '?' + clean);
+    }
+
+    const params = parseQueryParams();
+    const state = {
+      buildings: [],
+      buildingId: params.get('b') || 'bagong',
+      lang: params.get('lang') === 'en' ? 'en' : 'zh',
+      embed: params.get('embed') === '1',
+      scopeLocal: true,
+      messages: [],
+      speech: {
+        supported: typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined',
+        speaking: false,
+        paused: false,
+        token: 0
+      }
+    };
+
+    if (state.embed) document.body.classList.add('is-embed');
+
+    function currentBuilding() {
+      return state.buildings.find((b) => b.id === state.buildingId) || state.buildings[0] || null;
+    }
+
+    const pictures={
+      bagong: './img/bagong.webp',
+      pinghedabaochang: './img/pinghedabaochang.webp',
+      'wb-jhgbwg': './img/jianghanguan.webp',
+      xianan: './img/xianan.webp',
+      'wb-ztybwg': './img/zhantianyou.webp',
+      'wb-whmsg-hk': './img/kincheng-bank.webp',
+      dazhimen: './img/dazhimen.webp',
+      taixingli: './img/taixingli.webp',
+      tongxingli: './img/tongxingli.webp',
+      baoyuanli: './img/baoyuanli.webp',
+      'bayi-meeting': './img/bayi-meeting.webp',
+      'songqingling-hankou': './img/songqingling.webp'
+    };
+    const visited=new Set();
+    function nextBuilding() {
+      const cur = currentBuilding();
+      if (!cur || !state.buildings.length) return null;
+      visited.add(cur.id);
+      if(visited.size===state.buildings.length){visited.clear();visited.add(cur.id)}
+      const next=cur.nearby.find(b=>!visited.has(b.id));
+      return state.buildings.find(b=>b.id===next?.id) || state.buildings.find(b=>!visited.has(b.id));
+    }
+
+    function stripCitationsForSpeech(text) {
+      return String(text || '').replace(/\[(?:SRC|G)-\d+\]/g, '').replace(/\s{2,}/g, ' ').trim();
+    }
+
+    function updateSpeechUi() {
+      const isEn = state.lang === 'en';
+      const wave = $('audioWave');
+      const status = $('audioStatus');
+      const pauseBtn = $('tourPauseBtn');
+      const stopBtn = $('tourStopBtn');
+
+      if (!state.speech.supported) {
+        wave.classList.remove('active');
+        status.textContent = isEn ? 'Text mode active (no voice engine)' : '纯文字导览模式（当前设备无语音包）';
+        pauseBtn.disabled = true;
+        stopBtn.disabled = true;
+        return;
+      }
+      if (state.speech.speaking && !state.speech.paused) {
+        wave.classList.add('active');
+        status.textContent = isEn ? 'Playing audio guide…' : '正在为您语音讲解…';
+        pauseBtn.textContent = isEn ? 'Pause' : '暂停';
+        pauseBtn.disabled = false;
+        stopBtn.disabled = false;
+      } else if (state.speech.speaking && state.speech.paused) {
+        wave.classList.remove('active');
+        status.textContent = isEn ? 'Audio paused' : '语音讲解已暂停';
+        pauseBtn.textContent = isEn ? 'Resume' : '继续';
+        pauseBtn.disabled = false;
+        stopBtn.disabled = false;
+      } else {
+        wave.classList.remove('active');
+        status.textContent = isEn ? 'Voice guide ready' : '语音导览待命';
+        pauseBtn.textContent = isEn ? 'Pause' : '暂停';
+        pauseBtn.disabled = true;
+        stopBtn.disabled = true;
+      }
+    }
+
+    function stopTourSpeech() {
+      guide?.dialog.stop();
+      state.speech.token++;
+      if (window.T04VoicePlayer) {
+        window.T04VoicePlayer.stop();
+        state.speech.speaking = false;
+        state.speech.paused = false;
+        updateSpeechUi();
+        return;
+      }
+      if (state.speech.supported) {
+        try { window.speechSynthesis.cancel(); } catch {}
+      }
+      state.speech.speaking = false;
+      state.speech.paused = false;
+      updateSpeechUi();
+    }
+
+    function speakTourText(text, lang) {
+      guide?.dialog.stop();text=StreetGuide.spoken(text);
+      if (window.T04VoicePlayer) {
+        state.speech.supported = true;
+        const rate = Number($('tourRateSelect').value) || 1;
+        window.T04VoicePlayer.speak(text, {
+          lang,
+          rate,
+          onState(s) {
+            state.speech.speaking = Boolean(s.speaking);
+            state.speech.paused = Boolean(s.paused);
+            updateSpeechUi();
+          }
+        });
+        return;
+      }
+      if (!state.speech.supported) {
+        updateSpeechUi();
+        return;
+      }
+      const clean = stripCitationsForSpeech(text);
+      if (!clean) return;
+      const token = ++state.speech.token;
+      try { window.speechSynthesis.cancel(); } catch {}
+      const u = new window.SpeechSynthesisUtterance(clean);
+      u.lang = lang === 'en' ? 'en-US' : 'zh-CN';
+      u.rate = Number($('tourRateSelect').value) || 1;
+      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      const prefix = lang === 'en' ? 'en' : 'zh';
+      const picked = voices.find((v) => String(v.lang || '').toLowerCase().startsWith(prefix));
+      if (picked) u.voice = picked;
+      u.onend = () => {
+        if (token !== state.speech.token) return;
+        state.speech.speaking = false;
+        state.speech.paused = false;
+        updateSpeechUi();
+      };
+      u.onerror = () => {
+        if (token !== state.speech.token) return;
+        state.speech.speaking = false;
+        state.speech.paused = false;
+        updateSpeechUi();
+      };
+      state.speech.speaking = true;
+      state.speech.paused = false;
+      updateSpeechUi();
+      window.speechSynthesis.speak(u);
+    }
+
+    function toggleTourPause() {
+      if (window.T04VoicePlayer) {
+        window.T04VoicePlayer.togglePause();
+        return;
+      }
+      if (!state.speech.supported || !state.speech.speaking) return;
+      if (state.speech.paused) {
+        window.speechSynthesis.resume();
+        state.speech.paused = false;
+      } else {
+        window.speechSynthesis.pause();
+        state.speech.paused = true;
+      }
+      updateSpeechUi();
+    }
+
+    function render() {
+      const b = currentBuilding();
+      if (!b) return;
+      const isEn = state.lang === 'en';
+      document.documentElement.lang = isEn ? 'en' : 'zh-CN';
+      $('langZhBtn').setAttribute('aria-pressed', String(!isEn));
+      $('langEnBtn').setAttribute('aria-pressed', String(isEn));
+      $('homeLink').textContent = isEn ? 'Street Overview' : '街区总览';
+
+      const numStr = '#' + String(b.order).padStart(2, '0');
+      $('plaqueNum').textContent = numStr;
+      $('plaqueTitle').textContent = isEn ? b.name.en : b.name.zh;
+      document.title = `${numStr} ${isEn ? b.name.en : b.name.zh} · ${isEn ? 'Mobile Tour' : '老街扫码导览'}`;
+
+      if(pictures[b.id])$('tourScene').src=pictures[b.id];
+      $('tourScene').alt=b.name[state.lang];
+      $('tourSceneLabel').textContent=isEn?'AI illustration · Not a documentary photo':'AI 辅助生成示意 · 非实景';
+      $('homeLink').href='./index.html?b='+encodeURIComponent(b.id)+'&lang='+state.lang;
+      guide?.dialog.refresh();
+      $('heroPlate').innerHTML = `<svg viewBox="0 0 64 64">${GLYPHS[b.category] || GLYPHS.lifen}</svg>`;
+      $('heroEra').textContent = isEn ? b.year.en : b.year.zh;
+      $('heroTitle').textContent = isEn ? b.name.en : b.name.zh;
+      $('heroAddr').textContent = isEn ? b.address.en : b.address.zh;
+      $('heroSummary').textContent = isEn ? b.summary.en : b.summary.zh;
+
+      $('playStoryLabel').textContent = isEn ? 'Listen to this story' : '听这栋建筑的故事';
+      $('tourStopBtn').textContent = isEn ? 'Stop' : '停止';
+      $('dossierTitle').textContent = isEn ? 'Verified Site Dossier' : '核实建筑档案';
+      $('verifiedBadge').textContent = isEn ? 'Verified Record' : '已核验档案';
+      $('citesFoldTitle').textContent = isEn ? `View verified citations (${b.sources.length})` : `展开史料核验依据（${b.sources.length} 条）`;
+
+      const facts = [
+        { label: isEn ? 'Era / Year Built' : '建造与关键年代', val: isEn ? b.year.en : b.year.zh, isNull: false },
+        { label: isEn ? 'Verified Address' : '核实地址', val: isEn ? b.address.en : b.address.zh, isNull: false },
+        { label: isEn ? 'Opening Hours' : '开放时间', val: isEn ? b.hours.en : b.hours.zh, isNull: b.hours.raw === null },
+        { label: isEn ? 'Admission & Booking' : '门票与预约', val: isEn ? b.price.en : b.price.zh, isNull: b.price.raw === null }
+      ];
+      $('factsList').innerHTML = facts.map((f) => `
+        <div class="fact-item">
+          <div class="fact-label">${esc(f.label)}</div>
+          <div class="fact-val ${f.isNull ? 'is-null' : ''}">${esc(f.val)}</div>
+        </div>
+      `).join('');
+
+      $('buildingCitesBody').innerHTML = b.sources.map((s) => `
+        <div>
+          <span class="cite-code">[${StreetGuide.cite(s,isEn)}]</span>
+          <span>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.doc)} ↗</a>`:esc(isEn?"Wuhan Tourism Product Handbook 2026":s.doc)}</span> — ${esc(isEn ? s.factSummaryEn : s.factSummary)}
+        </div>
+      `).join('');
+
+      const nxt = nextBuilding();
+      $('nextStopLabel').textContent = isEn ? 'Next Recommended Stop' : '顺路下一栋推荐';
+      $('nextStopName').textContent = nxt ? `#${String(nxt.order).padStart(2, '0')} ${isEn ? nxt.name.en : nxt.name.zh}` : '—';
+      $('nextStopBtn').textContent = isEn ? 'Next Stop →' : '顺路下一栋 →';
+
+      $('buildingSelect').innerHTML = state.buildings.map((item) => `
+        <option value="${esc(item.id)}" ${item.id === b.id ? 'selected' : ''}>
+          #${String(item.order).padStart(2, '0')} ${esc(isEn ? item.name.en : item.name.zh)}
+        </option>
+      `).join('');
+
+      $('qaTitle').textContent = isEn ? 'Ask About This Site' : '问一问这栋老房子';
+      $('scopeLocalBtn').textContent = isEn ? 'This Site' : '本栋';
+      $('scopeAllBtn').textContent = isEn ? 'Whole Street' : '全街区';
+      $('scopeLocalBtn').setAttribute('aria-pressed', String(state.scopeLocal));
+      $('scopeAllBtn').setAttribute('aria-pressed', String(!state.scopeLocal));
+      $('tourAskInput').placeholder = isEn ? 'Ask about history, architect, hours, or metro…' : '问建筑年代、故事、交通或开放时间…';
+      $('tourSendBtn').textContent = isEn ? 'Ask' : '提问';
+      $('tourFoot').textContent = isEn
+        ? "Jiang'an Old Street Mobile Tour · Facts grounded in verified archives and venue notices"
+        : '江岸老街手机扫码导览 · 所载史实以公开档案与场馆公告为准';
+
+      const chips = (b.followUps?.[state.lang] || []).slice(0, 3);
+      $('tourQuickChips').innerHTML = chips.map((q) => `
+        <button type="button" class="quick-chip" data-q="${esc(q)}">${esc(q)}</button>
+      `).join('');
+
+      renderMessages();
+      updateSpeechUi();
+    }
+
+    function renderMessages() {
+      const isEn = state.lang === 'en';
+      const stream = $('tourQaStream');
+      if (!state.messages.length) {
+        const b = currentBuilding();
+        const hint = isEn
+          ? `Welcome to ${b ? b.name.en : "Jiang'an Heritage Streets"}. Tap a prompt above or ask any question.`
+          : `欢迎来到「${b ? b.name.zh : '江岸老街'}」，可点击上方问题或直接输入提问。`;
+        stream.innerHTML = `<div class="qa-bubble-a"><div class="qa-bubble-head"><span>${isEn ? 'Story Guide' : '老街讲解员'}</span></div><div>${esc(hint)}</div></div>`;
+        return;
+      }
+      stream.innerHTML = state.messages.map((m, idx) => {
+        if (m.role === 'user') {
+          return `<div class="qa-bubble-q">${esc(m.text)}</div>`;
+        }
+        const badge = m.unverified
+          ? (isEn ? 'No verified record' : '暂无确切资料')
+          : (isEn ? 'Verified Answer' : '核实解答');
+        const citeHtml = (m.sources && m.sources.length)
+          ? `<details class="cite-fold" style="margin-top:8px"><summary><span>${isEn ? `Citations (${m.sources.length})` : `出处核验（${m.sources.length} 条）`}</span><span>▾</span></summary><div class="cite-items">${m.sources.map((s) => `<div><span class="cite-code">[${StreetGuide.cite(s,isEn)}]</span>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.doc)} ↗</a>`:esc(isEn?"Wuhan Tourism Product Handbook 2026":s.doc)}</div>`).join('')}</div></details>`
+          : '';
+        return `
+          <div class="qa-bubble-a ${m.unverified ? 'is-guard' : ''}">
+            <div class="qa-bubble-head">
+              <span>${m.pending?(isEn?'Reading':'导览中'):m.failed?(isEn?'Connection lost':'连接中断'):esc(badge)}</span>
+              <button type="button" class="chip-btn" data-speak-idx="${idx}" style="min-height:26px;padding:2px 8px;font-size:11.5px">${isEn ? 'Listen' : '朗读'}</button>
+            </div>
+            <div style="white-space:pre-line" class="${m.pending?'answer-preview':''}">${esc(m.text)}</div>
+            ${citeHtml}
+          </div>
+        `;
+      }).join('');
+      stream.scrollTop = stream.scrollHeight;
+    }
+
+    function selectBuilding(id) {
+      if (!state.buildings.some((b) => b.id === id)) return;
+      guide?.reset();
+      stopTourSpeech();
+      state.buildingId = id;
+      state.messages = [];
+      try {
+        const nextUrl = new URL(window.location.href);
+        if (!nextUrl.search.startsWith('?tour.html')) {
+          nextUrl.searchParams.set('b', id);
+          nextUrl.searchParams.set('lang', state.lang);
+          window.history.replaceState({}, '', nextUrl.toString());
+        }
+      } catch {}
+      render();
+      window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    }
+
+    let guide;
+    function submitTourQuestion(rawQ){return guide?.ask(rawQ)}
+    function bindTour(){
+      guide=StreetGuide.bind({
+        input:$('tourAskInput'),send:submitTourQuestion,lang:()=>state.lang,rate:$('tourRateSelect'),
+        button:$('tourSendBtn'),stream:$('tourQaStream'),
+        scope:()=>({buildingId:state.scopeLocal?state.buildingId:undefined,channel:'tour'}),
+        insert:question=>{const message={role:'bot'};state.messages.push({role:'user',text:question},message);return message},
+        render:renderMessages,onState:s=>{state.speech.speaking=s.speaking;state.speech.paused=s.paused;updateSpeechUi()},
+        finish:data=>{
+          if(window.parent!==window)window.parent.postMessage({type:'saig23-tour-ask',buildingId:state.buildingId,unverified:data.unverified},location.origin);
+        }
+      });
+    }
+    
+    async function init() {
+      $('langZhBtn').addEventListener('click', () => { state.lang = 'zh'; guide?.dialog.stop(); render(); });
+      $('langEnBtn').addEventListener('click', () => { state.lang = 'en'; guide?.dialog.stop(); render(); });
+      $('scopeLocalBtn').addEventListener('click', () => { state.scopeLocal = true; render(); });
+      $('scopeAllBtn').addEventListener('click', () => { state.scopeLocal = false; render(); });
+
+      $('playStoryBtn').addEventListener('click', () => {
+        const b = currentBuilding();
+        if (!b) return;
+        speakTourText(StreetGuide.story(b,state.lang), state.lang);
+      });
+      $('tourPauseBtn').addEventListener('click', toggleTourPause);
+      $('tourStopBtn').addEventListener('click', stopTourSpeech);
+      $('tourRateSelect').addEventListener('change', () => {
+        if (state.speech.speaking && !state.speech.paused) {
+          $('playStoryBtn').click();
+        }
+      });
+
+      $('nextStopBtn').addEventListener('click', () => {
+        const nxt = nextBuilding();
+        if (nxt) selectBuilding(nxt.id);
+      });
+      $('buildingSelect').addEventListener('change', (e) => selectBuilding(e.target.value));
+
+      $('tourQuickChips').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-q]');
+        if (btn) submitTourQuestion(btn.getAttribute('data-q'));
+      });
+      $('tourQaStream').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-speak-idx]');
+        if (!btn) return;
+        const msg = state.messages[Number(btn.getAttribute('data-speak-idx'))];
+        if (msg && !msg.pending) speakTourText(msg.raw||msg.text, msg.lang || state.lang);
+      });
+      $('tourAskForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        submitTourQuestion($('tourAskInput').value);
+      });
+
+      window.addEventListener('pagehide', stopTourSpeech);
+
+      const res = await fetch('./api/buildings');
+      const data = await res.json();
+      state.buildings = data.buildings || [];
+      state.speech.supported=!!window.T04VoicePlayer||state.speech.supported;
+      bindTour();
+      if (!state.buildings.some((b) => b.id === state.buildingId) && state.buildings[0]) {
+        state.buildingId = state.buildings[0].id;
+      }
+      render();
+    }
+
+    init().catch(() => {
+      $('heroTitle').textContent = '档案加载失败，请刷新重试';
+      $('tourScene').parentElement.hidden=true;
+      $('tourSendBtn').disabled=$('playStoryBtn').disabled=true;
+    });
+  </script>
+</body>
+</html>

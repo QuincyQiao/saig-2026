@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>蜂鸟创意 #27 · 双端分屏协同（商务核价端 × 客户签认端）</title>
+<link rel="icon" type="image/png" href="./brand-logo.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="dual-shell.css">
+<link rel="stylesheet" href="quote.css">
+</head>
+<body class="split-body">
+<header class="split-header">
+  <div class="wrap flex">
+    <div class="brand">
+      <img class="codex-brand-icon" src="./brand-logo.png" width="34" height="34" alt="">
+      蜂鸟创意 · 双端分屏协同
+    </div>
+    <strong class="notice"><span id="splitNotice">商务核价与客户报价分开显示</span></strong>
+    <nav aria-label="双端控制">
+      <button type="button" id="qrBtn" class="saig-qr-btn">客户扫码</button>
+      <button type="button" id="reloadSplitBtn">刷新双端</button>
+      <a class="nav-link" href="./">返回商务工作台</a>
+    </nav>
+  </div>
+</header>
+
+<main class="split-main">
+  <section class="split-grid">
+    <div class="split-desk-shell">
+      <div class="saig-phone-notch">
+        <span>商务工作台</span>
+        <span class="split-pill">内部</span>
+      </div>
+      <iframe id="staffFrame" src="./?embed=1" title="内部商务核算端"></iframe>
+    </div>
+    <div class="saig-phone-shell split-phone-shell">
+      <div class="saig-phone-notch">
+        <span>客户报价预览</span>
+        <span class="split-pill client" id="clientRoutePill">待出单</span>
+      </div>
+      <iframe id="clientFrame" src="./?view=quote&amp;embed=1" title="客户脱敏正式报价单"></iframe>
+    </div>
+  </section>
+</main>
+
+<dialog id="qrDialog" aria-label="局域网扫码查看客户报价单">
+  <div class="flex">
+    <h2>局域网扫码 · 客户正式报价单</h2>
+    <button type="button" id="qrClose" aria-label="关闭">✕</button>
+  </div>
+  <p class="qr-desc">客户手机扫码后仅见脱敏正式报价单（不含基准底价、内部错漏记录与覆写留痕），可直接在线签认或提交议价诉求。</p>
+  <div id="qrBody"></div>
+</dialog>
+
+<script defer src="qr.js"></script>
+<script type="module" src="split.mjs"></script>
+</body>
+</html>

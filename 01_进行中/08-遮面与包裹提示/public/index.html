@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#F5F7FA">
+<link rel="icon" href="data:,">
+<title>平安街区 · 遮面与包裹提示</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./live-synth.css">
+<script type="module" src="./app.mjs"></script>
+<script src="./live-synth.js" defer></script>
+</head>
+<body>
+<main id="screen" aria-label="平安街区 · 审慎关注值班席" aria-busy="true"><p class="boot"><span class="spinner" aria-hidden="true"></span><span>正在加载本机工作台…</span></p></main>
+<footer class="foot">
+<span>平安街区 · 审慎关注值班席，不上公共大屏</span>
+<span>仅处理授权图片 · 禁用真实监控画面 · 所有提示须人工复核，不自动派警不定性</span>
+</footer>
+<dialog id="decision" aria-labelledby="decisionTitle">
+<h2 id="decisionTitle">确认操作</h2><p id="decisionCue"></p>
+<img id="decisionPreview" alt="当前抓拍帧" hidden>
+<p id="decisionEffect"></p><div class="dlg-actions"><button type="button" class="btn ghost" id="decisionNo" autofocus>取消</button><button class="btn primary" type="button" id="decisionYes">确认</button></div>
+</dialog>
+<dialog id="editor" aria-labelledby="caption">
+<form id="editForm">
+<h2 id="caption">调整时段</h2>
+<section id="drop">
+<p class="dlg-note">仅限合成图或经同意的自摄图片，禁止真实监控、证件及含个人信息的图片。</p>
+<label class="pick"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 15v4.5h15V15 M12 15.5V4.5 M7.5 9 12 4.5 16.5 9"/></svg><span>选择或拖入本地图片</span><input type="hidden" disabled id="pictures" accept="image/png,image/jpeg,image/webp" multiple></label>
+<p id="selected" class="dlg-hint">最多 12 张，按文件名自然排序。同一机位按时间顺序命名。</p>
+<label class="row">帧间隔（秒）<input type="number" id="interval" min="1" max="60" value="10" required></label>
+</section>
+<label class="row"><span id="field">开始时间</span><input type="time" id="instant" required></label>
+<p id="message" role="alert"></p>
+<div class="dlg-actions"><button type="button" id="cancel" class="btn ghost">取消</button><button id="submit" type="submit" class="btn primary">确定</button></div>
+</form></dialog>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+</body></html>

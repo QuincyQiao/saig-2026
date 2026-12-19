@@ -1,0 +1,5326 @@
+{
+  "syntheticOnly": true,
+  "points": [
+    {
+      "id": "PT-01",
+      "name": "巴公房子广场",
+      "zone": "鄱阳街与黎黄陂路交汇",
+      "cameraCode": "SIM-JA-01",
+      "x": 420,
+      "y": 175,
+      "landmark": "三角形历史建筑广场",
+      "cameras": [
+        "CAM-01"
+      ]
+    },
+    {
+      "id": "PT-02",
+      "name": "黎黄陂路北口",
+      "zone": "黎黄陂路步行街北端",
+      "cameraCode": "SIM-JA-02",
+      "x": 270,
+      "y": 115,
+      "landmark": "老街慢行入口",
+      "cameras": [
+        "CAM-02"
+      ]
+    },
+    {
+      "id": "PT-03",
+      "name": "平和打包厂东门",
+      "zone": "青岛路与洞庭街片区",
+      "cameraCode": "SIM-JA-03",
+      "x": 585,
+      "y": 140,
+      "landmark": "文创园区东通道",
+      "cameras": [
+        "CAM-03"
+      ]
+    },
+    {
+      "id": "PT-04",
+      "name": "咸安坊路口",
+      "zone": "胜利街与南京路片区",
+      "cameraCode": "SIM-JA-04",
+      "x": 335,
+      "y": 265,
+      "landmark": "里分商业街区口",
+      "cameras": [
+        "CAM-04"
+      ]
+    },
+    {
+      "id": "PT-05",
+      "name": "同兴里口",
+      "zone": "洞庭街同兴里巷口",
+      "cameraCode": "SIM-JA-05",
+      "x": 475,
+      "y": 275,
+      "landmark": "特色小巷出入口",
+      "cameras": [
+        "CAM-05"
+      ]
+    },
+    {
+      "id": "PT-06",
+      "name": "洞庭街路口",
+      "zone": "洞庭街中段十字口",
+      "cameraCode": "SIM-JA-06",
+      "x": 565,
+      "y": 320,
+      "landmark": "主次干道交汇口",
+      "cameras": [
+        "CAM-06"
+      ]
+    },
+    {
+      "id": "PT-07",
+      "name": "江汉关广场",
+      "zone": "沿江大道江汉关前广场",
+      "cameraCode": "SIM-JA-07",
+      "x": 680,
+      "y": 425,
+      "landmark": "钟楼广场观景带",
+      "cameras": [
+        "CAM-07"
+      ]
+    },
+    {
+      "id": "PT-08",
+      "name": "泰兴里口",
+      "zone": "胜利街泰兴里巷口",
+      "cameraCode": "SIM-JA-08",
+      "x": 225,
+      "y": 345,
+      "landmark": "社区历史里弄口",
+      "cameras": [
+        "CAM-08"
+      ]
+    },
+    {
+      "id": "PT-09",
+      "name": "胜利街路口",
+      "zone": "胜利街西段主街口",
+      "cameraCode": "SIM-JA-09",
+      "x": 150,
+      "y": 215,
+      "landmark": "街区西向联络口",
+      "cameras": [
+        "CAM-09"
+      ]
+    }
+  ],
+  "categories": [
+    {
+      "code": "#01",
+      "name": "大客流提示",
+      "shortName": "大客流",
+      "color": "#dc2626",
+      "description": "局部区域客流密度接近参考阈值提示",
+      "slug": "crowd",
+      "riskWeight": 0.72,
+      "params": {
+        "peopleCount": 92,
+        "thresholds": {
+          "blue": 30,
+          "yellow": 50,
+          "orange": 80,
+          "red": 110
+        }
+      }
+    },
+    {
+      "code": "#02",
+      "name": "车流穿行提示",
+      "shortName": "车流穿行",
+      "color": "#ea580c",
+      "description": "步行街区或窄巷出现异常车流穿行提示",
+      "slug": "vehicle",
+      "riskWeight": 0.68,
+      "params": {
+        "vehicleType": "ebike",
+        "speedKmh": 23,
+        "inRestrictedZone": true
+      }
+    },
+    {
+      "code": "#03",
+      "name": "疑似倒地提示",
+      "shortName": "疑似倒地",
+      "color": "#e11d48",
+      "description": "地面出现疑似低姿/倒地轮廓提示",
+      "slug": "fall",
+      "riskWeight": 1,
+      "params": {
+        "postureType": "fall",
+        "durationSec": 14
+      }
+    },
+    {
+      "code": "#04",
+      "name": "肢体冲突提示",
+      "shortName": "肢体冲突",
+      "color": "#be123c",
+      "description": "局部出现剧烈动作幅度与推搡态势提示",
+      "slug": "conflict",
+      "riskWeight": 0.95,
+      "params": {
+        "motionType": "conflict",
+        "intensity": 0.89,
+        "participants": 3
+      }
+    },
+    {
+      "code": "#05",
+      "name": "异常聚集提示",
+      "shortName": "异常聚集",
+      "color": "#d97706",
+      "description": "非排队区域短时人员滞留围聚提示",
+      "slug": "gathering",
+      "riskWeight": 0.78,
+      "params": {
+        "mode": "surge",
+        "crowdPeak": 64,
+        "whitelistEnabled": true
+      }
+    },
+    {
+      "code": "#06",
+      "name": "疑似长条物提示",
+      "shortName": "疑似长条物",
+      "color": "#7c3aed",
+      "description": "画面中出现疑似长条状物品轮廓提示",
+      "slug": "long_object",
+      "riskWeight": 0.91,
+      "params": {
+        "itemType": "prop_blade",
+        "reflectivity": 0.88
+      }
+    },
+    {
+      "code": "#07",
+      "name": "外观轨迹提示",
+      "shortName": "外观轨迹",
+      "color": "#2563eb",
+      "description": "基于衣着颜色与外形轮廓的跨点位轨迹提示（不做生物识别）",
+      "slug": "trace",
+      "riskWeight": 0.36,
+      "params": {
+        "targetKey": "TR-01",
+        "camerasCount": 6
+      }
+    },
+    {
+      "code": "#08",
+      "name": "特殊遮面/大件提示",
+      "shortName": "遮面/大件",
+      "color": "#0891b2",
+      "description": "携带超大件包裹或特殊遮挡轮廓提示",
+      "slug": "mask_parcel",
+      "riskWeight": 0.45,
+      "params": {
+        "caseType": "full_mask_stay",
+        "durationSec": 65,
+        "captureTime": "20:30"
+      }
+    },
+    {
+      "code": "#09",
+      "name": "图文检索命中提示",
+      "shortName": "图文检索",
+      "color": "#059669",
+      "description": "按值班图文语义条件检索命中的参考片段提示",
+      "slug": "search",
+      "riskWeight": 0.32,
+      "params": {
+        "queryText": "下午3点后穿红外套背黑色双肩包的人"
+      }
+    }
+  ],
+  "config": {
+    "module01": {
+      "thresholds": {
+        "blue": 30,
+        "yellow": 50,
+        "orange": 80,
+        "red": 110
+      }
+    },
+    "module02": {
+      "polygon": [
+        [
+          0.16,
+          0.5
+        ],
+        [
+          0.63,
+          0.29
+        ],
+        [
+          0.89,
+          0.56
+        ],
+        [
+          0.39,
+          0.84
+        ]
+      ],
+      "speedLimit": 15
+    },
+    "module05": {
+      "whitelistEnabled": true,
+      "zones": [
+        "queue",
+        "show"
+      ],
+      "start": "08:00",
+      "end": "22:00"
+    },
+    "module08": {
+      "enabled": false,
+      "start": "18:00",
+      "end": "23:00",
+      "minStaySec": 30
+    }
+  },
+  "alerts": [
+    {
+      "id": "ALT-20261218-001",
+      "module": "#01",
+      "categoryCode": "#01",
+      "categoryName": "大客流提示",
+      "pointId": "PT-01",
+      "pointName": "巴公房子广场",
+      "camera": "CAM-01",
+      "severity": "high",
+      "status": "pending",
+      "summary": "模拟监测到巴公房子打卡角西侧短时人流密度偏高，建议值班员人工复核通行秩序。",
+      "confidence": 0.91,
+      "metrics": {
+        "peopleCount": 92,
+        "thresholds": {
+          "blue": 30,
+          "yellow": 50,
+          "orange": 80,
+          "red": 110
+        },
+        "level": "orange",
+        "entryCount": 7,
+        "exitCount": 6,
+        "density": 1.673,
+        "heatGrid": [
+          [
+            0,
+            0,
+            0,
+            2,
+            0,
+            2,
+            2,
+            1,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            2,
+            1,
+            6,
+            1,
+            3,
+            1,
+            3,
+            0
+          ],
+          [
+            0,
+            1,
+            1,
+            8,
+            3,
+            6,
+            3,
+            3,
+            3,
+            0
+          ],
+          [
+            0,
+            2,
+            1,
+            1,
+            5,
+            5,
+            4,
+            3,
+            2,
+            1
+          ],
+          [
+            0,
+            1,
+            0,
+            2,
+            1,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "forecast": [
+          92,
+          94,
+          96,
+          96,
+          96,
+          95,
+          94,
+          93,
+          93,
+          95,
+          96
+        ]
+      },
+      "createdAt": "2026-12-18T10:18:00+08:00",
+      "updatedAt": "2026-12-18T02:18:00.000Z",
+      "auditLog": [
+        {
+          "action": "created",
+          "at": "2026-12-18T02:18:00.000Z",
+          "role": "system",
+          "note": "合成演练入队"
+        }
+      ],
+      "dispatch": null,
+      "shotUrl": "./api/shot/ALT-20261218-001.svg",
+      "timelineFrames": [
+        {
+          "index": 0,
+          "offsetSec": 0,
+          "peopleCount": 92,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 1,
+          "offsetSec": 60,
+          "peopleCount": 94,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 2,
+          "offsetSec": 120,
+          "peopleCount": 96,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 3,
+          "offsetSec": 180,
+          "peopleCount": 96,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 4,
+          "offsetSec": 240,
+          "peopleCount": 96,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 5,
+          "offsetSec": 300,
+          "peopleCount": 95,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 6,
+          "offsetSec": 360,
+          "peopleCount": 94,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 7,
+          "offsetSec": 420,
+          "peopleCount": 93,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 8,
+          "offsetSec": 480,
+          "peopleCount": 93,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 9,
+          "offsetSec": 540,
+          "peopleCount": 95,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 10,
+          "offsetSec": 600,
+          "peopleCount": 96,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        }
+      ],
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false,
+      "detections": [
+        {
+          "x": 0.19,
+          "y": 0.35,
+          "w": 0.61,
+          "h": 0.45,
+          "label": "92 人 · 橙",
+          "score": 0.91,
+          "kind": "crowd",
+          "syntheticOnly": true,
+          "needs_human_review": true,
+          "auto_executed": false
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-002",
+      "module": "#02",
+      "categoryCode": "#02",
+      "categoryName": "车流穿行提示",
+      "pointId": "PT-02",
+      "pointName": "黎黄陂路北口",
+      "camera": "CAM-02",
+      "severity": "high",
+      "status": "pending",
+      "summary": "模拟检测到步行段北口有两轮配送车辆穿行轨迹，请值班员人工复核是否违规驶入慢行区。",
+      "confidence": 0.9,
+      "metrics": {
+        "keyFrame": 4,
+        "vehicleType": "ebike",
+        "speedKmh": 23,
+        "inRestrictedZone": true,
+        "speedLimit": 15,
+        "highSpeed": true,
+        "polygon": [
+          [
+            0.16,
+            0.5
+          ],
+          [
+            0.63,
+            0.29
+          ],
+          [
+            0.89,
+            0.56
+          ],
+          [
+            0.39,
+            0.84
+          ]
+        ],
+        "velocity": {
+          "x": 6.121,
+          "y": -1.834,
+          "unit": "m/s"
+        },
+        "counts": {
+          "motor": 0,
+          "nonMotor": 1,
+          "pedestrian": 0
+        }
+      },
+      "createdAt": "2026-12-18T10:14:00+08:00",
+      "updatedAt": "2026-12-18T02:14:00.000Z",
+      "auditLog": [
+        {
+          "action": "created",
+          "at": "2026-12-18T02:14:00.000Z",
+          "role": "system",
+          "note": "合成演练入队"
+        }
+      ],
+      "dispatch": null,
+      "shotUrl": "./api/shot/ALT-20261218-002.svg",
+      "timelineFrames": [
+        {
+          "index": 0,
+          "offsetSec": -1,
+          "x": 0.216,
+          "y": 0.655,
+          "region": "老街慢行入口"
+        },
+        {
+          "index": 1,
+          "offsetSec": -0.75,
+          "x": 0.287,
+          "y": 0.634,
+          "region": "老街慢行入口"
+        },
+        {
+          "index": 2,
+          "offsetSec": -0.5,
+          "x": 0.358,
+          "y": 0.613,
+          "region": "老街慢行入口"
+        },
+        {
+          "index": 3,
+          "offsetSec": -0.25,
+          "x": 0.429,
+          "y": 0.591,
+          "region": "老街慢行入口"
+        },
+        {
+          "index": 4,
+          "offsetSec": 0,
+          "x": 0.5,
+          "y": 0.57,
+          "region": "老街慢行入口"
+        },
+        {
+          "index": 5,
+          "offsetSec": 0.25,
+          "x": 0.571,
+          "y": 0.549,
+          "region": "老街慢行入口"
+        },
+        {
+          "index": 6,
+          "offsetSec": 0.5,
+          "x": 0.642,
+          "y": 0.527,
+          "region": "老街慢行入口"
+        },
+        {
+          "index": 7,
+          "offsetSec": 0.75,
+          "x": 0.713,
+          "y": 0.506,
+          "region": "老街慢行入口"
+        },
+        {
+          "index": 8,
+          "offsetSec": 1,
+          "x": 0.784,
+          "y": 0.485,
+          "region": "老街慢行入口"
+        }
+      ],
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false,
+      "detections": [
+        {
+          "x": 0.37,
+          "y": 0.395,
+          "w": 0.26,
+          "h": 0.225,
+          "label": "非机动车 · 23 km/h",
+          "score": 0.9,
+          "kind": "vehicle",
+          "syntheticOnly": true,
+          "needs_human_review": true,
+          "auto_executed": false
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-003",
+      "module": "#03",
+      "categoryCode": "#03",
+      "categoryName": "疑似倒地提示",
+      "pointId": "PT-07",
+      "pointName": "江汉关广场",
+      "camera": "CAM-07",
+      "severity": "high",
+      "status": "pending",
+      "summary": "模拟检测到广场南侧台阶附近出现持续低姿轮廓，疑似滑倒或蹲坐休息，请人工复核确认。",
+      "confidence": 0.89,
+      "metrics": {
+        "postureType": "fall",
+        "durationSec": 14,
+        "lowSeconds": 14,
+        "thresholdSec": 10,
+        "aspectRatio": 2.69,
+        "excluded": false
+      },
+      "createdAt": "2026-12-18T10:11:00+08:00",
+      "updatedAt": "2026-12-18T02:11:00.000Z",
+      "auditLog": [
+        {
+          "action": "created",
+          "at": "2026-12-18T02:11:00.000Z",
+          "role": "system",
+          "note": "合成演练入队"
+        }
+      ],
+      "dispatch": null,
+      "shotUrl": "./api/shot/ALT-20261218-003.svg",
+      "timelineFrames": [
+        {
+          "index": 0,
+          "offsetSec": -14,
+          "aspectRatio": 0.45,
+          "lowSeconds": 0,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 1,
+          "offsetSec": -13,
+          "aspectRatio": 2.651,
+          "lowSeconds": 1,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 2,
+          "offsetSec": -12,
+          "aspectRatio": 2.666,
+          "lowSeconds": 2,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 3,
+          "offsetSec": -11,
+          "aspectRatio": 2.7,
+          "lowSeconds": 3,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 4,
+          "offsetSec": -10,
+          "aspectRatio": 2.666,
+          "lowSeconds": 4,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 5,
+          "offsetSec": -9,
+          "aspectRatio": 2.699,
+          "lowSeconds": 5,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 6,
+          "offsetSec": -8,
+          "aspectRatio": 2.717,
+          "lowSeconds": 6,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 7,
+          "offsetSec": -7,
+          "aspectRatio": 2.686,
+          "lowSeconds": 7,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 8,
+          "offsetSec": -6,
+          "aspectRatio": 2.681,
+          "lowSeconds": 8,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 9,
+          "offsetSec": -5,
+          "aspectRatio": 2.701,
+          "lowSeconds": 9,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 10,
+          "offsetSec": -4,
+          "aspectRatio": 2.667,
+          "lowSeconds": 10,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 11,
+          "offsetSec": -3,
+          "aspectRatio": 2.681,
+          "lowSeconds": 11,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 12,
+          "offsetSec": -2,
+          "aspectRatio": 2.715,
+          "lowSeconds": 12,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 13,
+          "offsetSec": -1,
+          "aspectRatio": 2.719,
+          "lowSeconds": 13,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 14,
+          "offsetSec": 0,
+          "aspectRatio": 2.69,
+          "lowSeconds": 14,
+          "region": "钟楼广场观景带"
+        }
+      ],
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false,
+      "detections": [
+        {
+          "x": 0.31,
+          "y": 0.49,
+          "w": 0.41,
+          "h": 0.22,
+          "label": "持续低姿 14 s",
+          "score": 0.89,
+          "kind": "posture",
+          "syntheticOnly": true,
+          "needs_human_review": true,
+          "auto_executed": false
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-004",
+      "module": "#04",
+      "categoryCode": "#04",
+      "categoryName": "肢体冲突提示",
+      "pointId": "PT-04",
+      "pointName": "咸安坊路口",
+      "camera": "CAM-04",
+      "severity": "high",
+      "status": "pending",
+      "summary": "模拟检测到路口通道处两人轮廓出现大幅挥臂与近距离推搡态势，请人工复核现场情况。",
+      "confidence": 0.88,
+      "metrics": {
+        "motionType": "conflict",
+        "participants": 2,
+        "intensity": 0.89,
+        "opposition": 0.96,
+        "excluded": false,
+        "keyFrame": 5
+      },
+      "createdAt": "2026-12-18T10:06:00+08:00",
+      "updatedAt": "2026-12-18T02:06:00.000Z",
+      "auditLog": [
+        {
+          "action": "created",
+          "at": "2026-12-18T02:06:00.000Z",
+          "role": "system",
+          "note": "合成演练入队"
+        }
+      ],
+      "dispatch": null,
+      "shotUrl": "./api/shot/ALT-20261218-004.svg",
+      "timelineFrames": [
+        {
+          "index": 0,
+          "offsetSec": -5,
+          "motionEnergy": 0.111,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "里分商业街区口"
+        },
+        {
+          "index": 1,
+          "offsetSec": -4,
+          "motionEnergy": 0.235,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "里分商业街区口"
+        },
+        {
+          "index": 2,
+          "offsetSec": -3,
+          "motionEnergy": 0.42,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "里分商业街区口"
+        },
+        {
+          "index": 3,
+          "offsetSec": -2,
+          "motionEnergy": 0.638,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "里分商业街区口"
+        },
+        {
+          "index": 4,
+          "offsetSec": -1,
+          "motionEnergy": 0.819,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "里分商业街区口"
+        },
+        {
+          "index": 5,
+          "offsetSec": 0,
+          "motionEnergy": 0.89,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "里分商业街区口"
+        },
+        {
+          "index": 6,
+          "offsetSec": 1,
+          "motionEnergy": 0.819,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "里分商业街区口"
+        },
+        {
+          "index": 7,
+          "offsetSec": 2,
+          "motionEnergy": 0.638,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "里分商业街区口"
+        },
+        {
+          "index": 8,
+          "offsetSec": 3,
+          "motionEnergy": 0.42,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "里分商业街区口"
+        },
+        {
+          "index": 9,
+          "offsetSec": 4,
+          "motionEnergy": 0.235,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "里分商业街区口"
+        },
+        {
+          "index": 10,
+          "offsetSec": 5,
+          "motionEnergy": 0.111,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "里分商业街区口"
+        }
+      ],
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false,
+      "detections": [
+        {
+          "x": 0.24,
+          "y": 0.3,
+          "w": 0.52,
+          "h": 0.49,
+          "label": "2 人 · 对向剧烈动作",
+          "score": 0.88,
+          "kind": "motion",
+          "syntheticOnly": true,
+          "needs_human_review": true,
+          "auto_executed": false
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-005",
+      "module": "#05",
+      "categoryCode": "#05",
+      "categoryName": "异常聚集提示",
+      "pointId": "PT-03",
+      "pointName": "平和打包厂东门",
+      "camera": "CAM-03",
+      "severity": "medium",
+      "status": "pending",
+      "summary": "模拟检测到东门非活动区域出现环形围聚态势，可能为临时路演或围观，请人工复核。",
+      "confidence": 0.87,
+      "metrics": {
+        "mode": "surge",
+        "crowdPeak": 64,
+        "captureTime": "15:30",
+        "whitelistEnabled": true,
+        "whitelistHit": false,
+        "zone": "street",
+        "increase": 37,
+        "dwellSec": 30,
+        "cohesion": 0.899
+      },
+      "createdAt": "2026-12-18T10:02:00+08:00",
+      "updatedAt": "2026-12-18T02:02:00.000Z",
+      "auditLog": [
+        {
+          "action": "created",
+          "at": "2026-12-18T02:02:00.000Z",
+          "role": "system",
+          "note": "合成演练入队"
+        }
+      ],
+      "dispatch": null,
+      "shotUrl": "./api/shot/ALT-20261218-005.svg",
+      "timelineFrames": [
+        {
+          "index": 0,
+          "offsetSec": -360,
+          "peopleCount": 10,
+          "cohesion": 0.231,
+          "region": "文创园区东通道"
+        },
+        {
+          "index": 1,
+          "offsetSec": -330,
+          "peopleCount": 11,
+          "cohesion": 0.296,
+          "region": "文创园区东通道"
+        },
+        {
+          "index": 2,
+          "offsetSec": -300,
+          "peopleCount": 13,
+          "cohesion": 0.377,
+          "region": "文创园区东通道"
+        },
+        {
+          "index": 3,
+          "offsetSec": -270,
+          "peopleCount": 16,
+          "cohesion": 0.405,
+          "region": "文创园区东通道"
+        },
+        {
+          "index": 4,
+          "offsetSec": -240,
+          "peopleCount": 19,
+          "cohesion": 0.468,
+          "region": "文创园区东通道"
+        },
+        {
+          "index": 5,
+          "offsetSec": -210,
+          "peopleCount": 23,
+          "cohesion": 0.544,
+          "region": "文创园区东通道"
+        },
+        {
+          "index": 6,
+          "offsetSec": -180,
+          "peopleCount": 27,
+          "cohesion": 0.578,
+          "region": "文创园区东通道"
+        },
+        {
+          "index": 7,
+          "offsetSec": -150,
+          "peopleCount": 32,
+          "cohesion": 0.607,
+          "region": "文创园区东通道"
+        },
+        {
+          "index": 8,
+          "offsetSec": -120,
+          "peopleCount": 38,
+          "cohesion": 0.702,
+          "region": "文创园区东通道"
+        },
+        {
+          "index": 9,
+          "offsetSec": -90,
+          "peopleCount": 44,
+          "cohesion": 0.722,
+          "region": "文创园区东通道"
+        },
+        {
+          "index": 10,
+          "offsetSec": -60,
+          "peopleCount": 50,
+          "cohesion": 0.76,
+          "region": "文创园区东通道"
+        },
+        {
+          "index": 11,
+          "offsetSec": -30,
+          "peopleCount": 57,
+          "cohesion": 0.813,
+          "region": "文创园区东通道"
+        },
+        {
+          "index": 12,
+          "offsetSec": 0,
+          "peopleCount": 64,
+          "cohesion": 0.899,
+          "region": "文创园区东通道"
+        }
+      ],
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false,
+      "detections": [
+        {
+          "x": 0.22,
+          "y": 0.32,
+          "w": 0.58,
+          "h": 0.5,
+          "label": "64 人 · 聚拢",
+          "score": 0.87,
+          "kind": "gathering",
+          "syntheticOnly": true,
+          "needs_human_review": true,
+          "auto_executed": false
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-006",
+      "module": "#06",
+      "categoryCode": "#06",
+      "categoryName": "疑似长条物提示",
+      "pointId": "PT-05",
+      "pointName": "同兴里口",
+      "camera": "CAM-05",
+      "severity": "medium",
+      "status": "pending",
+      "summary": "模拟检测到巷口通道出现细长条状物体轮廓（可能为灯架、长柄伞或施工杆件），请人工复核。",
+      "confidence": 0.86,
+      "metrics": {
+        "itemType": "prop_blade",
+        "reflectivity": 0.88,
+        "aspectRatio": 8.9,
+        "edge": 0.92,
+        "tip": 0.94,
+        "crop": {
+          "x": 0.41,
+          "y": 0.46,
+          "w": 0.23,
+          "h": 0.2
+        },
+        "excluded": false
+      },
+      "createdAt": "2026-12-18T09:57:00+08:00",
+      "updatedAt": "2026-12-18T01:57:00.000Z",
+      "auditLog": [
+        {
+          "action": "created",
+          "at": "2026-12-18T01:57:00.000Z",
+          "role": "system",
+          "note": "合成演练入队"
+        }
+      ],
+      "dispatch": null,
+      "shotUrl": "./api/shot/ALT-20261218-006.svg",
+      "timelineFrames": [
+        {
+          "index": 0,
+          "offsetSec": -1,
+          "glint": 0.705,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 1,
+          "offsetSec": -0.8,
+          "glint": 0.743,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 2,
+          "offsetSec": -0.6,
+          "glint": 0.734,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 3,
+          "offsetSec": -0.4,
+          "glint": 0.75,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 4,
+          "offsetSec": -0.2,
+          "glint": 0.87,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 5,
+          "offsetSec": 0,
+          "glint": 0.844,
+          "region": "特色小巷出入口"
+        }
+      ],
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false,
+      "detections": [
+        {
+          "x": 0.41,
+          "y": 0.46,
+          "w": 0.23,
+          "h": 0.2,
+          "label": "疑似反光长条物",
+          "score": 0.86,
+          "kind": "object",
+          "syntheticOnly": true,
+          "needs_human_review": true,
+          "auto_executed": false
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-007",
+      "module": "#07",
+      "categoryCode": "#07",
+      "categoryName": "外观轨迹提示",
+      "pointId": "PT-06",
+      "pointName": "洞庭街路口",
+      "camera": "CAM-06",
+      "severity": "medium",
+      "status": "pending",
+      "summary": "白色外套与白色背包的相似轮廓跨镜出现，请复核沿线片段。",
+      "confidence": 0.91,
+      "metrics": {
+        "ok": true,
+        "syntheticOnly": true,
+        "needs_human_review": true,
+        "auto_executed": false,
+        "trajectory": [
+          {
+            "id": "CAP-043",
+            "timestamp": "2026-12-18T01:28:57+08:00",
+            "camera": "CAM-04",
+            "pointId": "PT-04",
+            "pointName": "咸安坊路口",
+            "x": 335,
+            "y": 265,
+            "score": 1,
+            "elapsedSec": 0,
+            "distanceM": 0,
+            "speedMps": 0,
+            "continuous": true,
+            "confidence": 1,
+            "shotUrl": "./api/shot/CAP-043.svg"
+          },
+          {
+            "id": "CAP-044",
+            "timestamp": "2026-12-18T01:31:04+08:00",
+            "camera": "CAM-05",
+            "pointId": "PT-05",
+            "pointName": "同兴里口",
+            "x": 475,
+            "y": 275,
+            "score": 1,
+            "elapsedSec": 127,
+            "distanceM": 168.428,
+            "speedMps": 1.326,
+            "continuous": true,
+            "confidence": 1,
+            "shotUrl": "./api/shot/CAP-044.svg"
+          },
+          {
+            "id": "CAP-045",
+            "timestamp": "2026-12-18T01:34:11+08:00",
+            "camera": "CAM-06",
+            "pointId": "PT-06",
+            "pointName": "洞庭街路口",
+            "x": 565,
+            "y": 320,
+            "score": 1,
+            "elapsedSec": 187,
+            "distanceM": 120.748,
+            "speedMps": 0.646,
+            "continuous": true,
+            "confidence": 1,
+            "shotUrl": "./api/shot/CAP-045.svg"
+          },
+          {
+            "id": "CAP-046",
+            "timestamp": "2026-12-18T01:37:18+08:00",
+            "camera": "CAM-07",
+            "pointId": "PT-07",
+            "pointName": "江汉关广场",
+            "x": 680,
+            "y": 425,
+            "score": 1,
+            "elapsedSec": 187,
+            "distanceM": 186.869,
+            "speedMps": 0.999,
+            "continuous": true,
+            "confidence": 1,
+            "shotUrl": "./api/shot/CAP-046.svg"
+          }
+        ],
+        "cameraCount": 4,
+        "elapsedSec": 501,
+        "distanceM": 476.045,
+        "avgSpeedMps": 0.95,
+        "continuous": true,
+        "confidence": 1,
+        "assessment": "外观相近，时间与位移可衔接，仍需逐帧人工核对",
+        "targetKey": "TR-10",
+        "camerasCount": 6,
+        "maskTopRatio": 0.22,
+        "candidates": [
+          {
+            "id": "CAP-045",
+            "camera": "CAM-06",
+            "pointId": "PT-06",
+            "pointName": "洞庭街路口",
+            "x": 565,
+            "y": 320,
+            "time": "01:34",
+            "timestamp": "2026-12-18T01:34:11+08:00",
+            "peopleCount": 1,
+            "people": [
+              {
+                "upper": "白",
+                "garment": "外套",
+                "lower": "灰",
+                "bottom": "裤子",
+                "items": [
+                  {
+                    "color": "白",
+                    "kind": "双肩包"
+                  }
+                ],
+                "silhouetteHash": "cc4ad306ad"
+              }
+            ],
+            "upper": "白",
+            "garment": "外套",
+            "lower": "灰",
+            "bottom": "裤子",
+            "items": [
+              {
+                "color": "白",
+                "kind": "双肩包"
+              }
+            ],
+            "silhouetteHash": "cc4ad306ad",
+            "targetTrackId": "TR-10",
+            "review": "pending",
+            "shotUrl": "./api/shot/CAP-045.svg",
+            "maskTopRatio": 0.22,
+            "syntheticOnly": true,
+            "needs_human_review": true,
+            "auto_executed": false,
+            "score": 1,
+            "components": {
+              "upper": 0.32,
+              "garment": 0.14,
+              "lower": 0.22,
+              "bottom": 0.1,
+              "items": 0.22
+            },
+            "matchedIndex": 0,
+            "chips": [
+              "白外套",
+              "灰裤子",
+              "白双肩包"
+            ]
+          }
+        ]
+      },
+      "createdAt": "2026-12-18T09:52:00+08:00",
+      "updatedAt": "2026-12-18T01:52:00.000Z",
+      "auditLog": [
+        {
+          "action": "created",
+          "at": "2026-12-18T01:52:00.000Z",
+          "role": "system",
+          "note": "合成演练入队"
+        }
+      ],
+      "dispatch": null,
+      "shotUrl": "./api/shot/ALT-20261218-007.svg",
+      "timelineFrames": [
+        {
+          "id": "CAP-043",
+          "timestamp": "2026-12-18T01:28:57+08:00",
+          "camera": "CAM-04",
+          "pointId": "PT-04",
+          "pointName": "咸安坊路口",
+          "x": 335,
+          "y": 265,
+          "score": 1,
+          "elapsedSec": 0,
+          "distanceM": 0,
+          "speedMps": 0,
+          "continuous": true,
+          "confidence": 1,
+          "shotUrl": "./api/shot/CAP-043.svg",
+          "index": 0,
+          "region": "主次干道交汇口"
+        },
+        {
+          "id": "CAP-044",
+          "timestamp": "2026-12-18T01:31:04+08:00",
+          "camera": "CAM-05",
+          "pointId": "PT-05",
+          "pointName": "同兴里口",
+          "x": 475,
+          "y": 275,
+          "score": 1,
+          "elapsedSec": 127,
+          "distanceM": 168.428,
+          "speedMps": 1.326,
+          "continuous": true,
+          "confidence": 1,
+          "shotUrl": "./api/shot/CAP-044.svg",
+          "index": 1,
+          "region": "主次干道交汇口"
+        },
+        {
+          "id": "CAP-045",
+          "timestamp": "2026-12-18T01:34:11+08:00",
+          "camera": "CAM-06",
+          "pointId": "PT-06",
+          "pointName": "洞庭街路口",
+          "x": 565,
+          "y": 320,
+          "score": 1,
+          "elapsedSec": 187,
+          "distanceM": 120.748,
+          "speedMps": 0.646,
+          "continuous": true,
+          "confidence": 1,
+          "shotUrl": "./api/shot/CAP-045.svg",
+          "index": 2,
+          "region": "主次干道交汇口"
+        },
+        {
+          "id": "CAP-046",
+          "timestamp": "2026-12-18T01:37:18+08:00",
+          "camera": "CAM-07",
+          "pointId": "PT-07",
+          "pointName": "江汉关广场",
+          "x": 680,
+          "y": 425,
+          "score": 1,
+          "elapsedSec": 187,
+          "distanceM": 186.869,
+          "speedMps": 0.999,
+          "continuous": true,
+          "confidence": 1,
+          "shotUrl": "./api/shot/CAP-046.svg",
+          "index": 3,
+          "region": "主次干道交汇口"
+        }
+      ],
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false,
+      "detections": [
+        {
+          "x": 0.34,
+          "y": 0.28,
+          "w": 0.32,
+          "h": 0.56,
+          "label": "4 镜 · 外观相似",
+          "score": 0.91,
+          "kind": "appearance",
+          "syntheticOnly": true,
+          "needs_human_review": true,
+          "auto_executed": false
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-008",
+      "module": "#08",
+      "categoryCode": "#08",
+      "categoryName": "特殊遮面/大件提示",
+      "pointId": "PT-08",
+      "pointName": "泰兴里口",
+      "camera": "CAM-08",
+      "severity": "medium",
+      "status": "pending",
+      "summary": "历史演练时段内超大箱体占用窄道，需人工核对通行余量。",
+      "confidence": 0.9,
+      "metrics": {
+        "gate": "on",
+        "captureTime": "09:46",
+        "durationSec": 65,
+        "minStaySec": 30,
+        "caseType": "oversize_parcel",
+        "excluded": false,
+        "historicalWindow": {
+          "start": "08:00",
+          "end": "10:00"
+        }
+      },
+      "createdAt": "2026-12-18T09:46:00+08:00",
+      "updatedAt": "2026-12-18T01:46:00.000Z",
+      "auditLog": [
+        {
+          "action": "created",
+          "at": "2026-12-18T01:46:00.000Z",
+          "role": "system",
+          "note": "合成演练入队"
+        }
+      ],
+      "dispatch": null,
+      "shotUrl": "./api/shot/ALT-20261218-008.svg",
+      "timelineFrames": [
+        {
+          "index": 0,
+          "offsetSec": -65,
+          "durationSec": 0,
+          "region": "社区历史里弄口"
+        },
+        {
+          "index": 1,
+          "offsetSec": -52,
+          "durationSec": 13,
+          "region": "社区历史里弄口"
+        },
+        {
+          "index": 2,
+          "offsetSec": -39,
+          "durationSec": 26,
+          "region": "社区历史里弄口"
+        },
+        {
+          "index": 3,
+          "offsetSec": -26,
+          "durationSec": 39,
+          "region": "社区历史里弄口"
+        },
+        {
+          "index": 4,
+          "offsetSec": -13,
+          "durationSec": 52,
+          "region": "社区历史里弄口"
+        },
+        {
+          "index": 5,
+          "offsetSec": 0,
+          "durationSec": 65,
+          "region": "社区历史里弄口"
+        }
+      ],
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false,
+      "detections": [
+        {
+          "x": 0.47,
+          "y": 0.44,
+          "w": 0.29,
+          "h": 0.35,
+          "label": "超大包裹轮廓",
+          "score": 0.9,
+          "kind": "parcel",
+          "syntheticOnly": true,
+          "needs_human_review": true,
+          "auto_executed": false
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-009",
+      "module": "#09",
+      "categoryCode": "#09",
+      "categoryName": "图文检索命中提示",
+      "pointId": "PT-09",
+      "pointName": "胜利街路口",
+      "camera": "CAM-09",
+      "severity": "low",
+      "status": "pending",
+      "summary": "按黄外套与蓝色长裙检索到街口片段，待人工比对外观条件。",
+      "confidence": 0.89,
+      "metrics": {
+        "parsedFilters": {
+          "from": "06:00",
+          "to": "11:59",
+          "camera": "",
+          "items": [],
+          "count": 0,
+          "description": "黄色外套蓝色长裙",
+          "upper": "黄",
+          "garment": "外套",
+          "lower": "蓝",
+          "bottom": "长裙"
+        },
+        "total": 4,
+        "maskTopRatio": 0.22,
+        "rankedResults": [
+          {
+            "id": "CAP-036",
+            "camera": "CAM-09",
+            "pointId": "PT-09",
+            "pointName": "胜利街路口",
+            "x": 150,
+            "y": 215,
+            "time": "09:25",
+            "timestamp": "2026-12-18T09:25:38+08:00",
+            "peopleCount": 1,
+            "people": [
+              {
+                "upper": "黄",
+                "garment": "外套",
+                "lower": "蓝",
+                "bottom": "长裙",
+                "items": [
+                  {
+                    "color": "黄",
+                    "kind": "双肩包"
+                  }
+                ],
+                "silhouetteHash": "7cb0d62508"
+              }
+            ],
+            "upper": "黄",
+            "garment": "外套",
+            "lower": "蓝",
+            "bottom": "长裙",
+            "items": [
+              {
+                "color": "黄",
+                "kind": "双肩包"
+              }
+            ],
+            "silhouetteHash": "7cb0d62508",
+            "targetTrackId": "TR-08",
+            "review": "pending",
+            "shotUrl": "./api/shot/CAP-036.svg",
+            "maskTopRatio": 0.22,
+            "syntheticOnly": true,
+            "needs_human_review": true,
+            "auto_executed": false,
+            "matchedIndex": 0,
+            "score": 0.9,
+            "chips": [
+              "09:25",
+              "胜利街路口",
+              "1人",
+              "黄外套",
+              "蓝长裙",
+              "黄双肩包"
+            ]
+          }
+        ]
+      },
+      "createdAt": "2026-12-18T09:41:00+08:00",
+      "updatedAt": "2026-12-18T01:41:00.000Z",
+      "auditLog": [
+        {
+          "action": "created",
+          "at": "2026-12-18T01:41:00.000Z",
+          "role": "system",
+          "note": "合成演练入队"
+        }
+      ],
+      "dispatch": null,
+      "shotUrl": "./api/shot/ALT-20261218-009.svg",
+      "timelineFrames": [
+        {
+          "index": 0,
+          "id": "CAP-035",
+          "shotUrl": "./api/shot/CAP-035.svg",
+          "timestamp": "2026-12-18T09:22:31+08:00",
+          "score": 0.9,
+          "region": "街区西向联络口"
+        },
+        {
+          "index": 1,
+          "id": "CAP-036",
+          "shotUrl": "./api/shot/CAP-036.svg",
+          "timestamp": "2026-12-18T09:25:38+08:00",
+          "score": 0.9,
+          "region": "街区西向联络口"
+        },
+        {
+          "index": 2,
+          "id": "CAP-037",
+          "shotUrl": "./api/shot/CAP-037.svg",
+          "timestamp": "2026-12-18T09:28:45+08:00",
+          "score": 0.9,
+          "region": "街区西向联络口"
+        },
+        {
+          "index": 3,
+          "id": "CAP-038",
+          "shotUrl": "./api/shot/CAP-038.svg",
+          "timestamp": "2026-12-18T09:31:52+08:00",
+          "score": 0.9,
+          "region": "街区西向联络口"
+        }
+      ],
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false,
+      "detections": [
+        {
+          "x": 0.34,
+          "y": 0.28,
+          "w": 0.32,
+          "h": 0.56,
+          "label": "检索候选",
+          "score": 0.89,
+          "kind": "semantic",
+          "syntheticOnly": true,
+          "needs_human_review": true,
+          "auto_executed": false
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-010",
+      "module": "#01",
+      "categoryCode": "#01",
+      "categoryName": "大客流提示",
+      "pointId": "PT-07",
+      "pointName": "江汉关广场",
+      "camera": "CAM-07",
+      "severity": "high",
+      "status": "confirmed",
+      "summary": "模拟监测到沿江观景栏杆前客流短时集中，经人工复核确认需安排巡逻志愿岗引导。",
+      "confidence": 0.88,
+      "metrics": {
+        "peopleCount": 71,
+        "thresholds": {
+          "blue": 30,
+          "yellow": 50,
+          "orange": 80,
+          "red": 110
+        },
+        "level": "yellow",
+        "entryCount": 5,
+        "exitCount": 5,
+        "density": 1.291,
+        "heatGrid": [
+          [
+            0,
+            0,
+            4,
+            0,
+            2,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            2,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            2,
+            1,
+            5,
+            1,
+            5,
+            1,
+            1,
+            1
+          ],
+          [
+            0,
+            0,
+            2,
+            5,
+            4,
+            9,
+            3,
+            3,
+            1,
+            2
+          ],
+          [
+            0,
+            0,
+            1,
+            2,
+            0,
+            6,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            2,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "forecast": [
+          71,
+          72,
+          73,
+          73,
+          72,
+          71,
+          70,
+          69,
+          69,
+          70,
+          71
+        ]
+      },
+      "createdAt": "2026-12-18T09:34:00+08:00",
+      "updatedAt": "2026-12-18T01:34:45.000Z",
+      "auditLog": [
+        {
+          "action": "created",
+          "at": "2026-12-18T01:34:00.000Z",
+          "role": "system",
+          "note": "合成演练入队"
+        },
+        {
+          "action": "confirm",
+          "at": "2026-12-18T01:34:15.000Z",
+          "role": "commander",
+          "note": "模拟监测到沿江观景栏杆前客流短时集中，经人工复核确认需安排巡逻志愿岗引导。"
+        },
+        {
+          "action": "dispatch",
+          "at": "2026-12-18T01:34:30.000Z",
+          "role": "commander",
+          "note": "沿江快反3组跟进",
+          "unitId": "U-03"
+        },
+        {
+          "action": "accepted",
+          "at": "2026-12-18T01:34:45.000Z",
+          "role": "patrol",
+          "note": "沿江快反3组跟进",
+          "unitId": "U-03"
+        }
+      ],
+      "dispatch": {
+        "unitId": "U-03",
+        "status": "accepted",
+        "reports": [
+          {
+            "status": "accepted",
+            "at": "2026-12-18T01:34:45.000Z",
+            "note": "已接单",
+            "cardId": null
+          }
+        ],
+        "at": "2026-12-18T01:34:30.000Z"
+      },
+      "shotUrl": "./api/shot/ALT-20261218-010.svg",
+      "timelineFrames": [
+        {
+          "index": 0,
+          "offsetSec": 0,
+          "peopleCount": 71,
+          "level": "yellow",
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 1,
+          "offsetSec": 60,
+          "peopleCount": 72,
+          "level": "yellow",
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 2,
+          "offsetSec": 120,
+          "peopleCount": 73,
+          "level": "yellow",
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 3,
+          "offsetSec": 180,
+          "peopleCount": 73,
+          "level": "yellow",
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 4,
+          "offsetSec": 240,
+          "peopleCount": 72,
+          "level": "yellow",
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 5,
+          "offsetSec": 300,
+          "peopleCount": 71,
+          "level": "yellow",
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 6,
+          "offsetSec": 360,
+          "peopleCount": 70,
+          "level": "yellow",
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 7,
+          "offsetSec": 420,
+          "peopleCount": 69,
+          "level": "yellow",
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 8,
+          "offsetSec": 480,
+          "peopleCount": 69,
+          "level": "yellow",
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 9,
+          "offsetSec": 540,
+          "peopleCount": 70,
+          "level": "yellow",
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 10,
+          "offsetSec": 600,
+          "peopleCount": 71,
+          "level": "yellow",
+          "region": "钟楼广场观景带"
+        }
+      ],
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false,
+      "detections": [
+        {
+          "x": 0.19,
+          "y": 0.35,
+          "w": 0.61,
+          "h": 0.45,
+          "label": "71 人 · 黄",
+          "score": 0.88,
+          "kind": "crowd",
+          "syntheticOnly": true,
+          "needs_human_review": true,
+          "auto_executed": false
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-011",
+      "module": "#05",
+      "categoryCode": "#05",
+      "categoryName": "异常聚集提示",
+      "pointId": "PT-01",
+      "pointName": "巴公房子广场",
+      "camera": "CAM-01",
+      "severity": "medium",
+      "status": "confirmed",
+      "summary": "模拟监测到广场东角短暂围观聚集，值班员已确认属实并持续关注人流疏散。",
+      "confidence": 0.87,
+      "metrics": {
+        "mode": "surge",
+        "crowdPeak": 55,
+        "captureTime": "15:30",
+        "whitelistEnabled": true,
+        "whitelistHit": false,
+        "zone": "street",
+        "increase": 31,
+        "dwellSec": 30,
+        "cohesion": 0.909
+      },
+      "createdAt": "2026-12-18T10:15:00+08:00",
+      "updatedAt": "2026-12-18T02:15:15.000Z",
+      "auditLog": [
+        {
+          "action": "created",
+          "at": "2026-12-18T02:15:00.000Z",
+          "role": "system",
+          "note": "合成演练入队"
+        },
+        {
+          "action": "confirm",
+          "at": "2026-12-18T02:15:15.000Z",
+          "role": "commander",
+          "note": "模拟监测到广场东角短暂围观聚集，值班员已确认属实并持续关注人流疏散。"
+        }
+      ],
+      "dispatch": null,
+      "shotUrl": "./api/shot/ALT-20261218-011.svg",
+      "timelineFrames": [
+        {
+          "index": 0,
+          "offsetSec": -360,
+          "peopleCount": 9,
+          "cohesion": 0.231,
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 1,
+          "offsetSec": -330,
+          "peopleCount": 10,
+          "cohesion": 0.302,
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 2,
+          "offsetSec": -300,
+          "peopleCount": 11,
+          "cohesion": 0.39,
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 3,
+          "offsetSec": -270,
+          "peopleCount": 13,
+          "cohesion": 0.427,
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 4,
+          "offsetSec": -240,
+          "peopleCount": 16,
+          "cohesion": 0.449,
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 5,
+          "offsetSec": -210,
+          "peopleCount": 20,
+          "cohesion": 0.544,
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 6,
+          "offsetSec": -180,
+          "peopleCount": 24,
+          "cohesion": 0.569,
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 7,
+          "offsetSec": -150,
+          "peopleCount": 28,
+          "cohesion": 0.62,
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 8,
+          "offsetSec": -120,
+          "peopleCount": 32,
+          "cohesion": 0.663,
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 9,
+          "offsetSec": -90,
+          "peopleCount": 38,
+          "cohesion": 0.744,
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 10,
+          "offsetSec": -60,
+          "peopleCount": 43,
+          "cohesion": 0.776,
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 11,
+          "offsetSec": -30,
+          "peopleCount": 49,
+          "cohesion": 0.857,
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 12,
+          "offsetSec": 0,
+          "peopleCount": 55,
+          "cohesion": 0.909,
+          "region": "三角形历史建筑广场"
+        }
+      ],
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false,
+      "detections": [
+        {
+          "x": 0.22,
+          "y": 0.32,
+          "w": 0.58,
+          "h": 0.5,
+          "label": "55 人 · 聚拢",
+          "score": 0.87,
+          "kind": "gathering",
+          "syntheticOnly": true,
+          "needs_human_review": true,
+          "auto_executed": false
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-012",
+      "module": "#01",
+      "categoryCode": "#01",
+      "categoryName": "大客流提示",
+      "pointId": "PT-01",
+      "pointName": "巴公房子广场",
+      "camera": "CAM-01",
+      "severity": "low",
+      "status": "confirmed",
+      "summary": "广场东侧入口计数连续上升，已确认需复核通道余量。",
+      "confidence": 0.86,
+      "metrics": {
+        "peopleCount": 84,
+        "thresholds": {
+          "blue": 30,
+          "yellow": 50,
+          "orange": 80,
+          "red": 110
+        },
+        "level": "orange",
+        "entryCount": 6,
+        "exitCount": 6,
+        "density": 1.527,
+        "heatGrid": [
+          [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            1,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            4,
+            1,
+            2,
+            1,
+            2,
+            1,
+            0
+          ],
+          [
+            1,
+            1,
+            5,
+            4,
+            6,
+            5,
+            0,
+            2,
+            0,
+            1
+          ],
+          [
+            0,
+            1,
+            4,
+            3,
+            1,
+            5,
+            4,
+            4,
+            2,
+            1
+          ],
+          [
+            0,
+            0,
+            2,
+            2,
+            2,
+            2,
+            0,
+            2,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            1,
+            4,
+            2,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "forecast": [
+          84,
+          85,
+          86,
+          86,
+          85,
+          84,
+          83,
+          82,
+          82,
+          83,
+          84
+        ]
+      },
+      "createdAt": "2026-12-18T10:13:00+08:00",
+      "updatedAt": "2026-12-18T02:13:15.000Z",
+      "auditLog": [
+        {
+          "action": "created",
+          "at": "2026-12-18T02:13:00.000Z",
+          "role": "system",
+          "note": "合成演练入队"
+        },
+        {
+          "action": "confirm",
+          "at": "2026-12-18T02:13:15.000Z",
+          "role": "commander",
+          "note": "广场东侧入口计数连续上升，已确认需复核通道余量。"
+        }
+      ],
+      "dispatch": null,
+      "shotUrl": "./api/shot/ALT-20261218-012.svg",
+      "timelineFrames": [
+        {
+          "index": 0,
+          "offsetSec": 0,
+          "peopleCount": 84,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 1,
+          "offsetSec": 60,
+          "peopleCount": 85,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 2,
+          "offsetSec": 120,
+          "peopleCount": 86,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 3,
+          "offsetSec": 180,
+          "peopleCount": 86,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 4,
+          "offsetSec": 240,
+          "peopleCount": 85,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 5,
+          "offsetSec": 300,
+          "peopleCount": 84,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 6,
+          "offsetSec": 360,
+          "peopleCount": 83,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 7,
+          "offsetSec": 420,
+          "peopleCount": 82,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 8,
+          "offsetSec": 480,
+          "peopleCount": 82,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 9,
+          "offsetSec": 540,
+          "peopleCount": 83,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        },
+        {
+          "index": 10,
+          "offsetSec": 600,
+          "peopleCount": 84,
+          "level": "orange",
+          "region": "三角形历史建筑广场"
+        }
+      ],
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false,
+      "detections": [
+        {
+          "x": 0.19,
+          "y": 0.35,
+          "w": 0.61,
+          "h": 0.45,
+          "label": "84 人 · 橙",
+          "score": 0.86,
+          "kind": "crowd",
+          "syntheticOnly": true,
+          "needs_human_review": true,
+          "auto_executed": false
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-013",
+      "module": "#06",
+      "categoryCode": "#06",
+      "categoryName": "疑似长条物提示",
+      "pointId": "PT-03",
+      "pointName": "平和打包厂东门",
+      "camera": "CAM-03",
+      "severity": "low",
+      "status": "false_positive",
+      "summary": "东门布展区出现长条轮廓，人工确认是收拢的遮阳伞。",
+      "confidence": 0.91,
+      "metrics": {
+        "itemType": "umbrella",
+        "reflectivity": 0.17,
+        "aspectRatio": 10,
+        "edge": 0.31,
+        "tip": 0.12,
+        "crop": {
+          "x": 0.41,
+          "y": 0.46,
+          "w": 0.23,
+          "h": 0.2
+        },
+        "excluded": true
+      },
+      "createdAt": "2026-12-18T09:15:00+08:00",
+      "updatedAt": "2026-12-18T01:15:15.000Z",
+      "auditLog": [
+        {
+          "action": "created",
+          "at": "2026-12-18T01:15:00.000Z",
+          "role": "system",
+          "note": "合成演练入队"
+        },
+        {
+          "action": "false_positive",
+          "at": "2026-12-18T01:15:15.000Z",
+          "role": "commander",
+          "note": "东门布展区出现长条轮廓，人工确认是收拢的遮阳伞。"
+        }
+      ],
+      "dispatch": null,
+      "shotUrl": "./api/shot/ALT-20261218-013.svg",
+      "timelineFrames": [
+        {
+          "index": 0,
+          "offsetSec": -1,
+          "glint": 0.136,
+          "region": "文创园区东通道"
+        },
+        {
+          "index": 1,
+          "offsetSec": -0.8,
+          "glint": 0.148,
+          "region": "文创园区东通道"
+        },
+        {
+          "index": 2,
+          "offsetSec": -0.6,
+          "glint": 0.165,
+          "region": "文创园区东通道"
+        },
+        {
+          "index": 3,
+          "offsetSec": -0.4,
+          "glint": 0.163,
+          "region": "文创园区东通道"
+        },
+        {
+          "index": 4,
+          "offsetSec": -0.2,
+          "glint": 0.164,
+          "region": "文创园区东通道"
+        },
+        {
+          "index": 5,
+          "offsetSec": 0,
+          "glint": 0.164,
+          "region": "文创园区东通道"
+        }
+      ],
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false,
+      "detections": [
+        {
+          "x": 0.41,
+          "y": 0.46,
+          "w": 0.23,
+          "h": 0.2,
+          "label": "常见物品或证据不足",
+          "score": 0.91,
+          "kind": "object",
+          "syntheticOnly": true,
+          "needs_human_review": true,
+          "auto_executed": false
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-014",
+      "module": "#03",
+      "categoryCode": "#03",
+      "categoryName": "疑似倒地提示",
+      "pointId": "PT-05",
+      "pointName": "同兴里口",
+      "camera": "CAM-05",
+      "severity": "medium",
+      "status": "false_positive",
+      "summary": "模拟提示巷口地面低姿轮廓，人工复核确认为游客低机位俯拍老建筑，属正常拍摄姿势。",
+      "confidence": 0.9,
+      "metrics": {
+        "postureType": "squat",
+        "durationSec": 14,
+        "lowSeconds": 0,
+        "thresholdSec": 10,
+        "aspectRatio": 1.129,
+        "excluded": true
+      },
+      "createdAt": "2026-12-18T09:08:00+08:00",
+      "updatedAt": "2026-12-18T01:08:15.000Z",
+      "auditLog": [
+        {
+          "action": "created",
+          "at": "2026-12-18T01:08:00.000Z",
+          "role": "system",
+          "note": "合成演练入队"
+        },
+        {
+          "action": "false_positive",
+          "at": "2026-12-18T01:08:15.000Z",
+          "role": "commander",
+          "note": "模拟提示巷口地面低姿轮廓，人工复核确认为游客低机位俯拍老建筑，属正常拍摄姿势。"
+        }
+      ],
+      "dispatch": null,
+      "shotUrl": "./api/shot/ALT-20261218-014.svg",
+      "timelineFrames": [
+        {
+          "index": 0,
+          "offsetSec": -14,
+          "aspectRatio": 0.45,
+          "lowSeconds": 0,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 1,
+          "offsetSec": -13,
+          "aspectRatio": 1.121,
+          "lowSeconds": 0,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 2,
+          "offsetSec": -12,
+          "aspectRatio": 1.148,
+          "lowSeconds": 0,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 3,
+          "offsetSec": -11,
+          "aspectRatio": 1.142,
+          "lowSeconds": 0,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 4,
+          "offsetSec": -10,
+          "aspectRatio": 1.19,
+          "lowSeconds": 0,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 5,
+          "offsetSec": -9,
+          "aspectRatio": 1.149,
+          "lowSeconds": 0,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 6,
+          "offsetSec": -8,
+          "aspectRatio": 1.198,
+          "lowSeconds": 0,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 7,
+          "offsetSec": -7,
+          "aspectRatio": 1.18,
+          "lowSeconds": 0,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 8,
+          "offsetSec": -6,
+          "aspectRatio": 1.138,
+          "lowSeconds": 0,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 9,
+          "offsetSec": -5,
+          "aspectRatio": 1.157,
+          "lowSeconds": 0,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 10,
+          "offsetSec": -4,
+          "aspectRatio": 1.139,
+          "lowSeconds": 0,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 11,
+          "offsetSec": -3,
+          "aspectRatio": 1.178,
+          "lowSeconds": 0,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 12,
+          "offsetSec": -2,
+          "aspectRatio": 1.144,
+          "lowSeconds": 0,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 13,
+          "offsetSec": -1,
+          "aspectRatio": 1.14,
+          "lowSeconds": 0,
+          "region": "特色小巷出入口"
+        },
+        {
+          "index": 14,
+          "offsetSec": 0,
+          "aspectRatio": 1.129,
+          "lowSeconds": 0,
+          "region": "特色小巷出入口"
+        }
+      ],
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false,
+      "detections": [
+        {
+          "x": 0.31,
+          "y": 0.49,
+          "w": 0.41,
+          "h": 0.22,
+          "label": "日常姿态排除",
+          "score": 0.9,
+          "kind": "posture",
+          "syntheticOnly": true,
+          "needs_human_review": true,
+          "auto_executed": false
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-015",
+      "module": "#02",
+      "categoryCode": "#02",
+      "categoryName": "车流穿行提示",
+      "pointId": "PT-04",
+      "pointName": "咸安坊路口",
+      "camera": "CAM-04",
+      "severity": "medium",
+      "status": "resolved",
+      "summary": "模拟提示送货三轮车短时停靠在人行路口，经人工复核并现场引导已驶离。",
+      "confidence": 0.89,
+      "metrics": {
+        "keyFrame": 4,
+        "vehicleType": "ebike",
+        "speedKmh": 7,
+        "inRestrictedZone": true,
+        "speedLimit": 15,
+        "highSpeed": false,
+        "polygon": [
+          [
+            0.16,
+            0.5
+          ],
+          [
+            0.63,
+            0.29
+          ],
+          [
+            0.89,
+            0.56
+          ],
+          [
+            0.39,
+            0.84
+          ]
+        ],
+        "velocity": {
+          "x": 1.862,
+          "y": -0.558,
+          "unit": "m/s"
+        },
+        "counts": {
+          "motor": 0,
+          "nonMotor": 1,
+          "pedestrian": 0
+        }
+      },
+      "createdAt": "2026-12-18T08:58:00+08:00",
+      "updatedAt": "2026-12-18T00:58:30.000Z",
+      "auditLog": [
+        {
+          "action": "created",
+          "at": "2026-12-18T00:58:00.000Z",
+          "role": "system",
+          "note": "合成演练入队"
+        },
+        {
+          "action": "confirm",
+          "at": "2026-12-18T00:58:15.000Z",
+          "role": "commander",
+          "note": "模拟提示送货三轮车短时停靠在人行路口，经人工复核并现场引导已驶离。"
+        },
+        {
+          "action": "resolved",
+          "at": "2026-12-18T00:58:30.000Z",
+          "role": "commander",
+          "note": "模拟提示送货三轮车短时停靠在人行路口，经人工复核并现场引导已驶离。"
+        }
+      ],
+      "dispatch": null,
+      "shotUrl": "./api/shot/ALT-20261218-015.svg",
+      "timelineFrames": [
+        {
+          "index": 0,
+          "offsetSec": -1,
+          "x": 0.414,
+          "y": 0.596,
+          "region": "里分商业街区口"
+        },
+        {
+          "index": 1,
+          "offsetSec": -0.75,
+          "x": 0.435,
+          "y": 0.589,
+          "region": "里分商业街区口"
+        },
+        {
+          "index": 2,
+          "offsetSec": -0.5,
+          "x": 0.457,
+          "y": 0.583,
+          "region": "里分商业街区口"
+        },
+        {
+          "index": 3,
+          "offsetSec": -0.25,
+          "x": 0.478,
+          "y": 0.576,
+          "region": "里分商业街区口"
+        },
+        {
+          "index": 4,
+          "offsetSec": 0,
+          "x": 0.5,
+          "y": 0.57,
+          "region": "里分商业街区口"
+        },
+        {
+          "index": 5,
+          "offsetSec": 0.25,
+          "x": 0.522,
+          "y": 0.564,
+          "region": "里分商业街区口"
+        },
+        {
+          "index": 6,
+          "offsetSec": 0.5,
+          "x": 0.543,
+          "y": 0.557,
+          "region": "里分商业街区口"
+        },
+        {
+          "index": 7,
+          "offsetSec": 0.75,
+          "x": 0.565,
+          "y": 0.551,
+          "region": "里分商业街区口"
+        },
+        {
+          "index": 8,
+          "offsetSec": 1,
+          "x": 0.586,
+          "y": 0.544,
+          "region": "里分商业街区口"
+        }
+      ],
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false,
+      "detections": [
+        {
+          "x": 0.37,
+          "y": 0.395,
+          "w": 0.26,
+          "h": 0.225,
+          "label": "非机动车 · 7 km/h",
+          "score": 0.89,
+          "kind": "vehicle",
+          "syntheticOnly": true,
+          "needs_human_review": true,
+          "auto_executed": false
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-016",
+      "module": "#04",
+      "categoryCode": "#04",
+      "categoryName": "肢体冲突提示",
+      "pointId": "PT-06",
+      "pointName": "洞庭街路口",
+      "camera": "CAM-06",
+      "severity": "high",
+      "status": "resolved",
+      "summary": "模拟提示路口因非机动车剐蹭引发口角推搡态势，经人工确认及现场劝解已平息离开。",
+      "confidence": 0.88,
+      "metrics": {
+        "motionType": "conflict",
+        "participants": 2,
+        "intensity": 0.89,
+        "opposition": 0.96,
+        "excluded": false,
+        "keyFrame": 5
+      },
+      "createdAt": "2026-12-18T08:50:00+08:00",
+      "updatedAt": "2026-12-18T00:50:30.000Z",
+      "auditLog": [
+        {
+          "action": "created",
+          "at": "2026-12-18T00:50:00.000Z",
+          "role": "system",
+          "note": "合成演练入队"
+        },
+        {
+          "action": "confirm",
+          "at": "2026-12-18T00:50:15.000Z",
+          "role": "commander",
+          "note": "模拟提示路口因非机动车剐蹭引发口角推搡态势，经人工确认及现场劝解已平息离开。"
+        },
+        {
+          "action": "resolved",
+          "at": "2026-12-18T00:50:30.000Z",
+          "role": "commander",
+          "note": "模拟提示路口因非机动车剐蹭引发口角推搡态势，经人工确认及现场劝解已平息离开。"
+        }
+      ],
+      "dispatch": null,
+      "shotUrl": "./api/shot/ALT-20261218-016.svg",
+      "timelineFrames": [
+        {
+          "index": 0,
+          "offsetSec": -5,
+          "motionEnergy": 0.111,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "主次干道交汇口"
+        },
+        {
+          "index": 1,
+          "offsetSec": -4,
+          "motionEnergy": 0.235,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "主次干道交汇口"
+        },
+        {
+          "index": 2,
+          "offsetSec": -3,
+          "motionEnergy": 0.42,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "主次干道交汇口"
+        },
+        {
+          "index": 3,
+          "offsetSec": -2,
+          "motionEnergy": 0.638,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "主次干道交汇口"
+        },
+        {
+          "index": 4,
+          "offsetSec": -1,
+          "motionEnergy": 0.819,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "主次干道交汇口"
+        },
+        {
+          "index": 5,
+          "offsetSec": 0,
+          "motionEnergy": 0.89,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "主次干道交汇口"
+        },
+        {
+          "index": 6,
+          "offsetSec": 1,
+          "motionEnergy": 0.819,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "主次干道交汇口"
+        },
+        {
+          "index": 7,
+          "offsetSec": 2,
+          "motionEnergy": 0.638,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "主次干道交汇口"
+        },
+        {
+          "index": 8,
+          "offsetSec": 3,
+          "motionEnergy": 0.42,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "主次干道交汇口"
+        },
+        {
+          "index": 9,
+          "offsetSec": 4,
+          "motionEnergy": 0.235,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "主次干道交汇口"
+        },
+        {
+          "index": 10,
+          "offsetSec": 5,
+          "motionEnergy": 0.111,
+          "opposition": 0.96,
+          "participants": 2,
+          "region": "主次干道交汇口"
+        }
+      ],
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false,
+      "detections": [
+        {
+          "x": 0.24,
+          "y": 0.3,
+          "w": 0.52,
+          "h": 0.49,
+          "label": "2 人 · 对向剧烈动作",
+          "score": 0.88,
+          "kind": "motion",
+          "syntheticOnly": true,
+          "needs_human_review": true,
+          "auto_executed": false
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-017",
+      "module": "#08",
+      "categoryCode": "#08",
+      "categoryName": "特殊遮面/大件提示",
+      "pointId": "PT-02",
+      "pointName": "黎黄陂路北口",
+      "camera": "CAM-02",
+      "severity": "low",
+      "status": "resolved",
+      "summary": "历史演练时段内超大箱体占用窄道，需人工核对通行余量。",
+      "confidence": 0.87,
+      "metrics": {
+        "gate": "on",
+        "captureTime": "08:44",
+        "durationSec": 65,
+        "minStaySec": 30,
+        "caseType": "oversize_parcel",
+        "excluded": false,
+        "historicalWindow": {
+          "start": "08:00",
+          "end": "10:00"
+        }
+      },
+      "createdAt": "2026-12-18T08:44:00+08:00",
+      "updatedAt": "2026-12-18T00:44:30.000Z",
+      "auditLog": [
+        {
+          "action": "created",
+          "at": "2026-12-18T00:44:00.000Z",
+          "role": "system",
+          "note": "合成演练入队"
+        },
+        {
+          "action": "confirm",
+          "at": "2026-12-18T00:44:15.000Z",
+          "role": "commander",
+          "note": "历史演练时段内超大箱体占用窄道，需人工核对通行余量。"
+        },
+        {
+          "action": "resolved",
+          "at": "2026-12-18T00:44:30.000Z",
+          "role": "commander",
+          "note": "历史演练时段内超大箱体占用窄道，需人工核对通行余量。"
+        }
+      ],
+      "dispatch": null,
+      "shotUrl": "./api/shot/ALT-20261218-017.svg",
+      "timelineFrames": [
+        {
+          "index": 0,
+          "offsetSec": -65,
+          "durationSec": 0,
+          "region": "老街慢行入口"
+        },
+        {
+          "index": 1,
+          "offsetSec": -52,
+          "durationSec": 13,
+          "region": "老街慢行入口"
+        },
+        {
+          "index": 2,
+          "offsetSec": -39,
+          "durationSec": 26,
+          "region": "老街慢行入口"
+        },
+        {
+          "index": 3,
+          "offsetSec": -26,
+          "durationSec": 39,
+          "region": "老街慢行入口"
+        },
+        {
+          "index": 4,
+          "offsetSec": -13,
+          "durationSec": 52,
+          "region": "老街慢行入口"
+        },
+        {
+          "index": 5,
+          "offsetSec": 0,
+          "durationSec": 65,
+          "region": "老街慢行入口"
+        }
+      ],
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false,
+      "detections": [
+        {
+          "x": 0.47,
+          "y": 0.44,
+          "w": 0.29,
+          "h": 0.35,
+          "label": "超大包裹轮廓",
+          "score": 0.87,
+          "kind": "parcel",
+          "syntheticOnly": true,
+          "needs_human_review": true,
+          "auto_executed": false
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-018",
+      "module": "#03",
+      "categoryCode": "#03",
+      "categoryName": "疑似倒地提示",
+      "pointId": "PT-07",
+      "pointName": "江汉关广场",
+      "camera": "CAM-07",
+      "severity": "low",
+      "status": "pending",
+      "summary": "台阶下缘另一视角低姿轮廓持续 12 秒，需核对是否为同一演练事件。",
+      "confidence": 0.86,
+      "metrics": {
+        "postureType": "fall",
+        "durationSec": 12,
+        "lowSeconds": 12,
+        "thresholdSec": 10,
+        "aspectRatio": 2.72,
+        "excluded": false
+      },
+      "createdAt": "2026-12-18T10:08:00+08:00",
+      "updatedAt": "2026-12-18T02:08:00.000Z",
+      "auditLog": [
+        {
+          "action": "created",
+          "at": "2026-12-18T02:08:00.000Z",
+          "role": "system",
+          "note": "合成演练入队"
+        }
+      ],
+      "dispatch": null,
+      "shotUrl": "./api/shot/ALT-20261218-018.svg",
+      "timelineFrames": [
+        {
+          "index": 0,
+          "offsetSec": -12,
+          "aspectRatio": 0.45,
+          "lowSeconds": 0,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 1,
+          "offsetSec": -11,
+          "aspectRatio": 2.651,
+          "lowSeconds": 1,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 2,
+          "offsetSec": -10,
+          "aspectRatio": 2.683,
+          "lowSeconds": 2,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 3,
+          "offsetSec": -9,
+          "aspectRatio": 2.706,
+          "lowSeconds": 3,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 4,
+          "offsetSec": -8,
+          "aspectRatio": 2.697,
+          "lowSeconds": 4,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 5,
+          "offsetSec": -7,
+          "aspectRatio": 2.696,
+          "lowSeconds": 5,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 6,
+          "offsetSec": -6,
+          "aspectRatio": 2.711,
+          "lowSeconds": 6,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 7,
+          "offsetSec": -5,
+          "aspectRatio": 2.692,
+          "lowSeconds": 7,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 8,
+          "offsetSec": -4,
+          "aspectRatio": 2.694,
+          "lowSeconds": 8,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 9,
+          "offsetSec": -3,
+          "aspectRatio": 2.717,
+          "lowSeconds": 9,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 10,
+          "offsetSec": -2,
+          "aspectRatio": 2.702,
+          "lowSeconds": 10,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 11,
+          "offsetSec": -1,
+          "aspectRatio": 2.697,
+          "lowSeconds": 11,
+          "region": "钟楼广场观景带"
+        },
+        {
+          "index": 12,
+          "offsetSec": 0,
+          "aspectRatio": 2.72,
+          "lowSeconds": 12,
+          "region": "钟楼广场观景带"
+        }
+      ],
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false,
+      "detections": [
+        {
+          "x": 0.31,
+          "y": 0.49,
+          "w": 0.41,
+          "h": 0.22,
+          "label": "持续低姿 12 s",
+          "score": 0.86,
+          "kind": "posture",
+          "syntheticOnly": true,
+          "needs_human_review": true,
+          "auto_executed": false
+        }
+      ]
+    }
+  ],
+  "captures": [
+    {
+      "id": "CAP-001",
+      "camera": "CAM-01",
+      "pointId": "PT-01",
+      "pointName": "巴公房子广场",
+      "x": 420,
+      "y": 175,
+      "time": "15:08",
+      "timestamp": "2026-12-18T15:08:00+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "红",
+          "garment": "外套",
+          "lower": "黑",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "黑",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "0b081c9906"
+        }
+      ],
+      "upper": "红",
+      "garment": "外套",
+      "lower": "黑",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "黑",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "0b081c9906",
+      "targetTrackId": "TR-01",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-001.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-002",
+      "camera": "CAM-02",
+      "pointId": "PT-02",
+      "pointName": "黎黄陂路北口",
+      "x": 270,
+      "y": 115,
+      "time": "15:11",
+      "timestamp": "2026-12-18T15:11:07+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "红",
+          "garment": "外套",
+          "lower": "黑",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "黑",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "27e0697aaa"
+        }
+      ],
+      "upper": "红",
+      "garment": "外套",
+      "lower": "黑",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "黑",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "27e0697aaa",
+      "targetTrackId": "TR-01",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-002.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-003",
+      "camera": "CAM-04",
+      "pointId": "PT-04",
+      "pointName": "咸安坊路口",
+      "x": 335,
+      "y": 265,
+      "time": "15:14",
+      "timestamp": "2026-12-18T15:14:14+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "红",
+          "garment": "外套",
+          "lower": "黑",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "黑",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "ed9c7288cb"
+        }
+      ],
+      "upper": "红",
+      "garment": "外套",
+      "lower": "黑",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "黑",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "ed9c7288cb",
+      "targetTrackId": "TR-01",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-003.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-004",
+      "camera": "CAM-05",
+      "pointId": "PT-05",
+      "pointName": "同兴里口",
+      "x": 475,
+      "y": 275,
+      "time": "15:17",
+      "timestamp": "2026-12-18T15:17:21+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "红",
+          "garment": "外套",
+          "lower": "黑",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "黑",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "41fc83b6f0"
+        }
+      ],
+      "upper": "红",
+      "garment": "外套",
+      "lower": "黑",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "黑",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "41fc83b6f0",
+      "targetTrackId": "TR-01",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-004.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-005",
+      "camera": "CAM-06",
+      "pointId": "PT-06",
+      "pointName": "洞庭街路口",
+      "x": 565,
+      "y": 320,
+      "time": "15:20",
+      "timestamp": "2026-12-18T15:20:28+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "红",
+          "garment": "外套",
+          "lower": "黑",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "黑",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "a4bffd3e12"
+        }
+      ],
+      "upper": "红",
+      "garment": "外套",
+      "lower": "黑",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "黑",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "a4bffd3e12",
+      "targetTrackId": "TR-01",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-005.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-006",
+      "camera": "CAM-03",
+      "pointId": "PT-03",
+      "pointName": "平和打包厂东门",
+      "x": 585,
+      "y": 140,
+      "time": "15:23",
+      "timestamp": "2026-12-18T15:23:35+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "红",
+          "garment": "外套",
+          "lower": "黑",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "黑",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "34e788f93f"
+        }
+      ],
+      "upper": "红",
+      "garment": "外套",
+      "lower": "黑",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "黑",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "34e788f93f",
+      "targetTrackId": "TR-01",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-006.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-007",
+      "camera": "CAM-01",
+      "pointId": "PT-01",
+      "pointName": "巴公房子广场",
+      "x": 420,
+      "y": 175,
+      "time": "14:12",
+      "timestamp": "2026-12-18T14:12:13+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "蓝",
+          "garment": "外套",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "黑",
+              "kind": "雨伞"
+            }
+          ],
+          "silhouetteHash": "31c4c3eb0f"
+        }
+      ],
+      "upper": "蓝",
+      "garment": "外套",
+      "lower": "灰",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "黑",
+          "kind": "雨伞"
+        }
+      ],
+      "silhouetteHash": "31c4c3eb0f",
+      "targetTrackId": "TR-02",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-007.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-008",
+      "camera": "CAM-02",
+      "pointId": "PT-02",
+      "pointName": "黎黄陂路北口",
+      "x": 270,
+      "y": 115,
+      "time": "14:15",
+      "timestamp": "2026-12-18T14:15:20+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "蓝",
+          "garment": "外套",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "黑",
+              "kind": "雨伞"
+            }
+          ],
+          "silhouetteHash": "07641f8f90"
+        }
+      ],
+      "upper": "蓝",
+      "garment": "外套",
+      "lower": "灰",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "黑",
+          "kind": "雨伞"
+        }
+      ],
+      "silhouetteHash": "07641f8f90",
+      "targetTrackId": "TR-02",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-008.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-009",
+      "camera": "CAM-04",
+      "pointId": "PT-04",
+      "pointName": "咸安坊路口",
+      "x": 335,
+      "y": 265,
+      "time": "14:18",
+      "timestamp": "2026-12-18T14:18:27+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "蓝",
+          "garment": "外套",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "黑",
+              "kind": "雨伞"
+            }
+          ],
+          "silhouetteHash": "13206f5544"
+        }
+      ],
+      "upper": "蓝",
+      "garment": "外套",
+      "lower": "灰",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "黑",
+          "kind": "雨伞"
+        }
+      ],
+      "silhouetteHash": "13206f5544",
+      "targetTrackId": "TR-02",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-009.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-010",
+      "camera": "CAM-03",
+      "pointId": "PT-03",
+      "pointName": "平和打包厂东门",
+      "x": 585,
+      "y": 140,
+      "time": "14:21",
+      "timestamp": "2026-12-18T14:21:34+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "蓝",
+          "garment": "外套",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "黑",
+              "kind": "雨伞"
+            }
+          ],
+          "silhouetteHash": "c06955e60d"
+        }
+      ],
+      "upper": "蓝",
+      "garment": "外套",
+      "lower": "灰",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "黑",
+          "kind": "雨伞"
+        }
+      ],
+      "silhouetteHash": "c06955e60d",
+      "targetTrackId": "TR-02",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-010.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-011",
+      "camera": "CAM-01",
+      "pointId": "PT-01",
+      "pointName": "巴公房子广场",
+      "x": 420,
+      "y": 175,
+      "time": "06:18",
+      "timestamp": "2026-12-18T06:18:26+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "黄",
+          "garment": "T恤",
+          "lower": "蓝",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "蓝",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "026044d1e9"
+        }
+      ],
+      "upper": "黄",
+      "garment": "T恤",
+      "lower": "蓝",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "蓝",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "026044d1e9",
+      "targetTrackId": "TR-03",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-011.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-012",
+      "camera": "CAM-02",
+      "pointId": "PT-02",
+      "pointName": "黎黄陂路北口",
+      "x": 270,
+      "y": 115,
+      "time": "06:21",
+      "timestamp": "2026-12-18T06:21:33+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "黄",
+          "garment": "T恤",
+          "lower": "蓝",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "蓝",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "792ba24d2a"
+        }
+      ],
+      "upper": "黄",
+      "garment": "T恤",
+      "lower": "蓝",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "蓝",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "792ba24d2a",
+      "targetTrackId": "TR-03",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-012.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-013",
+      "camera": "CAM-04",
+      "pointId": "PT-04",
+      "pointName": "咸安坊路口",
+      "x": 335,
+      "y": 265,
+      "time": "06:24",
+      "timestamp": "2026-12-18T06:24:40+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "黄",
+          "garment": "T恤",
+          "lower": "蓝",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "蓝",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "6449bf28a3"
+        }
+      ],
+      "upper": "黄",
+      "garment": "T恤",
+      "lower": "蓝",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "蓝",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "6449bf28a3",
+      "targetTrackId": "TR-03",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-013.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-014",
+      "camera": "CAM-05",
+      "pointId": "PT-05",
+      "pointName": "同兴里口",
+      "x": 475,
+      "y": 275,
+      "time": "06:27",
+      "timestamp": "2026-12-18T06:27:47+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "黄",
+          "garment": "T恤",
+          "lower": "蓝",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "蓝",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "da9abc04ec"
+        }
+      ],
+      "upper": "黄",
+      "garment": "T恤",
+      "lower": "蓝",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "蓝",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "da9abc04ec",
+      "targetTrackId": "TR-03",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-014.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-015",
+      "camera": "CAM-01",
+      "pointId": "PT-01",
+      "pointName": "巴公房子广场",
+      "x": 420,
+      "y": 175,
+      "time": "11:30",
+      "timestamp": "2026-12-18T11:30:39+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "红",
+          "garment": "T恤",
+          "lower": "白",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "红",
+              "kind": "拉杆箱"
+            }
+          ],
+          "silhouetteHash": "bb3604b4a2"
+        }
+      ],
+      "upper": "红",
+      "garment": "T恤",
+      "lower": "白",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "红",
+          "kind": "拉杆箱"
+        }
+      ],
+      "silhouetteHash": "bb3604b4a2",
+      "targetTrackId": "TR-04",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-015.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-016",
+      "camera": "CAM-02",
+      "pointId": "PT-02",
+      "pointName": "黎黄陂路北口",
+      "x": 270,
+      "y": 115,
+      "time": "11:33",
+      "timestamp": "2026-12-18T11:33:46+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "红",
+          "garment": "T恤",
+          "lower": "白",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "红",
+              "kind": "拉杆箱"
+            }
+          ],
+          "silhouetteHash": "1977d70063"
+        }
+      ],
+      "upper": "红",
+      "garment": "T恤",
+      "lower": "白",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "红",
+          "kind": "拉杆箱"
+        }
+      ],
+      "silhouetteHash": "1977d70063",
+      "targetTrackId": "TR-04",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-016.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-017",
+      "camera": "CAM-04",
+      "pointId": "PT-04",
+      "pointName": "咸安坊路口",
+      "x": 335,
+      "y": 265,
+      "time": "11:36",
+      "timestamp": "2026-12-18T11:36:53+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "红",
+          "garment": "T恤",
+          "lower": "白",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "红",
+              "kind": "拉杆箱"
+            }
+          ],
+          "silhouetteHash": "8362da34b5"
+        }
+      ],
+      "upper": "红",
+      "garment": "T恤",
+      "lower": "白",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "红",
+          "kind": "拉杆箱"
+        }
+      ],
+      "silhouetteHash": "8362da34b5",
+      "targetTrackId": "TR-04",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-017.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-018",
+      "camera": "CAM-05",
+      "pointId": "PT-05",
+      "pointName": "同兴里口",
+      "x": 475,
+      "y": 275,
+      "time": "11:39",
+      "timestamp": "2026-12-18T11:39:00+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "红",
+          "garment": "T恤",
+          "lower": "白",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "红",
+              "kind": "拉杆箱"
+            }
+          ],
+          "silhouetteHash": "68adead7b5"
+        }
+      ],
+      "upper": "红",
+      "garment": "T恤",
+      "lower": "白",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "红",
+          "kind": "拉杆箱"
+        }
+      ],
+      "silhouetteHash": "68adead7b5",
+      "targetTrackId": "TR-04",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-018.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-019",
+      "camera": "CAM-01",
+      "pointId": "PT-01",
+      "pointName": "巴公房子广场",
+      "x": 420,
+      "y": 175,
+      "time": "17:45",
+      "timestamp": "2026-12-18T17:45:52+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "灰",
+          "garment": "卫衣",
+          "lower": "白",
+          "bottom": "长裙",
+          "items": [
+            {
+              "color": "白",
+              "kind": "雨伞"
+            }
+          ],
+          "silhouetteHash": "7c7911ef1e"
+        }
+      ],
+      "upper": "灰",
+      "garment": "卫衣",
+      "lower": "白",
+      "bottom": "长裙",
+      "items": [
+        {
+          "color": "白",
+          "kind": "雨伞"
+        }
+      ],
+      "silhouetteHash": "7c7911ef1e",
+      "targetTrackId": "TR-05",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-019.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-020",
+      "camera": "CAM-02",
+      "pointId": "PT-02",
+      "pointName": "黎黄陂路北口",
+      "x": 270,
+      "y": 115,
+      "time": "17:48",
+      "timestamp": "2026-12-18T17:48:59+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "灰",
+          "garment": "卫衣",
+          "lower": "白",
+          "bottom": "长裙",
+          "items": [
+            {
+              "color": "白",
+              "kind": "雨伞"
+            }
+          ],
+          "silhouetteHash": "36c6b86761"
+        }
+      ],
+      "upper": "灰",
+      "garment": "卫衣",
+      "lower": "白",
+      "bottom": "长裙",
+      "items": [
+        {
+          "color": "白",
+          "kind": "雨伞"
+        }
+      ],
+      "silhouetteHash": "36c6b86761",
+      "targetTrackId": "TR-05",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-020.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-021",
+      "camera": "CAM-04",
+      "pointId": "PT-04",
+      "pointName": "咸安坊路口",
+      "x": 335,
+      "y": 265,
+      "time": "17:51",
+      "timestamp": "2026-12-18T17:51:06+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "灰",
+          "garment": "卫衣",
+          "lower": "白",
+          "bottom": "长裙",
+          "items": [
+            {
+              "color": "白",
+              "kind": "雨伞"
+            }
+          ],
+          "silhouetteHash": "cce1d26513"
+        }
+      ],
+      "upper": "灰",
+      "garment": "卫衣",
+      "lower": "白",
+      "bottom": "长裙",
+      "items": [
+        {
+          "color": "白",
+          "kind": "雨伞"
+        }
+      ],
+      "silhouetteHash": "cce1d26513",
+      "targetTrackId": "TR-05",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-021.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-022",
+      "camera": "CAM-05",
+      "pointId": "PT-05",
+      "pointName": "同兴里口",
+      "x": 475,
+      "y": 275,
+      "time": "17:54",
+      "timestamp": "2026-12-18T17:54:13+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "灰",
+          "garment": "卫衣",
+          "lower": "白",
+          "bottom": "长裙",
+          "items": [
+            {
+              "color": "白",
+              "kind": "雨伞"
+            }
+          ],
+          "silhouetteHash": "6c8782ae08"
+        }
+      ],
+      "upper": "灰",
+      "garment": "卫衣",
+      "lower": "白",
+      "bottom": "长裙",
+      "items": [
+        {
+          "color": "白",
+          "kind": "雨伞"
+        }
+      ],
+      "silhouetteHash": "6c8782ae08",
+      "targetTrackId": "TR-05",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-022.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-023",
+      "camera": "CAM-02",
+      "pointId": "PT-02",
+      "pointName": "黎黄陂路北口",
+      "x": 270,
+      "y": 115,
+      "time": "23:57",
+      "timestamp": "2026-12-17T23:57:17+08:00",
+      "peopleCount": 2,
+      "people": [
+        {
+          "upper": "橙",
+          "garment": "卫衣",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "黑",
+              "kind": "雨伞"
+            }
+          ],
+          "silhouetteHash": "6bc511fa21"
+        },
+        {
+          "upper": "紫",
+          "garment": "卫衣",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": []
+        }
+      ],
+      "upper": "橙",
+      "garment": "卫衣",
+      "lower": "灰",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "黑",
+          "kind": "雨伞"
+        }
+      ],
+      "silhouetteHash": "6bc511fa21",
+      "targetTrackId": "TR-11",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-023.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-024",
+      "camera": "CAM-01",
+      "pointId": "PT-01",
+      "pointName": "巴公房子广场",
+      "x": 420,
+      "y": 175,
+      "time": "00:02",
+      "timestamp": "2026-12-18T00:02:17+08:00",
+      "peopleCount": 2,
+      "people": [
+        {
+          "upper": "橙",
+          "garment": "卫衣",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "黑",
+              "kind": "雨伞"
+            }
+          ],
+          "silhouetteHash": "d69123f25e"
+        },
+        {
+          "upper": "紫",
+          "garment": "卫衣",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": []
+        }
+      ],
+      "upper": "橙",
+      "garment": "卫衣",
+      "lower": "灰",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "黑",
+          "kind": "雨伞"
+        }
+      ],
+      "silhouetteHash": "d69123f25e",
+      "targetTrackId": "TR-11",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-024.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-025",
+      "camera": "CAM-01",
+      "pointId": "PT-01",
+      "pointName": "巴公房子广场",
+      "x": 420,
+      "y": 175,
+      "time": "19:09",
+      "timestamp": "2026-12-18T19:09:05+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "蓝",
+          "garment": "外套",
+          "lower": "黑",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "白",
+              "kind": "电动车"
+            }
+          ],
+          "silhouetteHash": "ef97197d7e"
+        }
+      ],
+      "upper": "蓝",
+      "garment": "外套",
+      "lower": "黑",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "白",
+          "kind": "电动车"
+        }
+      ],
+      "silhouetteHash": "ef97197d7e",
+      "targetTrackId": "TR-06",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-025.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-026",
+      "camera": "CAM-02",
+      "pointId": "PT-02",
+      "pointName": "黎黄陂路北口",
+      "x": 270,
+      "y": 115,
+      "time": "19:12",
+      "timestamp": "2026-12-18T19:12:12+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "蓝",
+          "garment": "外套",
+          "lower": "黑",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "白",
+              "kind": "电动车"
+            }
+          ],
+          "silhouetteHash": "51aef3e85a"
+        }
+      ],
+      "upper": "蓝",
+      "garment": "外套",
+      "lower": "黑",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "白",
+          "kind": "电动车"
+        }
+      ],
+      "silhouetteHash": "51aef3e85a",
+      "targetTrackId": "TR-06",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-026.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-027",
+      "camera": "CAM-04",
+      "pointId": "PT-04",
+      "pointName": "咸安坊路口",
+      "x": 335,
+      "y": 265,
+      "time": "19:15",
+      "timestamp": "2026-12-18T19:15:19+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "蓝",
+          "garment": "外套",
+          "lower": "黑",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "白",
+              "kind": "电动车"
+            }
+          ],
+          "silhouetteHash": "c93d4ceea2"
+        }
+      ],
+      "upper": "蓝",
+      "garment": "外套",
+      "lower": "黑",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "白",
+          "kind": "电动车"
+        }
+      ],
+      "silhouetteHash": "c93d4ceea2",
+      "targetTrackId": "TR-06",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-027.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-028",
+      "camera": "CAM-05",
+      "pointId": "PT-05",
+      "pointName": "同兴里口",
+      "x": 475,
+      "y": 275,
+      "time": "19:18",
+      "timestamp": "2026-12-18T19:18:26+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "蓝",
+          "garment": "外套",
+          "lower": "黑",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "白",
+              "kind": "电动车"
+            }
+          ],
+          "silhouetteHash": "313501248e"
+        }
+      ],
+      "upper": "蓝",
+      "garment": "外套",
+      "lower": "黑",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "白",
+          "kind": "电动车"
+        }
+      ],
+      "silhouetteHash": "313501248e",
+      "targetTrackId": "TR-06",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-028.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-029",
+      "camera": "CAM-06",
+      "pointId": "PT-06",
+      "pointName": "洞庭街路口",
+      "x": 565,
+      "y": 320,
+      "time": "19:21",
+      "timestamp": "2026-12-18T19:21:33+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "蓝",
+          "garment": "外套",
+          "lower": "黑",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "白",
+              "kind": "电动车"
+            }
+          ],
+          "silhouetteHash": "de5e0cc1ce"
+        }
+      ],
+      "upper": "蓝",
+      "garment": "外套",
+      "lower": "黑",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "白",
+          "kind": "电动车"
+        }
+      ],
+      "silhouetteHash": "de5e0cc1ce",
+      "targetTrackId": "TR-06",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-029.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-030",
+      "camera": "CAM-03",
+      "pointId": "PT-03",
+      "pointName": "平和打包厂东门",
+      "x": 585,
+      "y": 140,
+      "time": "19:24",
+      "timestamp": "2026-12-18T19:24:40+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "蓝",
+          "garment": "外套",
+          "lower": "黑",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "白",
+              "kind": "电动车"
+            }
+          ],
+          "silhouetteHash": "f00c372616"
+        }
+      ],
+      "upper": "蓝",
+      "garment": "外套",
+      "lower": "黑",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "白",
+          "kind": "电动车"
+        }
+      ],
+      "silhouetteHash": "f00c372616",
+      "targetTrackId": "TR-06",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-030.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-031",
+      "camera": "CAM-02",
+      "pointId": "PT-02",
+      "pointName": "黎黄陂路北口",
+      "x": 270,
+      "y": 115,
+      "time": "07:14",
+      "timestamp": "2026-12-18T07:14:18+08:00",
+      "peopleCount": 2,
+      "people": [
+        {
+          "upper": "白",
+          "garment": "外套",
+          "lower": "蓝",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "红",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "89b2df1a2c"
+        },
+        {
+          "upper": "紫",
+          "garment": "卫衣",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": []
+        }
+      ],
+      "upper": "白",
+      "garment": "外套",
+      "lower": "蓝",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "红",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "89b2df1a2c",
+      "targetTrackId": "TR-07",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-031.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-032",
+      "camera": "CAM-01",
+      "pointId": "PT-01",
+      "pointName": "巴公房子广场",
+      "x": 420,
+      "y": 175,
+      "time": "07:17",
+      "timestamp": "2026-12-18T07:17:25+08:00",
+      "peopleCount": 2,
+      "people": [
+        {
+          "upper": "白",
+          "garment": "外套",
+          "lower": "蓝",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "红",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "d3248bb757"
+        },
+        {
+          "upper": "紫",
+          "garment": "卫衣",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": []
+        }
+      ],
+      "upper": "白",
+      "garment": "外套",
+      "lower": "蓝",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "红",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "d3248bb757",
+      "targetTrackId": "TR-07",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-032.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-033",
+      "camera": "CAM-03",
+      "pointId": "PT-03",
+      "pointName": "平和打包厂东门",
+      "x": 585,
+      "y": 140,
+      "time": "07:20",
+      "timestamp": "2026-12-18T07:20:32+08:00",
+      "peopleCount": 2,
+      "people": [
+        {
+          "upper": "白",
+          "garment": "外套",
+          "lower": "蓝",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "红",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "041c9b2abf"
+        },
+        {
+          "upper": "紫",
+          "garment": "卫衣",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": []
+        }
+      ],
+      "upper": "白",
+      "garment": "外套",
+      "lower": "蓝",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "红",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "041c9b2abf",
+      "targetTrackId": "TR-07",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-033.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-034",
+      "camera": "CAM-06",
+      "pointId": "PT-06",
+      "pointName": "洞庭街路口",
+      "x": 565,
+      "y": 320,
+      "time": "07:23",
+      "timestamp": "2026-12-18T07:23:39+08:00",
+      "peopleCount": 2,
+      "people": [
+        {
+          "upper": "白",
+          "garment": "外套",
+          "lower": "蓝",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "红",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "00eb4118a5"
+        },
+        {
+          "upper": "紫",
+          "garment": "卫衣",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": []
+        }
+      ],
+      "upper": "白",
+      "garment": "外套",
+      "lower": "蓝",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "红",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "00eb4118a5",
+      "targetTrackId": "TR-07",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-034.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-035",
+      "camera": "CAM-08",
+      "pointId": "PT-08",
+      "pointName": "泰兴里口",
+      "x": 225,
+      "y": 345,
+      "time": "09:22",
+      "timestamp": "2026-12-18T09:22:31+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "黄",
+          "garment": "外套",
+          "lower": "蓝",
+          "bottom": "长裙",
+          "items": [
+            {
+              "color": "黄",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "198b864aef"
+        }
+      ],
+      "upper": "黄",
+      "garment": "外套",
+      "lower": "蓝",
+      "bottom": "长裙",
+      "items": [
+        {
+          "color": "黄",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "198b864aef",
+      "targetTrackId": "TR-08",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-035.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-036",
+      "camera": "CAM-09",
+      "pointId": "PT-09",
+      "pointName": "胜利街路口",
+      "x": 150,
+      "y": 215,
+      "time": "09:25",
+      "timestamp": "2026-12-18T09:25:38+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "黄",
+          "garment": "外套",
+          "lower": "蓝",
+          "bottom": "长裙",
+          "items": [
+            {
+              "color": "黄",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "7cb0d62508"
+        }
+      ],
+      "upper": "黄",
+      "garment": "外套",
+      "lower": "蓝",
+      "bottom": "长裙",
+      "items": [
+        {
+          "color": "黄",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "7cb0d62508",
+      "targetTrackId": "TR-08",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-036.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-037",
+      "camera": "CAM-02",
+      "pointId": "PT-02",
+      "pointName": "黎黄陂路北口",
+      "x": 270,
+      "y": 115,
+      "time": "09:28",
+      "timestamp": "2026-12-18T09:28:45+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "黄",
+          "garment": "外套",
+          "lower": "蓝",
+          "bottom": "长裙",
+          "items": [
+            {
+              "color": "黄",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "ce7c514b36"
+        }
+      ],
+      "upper": "黄",
+      "garment": "外套",
+      "lower": "蓝",
+      "bottom": "长裙",
+      "items": [
+        {
+          "color": "黄",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "ce7c514b36",
+      "targetTrackId": "TR-08",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-037.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-038",
+      "camera": "CAM-01",
+      "pointId": "PT-01",
+      "pointName": "巴公房子广场",
+      "x": 420,
+      "y": 175,
+      "time": "09:31",
+      "timestamp": "2026-12-18T09:31:52+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "黄",
+          "garment": "外套",
+          "lower": "蓝",
+          "bottom": "长裙",
+          "items": [
+            {
+              "color": "黄",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "abd514ec18"
+        }
+      ],
+      "upper": "黄",
+      "garment": "外套",
+      "lower": "蓝",
+      "bottom": "长裙",
+      "items": [
+        {
+          "color": "黄",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "abd514ec18",
+      "targetTrackId": "TR-08",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-038.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-039",
+      "camera": "CAM-07",
+      "pointId": "PT-07",
+      "pointName": "江汉关广场",
+      "x": 680,
+      "y": 425,
+      "time": "16:01",
+      "timestamp": "2026-12-18T16:01:44+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "绿",
+          "garment": "外套",
+          "lower": "黑",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "蓝",
+              "kind": "拉杆箱"
+            }
+          ],
+          "silhouetteHash": "b8d3fb5021"
+        }
+      ],
+      "upper": "绿",
+      "garment": "外套",
+      "lower": "黑",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "蓝",
+          "kind": "拉杆箱"
+        }
+      ],
+      "silhouetteHash": "b8d3fb5021",
+      "targetTrackId": "TR-09",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-039.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-040",
+      "camera": "CAM-06",
+      "pointId": "PT-06",
+      "pointName": "洞庭街路口",
+      "x": 565,
+      "y": 320,
+      "time": "16:04",
+      "timestamp": "2026-12-18T16:04:51+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "绿",
+          "garment": "外套",
+          "lower": "黑",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "蓝",
+              "kind": "拉杆箱"
+            }
+          ],
+          "silhouetteHash": "9646c55c79"
+        }
+      ],
+      "upper": "绿",
+      "garment": "外套",
+      "lower": "黑",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "蓝",
+          "kind": "拉杆箱"
+        }
+      ],
+      "silhouetteHash": "9646c55c79",
+      "targetTrackId": "TR-09",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-040.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-041",
+      "camera": "CAM-05",
+      "pointId": "PT-05",
+      "pointName": "同兴里口",
+      "x": 475,
+      "y": 275,
+      "time": "16:07",
+      "timestamp": "2026-12-18T16:07:58+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "绿",
+          "garment": "外套",
+          "lower": "黑",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "蓝",
+              "kind": "拉杆箱"
+            }
+          ],
+          "silhouetteHash": "cf2f8d4f93"
+        }
+      ],
+      "upper": "绿",
+      "garment": "外套",
+      "lower": "黑",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "蓝",
+          "kind": "拉杆箱"
+        }
+      ],
+      "silhouetteHash": "cf2f8d4f93",
+      "targetTrackId": "TR-09",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-041.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-042",
+      "camera": "CAM-04",
+      "pointId": "PT-04",
+      "pointName": "咸安坊路口",
+      "x": 335,
+      "y": 265,
+      "time": "16:10",
+      "timestamp": "2026-12-18T16:10:05+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "绿",
+          "garment": "外套",
+          "lower": "黑",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "蓝",
+              "kind": "拉杆箱"
+            }
+          ],
+          "silhouetteHash": "2e7d5e02d6"
+        }
+      ],
+      "upper": "绿",
+      "garment": "外套",
+      "lower": "黑",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "蓝",
+          "kind": "拉杆箱"
+        }
+      ],
+      "silhouetteHash": "2e7d5e02d6",
+      "targetTrackId": "TR-09",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-042.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-043",
+      "camera": "CAM-04",
+      "pointId": "PT-04",
+      "pointName": "咸安坊路口",
+      "x": 335,
+      "y": 265,
+      "time": "01:28",
+      "timestamp": "2026-12-18T01:28:57+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "白",
+          "garment": "外套",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "白",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "f0874f672d"
+        }
+      ],
+      "upper": "白",
+      "garment": "外套",
+      "lower": "灰",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "白",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "f0874f672d",
+      "targetTrackId": "TR-10",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-043.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-044",
+      "camera": "CAM-05",
+      "pointId": "PT-05",
+      "pointName": "同兴里口",
+      "x": 475,
+      "y": 275,
+      "time": "01:31",
+      "timestamp": "2026-12-18T01:31:04+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "白",
+          "garment": "外套",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "白",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "59f00d2ec0"
+        }
+      ],
+      "upper": "白",
+      "garment": "外套",
+      "lower": "灰",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "白",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "59f00d2ec0",
+      "targetTrackId": "TR-10",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-044.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-045",
+      "camera": "CAM-06",
+      "pointId": "PT-06",
+      "pointName": "洞庭街路口",
+      "x": 565,
+      "y": 320,
+      "time": "01:34",
+      "timestamp": "2026-12-18T01:34:11+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "白",
+          "garment": "外套",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "白",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "cc4ad306ad"
+        }
+      ],
+      "upper": "白",
+      "garment": "外套",
+      "lower": "灰",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "白",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "cc4ad306ad",
+      "targetTrackId": "TR-10",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-045.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-046",
+      "camera": "CAM-07",
+      "pointId": "PT-07",
+      "pointName": "江汉关广场",
+      "x": 680,
+      "y": 425,
+      "time": "01:37",
+      "timestamp": "2026-12-18T01:37:18+08:00",
+      "peopleCount": 1,
+      "people": [
+        {
+          "upper": "白",
+          "garment": "外套",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "白",
+              "kind": "双肩包"
+            }
+          ],
+          "silhouetteHash": "e1bb7d4461"
+        }
+      ],
+      "upper": "白",
+      "garment": "外套",
+      "lower": "灰",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "白",
+          "kind": "双肩包"
+        }
+      ],
+      "silhouetteHash": "e1bb7d4461",
+      "targetTrackId": "TR-10",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-046.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-047",
+      "camera": "CAM-09",
+      "pointId": "PT-09",
+      "pointName": "胜利街路口",
+      "x": 150,
+      "y": 215,
+      "time": "23:53",
+      "timestamp": "2026-12-17T23:53:17+08:00",
+      "peopleCount": 2,
+      "people": [
+        {
+          "upper": "橙",
+          "garment": "卫衣",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "黑",
+              "kind": "雨伞"
+            }
+          ],
+          "silhouetteHash": "93b928b9f1"
+        },
+        {
+          "upper": "紫",
+          "garment": "卫衣",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": []
+        }
+      ],
+      "upper": "橙",
+      "garment": "卫衣",
+      "lower": "灰",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "黑",
+          "kind": "雨伞"
+        }
+      ],
+      "silhouetteHash": "93b928b9f1",
+      "targetTrackId": "TR-11",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-047.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    },
+    {
+      "id": "CAP-048",
+      "camera": "CAM-08",
+      "pointId": "PT-08",
+      "pointName": "泰兴里口",
+      "x": 225,
+      "y": 345,
+      "time": "00:07",
+      "timestamp": "2026-12-18T00:07:17+08:00",
+      "peopleCount": 2,
+      "people": [
+        {
+          "upper": "橙",
+          "garment": "卫衣",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": [
+            {
+              "color": "黑",
+              "kind": "雨伞"
+            }
+          ],
+          "silhouetteHash": "e43a30553c"
+        },
+        {
+          "upper": "紫",
+          "garment": "卫衣",
+          "lower": "灰",
+          "bottom": "裤子",
+          "items": []
+        }
+      ],
+      "upper": "橙",
+      "garment": "卫衣",
+      "lower": "灰",
+      "bottom": "裤子",
+      "items": [
+        {
+          "color": "黑",
+          "kind": "雨伞"
+        }
+      ],
+      "silhouetteHash": "e43a30553c",
+      "targetTrackId": "TR-11",
+      "review": "pending",
+      "shotUrl": "./api/shot/CAP-048.svg",
+      "maskTopRatio": 0.22,
+      "syntheticOnly": true,
+      "needs_human_review": true,
+      "auto_executed": false
+    }
+  ],
+  "patrolUnits": [
+    {
+      "id": "U-01",
+      "name": "江岸机动1组",
+      "status": "available",
+      "alertId": null
+    },
+    {
+      "id": "U-02",
+      "name": "巴公步巡2组",
+      "status": "available",
+      "alertId": null
+    },
+    {
+      "id": "U-03",
+      "name": "沿江快反3组",
+      "status": "accepted",
+      "alertId": "ALT-20261218-010"
+    }
+  ]
+}

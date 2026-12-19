@@ -1,0 +1,21 @@
+{
+  "name": "陶仙居 · AI 智慧餐饮门店经营系统",
+  "short_name": "陶仙居OS",
+  "description": "陶仙居 · AI 智慧餐饮门店经营系统",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#1d1d1f",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

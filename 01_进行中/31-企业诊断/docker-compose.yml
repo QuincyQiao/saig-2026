@@ -1,0 +1,19 @@
+# 中小微企业经营诊断工作台 (31) · 8831
+name: saig-31
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      ENTERPRISE_LOCK: "1"
+      ENTERPRISE_ADMIN_PIN: "${ENTERPRISE_ADMIN_PIN:?Set ENTERPRISE_ADMIN_PIN in .env}"
+      HOST: "0.0.0.0"
+      PORT: "8831"
+      DATA_DIR: /app/data
+    ports:
+      - "127.0.0.1:8831:8831"
+    volumes:
+      - enterprise-data:/app/data
+    restart: unless-stopped
+volumes:
+  enterprise-data: {}

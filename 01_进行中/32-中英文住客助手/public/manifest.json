@@ -1,0 +1,21 @@
+{
+  "name": "巴公房子 · 中英文住客礼宾助手",
+  "short_name": "巴公房子",
+  "description": "巴公房子 · 中英文住客礼宾助手",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#1d1d1f",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

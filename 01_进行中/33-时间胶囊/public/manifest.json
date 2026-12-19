@@ -1,0 +1,21 @@
+{
+  "name": "Mark印 · 企业与校园时间胶囊平台",
+  "short_name": "Mark印",
+  "description": "企业与校园周年庆时间胶囊",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#1d1d1f",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

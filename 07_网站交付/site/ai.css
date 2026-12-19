@@ -1,0 +1,86 @@
+/* SAIG 2026 · 通用 AI 注入：按钮 / 确认卡 / 生成笔记。全部按 id 与 ex- 前缀限定，显式重置以抵御各赛道全局样式。 */
+button.ex-ai-btn, #ex-ai-sheet button{
+  box-sizing:border-box; font:600 13px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums; border:1px solid #b9d9cf; color:#0e5c4f; background:#f1f8f5; padding:7px 14px 7px 12px;
+  min-height:36px; height:auto; border-radius:999px; display:inline-flex; width:auto; min-width:0; align-items:center; justify-content:center;
+  box-shadow:inset 0 1px 0 #ffffffcc,0 1px 2px #0a302a0f; cursor:pointer; gap:7px; vertical-align:middle; margin:6px 0; max-width:100%;
+  letter-spacing:0; text-transform:none; text-decoration:none; text-shadow:none; text-align:center; white-space:normal; float:none;
+  -webkit-tap-highlight-color:transparent; transition:transform 180ms cubic-bezier(.22,1,.36,1)
+}
+button.ex-ai-btn::before{content:"";flex:none;width:12px;height:12px;background:currentColor;
+  clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%)}
+button.ex-ai-btn:hover{background:#e3f3ec;border-color:#8fc6b6}
+button.ex-ai-btn:active,#ex-ai-sheet button:active{transform:scale(.97)}
+button.ex-ai-btn:focus-visible,#ex-ai-sheet button:focus-visible{outline:3px solid #34a98d;outline-offset:2px}
+#ex-ai-sheet[open]{
+  display:block; box-sizing:border-box; background:#fff; color:#16352e; width:min(472px,93vw); max-width:93vw; min-width:0; height:fit-content;
+  padding:26px 26px 22px; margin:auto; inset:0; border:0; border-radius:20px; text-align:left; max-height:88dvh;
+  overflow:auto; overscroll-behavior:contain; box-shadow:0 0 0 1px #0a302a0f,0 2px 6px #0a302a0d,0 28px 80px -18px #0a302a66;
+  font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif; position:fixed;
+  font-variant-numeric:tabular-nums; letter-spacing:0; text-transform:none; -webkit-font-smoothing:antialiased;
+  animation:exAiIn 200ms cubic-bezier(.22,1,.36,1)
+}
+#ex-ai-sheet::backdrop{background:#0b25276b;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+#ex-ai-sheet[open]::backdrop{animation:exAiFade 180ms cubic-bezier(.22,1,.36,1)}
+@keyframes exAiIn{from{opacity:0;transform:translateY(10px) scale(.985)}}
+@keyframes exAiFade{from{opacity:0}}
+#ex-ai-sheet header,#ex-ai-sheet footer{position:static; padding:0; margin:0; height:auto; width:auto; min-height:0; background:none; border:none; box-shadow:none;display:block;text-align:left;color:inherit;inset:auto;transform:none}
+#ex-ai-sheet header{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid #e8efec}
+#ex-ai-sheet small{display:inline-flex;align-items:center;font:600 11.5px/1.4 ui-monospace,"SF Mono",Menlo,monospace;color:#247963;letter-spacing:.06em;text-transform:none;white-space:pre-wrap}
+#ex-ai-sheet small::before{content:"";flex:none;width:6px;height:6px;margin-right:8px;border-radius:50%;background:#2a9a7f;box-shadow:0 0 0 3px #2a9a7f24}
+#ex-ai-sheet h2{margin:6px 0 0;font:650 20px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#13302a;letter-spacing:.01em;text-transform:none;text-align:left}
+#ex-ai-sheet p,#ex-ai-sheet div{font:14px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#4d625e;margin:0;padding:0;background:none;letter-spacing:0;text-align:left}
+#ex-ai-sheet pre,.ex-ai-note{box-sizing:border-box;font:15px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px 16px;background:#f4f8f6;border:1px solid #e3ede9;border-radius:12px;color:#1d3a33;margin:14px 0;letter-spacing:normal;text-align:left;font-variant-numeric:tabular-nums}
+#ex-ai-sheet pre{max-height:40dvh;overflow:auto;box-shadow:inset 3px 0 0 #2a9a7f}
+#ex-ai-sheet [role=status]:not(:empty){margin-top:12px;font-size:13px;color:#3f6a60}
+#ex-ai-sheet footer{margin-top:18px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+#ex-ai-sheet button{margin:0;font-size:14px;padding:0 18px;min-height:42px;border-radius:12px;gap:0}
+#ex-ai-sheet .ex-cancel{background:#fff;color:#2f4b45;border-color:#d7e3df;box-shadow:0 1px 2px #0a302a0d}
+#ex-ai-sheet .ex-cancel:hover{background:#f5f8f7}
+#ex-ai-sheet .ex-confirm{background:#116252;color:#fff;border-color:#116252;box-shadow:inset 0 1px 0 #ffffff26,0 6px 16px -8px #116252b3}
+#ex-ai-sheet .ex-confirm:hover{background:#0d5446}
+#ex-ai-sheet .ex-error,#ex-ai-sheet [role=status].ex-error:not(:empty){color:#a53717;background:#fbefe9;border:1px solid #f2d6c9;border-radius:10px;padding:10px 12px}
+#ex-ai-sheet button:disabled{opacity:.5;cursor:wait;transform:none}
+#ex-ai-sheet [hidden],#saig-lookup-anchor{display:none}
+#saig-lookup-anchor+button.ex-ai-btn{align-self:flex-start;margin:5px 15px;font-size:12px}
+.ex-ai-note{display:block;box-shadow:inset 3px 0 0 #2a9a7f}
+.ex-ai-note>strong{color:#116252;display:block;font-size:12.5px;font-weight:650;letter-spacing:.02em;margin-bottom:6px}
+@media (max-width:480px),(pointer:coarse){
+  button.ex-ai-btn{min-height:40px}
+  #ex-ai-sheet button{min-height:44px}
+}
+@media (max-width:480px){
+  #ex-ai-sheet[open]{padding:22px 20px 18px;border-radius:18px}
+  #ex-ai-sheet footer button{flex:1 1 0}
+}
+@media(prefers-reduced-motion:reduce){
+  button.ex-ai-btn,#ex-ai-sheet button{transition:none}
+  #ex-ai-sheet[open],#ex-ai-sheet[open]::backdrop{animation:none}
+  button.ex-ai-btn:active,#ex-ai-sheet button:active{transform:none}
+}
+@media print{button.ex-ai-btn,#ex-ai-sheet{display:none!important}}
+.saig-copy-panel .saig-copy-excerpt.ex-ai-copy{display:block;max-height:18em;overflow:auto;white-space:pre-wrap}
+
+/* 11 · 带饭互助 */
+#owner .ai-action,#owner .recommend{display:grid;gap:10px}
+#owner .ai-action small,#owner .recommend span{font-size:12px;color:#466d65}
+#owner .ai-work,#owner .recommend,#meal-hint{background:#eff9f6;padding:14px 16px;border-radius:14px;line-height:1.7}
+#owner .ai-work{display:flex;align-items:center;gap:12px;color:#00695d}
+#owner .ai-work i{flex:none;animation:mealThinking 1.3s ease-in-out infinite}
+@keyframes mealThinking{50%{box-shadow:0 0 0 7px #b6e8da}}
+@media(prefers-reduced-motion:reduce){#owner .ai-work i{animation:none}}
+#owner .recommend .row:first-child,#task .meal-facts{justify-content:space-between;color:#096556}
+#owner .recommend .row:nth-child(2){border-bottom:1px solid #cce7df;padding:2px 0 12px}
+#owner .recommend .line b{font-size:14px}
+#task .meal-facts{font-size:12px;margin-top:12px;flex-wrap:wrap;gap:4px}
+#task .meal-facts span{color:#49615c}
+#meal-hint{background:#fff4df;color:#794412;font-size:13px}
+#owner:has(.ai-action) .body,#owner:has(.ai-work) .body{gap:12px;padding:17px}
+#owner:has(.ai-action) textarea,#owner:has(.ai-work) textarea{height:84px}
+#owner[aria-busy=true] .compose button{pointer-events:none;opacity:.55}
+@media(max-width:720px){
+ body:has(#owner) .saig-demo-dock{left:0;right:0;bottom:8px;gap:6px;justify-content:center}
+ body:has(#owner) .saig-demo-dock button{font-size:12px;padding:9px 11px}
+ body:has(#owner) .saig-demo-dock .saig-demo-badge{display:none}
+ body:has(#owner) main{padding-bottom:48px}
+}

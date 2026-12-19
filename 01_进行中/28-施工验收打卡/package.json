@@ -1,0 +1,12 @@
+{
+  "name": "fengniao-site-checkin",
+  "version": "1.0.0",
+  "description": "SAIG 2026 订单 #28 施工进度和现场验收打卡（零依赖，Node.js v22 ESM）",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  }
+}

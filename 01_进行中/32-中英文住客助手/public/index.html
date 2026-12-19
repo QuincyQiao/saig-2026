@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FAF5EC" />
+  <meta name="description" content="巴公房子 · 双语礼宾官：中英文住客问答、百年史实出处、一键转前台人工。" />
+  <title>巴公房子 · 双语礼宾官 | Bagong House Bilingual Concierge</title>
+  <link rel="icon" type="image/png" href="./img/brand-logo.png">
+  <link rel="stylesheet" href="./concierge.css" />
+  <script src="./conversation.js"></script>
+  <script type="module" src="./concierge.mjs"></script>
+<link rel="stylesheet" href="./enterprise-console.css">
+<script defer src="./enterprise-console.js"></script>
+  <link rel="stylesheet" href="./conversation.css">
+  <link rel="stylesheet" href="./house.css">
+</head>
+<body data-mode="split">
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M3.5 18.5h17"/><path d="M5 18.5a7 7 0 0 1 14 0"/><path d="M12 11.5V9.5"/><path d="M10.5 9.5h3"/></symbol>
+    <symbol id="i-desk" viewBox="0 0 24 24"><path d="M4 13l2.2-5.7A2 2 0 0 1 8.1 6h7.8a2 2 0 0 1 1.9 1.3L20 13"/><path d="M4 13v4.5A1.5 1.5 0 0 0 5.5 19h13a1.5 1.5 0 0 0 1.5-1.5V13"/><path d="M4 13h4.5l1.3 2h4.4l1.3-2H20"/></symbol>
+    <symbol id="i-speaker-off" viewBox="0 0 24 24"><path d="M11 5 6.5 9H4v6h2.5L11 19V5z"/><path d="M16 9.5l5 5"/><path d="M21 9.5l-5 5"/></symbol>
+    <symbol id="i-speaker-on" viewBox="0 0 24 24"><path d="M11 5 6.5 9H4v6h2.5L11 19V5z"/><path d="M15.5 8.8a4.5 4.5 0 0 1 0 6.4"/><path d="M18.3 6a8.5 8.5 0 0 1 0 12"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.4-3 7.9-7 9.5-4-1.6-7-5.1-7-9.5V6l7-3z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-shield-x" viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.4-3 7.9-7 9.5-4-1.6-7-5.1-7-9.5V6l7-3z"/><path d="M9.8 9.8l4.4 4.4"/><path d="M14.2 9.8l-4.4 4.4"/></symbol>
+    <symbol id="i-id-off" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><circle cx="8.5" cy="11" r="1.8"/><path d="M6 15.5c.6-1.1 1.5-1.7 2.5-1.7s1.9.6 2.5 1.7"/><path d="M14 10h4"/><path d="M14 13h2.5"/><path d="M3 3l18 18"/></symbol>
+    <symbol id="i-columns" viewBox="0 0 24 24"><path d="M3.5 9 12 4.5 20.5 9"/><path d="M4.5 9h15"/><path d="M6.5 9v8"/><path d="M10.2 9v8"/><path d="M13.8 9v8"/><path d="M17.5 9v8"/><path d="M4.5 17h15"/><path d="M3.5 20h17"/></symbol>
+    <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 18.5V6.5"/><path d="M3 14.5h18v4"/><path d="M21 14.5v-2.5a2.5 2.5 0 0 0-2.5-2.5H11v5"/><circle cx="7" cy="11.5" r="1.8"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/></symbol>
+    <symbol id="i-metro" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="13" rx="3"/><path d="M5 10.5h14"/><path d="M8.6 13.6h.01"/><path d="M15.4 13.6h.01"/><path d="M8.5 20.5l1.5-4"/><path d="M15.5 20.5l-1.5-4"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10.4 5.3 8.2 4.8 4 5v13c4.2-.2 6.4.3 8 1.5 1.6-1.2 3.8-1.7 8-1.5V5c-4.2-.2-6.4.3-8 1.5z"/><path d="M12 6.5v13"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15.5" r="3.5"/><path d="M10.5 13 19 4.5"/><path d="M16 7.5l2.2 2.2"/><path d="M13.8 9.7l1.6 1.6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M20.5 3.5 10.2 13.8"/><path d="M20.5 3.5l-6.3 17-4-6.7-6.7-4z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-door" viewBox="0 0 24 24"><path d="M4.5 20.5h15"/><path d="M7 20.5V4.5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 12.5h.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.6 3.9-5.5 7-5.5s5.8 1.9 7 5.5"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5S9.7 5.9 12 3.5z"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6"/><path d="M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 4l1.7 4.6 4.8 1.9-4.8 1.8L12 17l-1.7-4.7-4.8-1.8 4.8-1.9z"/><path d="M18.5 16.5v3"/><path d="M17 18h3"/></symbol>
+    <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M8.5 4.5h7v3h-7z"/><path d="M8.5 6H7a1.5 1.5 0 0 0-1.5 1.5v12A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5v-12A1.5 1.5 0 0 0 17 6h-1.5"/><path d="M9 12h6"/><path d="M9 16h4"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM18 14h2.5v2.5H18zM14 18h2.5v2.5H14zM18 18h2.5v2.5H18z"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 4.3 2.9 17.5A2 2 0 0 0 4.6 20.5h14.8a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
+    <symbol id="i-split" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M9.5 4.5v15"/></symbol>
+    <symbol id="i-emblem" viewBox="0 0 32 32"><path d="M16 4 28.5 26h-25L16 4z"/><path d="M16 4v22M10.6 14.5h10.8M7.6 20h16.8"/><path d="M3.5 26h25"/></symbol>
+  </svg>
+
+  <!-- 视图切换条（由 concierge.mjs 克隆进各视图顶栏；嵌入模式不显示） -->
+  <template id="viewSwitchTpl">
+    <nav class="view-switch" aria-label="视图切换 / Views">
+      <a href="./?view=split" data-view="split"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-split"></use></svg><span>双端协同</span></a>
+      <a href="./?role=guest" data-view="guest"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-phone"></use></svg><span>住客手机端</span></a>
+      <a href="./?role=desk" data-view="desk"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-desk"></use></svg><span>前台工单台</span></a>
+      <button type="button" id="qrBtn" data-do="qr"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-qr"></use></svg><span>扫码客房体验</span></button>
+    </nav>
+  </template>
+
+  <!-- ============ 视图 1：双端协同（默认宽屏） ============ -->
+  <div id="splitView" class="split-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-emblem codex-emblem" aria-hidden="true"><img class="codex-brand-icon" src="./img/brand-logo.png" alt=""></span>
+          <div class="brand-text">
+            <div class="brand-title"><span>巴公房子 · 双语礼宾官</span><span class="brand-year">BUILT 1910</span></div>
+            <div class="brand-sub">Bagong House Bilingual Concierge</div>
+          </div>
+        </div>
+        <div data-slot="view-switch"></div>
+        <div class="top-actions">
+          <span class="status-pill"><span class="status-dot"></span><span>实时同步</span></span>
+          <span class="status-pill guard"><svg class="ic ic-xs" aria-hidden="true"><use href="#i-shield"></use></svg><span>证件不入系统</span></span>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage-grid">
+      <section class="stage-col stage-col-phone" aria-label="住客双语手机端">
+        <header class="stage-col-head">
+          <div class="stage-col-title">
+            <b>住客手机端 <span>Guest</span></b>
+            <small>扫码即用 · 中英自动识别 · 史实带出处</small>
+          </div>
+          <button id="miniQrBtn" class="mini-qr-btn" data-do="qr" type="button" title="放大二维码，手机扫码进入住客端" aria-label="放大住客端二维码"></button>
+        </header>
+        <div class="phone-wrap">
+          <div class="phone-shell">
+            <div class="phone-notch" aria-hidden="true"><span>Bagong House</span><i></i><span>中 / EN</span></div>
+            <iframe id="frameGuest" class="stage-iframe" title="巴公房子住客双语手机端" data-start="./?role=guest&amp;embed=1"></iframe>
+          </div>
+        </div>
+      </section>
+
+      <section class="stage-col stage-col-desk" aria-label="巴公房子一楼前台工单台">
+        <header class="stage-col-head">
+          <div class="stage-col-title">
+            <b>一楼前台工单台 <span>1F Front Desk</span></b>
+            <small>急单优先 · 接单与回复同步至住客</small>
+          </div>
+          <span class="status-pill"><span class="status-dot"></span><span>全店工单同步</span></span>
+        </header>
+        <iframe id="frameDesk" class="stage-iframe" title="巴公房子一楼前台工单台" data-start="./?role=desk&amp;embed=1"></iframe>
+      </section>
+    </main>
+  </div>
+
+  <!-- ============ 视图 2：住客手机端（/?role=guest） ============ -->
+  <div id="guestView" class="guest-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-emblem codex-emblem" aria-hidden="true"><img class="codex-brand-icon" src="./img/brand-logo.png" alt=""></span>
+          <div class="brand-text">
+            <div class="brand-title"><span id="uiBrandTitle">巴公房子 · 双语礼宾官</span><span class="brand-year">BUILT 1910</span></div>
+            <div class="brand-sub" id="uiBrandSub">Bagong House Bilingual Concierge</div>
+          </div>
+        </div>
+        <div data-slot="view-switch"></div>
+        <div class="top-actions">
+          <div class="lang-group" role="group" aria-label="语言 / Language">
+            <button type="button" class="lang-btn active" data-lang="auto" id="btnLangAuto" aria-pressed="true">自动</button>
+            <button type="button" class="lang-btn" data-lang="zh" id="btnLangZh" aria-pressed="false">中文</button>
+            <button type="button" class="lang-btn" data-lang="en" id="btnLangEn" aria-pressed="false">English</button>
+          </div>
+          <div class="voice-cluster">
+            <button type="button" class="top-btn voice-toggle voice-on" id="btnVoiceToggle" aria-pressed="true" title="关闭自动播报">
+              <span id="voiceIcon" class="voice-icon"><svg class="ic" aria-hidden="true"><use href="#i-speaker-on"></use></svg></span>
+              <span id="uiVoiceLabel" class="btn-label">语音播报</span>
+            </button>
+            <button type="button" class="voice-status" id="voiceStatus" data-state="idle" title="语音状态">
+              <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              <span class="vs-label">语音就绪</span>
+            </button>
+          </div>
+          <button type="button" class="top-btn handoff-cta" id="btnTopHandoff">
+            <svg class="ic" aria-hidden="true"><use href="#i-bell"></use></svg>
+            <span id="uiTopHandoff" class="btn-label">联系前台</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="privacy-ribbon" role="note">
+      <svg class="ic ic-sm" aria-hidden="true"><use href="#i-id-off"></use></svg>
+      <span id="uiPrivacyRibbon"><strong>隐私守护</strong>　本礼宾助手绝不收集证件号或照片，办理入住请携原件至一楼前台。</span>
+    </div>
+
+    <main class="workspace">
+      <aside class="sidebar">
+        <section class="heritage-card" aria-labelledby="uiCardTitle">
+          <div class="heritage-banner">
+            <svg class="heritage-art" viewBox="0 0 220 120" fill="none" aria-hidden="true">
+              <path d="M8 112h204" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              <path d="M110 22 34 40v72M110 22l76 18v72" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+              <path d="M110 22v90" stroke="currentColor" stroke-width="1.65"/>
+              <path d="M104 22c0-7 2.6-12 6-14 3.4 2 6 7 6 14" stroke="currentColor" stroke-width="1.2"/>
+              <path d="M34 58l76-14 76 14M34 76l76-12 76 12M34 94l76-10 76 10" stroke="currentColor" stroke-width=".8" opacity=".7"/>
+              <g stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".9">
+                <path d="M46 50v5M58 48v5M70 46v5M82 44v5M94 42v5M126 42v5M138 44v5M150 46v5M162 48v5M174 50v5"/>
+                <path d="M46 67v6M58 66v6M70 64v6M82 62v6M94 61v6M126 61v6M138 62v6M150 64v6M162 66v6M174 67v6"/>
+                <path d="M46 85v6M58 84v6M70 82v6M82 81v6M94 80v6M126 80v6M138 81v6M150 82v6M162 84v6M174 85v6"/>
+              </g>
+              <path d="M104 112v-12h12v12" stroke="currentColor" stroke-width="1.2"/>
+            </svg>
+            <p class="heritage-kicker">Heritage · 1910</p>
+            <h2 id="uiCardTitle">武汉风貌巴公邸酒店</h2>
+            <p id="uiCardDesc">巴诺夫兄弟出资兴建，1910 年建成</p>
+          </div>
+          <dl class="heritage-facts">
+            <div class="fact-row">
+              <svg class="ic ic-sm" aria-hidden="true"><use href="#i-pin"></use></svg>
+              <dt id="uiFactAddrLabel">地址</dt>
+              <dd id="uiFactAddrVal">江岸区洞庭街78号附近（黎黄陂路路口）</dd>
+            </div>
+            <div class="fact-row">
+              <svg class="ic ic-sm" aria-hidden="true"><use href="#i-clock"></use></svg>
+              <dt id="uiFactStayLabel">入住 / 退房</dt>
+              <dd id="uiFactStayVal"><span class="mono">14:00 / 12:00</span> · 示例须知</dd>
+            </div>
+            <div class="fact-row">
+              <svg class="ic ic-sm" aria-hidden="true"><use href="#i-columns"></use></svg>
+              <dt id="uiFactSaigLabel">主会场</dt>
+              <dd id="uiFactSaigVal">平和打包厂 · 青岛路10号 · 步行 <span class="mono">6–8</span> 分钟</dd>
+            </div>
+            <div class="fact-row">
+              <svg class="ic ic-sm" aria-hidden="true"><use href="#i-book"></use></svg>
+              <dt id="uiFactSourceLabel">史实出处</dt>
+              <dd id="uiFactSourceVal">《武汉旅游产品手册2026》P65 · P66 · P183 · P202</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="quick-panel" aria-labelledby="uiQuickTitle">
+          <div class="quick-header">
+            <h3 id="uiQuickTitle">礼宾常问</h3>
+            <span class="kb-stat-pill" id="kbStatPill">双语指南</span>
+          </div>
+          <div class="cat-tabs" id="catTabs" role="group" aria-label="Topics">
+            <button type="button" class="cat-tab active" data-cat="history" id="tabHistory" aria-pressed="true"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-columns"></use></svg><span class="label">百年史实</span></button>
+            <button type="button" class="cat-tab" data-cat="stay" id="tabStay" aria-pressed="false"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-bed"></use></svg><span class="label">入住须知</span></button>
+            <button type="button" class="cat-tab" data-cat="nearby" id="tabNearby" aria-pressed="false"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-pin"></use></svg><span class="label">周边会场</span></button>
+            <button type="button" class="cat-tab" data-cat="transport" id="tabTransport" aria-pressed="false"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-metro"></use></svg><span class="label">交通服务</span></button>
+          </div>
+          <select id="quick-topic" aria-label="问题类别"></select>
+          <div class="chip-list" id="chipList"></div>
+        </section>
+      </aside>
+
+      <section class="chat-panel" aria-label="礼宾对话">
+        <div class="chat-header">
+          <span class="status-dot"></span>
+          <span class="chat-header-title" id="uiChatHeaderTitle">礼宾对话</span>
+          <span class="chat-header-note" id="uiChatHeaderNote">史实标注手册页码 · 住宿规则为示例须知 · 库外问题不作编造</span>
+        </div>
+        <div class="chat-stream" id="chatStream" aria-live="polite"></div>
+        <div id="syncNotice" class="sync-notice" role="status"></div>
+        <form class="composer" id="chatForm" autocomplete="off">
+          <input type="text" id="chatInput" class="chat-input" placeholder="请用中文或英文提问，例如：早餐几点结束？" maxlength="400" aria-label="Message" enterkeyhint="send" />
+          <button type="submit" class="send-btn" id="btnSend" aria-label="发送 / Send"><svg class="ic" aria-hidden="true"><use href="#i-send"></use></svg><span class="label">发送</span></button>
+          <button type="button" class="composer-handoff-btn" id="btnInputHandoff" aria-label="联系前台 / Contact front desk" title="转前台人工 / Contact front desk">
+            <svg class="ic" aria-hidden="true"><use href="#i-bell"></use></svg><span id="uiInputHandoff">转人工</span>
+          </button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- ============ 视图 3：一楼前台工单台（/?role=desk） ============ -->
+  <div id="deskView" class="desk-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-emblem codex-emblem" aria-hidden="true"><img class="codex-brand-icon" src="./img/brand-logo.png" alt=""></span>
+          <div class="brand-text">
+            <div class="brand-title"><span>巴公房子 · 前台工单台</span><span class="brand-year">1F DESK</span></div>
+            <div class="brand-sub">Front Desk Console · Bagong House</div>
+          </div>
+        </div>
+        <div data-slot="view-switch"></div>
+        <div class="top-actions">
+          <span class="status-pill"><span class="status-dot"></span><span id="deskModeBadge">全店实时同步</span></span>
+          <span class="top-btn static">待接单 <span class="badge-count zero" id="deskPendingBadge">0</span></span>
+          <button type="button" class="top-btn handoff-cta" id="btnDeskSignIn" hidden>值守登录 / Sign in</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="desk-urgent-banner" id="deskUrgentBanner" hidden role="alert">
+      <svg class="ic ic-sm" aria-hidden="true"><use href="#i-alert"></use></svg>
+      <span id="deskUrgentText">紧急工单待优先处置</span>
+    </div>
+    <div id="deskSyncNotice" class="sync-notice" role="status"></div>
+
+    <main class="desk-grid">
+      <section class="desk-panel queue-panel" aria-label="实时工单流">
+        <div class="desk-panel-head">
+          <h2><svg class="ic ic-sm" aria-hidden="true"><use href="#i-ticket"></use></svg><span>实时工单</span></h2>
+          <span class="kb-stat-pill mono" id="deskTotalPill">0 单</span>
+        </div>
+        <div class="desk-filters" id="deskFilters" role="group" aria-label="工单筛选">
+          <button type="button" class="desk-filter-btn active" data-filter="open" aria-pressed="true">未办结 <b id="cntOpen">0</b></button>
+          <button type="button" class="desk-filter-btn" data-filter="p1" aria-pressed="false">紧急工单 <b id="cntP1">0</b></button>
+          <button type="button" class="desk-filter-btn" data-filter="resolved" aria-pressed="false">已办结 <b id="cntResolved">0</b></button>
+          <button type="button" class="desk-filter-btn" data-filter="all" aria-pressed="false">全部 <b id="cntAll">0</b></button>
+        </div>
+        <div class="desk-queue-list" id="deskTicketList"></div>
+      </section>
+
+      <section class="desk-panel detail-panel" aria-label="工单详情与 AI 裁决">
+        <div class="desk-panel-head">
+          <h2><svg class="ic ic-sm" aria-hidden="true"><use href="#i-desk"></use></svg><span id="deskDetailTitle">工单详情</span></h2>
+          <span id="deskDetailStatus"></span>
+        </div>
+        <div class="desk-detail-body">
+          <div class="detail-main">
+            <div id="deskEmptyDetail" class="routing-card">
+              <p class="routing-kicker">分派规则 · Routing</p>
+              <ul class="routing-list">
+                <li><span class="level-chip l1">紧急</span><span>被困、急病、火情、设施故障</span><span class="mono">工程 / 安保 / 急救联络 · 1 分钟</span></li>
+                <li><span class="level-chip l2">维修</span><span>设备使用咨询、一般报修</span><span class="mono">工程维修组 · 10 分钟</span></li>
+                <li><span class="level-chip l2">客房</span><span>毛巾、备品、清洁</span><span class="mono">客房服务组 · 10 分钟</span></li>
+                <li><span class="level-chip l3"><b>AI</b>自助</span><span>入住、早餐、交通、史实</span><span class="mono">礼宾指南即时答复</span></li>
+              </ul>
+              <p class="routing-note">响应时限为示例设定，正式启用前请酒店确认。证件核验一律线下办理，系统不保存证件信息。</p>
+            </div>
+
+            <div id="deskTicketDetail" hidden>
+              <div class="ticket-meta" id="deskDetailMeta"></div>
+              <div class="ticket-route" id="deskDetailRoute"></div>
+              <div class="ticket-note" id="deskDetailNote"></div>
+              <div id="deskDetailCtx"></div>
+              <div id="deskDetailAudits"></div>
+              <div id="deskDetailReplies"></div>
+            </div>
+
+            <div id="deskReplyArea" class="reply-area" hidden>
+              <div class="reply-head">按住客语言填入草稿 · 核实后发送</div>
+              <div class="preset-row" id="deskPresetRow"></div>
+              <textarea id="deskReplyInput" autocomplete="off" maxlength="800" aria-label="Front desk reply" placeholder="输入中文或英文回复，将即时推送至住客对话（请勿包含证件号）"></textarea>
+              <div class="reply-actions">
+                <button type="button" class="btn-secondary" id="btnDeskAccept">接单 · Accept</button>
+                <button type="button" class="btn-primary" id="btnDeskReply">发送回复 · Reply</button>
+                <button type="button" class="btn-secondary" id="btnDeskResolve">办结 · Resolve</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- AI 意图分派与隐私裁决卡（标题保留 AI Triage & Privacy Verdict） -->
+          <section id="aiTriage" class="triage" aria-labelledby="judgeTitle">
+            <div class="triage-head">
+              <h3 id="judgeTitle">分派与隐私核验 <span>/ AI Triage &amp; Privacy Verdict</span></h3>
+              <button type="button" class="override-btn" id="btnOverride" hidden></button>
+            </div>
+            <p id="judgeHint" class="triage-hint">选择工单查看服务分组和处理建议，必要时可调整优先级。</p>
+            <div id="judgeResult" aria-live="polite" hidden>
+              <div class="triage-line"><strong id="judgeSummary"></strong><span id="judgePrivacy" class="privacy-flag"></span></div>
+              <div class="confidence" id="judgeConf"><span>置信度</span><span class="conf-track"><span class="conf-fill"></span></span><span class="conf-val mono"></span></div>
+              <div id="judgeRoute" class="route-row"></div>
+              <p id="judgeAction" class="triage-action"></p>
+              <p id="judgeReasons" class="triage-reason"></p>
+              <div id="judgeEvidence" class="evidence-row"></div>
+              <small id="judgeModel" class="model-line"></small>
+            </div>
+            <div class="predict-bar" hidden>
+              <input type="text" id="deskTriageInput" placeholder="输入住客原话，如：空调坏了 / The lift is stuck" maxlength="300" aria-label="住客原话" />
+              <button type="button" class="btn-primary" id="btnJudge"><svg class="ic ic-xs" aria-hidden="true"><use href="#i-sparkle"></use></svg><span>AI 预判</span></button>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 一键转前台人工 -->
+  <div class="modal-backdrop" id="handoffModal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="handoffModalTitle">
+      <div class="modal-head">
+        <h3 id="handoffModalTitle"><svg class="ic" aria-hidden="true"><use href="#i-bell"></use></svg><span>转接一楼前台<small>Connect with the 1F Front Desk</small></span></h3>
+        <button type="button" class="close-x" id="btnCloseHandoffModal" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
+      <form id="handoffForm" autocomplete="off">
+        <div class="modal-body">
+          <div class="form-field">
+            <label for="handoffRoom" id="lblHandoffRoom">房间号（选填）/ Room no. (optional)</label>
+            <input type="text" id="handoffRoom" placeholder="如 302 或 大堂 / e.g. 302 or Lobby" maxlength="20" inputmode="text" />
+            <span class="field-guard"><svg class="ic ic-xs" aria-hidden="true"><use href="#i-id-off"></use></svg>请勿填写证件号码 · Please do not enter ID numbers</span>
+          </div>
+          <div class="form-field">
+            <label for="handoffNote" id="lblHandoffNote">需要什么帮助 / How can we help?</label>
+            <textarea id="handoffNote" rows="3" placeholder="如：加送毛巾、空调报修、延迟退房 / e.g. extra towels, AC repair, late check-out" maxlength="360"></textarea>
+          </div>
+          <div class="form-field">
+            <span class="field-label" id="lblHandoffCtx">随单附上最近两条提问 / Recent questions shared</span>
+            <div class="context-preview" id="handoffCtxPreview"></div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn-secondary" id="btnCancelHandoff" data-close>取消 / Cancel</button>
+          <button type="submit" class="btn-primary" id="btnSubmitHandoff">发送给前台 / Send to desk</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 隐私守护提醒 -->
+  <div class="modal-backdrop" id="privacyModal" aria-hidden="true">
+    <div class="modal-card privacy-modal" role="alertdialog" aria-modal="true" aria-labelledby="privacyModalTitle">
+      <div class="modal-head">
+        <h3 id="privacyModalTitle"><svg class="ic" aria-hidden="true"><use href="#i-shield-x"></use></svg><span>证件请当面核验<small>Please show your ID in person</small></span></h3>
+        <button type="button" class="close-x" id="btnClosePrivacyModal" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <p id="privacyAlertZh" class="privacy-alert-zh"></p>
+        <p id="privacyAlertEn" class="privacy-alert-en"></p>
+        <div class="privacy-steps">
+          <svg class="ic" aria-hidden="true"><use href="#i-pin"></use></svg>
+          <div>
+            请携带本人身份证或护照<strong>原件</strong>，前往<strong>一楼前台（24 小时）</strong>当面办理。刚才的内容未被发送或保存。
+            <span class="en">Please bring your <strong>original</strong> ID or passport to the <strong>1F Front Desk (24/7)</strong>. Nothing you typed was sent or stored.</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-primary" id="btnAckPrivacy">好的，我去前台办理 / Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 扫码客房体验 -->
+  <div class="modal-backdrop" id="qrModal" aria-hidden="true">
+    <div class="modal-card qr-modal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+      <div class="modal-head">
+        <h3 id="qrModalTitle"><svg class="ic" aria-hidden="true"><use href="#i-qr"></use></svg><span>扫码客房体验<small>Scan to open on your phone</small></span></h3>
+        <button type="button" class="close-x" id="btnCloseQrModal" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="qr-grid">
+          <div class="qr-card">
+            <h4>住客手机端</h4>
+            <small>Guest concierge</small>
+            <div class="qr-box" id="qrGuestBox"></div>
+            <div class="qr-url mono" id="qrGuestUrl">…</div>
+          </div>
+          <div class="qr-card">
+            <h4>前台工单台</h4>
+            <small>Front desk console</small>
+            <div class="qr-box" id="qrDeskBox"></div>
+            <div class="qr-url mono" id="qrDeskUrl">…</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <a class="btn-secondary" id="qrOpenGuestLink" href="./?role=guest" target="_blank" rel="noopener">新窗口打开住客端</a>
+        <button type="button" class="btn-primary" id="btnCloseQrFoot" data-close>完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 前台值守口令（仅设置 SAIG_DESK_TOKEN 时启用） -->
+  <dialog id="deskLogin">
+    <form method="dialog" autocomplete="off">
+      <label>值守口令 / Staff access code
+        <input id="deskSecret" type="password" autocomplete="off" class="chat-input" required />
+      </label>
+      <div class="dialog-actions">
+        <button value="cancel" formnovalidate class="btn-secondary">取消 / Cancel</button>
+        <button value="login" class="btn-primary">登录 / Sign in</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="./qr.js"></script>
+</body>
+</html>

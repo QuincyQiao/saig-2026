@@ -1,0 +1,14 @@
+{
+  "name": "saig2026-order32-bagong-house-concierge",
+  "version": "1.0.0",
+  "description": "SAIG 2026 订单 #32 巴公房子中英文住客助手（零外部依赖 · 本地双语检索与可选受限润色 · 证件隐私红线双重拦截 · 前台人工工单闭环）",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.4.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

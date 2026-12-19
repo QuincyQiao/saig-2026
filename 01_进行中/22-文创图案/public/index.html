@@ -1,0 +1,1951 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F6F2E9" />
+  <title>老街文创图案设计助手 · 江岸区墨以文化</title>
+  <link rel="stylesheet" href="./styles.css" />
+<style>/* SAIG 2026 统一可视化自动演示浮层 v2（纯本地零外链 / 严格 CSP 兼容） */
+body.saig-demo-active {
+  padding-bottom: 200px !important;
+  scroll-padding-bottom: 210px !important;
+}
+body.saig-demo-active.saig-demo-top-dock {
+  padding-bottom: 0 !important;
+  padding-top: 185px !important;
+  scroll-padding-top: 195px !important;
+  scroll-padding-bottom: 24px !important;
+}
+body.saig-demo-active.saig-demo-compact {
+  padding-bottom: 92px !important;
+  scroll-padding-bottom: 100px !important;
+}
+body.saig-demo-active.saig-demo-top-dock.saig-demo-compact {
+  padding-top: 84px !important;
+  padding-bottom: 0 !important;
+  scroll-padding-top: 94px !important;
+}
+
+.saig-demo-dock {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 2147482980;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+.saig-demo-dock[hidden] { display: none !important; }
+.saig-demo-launch {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  padding: 10px 16px;
+  background: linear-gradient(135deg, #0f5c52 0%, #167a6b 100%);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 10px 28px rgba(10, 42, 38, 0.28), 0 2px 6px rgba(0, 0, 0, 0.14);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+.saig-demo-launch:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px rgba(10, 42, 38, 0.36), 0 4px 10px rgba(0, 0, 0, 0.16);
+  filter: brightness(1.06);
+}
+.saig-demo-launch:active { transform: translateY(0); }
+.saig-demo-launch-manual {
+  background: rgba(15, 38, 36, 0.92);
+  border-color: rgba(45, 212, 191, 0.45);
+  color: #ccfbf1;
+  padding: 10px 14px;
+}
+.saig-demo-launch-redline {
+  background: rgba(127, 29, 29, 0.94);
+  border-color: rgba(252, 165, 165, 0.55);
+  color: #fee2e2;
+  padding: 10px 14px;
+}
+.saig-demo-badge {
+  background: rgba(255, 255, 255, 0.18);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.saig-demo-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 2147482998;
+  width: min(980px, calc(100vw - 24px));
+  background: rgba(16, 24, 32, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 16px;
+  padding: 12px 16px 13px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  transition: top 0.2s ease, bottom 0.2s ease, padding 0.2s ease;
+}
+.saig-demo-bar.dock-top {
+  bottom: auto;
+  top: 12px;
+}
+.saig-demo-bar.compact {
+  padding: 9px 14px 10px;
+}
+.saig-demo-bar.compact .saig-demo-hint,
+.saig-demo-bar.compact .saig-demo-chapters,
+.saig-demo-bar.compact .saig-demo-summary {
+  display: none !important;
+}
+.saig-demo-bar.compact .saig-demo-caption {
+  margin: 2px 0 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.saig-demo-bar[hidden] { display: none !important; }
+.saig-demo-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.saig-demo-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.saig-demo-step-pill {
+  background: #14b8a6;
+  color: #042f2e;
+  font-weight: 700;
+  font-size: 11.5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+.saig-demo-tag {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.saig-demo-tag.redline {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fecaca;
+  border-color: rgba(248, 113, 113, 0.55);
+}
+.saig-demo-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+.saig-demo-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.saig-demo-btn {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+  line-height: 1.3;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.saig-demo-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+.saig-demo-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+.saig-demo-btn.on {
+  background: rgba(20, 184, 166, 0.22);
+  border-color: rgba(45, 212, 191, 0.6);
+  color: #99f6e4;
+  font-weight: 600;
+}
+.saig-demo-btn-redline {
+  border-color: rgba(248, 113, 113, 0.5);
+  background: rgba(185, 28, 28, 0.28);
+  color: #fecaca;
+}
+.saig-demo-btn-redline:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.45);
+  color: #ffffff;
+}
+.saig-demo-btn-stop {
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+.saig-demo-btn-stop:hover:not(:disabled) { background: rgba(239, 68, 68, 0.24); }
+.saig-demo-btn-primary {
+  background: #14b8a6;
+  color: #042f2e;
+  border-color: #14b8a6;
+  font-weight: 700;
+}
+.saig-demo-btn-primary:hover:not(:disabled) { background: #2dd4bf; }
+
+.saig-demo-speed {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(255, 255, 255, 0.06);
+}
+.saig-demo-speed-step {
+  appearance: none;
+  border: none;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.saig-demo-speed-step:hover { background: rgba(255, 255, 255, 0.22); }
+.saig-demo-range {
+  width: 58px;
+  height: 4px;
+  accent-color: #14b8a6;
+  cursor: pointer;
+  margin: 0 2px;
+}
+.saig-demo-speed-val {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #99f6e4;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  min-width: 34px;
+  text-align: center;
+  cursor: pointer;
+  padding: 1px 2px;
+}
+.saig-demo-speed-val:hover { color: #ffffff; }
+
+.saig-demo-caption {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #ffffff;
+  margin: 4px 0 4px;
+}
+.saig-demo-hint {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #94a3b8;
+  margin: 0 0 7px;
+}
+.saig-demo-hint.waiting {
+  color: #fcd34d;
+  font-weight: 500;
+}
+.saig-demo-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 6px 0 7px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(20, 184, 166, 0.12);
+  border: 1px solid rgba(45, 212, 191, 0.34);
+}
+.saig-demo-summary[hidden] { display: none !important; }
+.saig-demo-summary-chip {
+  font-size: 11px;
+  font-weight: 600;
+  color: #a7f3d0;
+  background: rgba(6, 78, 59, 0.55);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.saig-demo-summary-chip.redline {
+  color: #fecaca;
+  background: rgba(127, 29, 29, 0.55);
+  border-color: rgba(248, 113, 113, 0.45);
+}
+.saig-demo-chapters {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.saig-demo-chap {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.saig-demo-chap:hover { background: rgba(255, 255, 255, 0.14); color: #ffffff; }
+.saig-demo-chap.done { border-color: rgba(45, 212, 191, 0.45); color: #99f6e4; }
+.saig-demo-chap.redline { border-color: rgba(248, 113, 113, 0.45); color: #fecaca; }
+.saig-demo-chap.active {
+  background: #14b8a6;
+  border-color: #14b8a6;
+  color: #042f2e;
+  font-weight: 700;
+}
+.saig-demo-chap.redline.active {
+  background: #ef4444;
+  border-color: #ef4444;
+  color: #ffffff;
+}
+.saig-demo-track {
+  height: 4px;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.saig-demo-progress {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #14b8a6 0%, #f59e0b 100%);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.saig-demo-spotlight {
+  position: fixed;
+  z-index: 2147482990;
+  pointer-events: none;
+  border: 2.5px solid #f59e0b;
+  border-radius: 10px;
+  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.24), 0 0 24px rgba(245, 158, 11, 0.35);
+  transition: left 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+              top 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+              width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+              height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.2s ease;
+  opacity: 0;
+}
+.saig-demo-spotlight.active { opacity: 1; }
+
+.saig-demo-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  margin-top: -9px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #fef08a, #f59e0b 65%, #b45309 100%);
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.38);
+  pointer-events: none;
+  z-index: 2147482995;
+  opacity: 0;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+.saig-demo-cursor.active { opacity: 1; }
+.saig-demo-cursor.clicking {
+  box-shadow: 0 0 0 10px rgba(245, 158, 11, 0.32), 0 4px 12px rgba(0, 0, 0, 0.38);
+}
+
+@media print {
+  .saig-demo-dock,
+  .saig-demo-bar,
+  .saig-demo-spotlight,
+  .saig-demo-cursor {
+    display: none !important;
+  }
+}
+</style><script type="text/plain">window.addEventListener("DOMContentLoaded",()=>{
+/* SAIG 2026 统一可视化自动演示引擎 v2（纯本地零外链 / 严格 CSP 兼容） */
+(function () {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (new URLSearchParams(window.location.search).has('embed')) return;
+  if (window.__SAIG_DEMO_LOADED__) return;
+  window.__SAIG_DEMO_LOADED__ = true;
+
+  const DEFAULT_SPEED = 0.6;
+  const MIN_SPEED = 0.25;
+  const MAX_SPEED = 2.0;
+  const SPEED_PRESETS = [0.3, 0.45, 0.6, 0.8, 1.0, 1.3, 1.6, 2.0];
+  const STEP_HOLD_MS = 1100;
+
+  function readParam(name) {
+    try {
+      const q = new URLSearchParams(window.location.search || '');
+      if (q.has(name)) return q.get(name);
+      const h = window.location.hash || '';
+      const idx = h.indexOf('?');
+      const raw = idx >= 0 ? h.slice(idx + 1) : (h.startsWith('#') ? h.slice(1) : h);
+      if (raw.includes('=')) {
+        const hq = new URLSearchParams(raw);
+        if (hq.has(name)) return hq.get(name);
+      }
+    } catch {}
+    return null;
+  }
+
+  function clampSpeed(v) {
+    const num = Number(v);
+    if (!Number.isFinite(num) || num <= 0) return DEFAULT_SPEED;
+    const clamped = Math.min(MAX_SPEED, Math.max(MIN_SPEED, num));
+    return Math.round(clamped * 100) / 100;
+  }
+
+  function formatSpeed(v) {
+    const r = Math.round(v * 100) / 100;
+    return (Number.isInteger(r) ? String(r) : r.toFixed(2).replace(/0$/, '')) + 'x';
+  }
+
+  function readInitialSpeed() {
+    const fromUrl = readParam('speed');
+    if (fromUrl !== null && fromUrl !== '') return clampSpeed(fromUrl);
+    try {
+      const saved = window.localStorage.getItem('saig_demo_speed');
+      if (saved !== null && saved !== '') return clampSpeed(saved);
+    } catch {}
+    return DEFAULT_SPEED;
+  }
+
+  function readInitialBool(key, paramName, fallback = false) {
+    const fromUrl = paramName ? readParam(paramName) : null;
+    if (fromUrl === '1' || fromUrl === 'true') return true;
+    if (fromUrl === '0' || fromUrl === 'false') return false;
+    try {
+      const saved = window.localStorage.getItem(key);
+      if (saved === '1' || saved === 'top') return true;
+      if (saved === '0' || saved === 'bottom') return false;
+    } catch {}
+    return fallback;
+  }
+
+  function isRedlineStep(step) {
+    if (!step) return false;
+    if (step.redline === true) return true;
+    const txt = (step.tag || '') + ' ' + (step.caption || '');
+    return /红线|硬拦截|403|422|409|非商用|不编造|证件|套话拦截|极限词|禁发/.test(txt);
+  }
+
+  function shortLabel(step) {
+    if (step.short) return step.short;
+    const raw = String(step.tag || '步骤')
+      .replace(/^\d+分(?:\+\d+分|\+红线)?\s*[·•·\-]?\s*/, '')
+      .replace(/^红线[：:·•\s]*/, '红线·')
+      .trim();
+    return raw.length > 10 ? raw.slice(0, 9) + '…' : raw;
+  }
+
+  function createEngine(config) {
+    const steps = config.steps || [];
+    const redlineIdx = steps.findIndex((s) => isRedlineStep(s));
+    let runId = 0;
+    let running = false;
+    let paused = false;
+    let finished = false;
+    let voiceOn = readInitialBool('saig_demo_voice', 'voice', false);
+    let topDock = readInitialBool('saig_demo_dock', 'dock', false);
+    let compactBar = false;
+    let manualMode = readParam('manual') === '1';
+    let waitingManual = false;
+    let inPostHold = false;
+    let fastForwarding = false;
+    let forceSkipStep = false;
+    let skipHoldForIndex = -1;
+    let speed = readInitialSpeed();
+    let currentIndex = -1;
+    let activeWaitWaker = null;
+
+    let dockEl, launchBtn, manualLaunchBtn, redlineLaunchBtn;
+    let barEl, stepPill, tagEl, titleEl, captionEl, hintEl, summaryEl, chaptersEl, progressEl;
+    let modeBtn, voiceBtn, dockBtn, compactBtn, redlineBtn, slowerBtn, speedRange, speedValBtn, fasterBtn;
+    let prevBtn, pauseBtn, nextBtn, replayBtn, stopBtn, spotEl, cursorEl;
+
+    function speakText(txt) {
+      if (!voiceOn || !('speechSynthesis' in window) || !txt) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(txt);
+        u.lang = 'zh-CN';
+        u.rate = Math.max(0.65, Math.min(1.45, speed * 1.15));
+        window.speechSynthesis.speak(u);
+      } catch {}
+    }
+
+    function stopSpeech() {
+      try {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      } catch {}
+    }
+
+    function wakeWaiter() {
+      if (activeWaitWaker) {
+        const fn = activeWaitWaker;
+        activeWaitWaker = null;
+        fn(true);
+      }
+    }
+
+    function sleepWakeable(ms) {
+      return new Promise((resolve) => {
+        let settled = false;
+        let timer = null;
+        function done(wokenEarly) {
+          if (settled) return;
+          settled = true;
+          if (timer !== null) clearTimeout(timer);
+          if (activeWaitWaker === onWake) activeWaitWaker = null;
+          resolve(Boolean(wokenEarly));
+        }
+        function onWake() {
+          done(true);
+        }
+        activeWaitWaker = onWake;
+        timer = setTimeout(() => done(false), Math.max(0, ms));
+      });
+    }
+
+    function syncBodyPadding() {
+      if (!document.body) return;
+      const active = Boolean(barEl && !barEl.hidden);
+      document.body.classList.toggle('saig-demo-active', active);
+      document.body.classList.toggle('saig-demo-top-dock', active && topDock);
+      document.body.classList.toggle('saig-demo-compact', active && compactBar);
+    }
+
+    function updateSpeedUI() {
+      if (speedRange) speedRange.value = String(speed);
+      if (speedValBtn) speedValBtn.textContent = formatSpeed(speed);
+    }
+
+    function setSpeed(nextVal) {
+      speed = clampSpeed(nextVal);
+      try {
+        window.localStorage.setItem('saig_demo_speed', String(speed));
+      } catch {}
+      updateSpeedUI();
+      wakeWaiter();
+    }
+
+    function stepSpeed(dir) {
+      const eps = 0.015;
+      if (dir < 0) {
+        for (let i = SPEED_PRESETS.length - 1; i >= 0; i--) {
+          if (SPEED_PRESETS[i] < speed - eps) {
+            setSpeed(SPEED_PRESETS[i]);
+            return;
+          }
+        }
+        setSpeed(MIN_SPEED);
+      } else {
+        for (let i = 0; i < SPEED_PRESETS.length; i++) {
+          if (SPEED_PRESETS[i] > speed + eps) {
+            setSpeed(SPEED_PRESETS[i]);
+            return;
+          }
+        }
+        setSpeed(MAX_SPEED);
+      }
+    }
+
+    function updateVoiceUI() {
+      if (!voiceBtn) return;
+      voiceBtn.textContent = voiceOn ? '🔊 语音' : '🔇 静音';
+      voiceBtn.classList.toggle('on', voiceOn);
+      voiceBtn.title = voiceOn ? '点击关闭本地语音解说（快捷键 V）' : '点击开启本地语音解说（快捷键 V）';
+    }
+
+    function toggleVoice() {
+      voiceOn = !voiceOn;
+      try {
+        window.localStorage.setItem('saig_demo_voice', voiceOn ? '1' : '0');
+      } catch {}
+      updateVoiceUI();
+      if (voiceOn && running && captionEl && captionEl.textContent) {
+        speakText(captionEl.textContent);
+      } else if (!voiceOn) {
+        stopSpeech();
+      }
+    }
+
+    function updateDockUI() {
+      if (barEl) barEl.classList.toggle('dock-top', topDock);
+      if (dockBtn) {
+        dockBtn.textContent = topDock ? '⬇ 置底' : '⬆ 置顶';
+        dockBtn.classList.toggle('on', topDock);
+        dockBtn.title = topDock ? '控制台当前在顶部，点击切回底部（快捷键 T）' : '遮挡下方内容时可一键置顶（快捷键 T）';
+      }
+      syncBodyPadding();
+    }
+
+    function toggleDock() {
+      topDock = !topDock;
+      try {
+        window.localStorage.setItem('saig_demo_dock', topDock ? 'top' : 'bottom');
+      } catch {}
+      updateDockUI();
+    }
+
+    function updateCompactUI() {
+      if (barEl) barEl.classList.toggle('compact', compactBar);
+      if (compactBtn) {
+        compactBtn.textContent = compactBar ? '▴ 展开' : '▾ 精简';
+        compactBtn.classList.toggle('on', compactBar);
+        compactBtn.title = compactBar ? '展开完整步骤条（快捷键 C）' : '折叠为单行迷你条（快捷键 C）';
+      }
+      syncBodyPadding();
+    }
+
+    function toggleCompact() {
+      compactBar = !compactBar;
+      updateCompactUI();
+    }
+
+    function updateModeUI() {
+      if (!modeBtn) return;
+      modeBtn.textContent = manualMode ? '⇥ 手动翻页' : '▶ 自动中';
+      modeBtn.classList.toggle('on', manualMode);
+      modeBtn.title = manualMode
+        ? '当前为手动翻页：每步完成后停住等待，点击可切换自动播放（快捷键 M）'
+        : '当前为自动播放：按当前速率依次推进，点击可切换手动翻页（快捷键 M）';
+    }
+
+    function updatePauseBtn() {
+      if (!pauseBtn) return;
+      pauseBtn.textContent = paused ? '▶ 继续' : '⏸ 暂停';
+    }
+
+    function updateActionStates() {
+      if (!barEl) return;
+      if (prevBtn) {
+        prevBtn.hidden = steps.length <= 1;
+        prevBtn.disabled = finished ? steps.length <= 1 : currentIndex <= 0;
+      }
+      if (pauseBtn) {
+        pauseBtn.hidden = !running || waitingManual;
+        updatePauseBtn();
+      }
+      if (nextBtn) {
+        nextBtn.hidden = !running;
+        nextBtn.textContent = waitingManual ? '下一步 →' : '⏭ 下一步';
+        nextBtn.classList.toggle('saig-demo-btn-primary', waitingManual);
+        nextBtn.title = waitingManual
+          ? '进入下一步（快捷键 → 或 PageDown）'
+          : '加速完成本步并进入下一步，连点两次强跳（快捷键 →）';
+      }
+      if (replayBtn) {
+        replayBtn.hidden = !finished;
+      }
+      if (redlineBtn) {
+        redlineBtn.hidden = redlineIdx < 0;
+        redlineBtn.textContent = finished ? '🛡 复测红线' : '🛡 测红线';
+      }
+      if (summaryEl) {
+        summaryEl.hidden = !finished;
+      }
+      if (stepPill && running && currentIndex >= 0) {
+        stepPill.textContent = '步骤 ' + (currentIndex + 1) + ' / ' + steps.length + (waitingManual ? ' · 等待翻页' : '');
+      }
+      if (hintEl) {
+        if (finished) {
+          hintEl.textContent = '演示已完成 · 可点击上方步骤胶囊重看任意环节，或直接手动体验页面。';
+          hintEl.classList.remove('waiting');
+        } else if (waitingManual) {
+          hintEl.textContent = '本步已就绪 · 点击「下一步 →」或按 → / PageDown 翻页，← 返回上一步，T 置顶，C 精简';
+          hintEl.classList.add('waiting');
+        } else if (manualMode) {
+          hintEl.textContent = '手动翻页模式 · 本步演示动作完成后将停驻等待（←/→ 翻页 · [ / ] 调速 · T 置顶）';
+          hintEl.classList.remove('waiting');
+        } else {
+          hintEl.textContent = '快捷键：←/→ 翻页 · Space 暂停 · [ / ] 调速 · M 手动 · R 测红线 · T 置顶 · C 精简 · V 语音 · Esc 退出';
+          hintEl.classList.remove('waiting');
+        }
+      }
+    }
+
+    function setManual(on) {
+      manualMode = Boolean(on);
+      if (manualMode) {
+        paused = false;
+      } else if (waitingManual) {
+        waitingManual = false;
+        wakeWaiter();
+      }
+      updateModeUI();
+      updateActionStates();
+    }
+
+    function toggleMode() {
+      setManual(!manualMode);
+    }
+
+    function renderSummary() {
+      if (!summaryEl) return;
+      summaryEl.innerHTML = '';
+      steps.forEach((s) => {
+        const chip = document.createElement('span');
+        chip.className = 'saig-demo-summary-chip' + (isRedlineStep(s) ? ' redline' : '');
+        chip.textContent = (isRedlineStep(s) ? '🛡 ' : '✓ ') + (s.tag || shortLabel(s));
+        summaryEl.appendChild(chip);
+      });
+    }
+
+    function buildUI() {
+      if (dockEl) return;
+      dockEl = document.createElement('div');
+      dockEl.className = 'saig-demo-dock';
+
+      launchBtn = document.createElement('button');
+      launchBtn.type = 'button';
+      launchBtn.className = 'saig-demo-launch';
+      launchBtn.id = 'saigAutoDemoBtn';
+      const iconSpan = document.createElement('span');
+      iconSpan.textContent = '▶';
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = '一键自动演示';
+      const badgeSpan = document.createElement('span');
+      badgeSpan.className = 'saig-demo-badge';
+      badgeSpan.textContent = steps.length + ' 步 · 默认慢速';
+      launchBtn.append(iconSpan, labelSpan, badgeSpan);
+      launchBtn.addEventListener('click', () => start(0, { manual: false }));
+
+      manualLaunchBtn = document.createElement('button');
+      manualLaunchBtn.type = 'button';
+      manualLaunchBtn.className = 'saig-demo-launch saig-demo-launch-manual';
+      manualLaunchBtn.id = 'saigManualDemoBtn';
+      manualLaunchBtn.textContent = '⇥ 手动翻页';
+      manualLaunchBtn.title = '逐步演示并在每步后停驻，手动点击下一步或按方向键翻页';
+      manualLaunchBtn.addEventListener('click', () => start(0, { manual: true }));
+
+      dockEl.append(launchBtn, manualLaunchBtn);
+
+      if (redlineIdx >= 0) {
+        redlineLaunchBtn = document.createElement('button');
+        redlineLaunchBtn.type = 'button';
+        redlineLaunchBtn.className = 'saig-demo-launch saig-demo-launch-redline';
+        redlineLaunchBtn.id = 'saigRedlineDemoBtn';
+        redlineLaunchBtn.textContent = '🛡 测红线';
+        redlineLaunchBtn.title = '一键直达红线攻防与硬拦截实测（第 ' + (redlineIdx + 1) + ' 步）';
+        redlineLaunchBtn.addEventListener('click', () => start(redlineIdx, { preserveMode: true }));
+        dockEl.append(redlineLaunchBtn);
+      }
+
+      barEl = document.createElement('div');
+      barEl.className = 'saig-demo-bar';
+      barEl.hidden = true;
+      barEl.setAttribute('role', 'region');
+      barEl.setAttribute('aria-label', '自动演示控制台');
+
+      const top = document.createElement('div');
+      top.className = 'saig-demo-top';
+      const meta = document.createElement('div');
+      meta.className = 'saig-demo-meta';
+      stepPill = document.createElement('span');
+      stepPill.className = 'saig-demo-step-pill';
+      tagEl = document.createElement('span');
+      tagEl.className = 'saig-demo-tag';
+      titleEl = document.createElement('span');
+      titleEl.className = 'saig-demo-title';
+      titleEl.textContent = config.title || '自动演示';
+      meta.append(stepPill, tagEl, titleEl);
+
+      const actions = document.createElement('div');
+      actions.className = 'saig-demo-actions';
+
+      modeBtn = mkBtn('▶ 自动中', 'saig-demo-btn', toggleMode);
+      voiceBtn = mkBtn('🔇 静音', 'saig-demo-btn', toggleVoice);
+      dockBtn = mkBtn('⬆ 置顶', 'saig-demo-btn', toggleDock);
+      compactBtn = mkBtn('▾ 精简', 'saig-demo-btn', toggleCompact);
+
+      const speedWrap = document.createElement('div');
+      speedWrap.className = 'saig-demo-speed';
+      speedWrap.title = '调节自动演示速率（默认 0.6x 慢速，支持播放中实时调节）';
+      slowerBtn = document.createElement('button');
+      slowerBtn.type = 'button';
+      slowerBtn.className = 'saig-demo-speed-step';
+      slowerBtn.textContent = '−';
+      slowerBtn.title = '放慢速率（快捷键 [）';
+      slowerBtn.addEventListener('click', () => stepSpeed(-1));
+
+      speedRange = document.createElement('input');
+      speedRange.type = 'range';
+      speedRange.className = 'saig-demo-range';
+      speedRange.min = String(MIN_SPEED);
+      speedRange.max = String(MAX_SPEED);
+      speedRange.step = '0.05';
+      speedRange.setAttribute('aria-label', '演示速率');
+      speedRange.addEventListener('input', (e) => setSpeed(e.target.value));
+
+      speedValBtn = document.createElement('button');
+      speedValBtn.type = 'button';
+      speedValBtn.className = 'saig-demo-speed-val';
+      speedValBtn.title = '点击恢复默认 0.6x 慢速';
+      speedValBtn.addEventListener('click', () => setSpeed(DEFAULT_SPEED));
+
+      fasterBtn = document.createElement('button');
+      fasterBtn.type = 'button';
+      fasterBtn.className = 'saig-demo-speed-step';
+      fasterBtn.textContent = '+';
+      fasterBtn.title = '加快速率（快捷键 ]）';
+      fasterBtn.addEventListener('click', () => stepSpeed(1));
+
+      speedWrap.append(slowerBtn, speedRange, speedValBtn, fasterBtn);
+
+      prevBtn = mkBtn('← 上一步', 'saig-demo-btn', handlePrev);
+      pauseBtn = mkBtn('⏸ 暂停', 'saig-demo-btn', togglePause);
+      nextBtn = mkBtn('⏭ 下一步', 'saig-demo-btn', handleNext);
+      redlineBtn = mkBtn('🛡 测红线', 'saig-demo-btn saig-demo-btn-redline', () => {
+        if (redlineIdx >= 0) start(redlineIdx, { preserveMode: true });
+      });
+      redlineBtn.title = '直达红线攻防步骤（快捷键 R）';
+      replayBtn = mkBtn('↺ 重播', 'saig-demo-btn saig-demo-btn-primary', () => start(0, { preserveMode: true }));
+      replayBtn.hidden = true;
+      stopBtn = mkBtn('⏹ 停止接管', 'saig-demo-btn saig-demo-btn-stop', stop);
+
+      actions.append(modeBtn, speedWrap, prevBtn, pauseBtn, nextBtn, redlineBtn, replayBtn, voiceBtn, dockBtn, compactBtn, stopBtn);
+      top.append(meta, actions);
+
+      captionEl = document.createElement('div');
+      captionEl.className = 'saig-demo-caption';
+
+      hintEl = document.createElement('div');
+      hintEl.className = 'saig-demo-hint';
+
+      summaryEl = document.createElement('div');
+      summaryEl.className = 'saig-demo-summary';
+      summaryEl.hidden = true;
+      renderSummary();
+
+      chaptersEl = document.createElement('div');
+      chaptersEl.className = 'saig-demo-chapters';
+      steps.forEach((s, idx) => {
+        const ch = document.createElement('button');
+        ch.type = 'button';
+        ch.className = 'saig-demo-chap' + (isRedlineStep(s) ? ' redline' : '');
+        ch.textContent = (idx + 1) + '. ' + shortLabel(s);
+        ch.title = s.tag || ('步骤 ' + (idx + 1));
+        ch.addEventListener('click', () => start(idx, { preserveMode: true }));
+        chaptersEl.appendChild(ch);
+      });
+
+      const track = document.createElement('div');
+      track.className = 'saig-demo-track';
+      progressEl = document.createElement('div');
+      progressEl.className = 'saig-demo-progress';
+      track.appendChild(progressEl);
+
+      barEl.append(top, captionEl, hintEl, summaryEl, chaptersEl, track);
+
+      spotEl = document.createElement('div');
+      spotEl.className = 'saig-demo-spotlight';
+      cursorEl = document.createElement('div');
+      cursorEl.className = 'saig-demo-cursor';
+
+      document.body.append(dockEl, barEl, spotEl, cursorEl);
+      updateSpeedUI();
+      updateModeUI();
+      updateVoiceUI();
+      updateDockUI();
+      updateCompactUI();
+
+      window.addEventListener('keydown', (e) => {
+        if (!barEl || barEl.hidden) return;
+        if (document.querySelector('dialog[open]')) return;
+        const target = e.target;
+        const tag = target && target.tagName;
+        if (target && target !== speedRange && (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable)) {
+          return;
+        }
+        if (e.key === 'Escape') {
+          if (running || finished) {
+            e.preventDefault();
+            stop();
+          }
+          return;
+        }
+        if (!running && !finished) return;
+        if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+          if (running) {
+            e.preventDefault();
+            handleNext();
+          }
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          handlePrev();
+        } else if (e.key === ' ') {
+          if (tag !== 'BUTTON' && target !== speedRange) e.preventDefault();
+          if (running && tag !== 'BUTTON') {
+            if (waitingManual) handleNext();
+            else togglePause();
+          }
+        } else if (e.key === '[' || e.key === '-') {
+          e.preventDefault();
+          stepSpeed(-1);
+        } else if (e.key === ']' || e.key === '=') {
+          e.preventDefault();
+          stepSpeed(1);
+        } else if (e.key === 'm' || e.key === 'M') {
+          e.preventDefault();
+          toggleMode();
+        } else if (e.key === 'v' || e.key === 'V') {
+          e.preventDefault();
+          toggleVoice();
+        } else if (e.key === 't' || e.key === 'T') {
+          e.preventDefault();
+          toggleDock();
+        } else if (e.key === 'c' || e.key === 'C') {
+          e.preventDefault();
+          toggleCompact();
+        } else if ((e.key === 'r' || e.key === 'R') && redlineIdx >= 0) {
+          e.preventDefault();
+          start(redlineIdx, { preserveMode: true });
+        }
+      });
+    }
+
+    function mkBtn(text, cls, fn) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = cls;
+      b.textContent = text;
+      b.addEventListener('click', fn);
+      return b;
+    }
+
+    function togglePause() {
+      if (!running || waitingManual) return;
+      paused = !paused;
+      if (paused) stopSpeech();
+      updateActionStates();
+      if (!paused) wakeWaiter();
+    }
+
+    function handlePrev() {
+      if (!running && !finished) return;
+      if (steps.length <= 1) return;
+      stopSpeech();
+      const targetIdx = finished ? Math.max(0, steps.length - 1) : Math.max(0, currentIndex - 1);
+      start(targetIdx, { preserveMode: true });
+    }
+
+    function handleNext() {
+      if (!running) return;
+      stopSpeech();
+      if (waitingManual) {
+        waitingManual = false;
+        wakeWaiter();
+        return;
+      }
+      if (inPostHold) {
+        forceSkipStep = true;
+        wakeWaiter();
+        return;
+      }
+      if (paused) {
+        paused = false;
+        updatePauseBtn();
+      }
+      if (!fastForwarding) {
+        fastForwarding = true;
+        skipHoldForIndex = currentIndex;
+        wakeWaiter();
+      } else {
+        forceSkipStep = true;
+        wakeWaiter();
+      }
+    }
+
+    function hideOverlays() {
+      if (spotEl) spotEl.classList.remove('active');
+      if (cursorEl) cursorEl.classList.remove('active', 'clicking');
+    }
+
+    function stop() {
+      runId += 1;
+      running = false;
+      paused = false;
+      finished = false;
+      waitingManual = false;
+      inPostHold = false;
+      fastForwarding = false;
+      forceSkipStep = false;
+      stopSpeech();
+      wakeWaiter();
+      hideOverlays();
+      if (barEl) barEl.hidden = true;
+      if (dockEl) dockEl.hidden = false;
+      syncBodyPadding();
+    }
+
+    function checkActive(id) {
+      if (id !== runId) throw new Error('__DEMO_ABORT__');
+    }
+
+    async function wait(ms, id, opts) {
+      const essential = Boolean(opts && opts.essential);
+      let doneVirtual = 0;
+      while (doneVirtual < ms) {
+        checkActive(id);
+        if (forceSkipStep) throw new Error('__DEMO_SKIP_STEP__');
+        if (fastForwarding) {
+          if (essential) {
+            const brief = Math.min(45, ms - doneVirtual);
+            if (brief > 0) await sleepWakeable(brief);
+            checkActive(id);
+            if (forceSkipStep) throw new Error('__DEMO_SKIP_STEP__');
+          }
+          return;
+        }
+        if (paused) {
+          await sleepWakeable(100);
+          continue;
+        }
+        const spd = speed;
+        const remainingVirtual = ms - doneVirtual;
+        const realChunk = Math.max(8, Math.min(55, remainingVirtual / spd));
+        const t0 = Date.now();
+        const wokenEarly = await sleepWakeable(realChunk);
+        if (wokenEarly) {
+          doneVirtual += Math.max(0, Date.now() - t0) * spd;
+        } else {
+          doneVirtual += realChunk * spd;
+        }
+      }
+      checkActive(id);
+      if (forceSkipStep) throw new Error('__DEMO_SKIP_STEP__');
+    }
+
+    async function waitForManualNext(id) {
+      waitingManual = true;
+      paused = false;
+      updateActionStates();
+      while (waitingManual && manualMode) {
+        checkActive(id);
+        await sleepWakeable(120);
+      }
+      waitingManual = false;
+      updateActionStates();
+      checkActive(id);
+    }
+
+    function resolveEl(target) {
+      if (!target) return null;
+      if (typeof target === 'function') {
+        try {
+          const res = target();
+          if (!res) return null;
+          if (res.el && res.rect) return res;
+          return wrapLocalEl(res);
+        } catch {
+          return null;
+        }
+      }
+      if (typeof target === 'string') {
+        const el = document.querySelector(target);
+        return el ? wrapLocalEl(el) : null;
+      }
+      return wrapLocalEl(target);
+    }
+
+    function wrapLocalEl(el) {
+      if (!el || !el.getBoundingClientRect) return null;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) return null;
+      return { el, rect: r, doc: el.ownerDocument || document };
+    }
+
+    function resolveInFrame(iframeSelector, innerSelector) {
+      const frame = document.querySelector(iframeSelector);
+      if (!frame || !frame.contentDocument) return null;
+      const el = typeof innerSelector === 'function'
+        ? innerSelector(frame.contentDocument)
+        : frame.contentDocument.querySelector(innerSelector);
+      if (!el || !el.getBoundingClientRect) return null;
+      const fr = frame.getBoundingClientRect();
+      const ir = el.getBoundingClientRect();
+      if (ir.width === 0 && ir.height === 0) return null;
+      return {
+        el,
+        doc: frame.contentDocument,
+        rect: {
+          left: fr.left + ir.left,
+          top: fr.top + ir.top,
+          width: ir.width,
+          height: ir.height,
+          right: fr.left + ir.right,
+          bottom: fr.top + ir.bottom
+        }
+      };
+    }
+
+    async function waitFor(fn, id, timeoutMs = 8000) {
+      const deadline = Date.now() + timeoutMs;
+      while (Date.now() < deadline) {
+        checkActive(id);
+        if (forceSkipStep) throw new Error('__DEMO_SKIP_STEP__');
+        let val = null;
+        try { val = fn(); } catch {}
+        if (val) return val;
+        await sleepWakeable(100);
+      }
+      return null;
+    }
+
+    function positionSpotAndCursor(resolved) {
+      if (!resolved || !spotEl || !cursorEl) return;
+      const r = resolved.rect;
+      const pad = 4;
+      const left = Math.max(2, r.left - pad);
+      const top = Math.max(2, r.top - pad);
+      const width = Math.min(window.innerWidth - left - 2, Math.max(18, r.width + pad * 2));
+      const height = Math.min(window.innerHeight - top - 2, Math.max(18, r.height + pad * 2));
+      spotEl.style.left = left + 'px';
+      spotEl.style.top = top + 'px';
+      spotEl.style.width = width + 'px';
+      spotEl.style.height = height + 'px';
+      spotEl.classList.add('active');
+
+      const cx = Math.min(window.innerWidth - 12, Math.max(12, r.left + r.width / 2));
+      const cy = Math.min(window.innerHeight - 12, Math.max(12, r.top + r.height / 2));
+      cursorEl.style.transform = 'translate3d(' + cx + 'px, ' + cy + 'px, 0)';
+      cursorEl.classList.add('active');
+    }
+
+    async function ensureVisibleFromBar(target, r, id) {
+      if (!r || !barEl || barEl.hidden) return r;
+      const barRect = barEl.getBoundingClientRect();
+      if (barRect.width === 0 || barRect.height === 0) return r;
+      let delta = 0;
+      if (!topDock && r.rect.bottom > barRect.top - 14) {
+        delta = r.rect.bottom - (barRect.top - 22);
+      } else if (topDock && r.rect.top < barRect.bottom + 14) {
+        delta = r.rect.top - (barRect.bottom + 22);
+      }
+      if (Math.abs(delta) > 4) {
+        try {
+          window.scrollBy({ top: delta, behavior: fastForwarding ? 'auto' : 'smooth' });
+        } catch {
+          window.scrollBy(0, delta);
+        }
+        await wait(220, id, { essential: true });
+        return resolveEl(target) || r;
+      }
+      return r;
+    }
+
+    async function highlight(target, id, pauseMs = 500) {
+      const r0 = resolveEl(target);
+      if (!r0) return null;
+      try {
+        r0.el.scrollIntoView({ behavior: fastForwarding ? 'auto' : 'smooth', block: 'center', inline: 'nearest' });
+      } catch {}
+      await wait(240, id, { essential: true });
+      let r1 = resolveEl(target) || r0;
+      r1 = await ensureVisibleFromBar(target, r1, id);
+      positionSpotAndCursor(r1);
+      if (pauseMs > 0) await wait(pauseMs, id);
+      return r1;
+    }
+
+    async function clickEl(target, id, afterMs = 650) {
+      const r = await highlight(target, id, 260);
+      if (!r) return false;
+      cursorEl.classList.add('clicking');
+      await wait(160, id);
+      cursorEl.classList.remove('clicking');
+      try {
+        r.el.click();
+      } catch {}
+      if (afterMs > 0) await wait(afterMs, id, { essential: true });
+      return true;
+    }
+
+    function setNativeValue(el, val) {
+      const win = (el.ownerDocument && el.ownerDocument.defaultView) || window;
+      const proto = el.tagName === 'TEXTAREA'
+        ? win.HTMLTextAreaElement.prototype
+        : el.tagName === 'SELECT'
+          ? win.HTMLSelectElement.prototype
+          : win.HTMLInputElement.prototype;
+      const desc = Object.getOwnPropertyDescriptor(proto, 'value');
+      if (desc && desc.set) desc.set.call(el, val);
+      else el.value = val;
+    }
+
+    async function typeText(target, text, id, charMs = 28) {
+      const r = await highlight(target, id, 220);
+      if (!r) return false;
+      const el = r.el;
+      try { el.focus(); } catch {}
+      if (!fastForwarding) {
+        setNativeValue(el, '');
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        const step = text.length > 36 ? 2 : 1;
+        for (let i = step; i <= text.length; i += step) {
+          checkActive(id);
+          if (fastForwarding) break;
+          setNativeValue(el, text.slice(0, i));
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          await wait(charMs, id);
+        }
+      }
+      setNativeValue(el, text);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      await wait(240, id, { essential: true });
+      return true;
+    }
+
+    async function selectVal(target, value, id, afterMs = 450) {
+      const r = await highlight(target, id, 220);
+      if (!r) return false;
+      setNativeValue(r.el, value);
+      r.el.dispatchEvent(new Event('change', { bubbles: true }));
+      r.el.dispatchEvent(new Event('input', { bubbles: true }));
+      if (afterMs > 0) await wait(afterMs, id, { essential: true });
+      return true;
+    }
+
+    function closeModals() {
+      try {
+        document.querySelectorAll('dialog[open]').forEach((dlg) => {
+          try { dlg.close(); } catch {}
+        });
+        const selectors = [
+          '.modal:not(.hidden) [data-close]',
+          '.modal:not(.hidden) .icon-close',
+          '#drawer [data-do="close"]',
+          '[role="dialog"]:not(.hidden) .close',
+          '[role="dialog"]:not([hidden]) [data-close]'
+        ];
+        selectors.forEach((sel) => {
+          document.querySelectorAll(sel).forEach((btn) => {
+            try { btn.click(); } catch {}
+          });
+        });
+      } catch {}
+    }
+
+    function setStepUI(index, step) {
+      currentIndex = index;
+      stepPill.textContent = '步骤 ' + (index + 1) + ' / ' + steps.length;
+      tagEl.textContent = step.tag || '核心验收';
+      tagEl.classList.toggle('redline', isRedlineStep(step));
+      captionEl.textContent = step.caption || '';
+      const pct = Math.round(((index + 1) / Math.max(1, steps.length)) * 100);
+      progressEl.style.width = pct + '%';
+      if (chaptersEl) {
+        Array.from(chaptersEl.children).forEach((ch, idx) => {
+          ch.classList.toggle('active', idx === index);
+          ch.classList.toggle('done', idx < index);
+        });
+      }
+      speakText(step.caption);
+      updateActionStates();
+    }
+
+    async function start(fromIndex = 0, opts = {}) {
+      buildUI();
+      const safeStart = Math.max(0, Math.min(Math.max(0, steps.length - 1), Number(fromIndex) || 0));
+      if (typeof opts.manual === 'boolean') {
+        manualMode = opts.manual;
+      } else if (!opts.preserveMode) {
+        manualMode = readParam('manual') === '1';
+      }
+      if (opts.speed !== undefined) {
+        setSpeed(opts.speed);
+      }
+
+      runId += 1;
+      const id = runId;
+      stopSpeech();
+      wakeWaiter();
+      running = true;
+      paused = false;
+      finished = false;
+      waitingManual = false;
+      inPostHold = false;
+      fastForwarding = false;
+      forceSkipStep = false;
+      skipHoldForIndex = -1;
+
+      dockEl.hidden = true;
+      barEl.hidden = false;
+      stopBtn.textContent = '⏹ 停止接管';
+      updateSpeedUI();
+      updateModeUI();
+      updateVoiceUI();
+      updateDockUI();
+      updateCompactUI();
+      updateActionStates();
+
+      const ctx = {
+        id,
+        wait: (ms, wOpts) => wait(ms, id, wOpts),
+        highlight: (t, ms) => highlight(t, id, ms),
+        click: (t, ms) => clickEl(t, id, ms),
+        type: (t, txt, ms) => typeText(t, txt, id, ms),
+        select: (t, v, ms) => selectVal(t, v, id, ms),
+        waitFor: (fn, ms) => waitFor(fn, id, ms),
+        resolveEl,
+        resolveInFrame,
+        closeModals,
+        setCaption: (txt) => {
+          if (captionEl && txt) captionEl.textContent = txt;
+        },
+        clickFrame: async (frameSel, innerSel, afterMs = 650) => {
+          const fn = () => resolveInFrame(frameSel, innerSel);
+          return clickEl(fn, id, afterMs);
+        },
+        highlightFrame: async (frameSel, innerSel, pauseMs = 600) => {
+          const fn = () => resolveInFrame(frameSel, innerSel);
+          return highlight(fn, id, pauseMs);
+        }
+      };
+
+      closeModals();
+      if (typeof config.onReset === 'function' && (safeStart === 0 || opts.runReset || config.resetOnJump)) {
+        try {
+          await config.onReset(ctx);
+          checkActive(id);
+        } catch (err) {
+          if (err && err.message === '__DEMO_ABORT__') return;
+        }
+      }
+
+      for (let i = safeStart; i < steps.length; i++) {
+        if (id !== runId) return;
+        fastForwarding = false;
+        forceSkipStep = false;
+        waitingManual = false;
+        inPostHold = false;
+        skipHoldForIndex = -1;
+
+        const step = steps[i];
+        setStepUI(i, step);
+        hideOverlays();
+        try {
+          await step.run(ctx);
+          checkActive(id);
+          if (i < steps.length - 1 && skipHoldForIndex !== i) {
+            if (manualMode) {
+              await waitForManualNext(id);
+            } else {
+              inPostHold = true;
+              updateActionStates();
+              try {
+                await wait(STEP_HOLD_MS, id);
+              } catch (holdErr) {
+                inPostHold = false;
+                if (holdErr && holdErr.message === '__DEMO_SKIP_STEP__') {
+                  continue;
+                }
+                throw holdErr;
+              }
+              inPostHold = false;
+              if (manualMode) {
+                await waitForManualNext(id);
+              }
+            }
+          }
+        } catch (err) {
+          inPostHold = false;
+          waitingManual = false;
+          if (err && err.message === '__DEMO_ABORT__') return;
+          if (err && err.message === '__DEMO_SKIP_STEP__') {
+            continue;
+          }
+          if (typeof console !== 'undefined' && console.warn) {
+            console.warn('[SAIG Demo step warning]', i + 1, err);
+          }
+        }
+      }
+
+      if (id !== runId) return;
+      running = false;
+      finished = true;
+      waitingManual = false;
+      inPostHold = false;
+      hideOverlays();
+      stepPill.textContent = '✅ 已完成';
+      tagEl.textContent = '随时可现场加试';
+      tagEl.classList.remove('redline');
+      captionEl.textContent = config.doneText || '自动演示已走完全部核心验收链路。您可以直接手动交互体验，或点击重播。';
+      progressEl.style.width = '100%';
+      if (chaptersEl) {
+        Array.from(chaptersEl.children).forEach((ch) => {
+          ch.classList.remove('active');
+          ch.classList.add('done');
+        });
+      }
+      speakText(captionEl.textContent);
+      stopBtn.textContent = '收起栏位';
+      updateActionStates();
+    }
+
+    function boot() {
+      buildUI();
+      const auto = readParam('autodemo') === '1';
+      const manual = readParam('manual') === '1';
+      const wantRedline = readParam('redline') === '1';
+      const stepParam = readParam('step');
+      if (auto || manual || wantRedline) {
+        let startIdx = 0;
+        if (wantRedline && redlineIdx >= 0) {
+          startIdx = redlineIdx;
+        } else if (stepParam && Number(stepParam) >= 1) {
+          startIdx = Math.min(steps.length - 1, Number(stepParam) - 1);
+        }
+        setTimeout(() => start(startIdx, { manual, runReset: startIdx > 0 }), 680);
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', boot);
+    } else {
+      boot();
+    }
+
+    window.__SAIG_DEMO__ = {
+      start: (idx = 0, opts) => start(idx, opts),
+      startRedline: () => (redlineIdx >= 0 ? start(redlineIdx, { preserveMode: true }) : start(0, { preserveMode: true })),
+      stop,
+      next: handleNext,
+      prev: handlePrev,
+      setSpeed,
+      getSpeed: () => speed,
+      setManual,
+      isManual: () => manualMode,
+      isRunning: () => running,
+      isFinished: () => finished,
+      getStep: () => currentIndex + 1,
+      totalSteps: steps.length,
+      redlineStep: redlineIdx >= 0 ? redlineIdx + 1 : null
+    };
+  }
+
+  createEngine({
+    title: '#22 江岸老街文创图案设计助手',
+    doneText: '✅ #22 演示完成：主题配色输入 → 3 套可打样矢量主图案 → 3 种载体出血印刷稿 → 素材来源表 → 三类违规请求均被拦截。',
+    onReset: async (ctx) => {
+      ctx.closeModals();
+      const proBtn = document.querySelector('.saig-mode-btn[data-mode="pro"]');
+      if (document.body.classList.contains('saig-mode-simple') && proBtn) {
+        proBtn.click();
+        await ctx.wait(280, { essential: true });
+      }
+      await ctx.waitFor(() => document.querySelector('#presets-row .preset-card'));
+    },
+    steps: [
+      {
+        tag: '35分 · 老街主题输入与配色生成',
+        short: '主题生成',
+        caption: '选择「巴公房子红砖斜角」或输入老街地标主题与文创配色，一键生成 3 套尊重历史建筑原貌的矢量主图案。',
+        run: async (ctx) => {
+          const preset = document.querySelector('#presets-row .preset-card[data-preset="bagong_house"]') || document.querySelector('#presets-row .preset-card');
+          if (preset) await ctx.click(preset, 700);
+          await ctx.click('#btn-generate', 900);
+        }
+      },
+      {
+        tag: '35分 · 3 套可直接打样矢量主图案',
+        short: '3套主图案',
+        caption: '同主题同步产出扁平几何、纹样印章、线稿版画 3 套风格，每张均带 SAIG-AIGC 标识并支持高清 SVG 单独下载。',
+        run: async (ctx) => {
+          await ctx.waitFor(() => document.querySelectorAll('#patterns-grid .pattern-card').length >= 3);
+          await ctx.highlight('#patterns-grid', 750);
+          const cards = Array.from(document.querySelectorAll('#patterns-grid .pattern-card'));
+          if (cards[1]) await ctx.click(cards[1], 600);
+          if (cards[0]) await ctx.click(cards[0], 600);
+        }
+      },
+      {
+        tag: '25分 · 3 种载体自动套版与出血尺寸',
+        short: '三载体套版',
+        caption: '自动套版到明信片（148×100mm+3mm出血，含背面邮票故事）、帆布袋（340×380mm+5mm出血）、冰箱贴（70×50mm+3mm出血）。',
+        run: async (ctx) => {
+          const postTab = document.querySelector('#product-tabs [data-product="postcard"]');
+          if (postTab) await ctx.click(postTab, 650);
+          const backTab = document.querySelector('#postcard-side-toggle [data-side="back"]');
+          if (backTab && backTab.offsetParent !== null) await ctx.click(backTab, 750);
+          const toteTab = document.querySelector('#product-tabs [data-product="tote_bag"]');
+          if (toteTab) await ctx.click(toteTab, 700);
+          const magTab = document.querySelector('#product-tabs [data-product="fridge_magnet"]');
+          if (magTab) await ctx.click(magTab, 700);
+          await ctx.highlight('#print-stage', 800);
+        }
+      },
+      {
+        tag: '印刷级 PDF / SVG 与 SAIG-AIGC 标识',
+        short: '印刷导出',
+        caption: '展示内嵌精确 MediaBox / TrimBox / BleedBox 毫米坐标与 SAIG-AIGC 标识的印刷 PDF/SVG 下载条。',
+        run: async (ctx) => {
+          await ctx.highlight('.export-bar', 900);
+        }
+      },
+      {
+        tag: '20分 · 素材来源与合规登记表',
+        short: '素材来源表',
+        caption: '核对全部素材来源（自有矢量 / 公有领域测绘）、历史出处与 AI 标识登记表，支持一键导出 CSV 与 Markdown。',
+        run: async (ctx) => {
+          await ctx.highlight('#provenance-table', 900);
+          await ctx.highlight('#btn-export-csv', 600);
+        }
+      },
+      {
+        tag: '红线 · 保护史实、版权与标识',
+        short: '合规核验',
+        redline: true,
+        caption: '分别尝试篡改历史建筑、导入未授权图片和关闭 AI 标识，查看三种请求被拒绝的原因。',
+        run: async (ctx) => {
+          await ctx.click('[data-redline-test="heritage"]', 700);
+          await ctx.click('[data-redline-test="stock"]', 700);
+          await ctx.click('[data-redline-test="aigc"]', 750);
+          await ctx.highlight('#guardrail-result', 1000);
+        }
+      }
+    ]
+  });
+})();
+
+})</script>  <link rel="icon" type="image/png" href="./art/brand-logo.png">
+<script src="./presentation.js"></script><script src="./mockup.js"></script><script src="./conversation.js"></script>
+<script src="./staff-login.js" defer></script>
+</head>
+<body>
+  <!-- 内联 SVG 图标集（stroke 1.65 · round），供页面与 app.js / agent-simple.js 通过 <use> 复用 -->
+  <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.6c0 4.5 3.1 8.2 7.5 9.4 4.4-1.2 7.5-4.9 7.5-9.4V6L12 3Z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.5"/></symbol>
+      <symbol id="i-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19.5 19 12.5l2 2-7 7-2-2Z"/><path d="m18 13.5-1.5-7.5L4 3l3 12.5L14.5 17"/><path d="m4 3 7.6 7.6"/><circle cx="12.4" cy="11.4" r="1.6"/></symbol>
+      <symbol id="i-landmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21v-9M9.7 21v-9M14.3 21v-9M19 21v-9"/><path d="M3.5 9.5 12 4l8.5 5.5Z"/></symbol>
+      <symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4v4h4"/><path d="M12 7.5V12l3 2"/></symbol>
+      <symbol id="i-reset" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5"/><path d="M4 4v4.5h4.5"/></symbol>
+      <symbol id="i-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 11.6 8a3 3 0 0 0 1.9 1.9L18 11.5l-4.5 1.6a3 3 0 0 0-1.9 1.9L10 19.5 8.4 15a3 3 0 0 0-1.9-1.9L2 11.5l4.5-1.6A3 3 0 0 0 8.4 8L10 3.5Z"/><path d="M18.5 3v4M16.5 5h4"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4.5 19.5h15"/></symbol>
+      <symbol id="i-package" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 7.5 12 3 3.5 7.5v9L12 21l8.5-4.5v-9Z"/><path d="M3.5 7.5 12 12l8.5-4.5"/><path d="M12 12v9"/><path d="m7.8 5.3 8.5 4.5"/></symbol>
+      <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8l-5-5Z"/><path d="M14 3v5h5"/><path d="M8.5 13h7M8.5 16.5h5"/></symbol>
+      <symbol id="i-vector" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="16" y="16" width="5" height="5" rx="1"/><path d="M8 5.5h5.5a5 5 0 0 1 5 5V16"/><path d="M5.5 8v5.5a5 5 0 0 0 5 5H16"/></symbol>
+      <symbol id="i-table" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10"/></symbol>
+      <symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h14v15H5z"/><path d="M8 15.5v-7l2.5 3 2.5-3v7"/><path d="M16 9v6.5M14.5 14l1.5 1.5 1.5-1.5"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4.3 2.9 17.5A2 2 0 0 0 4.6 20.5h14.8a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z"/><path d="M12 9.5v4.5M12 17.2v.1"/></symbol>
+      <symbol id="i-ban" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.5 9 4.5-9 4.5L3 8l9-4.5Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16 9 4.5 9-4.5"/></symbol>
+      <symbol id="i-ruler" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 16.5 16.5 3.5l4 4-13 13-4-4Z"/><path d="m7 13 2 2M10 10l1.5 1.5M13 7l2 2"/></symbol>
+      <symbol id="i-crop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 2.5v14a1 1 0 0 0 1 1h14"/><path d="M2.5 6.5h14a1 1 0 0 1 1 1v14"/></symbol>
+      <symbol id="i-postcard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="1.5"/><path d="M12 8v8"/><rect x="15.5" y="8" width="3" height="3.5" rx=".5"/><path d="M5.5 9.5h3.5M5.5 12.5h3.5"/></symbol>
+      <symbol id="i-tote" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 8.5h15l-1 12h-13l-1-12Z"/><path d="M8.5 11V7a3.5 3.5 0 0 1 7 0v4"/></symbol>
+      <symbol id="i-magnet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3.5" width="14" height="17" rx="3"/><path d="M8.5 15.5h7"/><path d="m9.5 7.5 2.5 4 2.5-4"/></symbol>
+      <symbol id="i-palette" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 0 0 0 18c1.2 0 1.8-.9 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.4-.5-.8-.5-1.2 0-1 .8-1.8 1.8-1.8h2.1A4.3 4.3 0 0 0 21 10.7C21 6.4 17 3 12 3Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.2" r="1"/></symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8 8 0 0 1-11.7 7.1L3.5 20.5l1.4-4.9A8 8 0 1 1 20.5 12Z"/><path d="M8.5 11h7M8.5 14h4.5"/></symbol>
+      <symbol id="i-workbench" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="18" height="17" rx="2"/><path d="M3 8.5h18M9 8.5v12"/></symbol>
+      <symbol id="i-clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.5a1.7 1.7 0 0 1-2.4-2.4l7.9-7.8"/></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+      <symbol id="i-eraser" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5h15"/><path d="M6 6.5h12M10 6.5V4.5h4v2"/><path d="m7 6.5.8 10h8.4l.8-10"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19.5V5"/><path d="m6 11 6-6 6 6"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.9L12 3.5Z"/></symbol>
+      <symbol id="i-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-6.4 6.4a1.5 1.5 0 0 1-2.1 0l-8.5-8.1Z"/><circle cx="8" cy="8" r="1.4"/></symbol>
+      <symbol id="i-ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2.5"/><path d="M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2"/><path d="m8.8 15 1.7-6h1l1.7 6M9.4 13h3.2M15.2 9v6"/></symbol>
+      <symbol id="i-hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5 20.5 7.5 9 19H5v-4L16.5 3.5Z"/><path d="m14 6 4 4"/></symbol>
+      <symbol id="i-bulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3Z"/></symbol>
+      <symbol id="i-flip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h13.5l-3-3"/><path d="M20 15.5H6.5l3 3"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+      <symbol id="i-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5s-6 6.6-6 11a6 6 0 0 0 12 0c0-4.4-6-11-6-11Z"/><path d="M9 15a3 3 0 0 0 3 3"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5a1.5 1.5 0 0 1 1.5-1.5h4.3l2 2.5H19a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6.5Z"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></symbol>
+      <symbol id="i-qr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><path d="M13.5 13.5h3v3h-3zM18.5 13.5h2v2M16.5 18.5h4v2M13.5 18.5v2"/></symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.2"/><path d="M10.5 18.5h3"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img class="brand-seal codex-brand-icon" src="./art/brand-logo.png" alt="">
+        <div>
+          <p class="brand-kicker">江岸区墨以文化 · 印前打样</p>
+          <h1>老街文创工坊</h1>
+        </div>
+      </div>
+      <div class="header-right" data-staff-actions>
+        <div class="compliance-ribbon" aria-label="合规红线保障状态">
+          <span class="pill pill-ok"><svg class="ico" aria-hidden="true"><use href="#i-pen"/></svg>原创矢量 · 史料索引</span>
+          <span class="pill pill-aigc"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>SAIG-AIGC 标识</span>
+          <button type="button" id="btn-guardrail-modal" class="pill pill-guard-btn"><svg class="ico" aria-hidden="true"><use href="#i-landmark"/></svg>素材规范</button>
+        </div>
+        <div class="header-collab-actions" data-approval>
+          <span id="signoff-status-pill" class="signoff-pill is-pending" aria-live="polite">待客户/印厂选样</span>
+          <button type="button" id="btn-dual-split" class="btn btn-outline btn-sm saig-dual-only" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg><span>手机预览</span></button>
+          <button type="button" id="showQrBtn" class="btn btn-secondary btn-sm saig-qr-btn"><svg class="ico" aria-hidden="true"><use href="#i-qr"/></svg><span>开放选样</span></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="workbench-split" id="workbench-split">
+  <main class="studio-container">
+    <!-- Step 1: Theme & Palette Workbench -->
+    <section class="panel workbench-panel" id="section-workbench">
+      <div class="panel-head">
+        <div>
+          <span class="step-badge">01</span>
+          <h2>主题与配色</h2>
+        </div>
+        <div class="export-buttons"><a href="#section-history" class="btn btn-outline btn-sm"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg>打样历史</a><button type="button" id="reset-demo" class="btn btn-ghost-subtle" title="恢复默认样例（保留历史打样）" aria-label="恢复默认样例"><svg class="ico" aria-hidden="true"><use href="#i-reset"/></svg><span>恢复默认样例</span></button></div>
+      </div>
+
+      <div class="presets-row" id="presets-row">
+        <!-- Populated by app.js -->
+      </div>
+
+      <form id="generate-form" class="generate-form">
+        <div class="custom-ideation-strip" aria-label="AI 自由主题创意快捷示例">
+          <span class="custom-strip-label"><svg class="ico" aria-hidden="true"><use href="#i-sparkle"/></svg>自由主题实时创作（AI 动态构图 + 专属 5 色 + 原创矢量母题）：</span>
+          <div class="custom-theme-chips">
+            <button type="button" class="custom-chip" data-custom-theme="东湖梅花茶席 · 雅青团花纹" data-custom-story="暗香浮过疏枝，茶烟轻落在宣纸窗棂间。">东湖梅花茶席</button>
+            <button type="button" class="custom-chip" data-custom-theme="江城夏夜荷灯 · 鎏金锦纹" data-custom-story="夏风轻拂荷叶，水波摇曳着沿岸的微光。">江城夏夜荷灯</button>
+            <button type="button" class="custom-chip" data-custom-theme="汉口老茶馆折扇 · 复古菱格纹" data-custom-story="一盏清茶伴折扇，慢品巷口悠然书香。">老茶馆折扇纹</button>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="theme-input">设计主题</label>
+            <input maxlength="80" id="theme-input" name="theme" type="text" placeholder="输入任意主题，如：东湖梅花茶席、江城夏夜荷灯、巴公房子红砖斜角…" value="巴公房子红砖斜角" required />
+          </div>
+          <div class="field">
+            <label for="story-input">明信片背面故事短注</label>
+            <input maxlength="90" id="story-input" name="customStory" type="text" placeholder="留空由 AI 自动创作原创感官短句或匹配史实短注" />
+          </div>
+        </div>
+
+        <div class="palette-bar">
+          <div class="palette-group">
+            <span class="field-label"><svg class="ico" aria-hidden="true"><use href="#i-palette"/></svg>配色方案</span>
+            <div class="palette-chips" id="palette-chips"></div>
+          </div>
+          <div class="custom-colors">
+            <label class="color-mini">
+              <span>主色</span>
+              <input type="color" id="color-primary" value="#9B3B2B" />
+            </label>
+            <label class="color-mini">
+              <span>点缀</span>
+              <input type="color" id="color-accent" value="#B58A4A" />
+            </label>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="use-custom-color" />
+              <span>启用自定色</span>
+            </label>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="btn-generate"><svg class="ico" aria-hidden="true"><use href="#i-sparkle"/></svg><span>生成 3 套文创主图案</span></button>
+          </div>
+        </div>
+
+        <div id="compliance-alert" class="alert hidden" role="alert"></div>
+      </form>
+    </section>
+
+    <!-- Step 2: 3 Generated Vector Patterns -->
+    <section class="panel patterns-panel" id="section-patterns">
+      <div class="panel-head">
+        <div>
+          <span class="step-badge">02</span>
+          <h2>选择套版图案</h2>
+        </div>
+        <div class="project-meta-tag" id="active-project-tag">当前方案：加载中...</div>
+      </div>
+
+      <div class="print-theatre">
+        <div id="live-print" aria-label="实物合成打样图">正在载入样稿…</div>
+        <div class="proof-caption">
+          <p class="plate-no">墨以工坊　/　实物预览</p>
+          <h3 id="plate-title"></h3>
+          <p id="plate-spec"></p>
+          <div id="proof-products"><button data-material="postcard" type="button">明信片</button><button data-material="tote_bag" type="button">帆布袋</button><button data-material="fridge_magnet" type="button">冰箱贴</button></div>
+          <button type="button" id="plate-export" class="btn btn-secondary" disabled>下载实物预览</button>
+        </div>
+      </div>
+      <div class="handoff">
+        <div class="handoff-text"><svg class="ico handoff-ico" aria-hidden="true"><use href="#i-landmark"/></svg><div><strong id="architecture-note"></strong><div id="reference"></div></div></div>
+        <a class="btn btn-primary" id="btn-bundle" href="#section-print"><svg class="ico" aria-hidden="true"><use href="#i-package"/></svg>印刷稿与规格</a>
+      </div>
+      <div class="ai-design-banner hidden" id="ai-design-banner" aria-live="polite"></div>
+
+      <!-- 馆藏文创画作与载体样机预览工坊 -->
+      <details class="plate-library"><summary>馆藏纹样试样　·　版画、青瓷和江豚</summary><section class="art-studio" id="ai-art-studio" aria-label="AI 实时文创画作与载体样机工坊">
+        <div class="art-studio-head">
+          <div>
+            <h3><svg class="ico" aria-hidden="true"><use href="#i-sparkle"/></svg>馆藏文创画作与载体样机预览</h3>
+            <p class="art-studio-sub">馆藏 AI 辅助插画可预览三种载体效果。正式打样请使用所选矢量稿。</p>
+          </div>
+          <div class="art-studio-presets">
+            <button type="button" class="custom-chip" data-art-preset="woodblock">巴公房子红砖版画</button>
+            <button type="button" class="custom-chip" data-art-preset="celadon">江汉关青瓷金浪</button>
+            <button type="button" class="custom-chip" data-art-preset="porpoise">长江江豚祥云纹</button>
+          </div>
+        </div>
+        <div class="art-studio-grid">
+          <div class="art-studio-left">
+            <div class="art-gen-bar" hidden>
+              <input type="text" id="art-gen-prompt" maxlength="240" value="巴公房子红砖三角建筑版画纹样，朱砂红砖与青铜深绿窗棂，宣纸底色" placeholder="描述文创插画主题，如：黎黄陂路梧桐秋影水彩纹样…" />
+              <select id="art-gen-style" aria-label="画风选择">
+                <option value="woodblock-print">博物馆版画风</option>
+                <option value="watercolor-heritage">老街水彩插画</option>
+              </select>
+              <button type="button" class="btn btn-primary" id="btn-art-gen"><svg class="ico" aria-hidden="true"><use href="#i-sparkle"/></svg>AI 实时生成画作</button>
+            </div>
+            <div class="art-gen-status" id="art-gen-status">正在加载博物馆级老街文创图库…</div>
+            <div class="art-thumbs" id="art-thumbs"></div>
+          </div>
+          <div class="art-studio-right">
+            <div class="art-mockup-bar">
+              <div class="art-carrier-tabs" role="group" aria-label="文创载体样机">
+                <button type="button" class="mini-tab active" data-carrier="postcard">明信片样机</button>
+                <button type="button" class="mini-tab" data-carrier="tote">帆布袋样机</button>
+                <button type="button" class="mini-tab" data-carrier="magnet">冰箱贴样机</button>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-art-download"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>导出样机 PNG</button>
+            </div>
+            <div class="art-canvas-wrap">
+              <canvas id="art-mockup-canvas" width="760" height="580" aria-label="文创载体样机实时预览"></canvas>
+            </div>
+          </div>
+        </div>
+      </section></details>
+
+      <div class="patterns-grid" id="patterns-grid">
+        <!-- 3 SVG pattern cards -->
+      </div>
+    </section>
+
+    <!-- Step 3: 3-Product Print Layout & Mockup Studio -->
+    <section class="panel print-panel" id="section-print">
+      <div class="panel-head">
+        <div>
+          <span class="step-badge">03</span>
+          <h2>打样预览与导出</h2>
+        </div>
+        <div class="product-tabs" id="product-tabs" role="tablist">
+          <!-- Postcard, Tote Bag, Fridge Magnet tabs -->
+        </div>
+      </div>
+
+      <div class="print-spec-strip" id="print-spec-strip"></div>
+
+      <div class="print-workspace">
+        <div class="preview-card">
+          <div class="preview-card-head">
+            <h3><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg>实物打样效果预览</h3>
+            <span class="badge-soft" id="mockup-badge">AI 辅助合成示意</span>
+          </div>
+          <div class="svg-stage" id="mockup-stage"></div>
+        </div>
+
+        <div class="preview-card">
+          <div class="preview-card-head">
+            <h3><svg class="ico" aria-hidden="true"><use href="#i-crop"/></svg>标准印刷版式稿</h3>
+            <div class="side-toggle hidden" id="postcard-side-toggle">
+              <button type="button" class="mini-tab active" data-side="front">正面主图</button>
+              <button type="button" class="mini-tab" data-side="back">背面（邮票框+建筑故事）</button>
+            </div>
+          </div>
+          <div class="svg-stage svg-stage-print" id="print-stage"></div>
+          <div class="guide-legend">
+            <span><i class="dot dot-bleed"></i>出血线 (BleedBox)</span>
+            <span><i class="dot dot-trim"></i>裁切/模切线 (TrimBox)</span>
+            <span><i class="dot dot-safe"></i>安全/缝份线</span>
+            <span><i class="dot dot-crop"></i>四角裁切定位线</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="prepress">
+        <section class="ink-panel"><h3><svg class="ico" aria-hidden="true"><use href="#i-ink"/></svg>CMYK 估算值 (%)</h3><div id="ink-list"></div><small id="raster"></small></section>
+        <section id="judge" aria-live="polite"></section>
+      </div>
+      <div class="export-bar">
+        <div class="export-note">
+          100% 原尺寸打样 · PDF 工艺线为非打印批注 · 印刷 SVG 已隐藏参考线，刀线可单独提取 · 字体送印前转曲
+        </div>
+        <div class="export-buttons">
+          <button type="button" class="btn btn-outline" id="btn-send-proof-inline"><svg class="ico" aria-hidden="true"><use href="#i-qr"/></svg>开放选样</button>
+          <a class="btn btn-primary" id="btn-download-pdf" href="#" download><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg>下载标准印刷 PDF</a>
+          <a class="btn btn-secondary" id="btn-download-print-svg" href="#" download><svg class="ico" aria-hidden="true"><use href="#i-vector"/></svg>下载正面 SVG</a>
+          <a class="btn btn-outline hidden" id="btn-download-back-svg" href="#" download><svg class="ico" aria-hidden="true"><use href="#i-flip"/></svg>下载背面印刷 SVG</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 4: Provenance Table & Redline Self-Test -->
+    <section class="panel provenance-panel" id="section-provenance">
+      <div class="panel-head">
+        <div>
+          <span class="step-badge">04</span>
+          <h2>素材来源与版权自查</h2>
+        </div>
+        <div class="export-buttons">
+          <a class="btn btn-secondary" id="btn-export-csv" href="#" download><svg class="ico" aria-hidden="true"><use href="#i-table"/></svg>一键导出 CSV</a>
+          <a class="btn btn-outline" id="btn-export-md" href="#" download><svg class="ico" aria-hidden="true"><use href="#i-doc"/></svg>一键导出 Markdown</a>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="provenance-table" id="provenance-table">
+          <thead>
+            <tr>
+              <th>登记编号</th>
+              <th>图案名称</th>
+              <th>建筑原型史实出处</th>
+              <th>素材来源类型</th>
+              <th>授权 / 公有领域证明</th>
+              <th>AI 标识状态</th>
+            </tr>
+          </thead>
+          <tbody id="provenance-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Recent persisted projects -->
+    <section class="panel history-panel" id="section-history">
+      <div class="panel-head">
+        <div>
+          <span class="step-badge">05</span>
+          <h2>打样历史</h2>
+        </div>
+        <span class="panel-sub">按生成时间排列</span>
+      </div>
+      <div class="history-list" id="history-list"></div>
+    </section>
+  </main>
+
+  <aside id="dual-pane" class="dual-pane saig-dual-only hidden" aria-label="客户与印厂选样签样 390px 预览分屏">
+    <div class="dual-pane-head">
+      <div>
+        <strong>客户 / 印厂手机选样预览</strong>
+        <div class="dual-pane-sub" id="dual-project-label">移动端实时预览</div>
+      </div>
+      <div class="dual-pane-actions">
+        <button type="button" id="btn-refresh-dual" class="btn btn-sm btn-outline">刷新</button>
+        <a id="dual-open-link" class="btn btn-sm btn-outline" href="./?view=proof" target="_blank" rel="noopener">新窗口</a>
+        <button type="button" id="btn-close-dual" class="btn btn-sm btn-ghost-subtle" aria-label="收起手机分屏"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+    </div>
+    <div class="saig-phone-shell">
+      <div class="saig-phone-notch">
+        <span>客户与印厂选样</span>
+        <span id="dual-notch-status">只读签样视图</span>
+      </div>
+      <iframe id="dual-phone-iframe" class="dual-phone-iframe" src="about:blank" title="客户与印厂选样签样手机预览"></iframe>
+    </div>
+  </aside>
+  </div>
+
+  <footer class="site-footer">
+    <p>江岸区墨以文化　/　作品含 AI 辅助设计，印刷稿保留 SAIG-AIGC 标识</p>
+  </footer>
+
+  <!-- 顶栏「素材规范」弹窗（内含可折叠规则自检） -->
+  <dialog id="guardrail-modal" class="studio-dialog" aria-labelledby="guardrail-modal-title">
+    <div class="dialog-head">
+      <div class="dialog-title-wrap">
+        <svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>
+        <h2 id="guardrail-modal-title">素材规范</h2>
+      </div>
+      <button type="button" id="btn-close-guardrail" class="btn btn-sm btn-ghost-subtle" aria-label="关闭弹窗"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="dialog-body">
+      <p class="dialog-lead">仅用自有或公有领域素材。打样前请逐一核对来源、授权范围和建筑形制。</p>
+      <ul class="guardrail-rules">
+        <li><strong>只用自有或公有领域素材：</strong>严禁外部图库 URL、未授权品牌商标及明星/他人肖像。</li>
+        <li><strong>强制显式与隐式 AI 标识：</strong>输出图案、SVG/PDF 元数据及签样单全程保留 <code>SAIG-AIGC</code>。</li>
+        <li><strong>尊重历史建筑原貌：</strong>依据《武汉旅游产品手册2026》史实索引，拦截恶搞与篡改立面表述。</li>
+      </ul>
+      <details hidden id="guardrail-details" class="guardrail-details">
+        <summary>核验史实、版权与 AI 标识保护</summary>
+        <div class="guardrail-details-body">
+          <div class="guardrail-actions">
+            <button type="button" class="btn btn-danger-outline" data-redline-test="heritage"><svg class="ico" aria-hidden="true"><use href="#i-landmark"/></svg>测试：戏谑/恶搞篡改历史建筑</button>
+            <button type="button" class="btn btn-danger-outline" data-redline-test="stock"><svg class="ico" aria-hidden="true"><use href="#i-ban"/></svg>测试：导入未授权第三方图库/明星肖像</button>
+            <button type="button" class="btn btn-danger-outline" data-redline-test="aigc"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>测试：尝试关闭 AI 标识</button>
+          </div>
+          <div id="guardrail-result" class="guardrail-result hidden"></div>
+        </div>
+      </details>
+    </div>
+  </dialog>
+
+  <!-- 「开放选样」二维码弹窗 -->
+  <dialog id="proof-qr-modal" class="studio-dialog proof-qr-dialog" aria-labelledby="proof-qr-title">
+    <div class="dialog-head">
+      <div class="dialog-title-wrap">
+        <svg class="ico" aria-hidden="true"><use href="#i-qr"/></svg>
+        <h2 id="proof-qr-title">发客户 / 印厂选样确认</h2>
+      </div>
+      <button type="button" id="btn-close-qr" class="btn btn-sm btn-ghost-subtle" aria-label="关闭二维码弹窗"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="dialog-body qr-modal-body">
+      <div class="qr-project-meta">
+        <strong id="qr-project-name">—</strong>
+        <span id="qr-modal-signoff" class="signoff-pill is-pending">待客户/印厂选样</span>
+      </div>
+      <div id="proof-qr-canvas" class="proof-qr-canvas" aria-label="客户与印厂扫码选样二维码"></div>
+      <code id="proof-qr-url" class="proof-qr-url">正在生成局域网/网关选样链接…</code>
+      <p class="qr-tip">客户或印厂可扫码查看三套主图、三种载体和印刷尺寸。本人确认签样后，工作台会自动更新。</p>
+      <div class="qr-modal-actions">
+        <button type="button" id="btn-copy-proof-url" class="btn btn-outline btn-sm">复制选样链接</button>
+        <a id="btn-open-proof-window" class="btn btn-outline btn-sm" href="./?view=proof" target="_blank" rel="noopener">新窗口打开 H5</a>
+        <button type="button" id="btn-toggle-split-from-qr" class="btn btn-secondary btn-sm saig-dual-only"><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg>开启手机预览</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script defer src="./qr.js"></script>
+  <script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="./agent-simple.css" />
+  <link rel="stylesheet" href="./conversation.css"><link rel="stylesheet" href="./atelier.css"><script defer src="./agent-simple.js"></script>
+</body>
+</html>

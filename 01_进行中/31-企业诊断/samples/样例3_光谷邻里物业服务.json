@@ -1,0 +1,1661 @@
+{
+  "schema": "saig31.diagnosis-archive/v2",
+  "estimateBasis": "估算口径 · 供咨询立项参考",
+  "meta": {
+    "id": "DX-1OMCGG",
+    "date": "2026-12-18",
+    "elapsedSec": null,
+    "sample": true,
+    "version": "2.0.0"
+  },
+  "answers": {
+    "company": {
+      "name": "光谷邻里物业服务有限公司",
+      "industry": "property",
+      "industryText": ""
+    },
+    "size": "s",
+    "pains": [
+      "ticket",
+      "billing",
+      "cs"
+    ],
+    "painNote": "业主在 30 多个微信群里报修，经常漏单；物业费催缴靠管家挨家打电话。",
+    "systems": [
+      "wechat",
+      "excel"
+    ],
+    "data": "paper",
+    "team": "none",
+    "aiUse": "never",
+    "budget": {
+      "tier": "b1",
+      "custom": null
+    },
+    "timeline": "t3",
+    "compliance": "mask"
+  },
+  "company": {
+    "name": "光谷邻里物业服务有限公司",
+    "industry": "property",
+    "industryLabel": "物业 / 社区服务",
+    "sizeLabel": "21–100 人"
+  },
+  "summary": "光谷邻里物业服务有限公司目前处于 AI 转型起步期（综合准备度 34 分）。合规可行性相对较好，数据基础是主要短板。建议以「报修工单分派智能体」为切入点，按预算分 3 期推进。",
+  "readiness": {
+    "overall": 34,
+    "stage": "起步期",
+    "dims": [
+      {
+        "key": "data",
+        "label": "数据基础",
+        "score": 20,
+        "finding": "相关数据以纸质和口头为主，需先做拍照录入与台账化，智能体才有“原料”。"
+      },
+      {
+        "key": "sys",
+        "label": "系统基础",
+        "score": 31,
+        "finding": "目前主要依靠 企业微信 / 微信群、Excel / WPS 表格，缺少业务系统，入口建议放在员工已熟悉的工具里。"
+      },
+      {
+        "key": "team",
+        "label": "人员与 AI 认知",
+        "score": 20,
+        "finding": "没有专人，老板或行政兼管；AI 使用情况为“基本没用过”。建议采用托管方式，并指定一名业务主管作为负责人。"
+      },
+      {
+        "key": "budget",
+        "label": "预算空间",
+        "score": 30,
+        "finding": "预算为5 万元以内，报告按 ¥5 万 上限测算，超出部分自动分期。"
+      },
+      {
+        "key": "comp",
+        "label": "合规可行性",
+        "score": 70,
+        "finding": "可使用云端模型，但须在发送前脱敏客户信息，每项增加脱敏配置。"
+      }
+    ]
+  },
+  "pains": [
+    {
+      "id": "ticket",
+      "rank": 0,
+      "source": "selected",
+      "label": "报修 / 服务工单派单混乱"
+    },
+    {
+      "id": "billing",
+      "rank": 1,
+      "source": "selected",
+      "label": "收费催缴与对账繁琐"
+    },
+    {
+      "id": "cs",
+      "rank": 2,
+      "source": "selected",
+      "label": "客户咨询重复多、回复慢"
+    }
+  ],
+  "agents": [
+    {
+      "tplId": "ticket",
+      "name": "报修工单分派智能体",
+      "category": "运营执行",
+      "oneLine": "报修消息自动变成结构化工单，按片区技能给出派单建议，超时提醒。",
+      "score": 78,
+      "reasons": [
+        {
+          "rule": "R01",
+          "text": "对应第 1 位痛点「报修 / 服务工单派单混乱」",
+          "pts": 50
+        },
+        {
+          "rule": "R01",
+          "text": "兼顾痛点「客户咨询重复多、回复慢」",
+          "pts": 10
+        },
+        {
+          "rule": "R03",
+          "text": "物业 / 社区服务适配度 3/3",
+          "pts": 18
+        }
+      ],
+      "inputs": [
+        "业主通过企业微信发来的报修（文字、语音、照片）",
+        "维修人员技能、片区与排班表",
+        "微信群聊天记录（导出整理）中的历史报修与服务工单"
+      ],
+      "outputs": [
+        "结构化工单（位置、类型、紧急程度、照片）",
+        "派单建议（人员、预计上门时段）",
+        "超时预警与日报"
+      ],
+      "workflow": [
+        {
+          "actor": "人工",
+          "text": "每日把相关纸质记录拍照上传，OCR 转为结构化表格，专人抽查"
+        },
+        {
+          "actor": "系统",
+          "text": "发送模型前自动脱敏：姓名、手机号、门牌号、金额替换为占位符"
+        },
+        {
+          "actor": "人工",
+          "text": "业主在企业微信发起报修"
+        },
+        {
+          "actor": "AI",
+          "text": "识别位置、问题类型与紧急程度，缺项自动追问"
+        },
+        {
+          "actor": "AI",
+          "text": "按片区、技能和在手工单数生成派单建议"
+        },
+        {
+          "actor": "人工",
+          "text": "客服或主管一键确认派单，维修工手机接单"
+        },
+        {
+          "actor": "AI",
+          "text": "完工拍照回传后生成回访话术，超时工单提醒主管"
+        }
+      ],
+      "review": [
+        "派单由客服或主管确认；漏水、电梯困人、燃气等紧急类型直接电话通知值班负责人",
+        "业主个人信息仅在工单内可见",
+        "指定一名业务主管为负责人，每周抽检 20 条 AI 输出并在群内反馈，由托管方修正"
+      ],
+      "acceptance": [
+        "100 条历史报修测试：类型与紧急程度识别正确率不低于 90%",
+        "紧急类型识别召回 100%，并触发电话通知流程",
+        "每张工单从受理到完工的状态全程可查"
+      ],
+      "metrics": [
+        "报修受理到派单时长",
+        "漏单与超时工单数量"
+      ],
+      "risks": [
+        "维修人员需习惯手机接单，首月需主管督促"
+      ],
+      "schedule": {
+        "stages": [
+          {
+            "key": "survey",
+            "label": "调研",
+            "desc": "流程访谈、口径梳理、范围确认",
+            "daysLo": 2,
+            "daysHi": 3,
+            "tasks": [
+              "报修流程与工种梳理"
+            ],
+            "buildWeeksLo": 0.5,
+            "buildWeeksHi": 1,
+            "weeksLo": 0.5,
+            "weeksHi": 1
+          },
+          {
+            "key": "config",
+            "label": "配置",
+            "desc": "数据整理、智能体搭建、入口与对接",
+            "daysLo": 10,
+            "daysHi": 19,
+            "tasks": [
+              "纸质资料拍照 / 扫描结构化录入",
+              "历史报修与人员技能表整理",
+              "工单识别与派单规则搭建",
+              "轻量入口搭建（企业微信应用 + 在线表格）",
+              "脱敏规则配置与抽检"
+            ],
+            "buildWeeksLo": 1,
+            "buildWeeksHi": 2,
+            "weeksLo": 1,
+            "weeksHi": 2
+          },
+          {
+            "key": "pilot",
+            "label": "试点",
+            "desc": "岗位培训 + 固定 2 周小范围试运行",
+            "daysLo": 2,
+            "daysHi": 2,
+            "tasks": [
+              "客服与维修班组培训",
+              "小范围试运行（固定 2 周，规则 R19）"
+            ],
+            "buildWeeksLo": 0.5,
+            "buildWeeksHi": 1,
+            "weeksLo": 2.5,
+            "weeksHi": 3
+          },
+          {
+            "key": "accept",
+            "label": "验收",
+            "desc": "测试集回测、验收签字、运维移交",
+            "daysLo": 4,
+            "daysHi": 7,
+            "tasks": [
+              "历史工单回测与试运行",
+              "首 3 个月运维托管（知识更新、问题排查）"
+            ],
+            "buildWeeksLo": 1,
+            "buildWeeksHi": 2,
+            "weeksLo": 1,
+            "weeksHi": 2
+          }
+        ],
+        "buildWeeksLo": 3,
+        "buildWeeksHi": 6,
+        "pilotWeeks": 2,
+        "totalWeeksLo": 5,
+        "totalWeeksHi": 8,
+        "pmNote": "项目管理人天贯穿全程，不单列阶段"
+      },
+      "pricing": {
+        "basis": "估算口径 · 供咨询立项参考",
+        "baseDaysLo": 13,
+        "baseDaysHi": 21,
+        "factors": [
+          {
+            "rule": "R09",
+            "label": "无业务系统：对接改为轻量入口",
+            "lo": -1,
+            "hi": -2
+          },
+          {
+            "rule": "R06",
+            "label": "纸质数据：前置拍照 / 扫描录入",
+            "lo": 2,
+            "hi": 5
+          },
+          {
+            "rule": "R10",
+            "label": "无专人：托管运维 + 培训加 1 天",
+            "lo": 3,
+            "hi": 5
+          },
+          {
+            "rule": "R13",
+            "label": "内控要求：发送前脱敏",
+            "lo": 1,
+            "hi": 2
+          }
+        ],
+        "adjDaysLo": 18,
+        "adjDaysHi": 31,
+        "complexityLo": 1.38,
+        "complexityHi": 1.48,
+        "laborLo": 31000,
+        "laborHi": 74700,
+        "pmDaysLo": 2,
+        "pmDaysHi": 3,
+        "pmLo": 4400,
+        "pmHi": 9000,
+        "buildLo": 35400,
+        "buildHi": 83700,
+        "contingencyRate": 10,
+        "contLo": 3540,
+        "contHi": 8370,
+        "opsYearLo": 2433.6000000000004,
+        "opsYearHi": 7468.799999999999,
+        "firstYearLo": 41373.6,
+        "firstYearHi": 99538.80000000002,
+        "perDayLo": 1770,
+        "perDayHi": 2462
+      },
+      "opsBoundary": {
+        "included": [
+          "智能体平台托管（1 个应用实例）",
+          "按测算调用量计的云端模型费用（超量按实结算）",
+          "首 3 个月运维托管：知识更新、问题排查（已计入建设人天，规则 R10）",
+          "工作日远程问题响应，不含驻场"
+        ],
+        "excluded": [
+          "超出本报告任务清单的新功能或新场景开发",
+          "新增业务系统对接与历史数据迁移",
+          "7×24 值守与驻场运维",
+          "硬件、终端与网络设备采购",
+          "第三方软件许可费用"
+        ]
+      },
+      "lines": [
+        {
+          "name": "报修流程与工种梳理",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 2,
+          "hi": 3,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 4400,
+          "costHi": 9000
+        },
+        {
+          "name": "纸质资料拍照 / 扫描结构化录入",
+          "role": "data",
+          "roleLabel": "数据工程师",
+          "lo": 2,
+          "hi": 5,
+          "rule": "R06",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1500,
+          "rateHi": 2200,
+          "costLo": 3000,
+          "costHi": 11000
+        },
+        {
+          "name": "历史报修与人员技能表整理",
+          "role": "data",
+          "roleLabel": "数据工程师",
+          "lo": 2,
+          "hi": 4,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1500,
+          "rateHi": 2200,
+          "costLo": 3000,
+          "costHi": 8800
+        },
+        {
+          "name": "工单识别与派单规则搭建",
+          "role": "dev",
+          "roleLabel": "开发工程师",
+          "lo": 4,
+          "hi": 6,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1800,
+          "rateHi": 2600,
+          "costLo": 7200,
+          "costHi": 15600
+        },
+        {
+          "name": "轻量入口搭建（企业微信应用 + 在线表格）",
+          "role": "dev",
+          "roleLabel": "开发工程师",
+          "lo": 1,
+          "hi": 2,
+          "rule": "R09",
+          "integ": true,
+          "edited": false,
+          "rateLo": 1800,
+          "rateHi": 2600,
+          "costLo": 1800,
+          "costHi": 5200
+        },
+        {
+          "name": "历史工单回测与试运行",
+          "role": "qa",
+          "roleLabel": "测试实施",
+          "lo": 2,
+          "hi": 3,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1200,
+          "rateHi": 1700,
+          "costLo": 2400,
+          "costHi": 5100
+        },
+        {
+          "name": "客服与维修班组培训",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 2,
+          "hi": 2,
+          "rule": "R10",
+          "integ": false,
+          "edited": false,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 4400,
+          "costHi": 6000
+        },
+        {
+          "name": "首 3 个月运维托管（知识更新、问题排查）",
+          "role": "ops",
+          "roleLabel": "运维工程师",
+          "lo": 2,
+          "hi": 4,
+          "rule": "R10",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1500,
+          "rateHi": 2200,
+          "costLo": 3000,
+          "costHi": 8800
+        },
+        {
+          "name": "脱敏规则配置与抽检",
+          "role": "dev",
+          "roleLabel": "开发工程师",
+          "lo": 1,
+          "hi": 2,
+          "rule": "R13",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1800,
+          "rateHi": 2600,
+          "costLo": 1800,
+          "costHi": 5200
+        },
+        {
+          "name": "项目管理（按建设人天 10%）",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 2,
+          "hi": 3,
+          "rule": "R17",
+          "pm": true,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 4400,
+          "costHi": 9000
+        }
+      ],
+      "opsLines": [
+        {
+          "name": "智能体平台托管",
+          "formula": "1 个 × ¥200–600 / 月",
+          "lo": 200,
+          "hi": 600
+        },
+        {
+          "name": "云端模型调用",
+          "formula": "700 次 × 2,000 tokens ≈ 1.4 百万 tokens × ¥2–16",
+          "lo": 2.8,
+          "hi": 22.4
+        }
+      ],
+      "usage": {
+        "calls": 700,
+        "tokens": 2000,
+        "factor": 1,
+        "base": 700,
+        "mtok": 1.4,
+        "edited": false
+      },
+      "mvp": {
+        "buildLo": 20800,
+        "buildHi": 50900,
+        "daysLo": 11.5,
+        "daysHi": 20.5,
+        "weeks": {
+          "lo": 2,
+          "hi": 4,
+          "pilot": 2
+        }
+      }
+    },
+    {
+      "tplId": "billing",
+      "name": "收费催缴与对账助手",
+      "category": "后台事务",
+      "oneLine": "流水自动匹配应收，分层生成催缴提醒，财务只看差异。",
+      "score": 44,
+      "reasons": [
+        {
+          "rule": "R01",
+          "text": "对应第 2 位痛点「收费催缴与对账繁琐」",
+          "pts": 36
+        },
+        {
+          "rule": "R03",
+          "text": "物业 / 社区服务适配度 3/3",
+          "pts": 18
+        },
+        {
+          "rule": "R04",
+          "text": "数据基础低于要求 1 级",
+          "pts": -10
+        }
+      ],
+      "inputs": [
+        "纸质或口头留存的应收与实收明细（需先拍照录入整理）",
+        "银行与支付平台流水",
+        "催缴规范与话术"
+      ],
+      "outputs": [
+        "自动对账结果与差异清单",
+        "分层催缴名单与提醒文案草稿",
+        "收缴进度周报"
+      ],
+      "workflow": [
+        {
+          "actor": "人工",
+          "text": "每日把相关纸质记录拍照上传，OCR 转为结构化表格，专人抽查"
+        },
+        {
+          "actor": "系统",
+          "text": "发送模型前自动脱敏：姓名、手机号、门牌号、金额替换为占位符"
+        },
+        {
+          "actor": "人工",
+          "text": "每周导入应收明细与银行流水"
+        },
+        {
+          "actor": "AI",
+          "text": "辅助匹配实收，标出差异与疑似错账"
+        },
+        {
+          "actor": "AI",
+          "text": "按欠费时长和金额分层，生成催缴名单与提醒草稿"
+        },
+        {
+          "actor": "人工",
+          "text": "财务或管家审核后通过企业微信发送"
+        },
+        {
+          "actor": "系统",
+          "text": "回款自动核销，异议转人工处理"
+        }
+      ],
+      "review": [
+        "对账差异须财务人工确认后才调整账目",
+        "催缴文案须合规审核，不含威胁性表述，发送前人工确认",
+        "指定一名业务主管为负责人，每周抽检 20 条 AI 输出并在群内反馈，由托管方修正"
+      ],
+      "acceptance": [
+        "用 1 个月历史数据回测：自动匹配结果经财务复核无错配",
+        "差异清单覆盖全部未匹配流水",
+        "催缴文案模板经负责人或法务审核通过"
+      ],
+      "metrics": [
+        "月度对账耗时",
+        "催缴提醒发送及时性"
+      ],
+      "risks": [
+        "银行流水摘要不规范时需人工补充匹配规则"
+      ],
+      "schedule": {
+        "stages": [
+          {
+            "key": "survey",
+            "label": "调研",
+            "desc": "流程访谈、口径梳理、范围确认",
+            "daysLo": 2,
+            "daysHi": 2,
+            "tasks": [
+              "收费与对账流程梳理"
+            ],
+            "buildWeeksLo": 0.5,
+            "buildWeeksHi": 1,
+            "weeksLo": 0.5,
+            "weeksHi": 1
+          },
+          {
+            "key": "config",
+            "label": "配置",
+            "desc": "数据整理、智能体搭建、入口与对接",
+            "daysLo": 13,
+            "daysHi": 23,
+            "tasks": [
+              "建立最小电子台账与数据口径",
+              "纸质资料拍照 / 扫描结构化录入",
+              "应收与流水数据整理",
+              "对账匹配与催缴文案搭建",
+              "轻量入口搭建（企业微信应用 + 在线表格）",
+              "脱敏规则配置与抽检"
+            ],
+            "buildWeeksLo": 1,
+            "buildWeeksHi": 3,
+            "weeksLo": 1,
+            "weeksHi": 3
+          },
+          {
+            "key": "pilot",
+            "label": "试点",
+            "desc": "岗位培训 + 固定 2 周小范围试运行",
+            "daysLo": 2,
+            "daysHi": 2,
+            "tasks": [
+              "财务与管家培训",
+              "小范围试运行（固定 2 周，规则 R19）"
+            ],
+            "buildWeeksLo": 0.5,
+            "buildWeeksHi": 1,
+            "weeksLo": 2.5,
+            "weeksHi": 3
+          },
+          {
+            "key": "accept",
+            "label": "验收",
+            "desc": "测试集回测、验收签字、运维移交",
+            "daysLo": 4,
+            "daysHi": 7,
+            "tasks": [
+              "历史月份回测",
+              "首 3 个月运维托管（知识更新、问题排查）"
+            ],
+            "buildWeeksLo": 1,
+            "buildWeeksHi": 2,
+            "weeksLo": 1,
+            "weeksHi": 2
+          }
+        ],
+        "buildWeeksLo": 3,
+        "buildWeeksHi": 7,
+        "pilotWeeks": 2,
+        "totalWeeksLo": 5,
+        "totalWeeksHi": 9,
+        "pmNote": "项目管理人天贯穿全程，不单列阶段"
+      },
+      "pricing": {
+        "basis": "估算口径 · 供咨询立项参考",
+        "baseDaysLo": 14,
+        "baseDaysHi": 20,
+        "factors": [
+          {
+            "rule": "R09",
+            "label": "无业务系统：对接改为轻量入口",
+            "lo": -1,
+            "hi": -1
+          },
+          {
+            "rule": "R06",
+            "label": "纸质数据：前置拍照 / 扫描录入",
+            "lo": 2,
+            "hi": 5
+          },
+          {
+            "rule": "R04",
+            "label": "数据低于门槛 1 级：补最小电子台账",
+            "lo": 2,
+            "hi": 3
+          },
+          {
+            "rule": "R10",
+            "label": "无专人：托管运维 + 培训加 1 天",
+            "lo": 3,
+            "hi": 5
+          },
+          {
+            "rule": "R13",
+            "label": "内控要求：发送前脱敏",
+            "lo": 1,
+            "hi": 2
+          }
+        ],
+        "adjDaysLo": 21,
+        "adjDaysHi": 34,
+        "complexityLo": 1.5,
+        "complexityHi": 1.7,
+        "laborLo": 35500,
+        "laborHi": 80500,
+        "pmDaysLo": 2,
+        "pmDaysHi": 3.5,
+        "pmLo": 4400,
+        "pmHi": 10500,
+        "buildLo": 39900,
+        "buildHi": 91000,
+        "contingencyRate": 10,
+        "contLo": 3990,
+        "contHi": 9100,
+        "opsYearLo": 2421.6000000000004,
+        "opsYearHi": 7372.799999999999,
+        "firstYearLo": 46311.6,
+        "firstYearHi": 107472.80000000002,
+        "perDayLo": 1735,
+        "perDayHi": 2427
+      },
+      "opsBoundary": {
+        "included": [
+          "智能体平台托管（1 个应用实例）",
+          "按测算调用量计的云端模型费用（超量按实结算）",
+          "首 3 个月运维托管：知识更新、问题排查（已计入建设人天，规则 R10）",
+          "工作日远程问题响应，不含驻场"
+        ],
+        "excluded": [
+          "超出本报告任务清单的新功能或新场景开发",
+          "新增业务系统对接与历史数据迁移",
+          "7×24 值守与驻场运维",
+          "硬件、终端与网络设备采购",
+          "第三方软件许可费用"
+        ]
+      },
+      "lines": [
+        {
+          "name": "收费与对账流程梳理",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 2,
+          "hi": 2,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 4400,
+          "costHi": 6000
+        },
+        {
+          "name": "建立最小电子台账与数据口径",
+          "role": "data",
+          "roleLabel": "数据工程师",
+          "lo": 2,
+          "hi": 3,
+          "rule": "R04",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1500,
+          "rateHi": 2200,
+          "costLo": 3000,
+          "costHi": 6600
+        },
+        {
+          "name": "纸质资料拍照 / 扫描结构化录入",
+          "role": "data",
+          "roleLabel": "数据工程师",
+          "lo": 2,
+          "hi": 5,
+          "rule": "R06",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1500,
+          "rateHi": 2200,
+          "costLo": 3000,
+          "costHi": 11000
+        },
+        {
+          "name": "应收与流水数据整理",
+          "role": "data",
+          "roleLabel": "数据工程师",
+          "lo": 3,
+          "hi": 5,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1500,
+          "rateHi": 2200,
+          "costLo": 4500,
+          "costHi": 11000
+        },
+        {
+          "name": "对账匹配与催缴文案搭建",
+          "role": "dev",
+          "roleLabel": "开发工程师",
+          "lo": 4,
+          "hi": 6,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1800,
+          "rateHi": 2600,
+          "costLo": 7200,
+          "costHi": 15600
+        },
+        {
+          "name": "轻量入口搭建（企业微信应用 + 在线表格）",
+          "role": "dev",
+          "roleLabel": "开发工程师",
+          "lo": 1,
+          "hi": 2,
+          "rule": "R09",
+          "integ": true,
+          "edited": false,
+          "rateLo": 1800,
+          "rateHi": 2600,
+          "costLo": 1800,
+          "costHi": 5200
+        },
+        {
+          "name": "历史月份回测",
+          "role": "qa",
+          "roleLabel": "测试实施",
+          "lo": 2,
+          "hi": 3,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1200,
+          "rateHi": 1700,
+          "costLo": 2400,
+          "costHi": 5100
+        },
+        {
+          "name": "财务与管家培训",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 2,
+          "hi": 2,
+          "rule": "R10",
+          "integ": false,
+          "edited": false,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 4400,
+          "costHi": 6000
+        },
+        {
+          "name": "首 3 个月运维托管（知识更新、问题排查）",
+          "role": "ops",
+          "roleLabel": "运维工程师",
+          "lo": 2,
+          "hi": 4,
+          "rule": "R10",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1500,
+          "rateHi": 2200,
+          "costLo": 3000,
+          "costHi": 8800
+        },
+        {
+          "name": "脱敏规则配置与抽检",
+          "role": "dev",
+          "roleLabel": "开发工程师",
+          "lo": 1,
+          "hi": 2,
+          "rule": "R13",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1800,
+          "rateHi": 2600,
+          "costLo": 1800,
+          "costHi": 5200
+        },
+        {
+          "name": "项目管理（按建设人天 10%）",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 2,
+          "hi": 3.5,
+          "rule": "R17",
+          "pm": true,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 4400,
+          "costHi": 10500
+        }
+      ],
+      "opsLines": [
+        {
+          "name": "智能体平台托管",
+          "formula": "1 个 × ¥200–600 / 月",
+          "lo": 200,
+          "hi": 600
+        },
+        {
+          "name": "云端模型调用",
+          "formula": "300 次 × 3,000 tokens ≈ 0.9 百万 tokens × ¥2–16",
+          "lo": 1.8,
+          "hi": 14.4
+        }
+      ],
+      "usage": {
+        "calls": 300,
+        "tokens": 3000,
+        "factor": 1,
+        "base": 300,
+        "mtok": 0.9,
+        "edited": false
+      },
+      "mvp": {
+        "buildLo": 23050,
+        "buildHi": 53800,
+        "daysLo": 13,
+        "daysHi": 22,
+        "weeks": {
+          "lo": 2,
+          "hi": 4,
+          "pilot": 2
+        }
+      }
+    },
+    {
+      "tplId": "cs",
+      "name": "业主咨询应答智能体",
+      "category": "前台服务",
+      "oneLine": "只用审核过的知识作答，答不了的带摘要转人工。",
+      "score": 32,
+      "reasons": [
+        {
+          "rule": "R01",
+          "text": "对应第 3 位痛点「客户咨询重复多、回复慢」",
+          "pts": 24
+        },
+        {
+          "rule": "R03",
+          "text": "物业 / 社区服务适配度 3/3",
+          "pts": 18
+        },
+        {
+          "rule": "R04",
+          "text": "数据基础低于要求 1 级",
+          "pts": -10
+        }
+      ],
+      "inputs": [
+        "纸质或口头留存的产品 / 服务说明、价格政策与常见问题（需先拍照录入整理）",
+        "纸质或口头留存的客户与订单状态信息（需先拍照录入整理）",
+        "业主在企业微信发来的咨询"
+      ],
+      "outputs": [
+        "标准答复（附政策原文依据）",
+        "无法回答或涉及投诉时的转人工工单与对话摘要",
+        "每周高频问题与知识缺口清单"
+      ],
+      "workflow": [
+        {
+          "actor": "人工",
+          "text": "每日把相关纸质记录拍照上传，OCR 转为结构化表格，专人抽查"
+        },
+        {
+          "actor": "系统",
+          "text": "发送模型前自动脱敏：姓名、手机号、门牌号、金额替换为占位符"
+        },
+        {
+          "actor": "人工",
+          "text": "业主在企业微信提问"
+        },
+        {
+          "actor": "AI",
+          "text": "识别意图，只用已审核知识库作答并标注依据"
+        },
+        {
+          "actor": "AI",
+          "text": "置信度低或涉及退款、投诉、个人信息时转人工，附对话摘要"
+        },
+        {
+          "actor": "人工",
+          "text": "客服处理后把新问答提交审核"
+        },
+        {
+          "actor": "人工",
+          "text": "主管每周审核新增问答并发布到知识库"
+        }
+      ],
+      "review": [
+        "知识库新增或修改必须由主管审核后发布",
+        "退款、赔偿、投诉类问题一律转人工，AI 不做任何承诺",
+        "指定一名业务主管为负责人，每周抽检 20 条 AI 输出并在群内反馈，由托管方修正"
+      ],
+      "acceptance": [
+        "准备 100 条真实历史问题测试集：可答问题答复正确率不低于 90%",
+        "超出知识库范围的问题 100% 转人工，不编造答案",
+        "转人工时摘要完整，客服无需重复询问"
+      ],
+      "metrics": [
+        "首次响应时长",
+        "转人工比例与原因分布"
+      ],
+      "risks": [
+        "知识库需有专人维护，否则答案会过期"
+      ],
+      "schedule": {
+        "stages": [
+          {
+            "key": "survey",
+            "label": "调研",
+            "desc": "流程访谈、口径梳理、范围确认",
+            "daysLo": 2,
+            "daysHi": 3,
+            "tasks": [
+              "咨询场景与话术梳理"
+            ],
+            "buildWeeksLo": 0.5,
+            "buildWeeksHi": 1,
+            "weeksLo": 0.5,
+            "weeksHi": 1
+          },
+          {
+            "key": "config",
+            "label": "配置",
+            "desc": "数据整理、智能体搭建、入口与对接",
+            "daysLo": 11,
+            "daysHi": 21,
+            "tasks": [
+              "建立最小电子台账与数据口径",
+              "纸质资料拍照 / 扫描结构化录入",
+              "常见问题与政策文档整理",
+              "问答智能体搭建与边界规则",
+              "轻量入口搭建（企业微信应用 + 在线表格）",
+              "脱敏规则配置与抽检"
+            ],
+            "buildWeeksLo": 1,
+            "buildWeeksHi": 3,
+            "weeksLo": 1,
+            "weeksHi": 3
+          },
+          {
+            "key": "pilot",
+            "label": "试点",
+            "desc": "岗位培训 + 固定 2 周小范围试运行",
+            "daysLo": 2,
+            "daysHi": 2,
+            "tasks": [
+              "客服团队培训",
+              "小范围试运行（固定 2 周，规则 R19）"
+            ],
+            "buildWeeksLo": 0.5,
+            "buildWeeksHi": 1,
+            "weeksLo": 2.5,
+            "weeksHi": 3
+          },
+          {
+            "key": "accept",
+            "label": "验收",
+            "desc": "测试集回测、验收签字、运维移交",
+            "daysLo": 4,
+            "daysHi": 7,
+            "tasks": [
+              "100 题测试集验收",
+              "首 3 个月运维托管（知识更新、问题排查）"
+            ],
+            "buildWeeksLo": 1,
+            "buildWeeksHi": 2,
+            "weeksLo": 1,
+            "weeksHi": 2
+          }
+        ],
+        "buildWeeksLo": 3,
+        "buildWeeksHi": 7,
+        "pilotWeeks": 2,
+        "totalWeeksLo": 5,
+        "totalWeeksHi": 9,
+        "pmNote": "项目管理人天贯穿全程，不单列阶段"
+      },
+      "pricing": {
+        "basis": "估算口径 · 供咨询立项参考",
+        "baseDaysLo": 12,
+        "baseDaysHi": 19,
+        "factors": [
+          {
+            "rule": "R09",
+            "label": "无业务系统：对接改为轻量入口",
+            "lo": -1,
+            "hi": -1
+          },
+          {
+            "rule": "R06",
+            "label": "纸质数据：前置拍照 / 扫描录入",
+            "lo": 2,
+            "hi": 5
+          },
+          {
+            "rule": "R04",
+            "label": "数据低于门槛 1 级：补最小电子台账",
+            "lo": 2,
+            "hi": 3
+          },
+          {
+            "rule": "R10",
+            "label": "无专人：托管运维 + 培训加 1 天",
+            "lo": 3,
+            "hi": 5
+          },
+          {
+            "rule": "R13",
+            "label": "内控要求：发送前脱敏",
+            "lo": 1,
+            "hi": 2
+          }
+        ],
+        "adjDaysLo": 19,
+        "adjDaysHi": 33,
+        "complexityLo": 1.58,
+        "complexityHi": 1.74,
+        "laborLo": 32200,
+        "laborHi": 78700,
+        "pmDaysLo": 2,
+        "pmDaysHi": 3.5,
+        "pmLo": 4400,
+        "pmHi": 10500,
+        "buildLo": 36600,
+        "buildHi": 89200,
+        "contingencyRate": 10,
+        "contLo": 3660,
+        "contHi": 8920,
+        "opsYearLo": 2490,
+        "opsYearHi": 7920,
+        "firstYearLo": 42750,
+        "firstYearHi": 106040.00000000001,
+        "perDayLo": 1743,
+        "perDayHi": 2444
+      },
+      "opsBoundary": {
+        "included": [
+          "智能体平台托管（1 个应用实例）",
+          "按测算调用量计的云端模型费用（超量按实结算）",
+          "首 3 个月运维托管：知识更新、问题排查（已计入建设人天，规则 R10）",
+          "工作日远程问题响应，不含驻场"
+        ],
+        "excluded": [
+          "超出本报告任务清单的新功能或新场景开发",
+          "新增业务系统对接与历史数据迁移",
+          "7×24 值守与驻场运维",
+          "硬件、终端与网络设备采购",
+          "第三方软件许可费用"
+        ]
+      },
+      "lines": [
+        {
+          "name": "咨询场景与话术梳理",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 2,
+          "hi": 3,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 4400,
+          "costHi": 9000
+        },
+        {
+          "name": "建立最小电子台账与数据口径",
+          "role": "data",
+          "roleLabel": "数据工程师",
+          "lo": 2,
+          "hi": 3,
+          "rule": "R04",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1500,
+          "rateHi": 2200,
+          "costLo": 3000,
+          "costHi": 6600
+        },
+        {
+          "name": "纸质资料拍照 / 扫描结构化录入",
+          "role": "data",
+          "roleLabel": "数据工程师",
+          "lo": 2,
+          "hi": 5,
+          "rule": "R06",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1500,
+          "rateHi": 2200,
+          "costLo": 3000,
+          "costHi": 11000
+        },
+        {
+          "name": "常见问题与政策文档整理",
+          "role": "data",
+          "roleLabel": "数据工程师",
+          "lo": 2,
+          "hi": 4,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1500,
+          "rateHi": 2200,
+          "costLo": 3000,
+          "costHi": 8800
+        },
+        {
+          "name": "问答智能体搭建与边界规则",
+          "role": "dev",
+          "roleLabel": "开发工程师",
+          "lo": 3,
+          "hi": 5,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1800,
+          "rateHi": 2600,
+          "costLo": 5400,
+          "costHi": 13000
+        },
+        {
+          "name": "轻量入口搭建（企业微信应用 + 在线表格）",
+          "role": "dev",
+          "roleLabel": "开发工程师",
+          "lo": 1,
+          "hi": 2,
+          "rule": "R09",
+          "integ": true,
+          "edited": false,
+          "rateLo": 1800,
+          "rateHi": 2600,
+          "costLo": 1800,
+          "costHi": 5200
+        },
+        {
+          "name": "100 题测试集验收",
+          "role": "qa",
+          "roleLabel": "测试实施",
+          "lo": 2,
+          "hi": 3,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1200,
+          "rateHi": 1700,
+          "costLo": 2400,
+          "costHi": 5100
+        },
+        {
+          "name": "客服团队培训",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 2,
+          "hi": 2,
+          "rule": "R10",
+          "integ": false,
+          "edited": false,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 4400,
+          "costHi": 6000
+        },
+        {
+          "name": "首 3 个月运维托管（知识更新、问题排查）",
+          "role": "ops",
+          "roleLabel": "运维工程师",
+          "lo": 2,
+          "hi": 4,
+          "rule": "R10",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1500,
+          "rateHi": 2200,
+          "costLo": 3000,
+          "costHi": 8800
+        },
+        {
+          "name": "脱敏规则配置与抽检",
+          "role": "dev",
+          "roleLabel": "开发工程师",
+          "lo": 1,
+          "hi": 2,
+          "rule": "R13",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1800,
+          "rateHi": 2600,
+          "costLo": 1800,
+          "costHi": 5200
+        },
+        {
+          "name": "项目管理（按建设人天 10%）",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 2,
+          "hi": 3.5,
+          "rule": "R17",
+          "pm": true,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 4400,
+          "costHi": 10500
+        }
+      ],
+      "opsLines": [
+        {
+          "name": "智能体平台托管",
+          "formula": "1 个 × ¥200–600 / 月",
+          "lo": 200,
+          "hi": 600
+        },
+        {
+          "name": "云端模型调用",
+          "formula": "1,500 次 × 2,500 tokens ≈ 3.75 百万 tokens × ¥2–16",
+          "lo": 7.5,
+          "hi": 60
+        }
+      ],
+      "usage": {
+        "calls": 1500,
+        "tokens": 2500,
+        "factor": 1,
+        "base": 1500,
+        "mtok": 3.75,
+        "edited": false
+      },
+      "mvp": {
+        "buildLo": 21400,
+        "buildHi": 52900,
+        "daysLo": 12,
+        "daysHi": 21.5,
+        "weeks": {
+          "lo": 2,
+          "hi": 4,
+          "pilot": 2
+        }
+      }
+    }
+  ],
+  "common": {
+    "lines": [
+      {
+        "name": "全员 AI 入门工作坊（含使用规范与数据安全）",
+        "role": "consult",
+        "roleLabel": "咨询顾问",
+        "lo": 1,
+        "hi": 2,
+        "rule": "R15",
+        "integ": false,
+        "edited": false,
+        "rateLo": 2200,
+        "rateHi": 3000,
+        "costLo": 2200,
+        "costHi": 6000
+      }
+    ],
+    "buildLo": 2200,
+    "buildHi": 6000,
+    "daysLo": 1,
+    "daysHi": 2,
+    "serverMonthLo": 0,
+    "serverMonthHi": 0,
+    "yearLo": 0,
+    "yearHi": 0
+  },
+  "totals": {
+    "buildLo": 114100,
+    "buildHi": 269900,
+    "opsLo": 7345.200000000001,
+    "opsHi": 22761.6,
+    "daysLo": 65,
+    "daysHi": 110,
+    "contLo": 11410,
+    "contHi": 26990,
+    "totalLo": 132855.2,
+    "totalHi": 319651.6
+  },
+  "budget": {
+    "max": 50000,
+    "label": "5 万元以内",
+    "fits": false,
+    "phased": true
+  },
+  "plan": {
+    "totalWeeks": 21,
+    "phases": [
+      {
+        "no": 1,
+        "start": 0,
+        "end": 6,
+        "lo": 27733.600000000006,
+        "hi": 70058.8,
+        "over": false,
+        "hiOver": true,
+        "mvp": true,
+        "items": [
+          {
+            "name": "报修工单分派智能体",
+            "mode": "mvp"
+          }
+        ]
+      },
+      {
+        "no": 2,
+        "start": 6,
+        "end": 10,
+        "lo": 16060.000000000002,
+        "hi": 36080,
+        "over": false,
+        "hiOver": false,
+        "mvp": false,
+        "items": [
+          {
+            "name": "报修工单分派智能体",
+            "mode": "rest"
+          }
+        ]
+      },
+      {
+        "no": 3,
+        "start": 10,
+        "end": 21,
+        "lo": 89061.6,
+        "hi": 213512.80000000005,
+        "over": true,
+        "hiOver": true,
+        "mvp": false,
+        "items": [
+          {
+            "name": "收费催缴与对账助手",
+            "mode": "full"
+          },
+          {
+            "name": "业主咨询应答智能体",
+            "mode": "full"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": {
+    "label": "3 个月内",
+    "weeks": 13,
+    "firstLaunchLo": 2,
+    "firstLaunchHi": 4,
+    "tight": false,
+    "note": ""
+  },
+  "rates": {
+    "roles": {
+      "consult": {
+        "label": "咨询顾问",
+        "lo": 2200,
+        "hi": 3000
+      },
+      "dev": {
+        "label": "开发工程师",
+        "lo": 1800,
+        "hi": 2600
+      },
+      "data": {
+        "label": "数据工程师",
+        "lo": 1500,
+        "hi": 2200
+      },
+      "qa": {
+        "label": "测试实施",
+        "lo": 1200,
+        "hi": 1700
+      },
+      "ops": {
+        "label": "运维工程师",
+        "lo": 1500,
+        "hi": 2200
+      }
+    },
+    "tokenPrice": {
+      "label": "云端模型单价（元 / 百万 tokens）",
+      "lo": 2,
+      "hi": 16
+    },
+    "platform": {
+      "label": "智能体平台托管（元 / 个 / 月）",
+      "lo": 200,
+      "hi": 600
+    },
+    "server": {
+      "label": "本地推理服务器租用（元 / 月）",
+      "lo": 2000,
+      "hi": 3800
+    },
+    "contingency": {
+      "label": "风险预留比例（%）",
+      "value": 10
+    },
+    "pmRatio": {
+      "label": "项目管理（占建设人天 %）",
+      "value": 10
+    }
+  },
+  "rules": [
+    {
+      "id": "R01",
+      "group": "推荐",
+      "title": "痛点优先",
+      "text": "第 1、2、3 位痛点分别计 50、36、24 分；只匹配模板的次要痛点时计 10 分。",
+      "details": [
+        "报修工单分派智能体：对应第 1 位痛点「报修 / 服务工单派单混乱」（+50）",
+        "报修工单分派智能体：兼顾痛点「客户咨询重复多、回复慢」（+10）",
+        "收费催缴与对账助手：对应第 2 位痛点「收费催缴与对账繁琐」（+36）",
+        "业主咨询应答智能体：对应第 3 位痛点「客户咨询重复多、回复慢」（+24）"
+      ]
+    },
+    {
+      "id": "R03",
+      "group": "推荐",
+      "title": "行业适配",
+      "text": "模板对行业的适配度分 0–3 级，每级 6 分。",
+      "details": [
+        "报修工单分派智能体：物业 / 社区服务适配度 3/3（+18）",
+        "收费催缴与对账助手：物业 / 社区服务适配度 3/3（+18）",
+        "业主咨询应答智能体：物业 / 社区服务适配度 3/3（+18）"
+      ]
+    },
+    {
+      "id": "R04",
+      "group": "推荐",
+      "title": "数据门槛",
+      "text": "数据基础每低于模板要求一级扣 10 分；入选后自动补“数据整理”人天。",
+      "details": [
+        "收费催缴与对账助手：数据基础低于要求 1 级（-10）",
+        "收费催缴与对账助手",
+        "业主咨询应答智能体：数据基础低于要求 1 级（-10）",
+        "业主咨询应答智能体"
+      ]
+    },
+    {
+      "id": "R06",
+      "group": "方案",
+      "title": "纸质数据",
+      "text": "数据以纸质为主时，每项建议前置“拍照 / 扫描结构化录入”步骤，增加 2–5 数据人天。",
+      "details": [
+        "报修工单分派智能体",
+        "收费催缴与对账助手",
+        "业主咨询应答智能体"
+      ]
+    },
+    {
+      "id": "R09",
+      "group": "方案",
+      "title": "无业务系统",
+      "text": "没有业务系统时，对接任务改为“轻量表单 / 企业微信入口”，按 1–2 人天计。",
+      "details": [
+        "报修工单分派智能体",
+        "收费催缴与对账助手",
+        "业主咨询应答智能体"
+      ]
+    },
+    {
+      "id": "R10",
+      "group": "方案",
+      "title": "无专人维护",
+      "text": "无 IT 人员时采用托管方式：每项增加首 3 个月运维托管 2–4 人天，培训多 1 天。",
+      "details": [
+        "报修工单分派智能体",
+        "收费催缴与对账助手",
+        "业主咨询应答智能体"
+      ]
+    },
+    {
+      "id": "R13",
+      "group": "方案",
+      "title": "云端脱敏",
+      "text": "数据可上云但须脱敏时，发送模型前自动替换姓名、电话、金额，每项增加 1–2 开发人天。",
+      "details": [
+        "报修工单分派智能体",
+        "收费催缴与对账助手",
+        "业主咨询应答智能体"
+      ]
+    },
+    {
+      "id": "R15",
+      "group": "方案",
+      "title": "首次接触 AI",
+      "text": "团队基本没用过 AI 时，首期加入 1–2 天全员 AI 入门工作坊。",
+      "details": [
+        "首期加入入门工作坊"
+      ]
+    },
+    {
+      "id": "R16",
+      "group": "价格",
+      "title": "规模用量",
+      "text": "月调用量 = 模板基准量 × 规模系数（20 人以内 0.4，21–100 人 1，101–300 人 2.2，301 人及以上 4）。301 人及以上数据与测试各 +1 人天。",
+      "details": [
+        "规模系数 1"
+      ]
+    },
+    {
+      "id": "R17",
+      "group": "价格",
+      "title": "价格公式",
+      "text": "建设费 = Σ（人天 × 角色单价），下限用人天下限 × 单价下限，上限用人天上限 × 单价上限；另加项目管理与风险预留；首年运行费 = 月运行费 × 12。",
+      "details": []
+    },
+    {
+      "id": "R18",
+      "group": "价格",
+      "title": "超预算分期",
+      "text": "以首年投入的区间中值粗排各期，签约前按区间上限核对。中值累加超出预算时尝试分期（最多 3 期，余项另行核准预算）；区间上限超预算时提示签约锁定范围。单项即超预算时首期只做试点范围的 MVP（去掉系统对接；数据、开发人天按 50%，测试、运维按 60%，咨询按 70%），其余部分进入下一期完善。",
+      "details": [
+        "三项首年投入 ¥13.3–32 万（中值 22.6 万）超出预算 5 万，拆为 3 期",
+        "第 1 期区间上限 7 万高于预算，签约时需锁定范围",
+        "第 3 期中值仍高于预算，需追加预算或进一步收窄",
+        "单项超预算，首期先做「报修工单分派智能体」MVP"
+      ]
+    },
+    {
+      "id": "R19",
+      "group": "价格",
+      "title": "工期折算",
+      "text": "建设周数下限 = 人天下限 ÷ 8，上限 = 人天上限 ÷ 6（约 1.5 人并行），另加 2 周试运行；同期各项错开 2 周启动。首期上线超出期望时提示收窄范围。",
+      "details": []
+    },
+    {
+      "id": "R20",
+      "group": "边界",
+      "title": "不承诺收益",
+      "text": "报告只给验收标准与“上线前先测基线”的观察指标，不输出任何收益、节省或增长数字。",
+      "details": []
+    }
+  ],
+  "boundaries": [
+    "本报告不承诺任何收益、节省或增长数字；效果以试点期“上线前基线 vs 上线后”的实测对比为准。",
+    "价格为基于假设单价表的测算区间（估算口径 · 供咨询立项参考），按人天 × 角色单价 × 实施复杂度规则逐项可复算，不构成报价；正式价格以供应商书面报价为准。",
+    "首年运行费只覆盖各项“运维边界”列明的内容，新增功能、新系统对接、驻场与硬件均不在测算范围内。",
+    "智能体输出均设置人工审核节点，涉及对外承诺、资金、安全的决定始终由人作出。",
+    "报告由本地规则引擎生成，未联网、未调用任何大模型，诊断规则全部列于附录，可逐条复核。"
+  ],
+  "redline": {
+    "passed": true,
+    "checks": [
+      {
+        "key": "promise",
+        "label": "收益承诺扫描（数字、百分比、回报周期）",
+        "count": 0,
+        "ok": true,
+        "note": "全文扫描 0 处；只给验收标准与“上线前先测基线”的观察指标"
+      },
+      {
+        "key": "privacy",
+        "label": "隐私字段扫描（手机、证件、邮箱、卡号、信用代码）",
+        "count": 0,
+        "ok": true,
+        "note": "全文扫描 0 处；样例企业均为虚构"
+      },
+      {
+        "key": "pricing",
+        "label": "人天 × 单价 × 复杂度 价格口径一致",
+        "count": 0,
+        "ok": true,
+        "note": "各项人天、阶段周数、建设费与首年合计逐项复算一致"
+      },
+      {
+        "key": "offline",
+        "label": "无脚本、无外链（离线独立打开）",
+        "count": 0,
+        "ok": true,
+        "note": "报告为单文件 HTML，样式内联，不加载任何外部资源"
+      }
+    ],
+    "inputWarnings": []
+  }
+}

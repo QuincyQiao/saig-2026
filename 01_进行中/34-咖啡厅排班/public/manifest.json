@@ -1,0 +1,21 @@
+{
+  "name": "无障碍咖啡厅 · 智慧排班与薪酬系统",
+  "short_name": "咖啡厅排班",
+  "description": "远程上岗、排班与薪酬管理",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#1d1d1f",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "./cup.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

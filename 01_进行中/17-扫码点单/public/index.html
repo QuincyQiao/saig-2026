@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#faf6ee">
+  <meta name="format-detection" content="telephone=no">
+  <title>陶仙居 · 扫码点单</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="demo-autoplay.css">
+  <script defer src="demo-autoplay.js"></script>
+</head>
+<body>
+  <div id="app"></div>
+  <div class="toast-wrap" id="toasts" aria-live="polite"></div>
+  <noscript>请在浏览器中开启 JavaScript 后再点单。</noscript>
+  <script type="module" src="/app.js"></script>
+  <!-- 子路径反代兜底：与上一行在根路径下解析为同一模块 URL，只执行一次 -->
+  <script type="module" src="app.js"></script>
+</body>
+</html>

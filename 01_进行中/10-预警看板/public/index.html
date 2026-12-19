@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#F5F7FA">
+  <title>平安街区 · 统一预警指挥台</title>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./live-synth.css">
+</head>
+<body>
+  <!-- Command Header: brand · compliance badge · shift clock · layered toolbar -->
+  <header class="app-header">
+    <div class="brand-area">
+      <img class="brand-mark codex-brand-icon" src="data:image/jpeg;base64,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" width="32" height="32" alt="">
+      <h1 class="app-title"><span>平安街区</span><span class="title-split"> · </span>统一预警指挥台</h1>
+      <span class="compliance-badge" title="仅作人工复核提示，绝不自动定性/处置 · 不做人脸识别与身份比对 · 抓拍均为模拟示意 · 公开模拟版 · 仅使用合成样例">
+        <i class="live-dot" aria-hidden="true"></i>合成样例 · 人工复核提示
+      </span>
+    </div>
+
+    <div class="header-tools">
+      <time class="shift-clock" id="shiftClock" aria-label="当前值班时间">--:--:--</time>
+
+      <div class="toolbar toolbar-primary" role="toolbar" aria-label="指挥视角">
+        <button type="button" id="btnReport" class="tb-btn tb-mobile" title="值班日报">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg>
+          <span class="tb-label">值班日报</span>
+        </button>
+        <a href="./split.html" class="tb-btn cmd-admin-only" title="双端联演">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="13" height="10" rx="1.5"/><path d="M6 18h6M9 14v4"/><rect x="17.5" y="7.5" width="4" height="10" rx="1"/></svg>
+          <span class="tb-label">双端联演</span>
+        </a>
+        <a href="./patrol.html" class="tb-btn" title="巡逻手机端">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/></svg>
+          <span class="tb-label">巡逻手机端</span>
+        </a>
+        <button type="button" id="qrBtn" data-do="qr" class="tb-btn cmd-admin-only" title="局域网扫码">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="6" height="6" rx="1"/><rect x="14.5" y="3.5" width="6" height="6" rx="1"/><rect x="3.5" y="14.5" width="6" height="6" rx="1"/><path d="M14.5 14.5h2v2M20.5 14.5v6h-3M14.5 18.5v2"/></svg>
+          <span class="tb-label">局域网扫码</span>
+        </button>
+      </div>
+
+      <div class="toolbar toolbar-drill" role="toolbar" aria-label="演练辅助">
+        <span class="toolbar-tag cmd-admin-only">演练</span>
+        <button type="button" id="btnSimulate" class="tb-btn tb-ghost cmd-admin-only" title="模拟新提示入队">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19.1 4.9a10 10 0 0 1 0 14.2M4.9 19.1a10 10 0 0 1 0-14.2"/></svg>
+          <span class="tb-label">模拟新提示入队</span>
+        </button>
+        <button type="button" id="btnSound" class="tb-btn tb-ghost tb-mobile" aria-pressed="true" title="切换新提示本地提示音">
+          <svg class="ico-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+          <svg class="ico-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>
+          <span class="tb-label" id="btnSoundLabel">提示音</span>
+        </button>
+        <button type="button" id="btnReset" class="tb-btn tb-ghost cmd-admin-only" title="重置示例">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4v4.5H8"/></svg>
+          <span class="tb-label">重置示例</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Status segments & filters -->
+  <section class="control-strip" aria-label="统计与筛选">
+    <div class="kpi-strip" id="kpiStrip" role="group" aria-label="按复核状态筛选">
+      <button type="button" class="kpi-card active" data-status-filter="all">
+        <span class="kpi-label">全部</span>
+        <strong class="kpi-value" id="kpiTotal">0</strong>
+      </button>
+      <button type="button" class="kpi-card kpi-pending" data-status-filter="pending">
+        <span class="kpi-label">待复核</span>
+        <strong class="kpi-value" id="kpiPending">0</strong>
+      </button>
+      <button type="button" class="kpi-card kpi-confirmed" data-status-filter="confirmed">
+        <span class="kpi-label">已确认</span>
+        <strong class="kpi-value" id="kpiConfirmed">0</strong>
+      </button>
+      <button type="button" class="kpi-card kpi-false" data-status-filter="false_positive">
+        <span class="kpi-label">误报</span>
+        <strong class="kpi-value" id="kpiFalse">0</strong>
+      </button>
+      <button type="button" class="kpi-card kpi-resolved" data-status-filter="resolved">
+        <span class="kpi-label">已处置</span>
+        <strong class="kpi-value" id="kpiResolved">0</strong>
+      </button>
+    </div>
+
+    <div class="filter-bar">
+      <label class="filter-group">
+        <span class="filter-label">分类</span>
+        <select id="filterCategory" class="control-select" aria-label="按分类筛选">
+          <option value="all">全部九类（#01–#09）</option>
+        </select>
+      </label>
+      <label class="filter-group">
+        <span class="filter-label">状态</span>
+        <select id="filterStatus" class="control-select" aria-label="按状态筛选">
+          <option value="all">全部状态</option>
+          <option value="pending">待复核</option>
+          <option value="confirmed">已确认</option>
+          <option value="false_positive">误报</option>
+          <option value="resolved">已处置</option>
+        </select>
+      </label>
+      <label class="filter-group filter-search">
+        <svg class="filter-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+        <input type="search" id="filterSearch" class="control-input" placeholder="点位 / 编号 / 摘要" aria-label="搜索提示">
+      </label>
+      <div id="activePointChip" class="point-chip hidden">
+        <span id="activePointChipText">点位定位</span>
+        <button type="button" id="btnClearPoint" class="chip-close" aria-label="清除点位筛选">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- AI queue triage & dedup summary (POST ./api/ai/judge · mode=triage) -->
+  <section class="triage-bar is-loading" id="aiTriageBar" aria-label="AI 队列分级与去重摘要" aria-live="polite">
+    <span class="ai-chip">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v3M14 3v3M10 18v3M14 18v3M3 10h3M3 14h3M18 10h3M18 14h3"/></svg>
+      AI 分级去重
+    </span>
+    <span class="triage-placeholder">队列研判中…</span>
+  </section>
+
+  <!-- Mobile view switch (≤ 767px) -->
+  <nav class="mobile-tabs" id="mobileTabs" aria-label="移动端视图切换">
+    <button type="button" class="mobile-tab active" data-tab="map">态势</button>
+    <button type="button" class="mobile-tab" data-tab="list">队列 <span class="tab-badge" id="mobileListBadge">0</span></button>
+    <button type="button" class="mobile-tab" data-tab="detail">研判</button>
+    <a href="./patrol.html" class="mobile-tab mobile-tab-link">巡逻端</a>
+  </nav>
+
+  <!-- Main 3-column command board -->
+  <main class="board-grid" id="boardMain">
+    <!-- Column 1: district situation map + drill stream -->
+    <section class="panel panel-map active-mobile" id="panelMap" aria-label="江岸老街区态势平面图">
+      <div class="panel-header">
+        <h2 class="panel-title">态势平面图 <span class="panel-tag" id="mapCoverage">江岸老街区</span></h2>
+        <button type="button" id="btnShowAllPoints" class="btn btn-sm btn-ghost">全部点位</button>
+      </div>
+
+      <div class="panel-scroll">
+        <div class="map-stage" id="mapStage">
+          <svg id="districtMapSvg" viewBox="0 0 800 540" class="district-svg" role="img" aria-label="江岸老街区九个模拟点位平面态势图">
+            <defs>
+              <pattern id="mapGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#e8eff7" stroke-width="1"/>
+              </pattern>
+            </defs>
+
+            <rect width="800" height="540" fill="#F5F7FA"/>
+            <rect width="800" height="540" fill="url(#mapGrid)"/>
+
+            <!-- Yangtze shoreline -->
+            <path d="M 480 540 Q 610 470 725 365 L 800 295 L 800 540 Z" fill="#c6e2fb"/>
+            <path d="M 480 540 Q 610 470 725 365 L 800 295" fill="none" stroke="#2379b6" stroke-opacity="0.35" stroke-width="1.5"/>
+            <text x="677" y="527" fill="#2379b6" fill-opacity="0.98" font-size="20" font-weight="600" letter-spacing="4">长江岸线</text>
+
+            <!-- Historic blocks -->
+            <g fill="#dce6f0" stroke="#c6d5e5" stroke-width="1">
+              <polygon points="370,130 468,162 405,212"/>
+              <rect x="530" y="96" width="112" height="72" rx="5"/>
+              <rect x="276" y="232" width="106" height="68" rx="5"/>
+              <rect x="438" y="238" width="84" height="62" rx="5"/>
+              <rect x="172" y="308" width="96" height="66" rx="5"/>
+              <polygon points="622,382 710,382 722,448 634,458"/>
+              <rect x="92" y="156" width="104" height="84" rx="5"/>
+              <rect x="216" y="72" width="108" height="68" rx="5"/>
+            </g>
+
+            <!-- Street network -->
+            <g stroke="#cad9e8" stroke-linecap="round" fill="none">
+              <path d="M 54 195 L 345 280 L 580 355" stroke-width="10"/>
+              <path d="M 105 130 L 425 182 L 665 245" stroke-width="9"/>
+              <path d="M 290 205 L 485 278 L 695 385" stroke-width="9"/>
+              <path d="M 248 56 L 342 185 L 452 342 L 545 450" stroke-width="8"/>
+              <path d="M 425 535 Q 575 455 775 268" stroke-width="11" stroke="#acc8e1"/>
+              <path d="M 555 70 L 615 210 L 665 380" stroke-width="7"/>
+              <path d="M 150 95 L 152 245 L 228 385" stroke-width="7"/>
+            </g>
+            <g stroke="#475569" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="6 6" fill="none">
+              <path d="M 54 195 L 345 280 L 580 355"/>
+              <path d="M 105 130 L 425 182 L 665 245"/>
+              <path d="M 290 205 L 485 278 L 695 385"/>
+              <path d="M 248 56 L 342 185 L 452 342"/>
+            </g>
+
+            <g fill="#64748B" font-size="11" font-weight="600">
+              <text x="86" y="184" transform="rotate(16 86 184)">胜利街</text>
+              <text x="165" y="128" transform="rotate(9 165 128)">鄱阳街</text>
+              <text x="488" y="302" transform="rotate(24 488 302)">洞庭街</text>
+              <text x="272" y="156" transform="rotate(52 272 156)">黎黄陂路</text>
+              <text x="530" y="458" transform="rotate(-33 530 458)">沿江大道</text>
+            </g>
+
+            <!-- Compass & scale -->
+            <g transform="translate(748, 46)" opacity="0.85">
+              <circle cx="0" cy="0" r="18" fill="#F5F7FA" stroke="#c6d5e5" stroke-width="1"/>
+              <path d="M0 -12 L4 2 L0 -1 L-4 2 Z" fill="#2379b6"/>
+              <path d="M0 12 L4 -2 L0 1 L-4 -2 Z" fill="#475569"/>
+              <text x="0" y="-21" text-anchor="middle" fill="#325377" font-size="20" font-weight="700">北</text>
+            </g>
+            <g transform="translate(24, 510)">
+              <text x="0" y="0" fill="#506a82" font-size="20">示意点位 · 非实地测绘</text>
+            </g>
+            <g id="mapFocusLayer"></g>
+            <g id="mapPointsLayer"></g>
+          </svg>
+        </div>
+
+        <div class="map-legend">
+          <span><i class="legend-dot dot-high"></i>重点待复核</span>
+          <span><i class="legend-dot dot-pending"></i>待复核</span>
+          <span><i class="legend-dot dot-handled"></i>已复核</span>
+          <span><i class="legend-dot dot-empty"></i>无命中</span>
+        </div>
+
+        <div class="linked-point" id="linkedPoint" aria-live="polite"></div>
+
+        <div id="lsMount" class="ls-mount"></div>
+      </div>
+    </section>
+
+    <!-- Column 2: alert queue -->
+    <section class="panel panel-list" id="panelList" aria-label="模拟提示队列">
+      <div class="panel-header">
+        <h2 class="panel-title">提示队列 <span class="count-pill" id="listCountPill">0 条</span></h2>
+        <div class="seg" id="listSortSeg" role="group" aria-label="队列排序">
+          <button type="button" class="seg-btn active" data-sort="time">时间</button>
+          <button type="button" class="seg-btn" data-sort="ai">按优先级</button>
+        </div>
+      </div>
+      <div class="alert-list" id="alertList" role="listbox" aria-label="提示条目列表"></div>
+    </section>
+
+    <!-- Column 3: snapshot · AI verdict · human review · audit -->
+    <section class="panel panel-detail" id="panelDetail" aria-label="模拟抓拍与人工复核详情">
+      <div class="panel-header">
+        <h2 class="panel-title">复核研判</h2>
+        <span class="status-pill" id="detailStatusPill">—</span>
+      </div>
+      <div class="detail-body" id="detailBody">
+        <div class="empty-state">选择点位或队列条目</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Duty report modal -->
+  <div class="modal-backdrop hidden" id="reportModal" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle">
+    <div class="modal-dialog report-dialog">
+      <div class="modal-header no-print">
+        <h2 id="reportModalTitle" class="modal-title">值班日报 · 江岸老街区</h2>
+        <div class="modal-header-actions">
+          <select class="control-select" id="reportDay" aria-label="值班日期"></select>
+          <button type="button" id="btnExportMd" class="btn btn-primary">导出记录</button>
+          <button type="button" id="btnPrintReport" class="btn btn-ghost">打印</button>
+          <button type="button" id="btnCloseReport" class="btn btn-ghost btn-icon" aria-label="关闭值班日报">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="report-content" id="reportContent">
+        <div class="empty-state">正在汇总值班日报…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Snapshot lightbox -->
+  <div class="modal-backdrop hidden" id="shotLightbox" role="dialog" aria-modal="true" aria-label="模拟示意抓拍放大查看">
+    <div class="lightbox-card">
+      <div class="lightbox-bar">
+        <span id="lightboxTitle">模拟示意抓拍</span>
+        <button type="button" id="btnCloseLightbox" class="btn btn-sm btn-ghost btn-icon" aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <img id="lightboxImg" alt="模拟示意抓拍大图">
+    </div>
+  </div>
+
+  <!-- LAN QR modal -->
+  <div class="modal-backdrop hidden" id="qrModal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="modal-dialog qr-dialog">
+      <div class="modal-header">
+        <h2 id="qrModalTitle" class="modal-title">局域网扫码 · 巡逻手机端</h2>
+        <button type="button" id="btnCloseQrModal" class="btn btn-ghost btn-icon" aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="qr-modal-body">
+        <div id="qrModalCanvas" class="qr-svg-wrap"></div>
+        <p id="qrModalUrl" class="qr-url-text"></p>
+        <div class="qr-modal-links">
+          <a href="./patrol.html" class="btn btn-primary">本机打开巡逻端</a>
+          <a href="./split.html" class="btn btn-ghost">双端同屏联演</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <dialog class="action-check" id="actionCheck" aria-labelledby="actionTitle">
+    <form method="dialog">
+      <h2 id="actionTitle">确认操作</h2>
+      <div class="action-brief" id="actionBrief"></div>
+      <p id="actionEffect"></p>
+      <textarea id="actionNote" aria-label="补充复核记录" maxlength="300" placeholder="补充判断依据或派遣要求（选填）"></textarea>
+      <div class="check-actions">
+        <button class="btn btn-ghost" id="checkCancel" value="cancel" autofocus>返回核对</button>
+        <button class="btn btn-primary" id="checkApply" value="apply">确认提交</button>
+      </div>
+    </form>
+  </dialog>
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <footer class="app-footer no-print">
+    <span class="footer-id">SAIG 2026 · #10 统一预警看板</span>
+    <span>仅作人工复核提示 · 不做人脸识别与身份比对 · 抓拍均为模拟示意 · <strong>公开模拟版 · 仅使用合成样例</strong></span>
+  </footer>
+
+  <script src="./qr.js" defer></script>
+  <script type="module" src="./app.js"></script>
+  <script type="module" src="./live-synth.js"></script>
+</body>
+</html>

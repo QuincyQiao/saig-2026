@@ -1,0 +1,204 @@
+{
+  "project": "SAIG 2026 订单 #20 陶仙居鱼籽炸酱面 · 门店海报和图文",
+  "generatedAt": "2026-12-18T08:15:43.299Z",
+  "aiLabel": "AI 辅助生成图片 · 合规标识",
+  "original": "原创矢量声明：本图全部插画（陶碗面条、金色鱼籽、麻酱热干面、酸梅汤玻璃杯、江城街景纹理）均由本项目代码原创绘制；菜品与价格为自拟素材，未使用任何明星肖像、他人摄影或他人作品；字体为 SIL OFL 1.1 开源字体。",
+  "fonts": {
+    "mode": "outline",
+    "bundled": true,
+    "roles": {
+      "display": "ZhuqueFangsong-Regular.ttf",
+      "sans": "NotoSansSC-Regular.ttf",
+      "sansMed": "NotoSansSC-Regular.ttf",
+      "sansBold": "NotoSansSC-Bold.ttf"
+    },
+    "note": "文字已转曲（项目内置 SIL OFL 1.1 常用字库轮廓），跨平台与印厂零缺字"
+  },
+  "audit": {
+    "summary": "9/9 图全检通过；正文与话题 0 命中；全部文案 0 命中",
+    "ok": true,
+    "passed": 9,
+    "total": 9
+  },
+  "files": [
+    {
+      "path": "海报/01-海报-江城老味道-A2.svg",
+      "bytes": 451371,
+      "sha256": "29b90c3c46a20f9b98a7338aec292b383f08e13a5219a525e2c6c0f6f68ac9a3",
+      "asset": "poster-1",
+      "name": "海报1 · 一碗滚烫的江城老味道",
+      "type": "svg",
+      "aigc": true
+    },
+    {
+      "path": "海报/01-海报-江城老味道-A2.pdf",
+      "bytes": 308620,
+      "sha256": "e9e996c9e14a05da7ddb1b17d7c2a53184592d84b2303b1a97f84cd821c8c17d",
+      "asset": "poster-1",
+      "name": "海报1 · 一碗滚烫的江城老味道",
+      "type": "pdf-print",
+      "aigc": true
+    },
+    {
+      "path": "海报/02-海报-晨起热干面-A2.svg",
+      "bytes": 585729,
+      "sha256": "ac6b14623e30c0cce819ab48acb2abb01de925c9bdc042f967e6a07fac39c01f",
+      "asset": "poster-2",
+      "name": "海报2 · 晨起一碗热干面",
+      "type": "svg",
+      "aigc": true
+    },
+    {
+      "path": "海报/02-海报-晨起热干面-A2.pdf",
+      "bytes": 285131,
+      "sha256": "bea127747f4f309585682b2b551dbe8b5999ccf2a1e238cae76f6a262e41cbd2",
+      "asset": "poster-2",
+      "name": "海报2 · 晨起一碗热干面",
+      "type": "pdf-print",
+      "aigc": true
+    },
+    {
+      "path": "菜单/03-新菜单-A3.svg",
+      "bytes": 384026,
+      "sha256": "cf62efcc4de126b0f8a8bafbf3fed9853c496b75ff652b442f869701a9ea16aa",
+      "asset": "menu",
+      "name": "门店新菜单",
+      "type": "svg",
+      "aigc": true
+    },
+    {
+      "path": "菜单/03-新菜单-A3.pdf",
+      "bytes": 321402,
+      "sha256": "c0b3031f0efd8172b6ec8a0e337dcb789fa12d7bee16aea996824a563974a2ed",
+      "asset": "menu",
+      "name": "门店新菜单",
+      "type": "pdf-print",
+      "aigc": true
+    },
+    {
+      "path": "小红书/xhs-01-封面.svg",
+      "bytes": 463587,
+      "sha256": "cfbfe19a743bcba4ff7a43ae956aefa56284320050ae22197d9bf5a85bbf1e37",
+      "asset": "xhs-01",
+      "name": "小红书 1 · 封面",
+      "type": "svg",
+      "aigc": true
+    },
+    {
+      "path": "小红书/xhs-02-一碗四样.svg",
+      "bytes": 490626,
+      "sha256": "9a57a82f2e9b963f4aa74577b2a5b42203ea9c032183707f352f85a9e9c5af07",
+      "asset": "xhs-02",
+      "name": "小红书 2 · 这一碗里有什么",
+      "type": "svg",
+      "aigc": true
+    },
+    {
+      "path": "小红书/xhs-03-拌面四步.svg",
+      "bytes": 451523,
+      "sha256": "259209d443ec8c7c94a009edd34026419091a2640c927341ad81e7ffcb5d59cc",
+      "asset": "xhs-03",
+      "name": "小红书 3 · 拌面四步走",
+      "type": "svg",
+      "aigc": true
+    },
+    {
+      "path": "小红书/xhs-04-晨起热干面.svg",
+      "bytes": 494947,
+      "sha256": "d1fe759c13218eda581cbe7d8e0fa5fdc763a4650fc4ed0fa2489479f69d1778",
+      "asset": "xhs-04",
+      "name": "小红书 4 · 晨起热干面",
+      "type": "svg",
+      "aigc": true
+    },
+    {
+      "path": "小红书/xhs-05-价格速览.svg",
+      "bytes": 437198,
+      "sha256": "95b58fc0f9b58710bcd9d3f4dfcfac5f4f4317b595fb968c3c03d6948020589a",
+      "asset": "xhs-05",
+      "name": "小红书 5 · 价格速览",
+      "type": "svg",
+      "aigc": true
+    },
+    {
+      "path": "小红书/xhs-06-到店小贴士.svg",
+      "bytes": 426101,
+      "sha256": "2e25a66375fd73815f444fbaeae8b32657036cb3336abff4005c7bc0c7ce52be",
+      "asset": "xhs-06",
+      "name": "小红书 6 · 到店小贴士",
+      "type": "svg",
+      "aigc": true
+    },
+    {
+      "path": "小红书/小红书图文-6张合集.pdf",
+      "bytes": 1001063,
+      "sha256": "42a6d1a0d90dd05cbd281dceea0c27b1e56cd43cb9db2878f4996871558b8b53",
+      "asset": "xhs-bundle",
+      "name": "小红书 6 张合集",
+      "type": "pdf",
+      "aigc": true
+    },
+    {
+      "path": "小红书/小红书正文与话题.txt",
+      "bytes": 1114,
+      "sha256": "e86589d635a3f9771ff944971a179da651bc1f48cabb5d602bd54c059f460a2d",
+      "asset": "xhs-post",
+      "name": "小红书正文与话题标签（可直接复制）",
+      "type": "text"
+    },
+    {
+      "path": "合规体检报告.md",
+      "bytes": 8045,
+      "sha256": "b6d468d2b11552ba78dc31eb62e989410f6dbff3dc5e4b59ca28646f73ff44f5",
+      "type": "report"
+    },
+    {
+      "path": "预览.html",
+      "bytes": 3098,
+      "sha256": "063525b919526cea5ad38989023abf0c174ba1874172316ea33ddd8449b832de",
+      "type": "html"
+    },
+    {
+      "path": "小红书/xhs-01-封面.png",
+      "bytes": 432881,
+      "sha256": "8a284adccc94420b7042cf359d0434ba270a497ab66bb93d00d1ebb5f910864b",
+      "type": "png",
+      "aigc": true
+    },
+    {
+      "path": "小红书/xhs-02-一碗四样.png",
+      "bytes": 332141,
+      "sha256": "827632f6d98828fb055875bf68df7d65e36bc597a8a9d6048319a292cc5ac6ac",
+      "type": "png",
+      "aigc": true
+    },
+    {
+      "path": "小红书/xhs-03-拌面四步.png",
+      "bytes": 211979,
+      "sha256": "a00ae462626c5b4ef86fa6c3f6413c93f04ee3be29a231b5ac451d73f8f01773",
+      "type": "png",
+      "aigc": true
+    },
+    {
+      "path": "小红书/xhs-04-晨起热干面.png",
+      "bytes": 395946,
+      "sha256": "dbb2516b4de38425a0f5b7a55f14af0a8f2a9353ccf6ece365c84dba819b5875",
+      "type": "png",
+      "aigc": true
+    },
+    {
+      "path": "小红书/xhs-05-价格速览.png",
+      "bytes": 282107,
+      "sha256": "6581ad64905b8ca4bdcc2fc3308d4c0398fe0201d4f1eb4104acc2f51cb8d83f",
+      "type": "png",
+      "aigc": true
+    },
+    {
+      "path": "小红书/xhs-06-到店小贴士.png",
+      "bytes": 221333,
+      "sha256": "a179fc0c5de6cf7bf0e487348fae23aa9712518586ceab0148ccd6debfbde416",
+      "type": "png",
+      "aigc": true
+    }
+  ]
+}

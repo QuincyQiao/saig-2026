@@ -1,0 +1,21 @@
+{
+  "name": "墨以文化 · 汉口老街数字策展工坊",
+  "short_name": "墨以文化",
+  "description": "墨以文化 · 汉口老街数字策展工坊",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#1d1d1f",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

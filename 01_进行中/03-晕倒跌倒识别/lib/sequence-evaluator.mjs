@@ -1,0 +1,115 @@
+/**
+ * Continuous Fall Duration Gate & Temporal Sequence Evaluator
+ * - Default duration threshold: 10 seconds (configurable)
+ * - Ensures transient slips/falls (< threshold) reset cleanly without false alarms
+ * - Emits "救助提醒 · 待人工复核" immediately once continuous fall duration > threshold
+ */
+export async function evaluateSequence({
+  engine,
+  sequenceId,
+  sequenceName,
+  cameraId,
+  cameraLocation,
+  durationThresholdSec = 10,
+  frames = []
+}) {
+  const threshold = Math.max(1, Math.min(120, Number(durationThresholdSec) || 10));
+  const sorted = [...frames].sort((a, b) => Number(a.tSec) - Number(b.tSec));
+
+  let fallStartSec = null;
+  let maxContinuousFallSec = 0;
+  let alertTriggered = false;
+  let triggerInfo = null;
+  const transientRecoveries = [];
+  const frameResults = [];
+
+  for (let i = 0; i < sorted.length; i++) {
+    const f = sorted[i];
+    const tSec = Number(f.tSec);
+    const analysis = await engine.analyzeImage(f.absPath);
+    const isFall = Boolean(analysis.isFallSuspected);
+
+    let elapsedFallSec = 0;
+    let frameState = 'normal';
+
+    if (isFall) {
+      if (fallStartSec === null) {
+        fallStartSec = tSec;
+      }
+      elapsedFallSec = Math.max(0, Number((tSec - fallStartSec).toFixed(2)));
+      if (elapsedFallSec > maxContinuousFallSec) {
+        maxContinuousFallSec = elapsedFallSec;
+      }
+
+      if (elapsedFallSec > threshold) {
+        frameState = 'alert_triggered';
+        if (!alertTriggered) {
+          alertTriggered = true;
+          const totalResponseSec = Number((elapsedFallSec + (analysis.inferenceMs || 0) / 1000).toFixed(3));
+          triggerInfo = {
+            triggerFrameIndex: i,
+            fallStartSec,
+            triggerTSec: tSec,
+            continuousFallSec: elapsedFallSec,
+            inferenceMs: analysis.inferenceMs,
+            totalResponseSec,
+            within15SecSLA: totalResponseSec <= 15,
+            snapshotPath: f.relativePath || f.snapshotUrl,
+            cameraId: cameraId || 'CAM-01',
+            cameraLocation: cameraLocation || '黎黄陂路北口-CAM02',
+            advisoryStatus: '救助提醒 · 待人工复核',
+            detection: analysis
+          };
+        }
+      } else {
+        frameState = 'fall_counting';
+      }
+    } else {
+      if (fallStartSec !== null) {
+        const recoveredDuration = Number((tSec - fallStartSec).toFixed(2));
+        transientRecoveries.push({
+          fallStartSec,
+          recoveredAtSec: tSec,
+          durationSec: recoveredDuration,
+          note: `第 ${tSec} 秒恢复正常动作，计时已清零。${recoveredDuration > threshold ? '恢复前的提示保留供复核。' : '未超过设定时长。'}`
+        });
+        fallStartSec = null;
+      }
+      frameState = 'normal';
+    }
+
+    frameResults.push({
+      index: i,
+      tSec,
+      note: f.note || `T=${tSec}s`,
+      imageUrl: f.relativePath ? `/${f.relativePath}` : f.snapshotUrl,
+      isFallSuspected: isFall,
+      elapsedFallSec,
+      thresholdSec: threshold,
+      progressPct: Math.min(100, Math.round((elapsedFallSec / threshold) * 100)),
+      frameState,
+      postureClass: analysis.primaryPostureClass,
+      postureLabel: analysis.primaryPostureLabel,
+      inferenceMs: analysis.inferenceMs,
+      engine: analysis.engine,
+      primaryPerson: analysis.persons?.[0] || null
+    });
+  }
+
+  return {
+    ok: true,
+    sequenceId: sequenceId || 'SEQ-CUSTOM',
+    sequenceName: sequenceName || '自定义序列检测',
+    cameraId: cameraId || 'CAM-01',
+    cameraLocation: cameraLocation || '黎黄陂路北口-CAM02',
+    durationThresholdSec: threshold,
+    frameCount: frameResults.length,
+    maxContinuousFallSec,
+    alertTriggered,
+    advisoryStatus: alertTriggered ? '救助提醒 · 待人工复核' : '无倒地持续提示（正常）',
+    autoDisposition: false,
+    transientRecoveries,
+    triggerInfo,
+    frames: frameResults
+  };
+}

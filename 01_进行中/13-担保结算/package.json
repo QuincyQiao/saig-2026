@@ -1,0 +1,15 @@
+{
+  "name": "saig13-escrow-sandbox",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SAIG 2026 订单 #13 互助单担保结算（仅虚拟校园互助积分沙盒 · 不接真实支付）",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "license": "UNLICENSED"
+}

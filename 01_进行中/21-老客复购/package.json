@@ -1,0 +1,14 @@
+{
+  "name": "taoxianju-repurchase-assistant",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SAIG 2026 #21 老顾客复购助手（陶仙居鱼籽炸酱面）- 零依赖纯本地版",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

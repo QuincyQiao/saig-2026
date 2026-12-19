@@ -1,0 +1,14 @@
+{
+  "name": "taoxianju-voice-ledger-prep",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SAIG 2026 #18 陶仙居鱼籽炸酱面 — 店主语音记账与次日备料建议系统（零外部依赖纯本地版）",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

@@ -1,0 +1,1434 @@
+{
+  "schema": "saig31.diagnosis-archive/v2",
+  "estimateBasis": "估算口径 · 供咨询立项参考",
+  "meta": {
+    "id": "DX-881J8Y",
+    "date": "2026-12-18",
+    "elapsedSec": null,
+    "sample": true,
+    "version": "2.0.0"
+  },
+  "answers": {
+    "company": {
+      "name": "汉江精工零部件有限公司",
+      "industry": "mfg",
+      "industryText": ""
+    },
+    "size": "m",
+    "pains": [
+      "quote",
+      "qc",
+      "maint"
+    ],
+    "painNote": "两位老师傅明年退休，设备故障没人会修；报价全靠销售经理一个人算，旺季要排队。",
+    "systems": [
+      "erp",
+      "excel",
+      "wechat"
+    ],
+    "data": "system",
+    "team": "part",
+    "aiUse": "personal",
+    "budget": {
+      "tier": "b3",
+      "custom": null
+    },
+    "timeline": "t3",
+    "compliance": "mask"
+  },
+  "company": {
+    "name": "汉江精工零部件有限公司",
+    "industry": "mfg",
+    "industryLabel": "制造业",
+    "sizeLabel": "101–300 人"
+  },
+  "summary": "汉江精工零部件有限公司目前处于 AI 转型推进期（综合准备度 64 分）。预算空间相对较好，系统基础是主要短板。建议以「报价助手智能体」为切入点，三项在预算内可于同一期推进。",
+  "readiness": {
+    "overall": 64,
+    "stage": "推进期",
+    "dims": [
+      {
+        "key": "data",
+        "label": "数据基础",
+        "score": 70,
+        "finding": "数据主要在业务系统中且可导出，可直接作为智能体的知识与计算依据。"
+      },
+      {
+        "key": "sys",
+        "label": "系统基础",
+        "score": 51,
+        "finding": "已有 ERP / 进销存、Excel / WPS 表格、企业微信 / 微信群，智能体可嵌入现有流程，避免另起炉灶。"
+      },
+      {
+        "key": "team",
+        "label": "人员与 AI 认知",
+        "score": 55,
+        "finding": "有 1 名兼职 IT / 懂数据的同事；AI 使用情况为“个别员工自发用 AI 写材料”。兼职同事可在带教后负责知识与规则维护。"
+      },
+      {
+        "key": "budget",
+        "label": "预算空间",
+        "score": 75,
+        "finding": "预算为15–40 万元，报告按 ¥40 万 上限测算，超出部分自动分期。"
+      },
+      {
+        "key": "comp",
+        "label": "合规可行性",
+        "score": 70,
+        "finding": "可使用云端模型，但须在发送前脱敏客户信息，每项增加脱敏配置。"
+      }
+    ]
+  },
+  "pains": [
+    {
+      "id": "quote",
+      "rank": 0,
+      "source": "selected",
+      "label": "报价 / 询价响应慢"
+    },
+    {
+      "id": "qc",
+      "rank": 1,
+      "source": "selected",
+      "label": "质检记录与异常追溯靠人工"
+    },
+    {
+      "id": "maint",
+      "rank": 2,
+      "source": "selected",
+      "label": "设备故障排查靠老师傅经验"
+    }
+  ],
+  "agents": [
+    {
+      "tplId": "quote",
+      "name": "报价助手智能体",
+      "category": "前台服务",
+      "oneLine": "询价进来即出报价草稿与成本拆解，销售经理只做确认。",
+      "score": 68,
+      "reasons": [
+        {
+          "rule": "R01",
+          "text": "对应第 1 位痛点「报价 / 询价响应慢」",
+          "pts": 50
+        },
+        {
+          "rule": "R03",
+          "text": "制造业适配度 3/3",
+          "pts": 18
+        }
+      ],
+      "inputs": [
+        "客户询价单与图纸关键参数（邮件、微信转发或表单）",
+        "ERP中的历史报价与成交记录",
+        "材料价格表与工时定额表"
+      ],
+      "outputs": [
+        "报价草稿（材料、工时、运费、利润率分项列示）",
+        "与相似历史订单的对比说明",
+        "需人工确认的风险提示（非标工艺、交期冲突等）"
+      ],
+      "workflow": [
+        {
+          "actor": "人工",
+          "text": "销售把询价信息粘贴或上传到报价入口"
+        },
+        {
+          "actor": "系统",
+          "text": "发送模型前自动脱敏：姓名、手机号、门牌号、金额替换为占位符"
+        },
+        {
+          "actor": "AI",
+          "text": "抽取规格、数量、材质、交期等参数，缺项生成追问清单"
+        },
+        {
+          "actor": "AI",
+          "text": "检索相似历史订单，按定额表计算分项成本，生成报价草稿"
+        },
+        {
+          "actor": "人工",
+          "text": "销售经理审核价格与利润率，修改后生成正式报价单"
+        },
+        {
+          "actor": "系统",
+          "text": "成交结果回写，作为后续相似案例"
+        }
+      ],
+      "review": [
+        "所有对外报价必须由销售经理确认，AI 不直接发给客户",
+        "利润率低于设定下限或出现非标工艺时，强制升级给负责人",
+        "兼职管理员每周抽检 20 条 AI 输出，问题记入优化清单"
+      ],
+      "acceptance": [
+        "用 30 份历史询价单回测：关键参数抽取完整率不低于 95%",
+        "报价草稿与实际成交报价的分项偏差分布向双方展示，偏差阈值写入验收单",
+        "从收到询价到生成草稿的操作不超过 3 步"
+      ],
+      "metrics": [
+        "询价到首版报价的处理时长",
+        "报价返工次数"
+      ],
+      "risks": [
+        "定额表不完整时报价偏差会偏大，需先补齐主要品类定额"
+      ],
+      "schedule": {
+        "stages": [
+          {
+            "key": "survey",
+            "label": "调研",
+            "desc": "流程访谈、口径梳理、范围确认",
+            "daysLo": 2,
+            "daysHi": 3,
+            "tasks": [
+              "报价流程调研与定额梳理"
+            ],
+            "buildWeeksLo": 0.5,
+            "buildWeeksHi": 1,
+            "weeksLo": 0.5,
+            "weeksHi": 1
+          },
+          {
+            "key": "config",
+            "label": "配置",
+            "desc": "数据整理、智能体搭建、入口与对接",
+            "daysLo": 11,
+            "daysHi": 19,
+            "tasks": [
+              "历史报价与定额表整理",
+              "参数抽取与报价计算逻辑搭建",
+              "报价单模板与业务系统对接",
+              "脱敏规则配置与抽检"
+            ],
+            "buildWeeksLo": 1.5,
+            "buildWeeksHi": 3,
+            "weeksLo": 1.5,
+            "weeksHi": 3
+          },
+          {
+            "key": "pilot",
+            "label": "试点",
+            "desc": "岗位培训 + 固定 2 周小范围试运行",
+            "daysLo": 2,
+            "daysHi": 2,
+            "tasks": [
+              "销售团队上线培训",
+              "兼职管理员带教（知识与规则维护）",
+              "小范围试运行（固定 2 周，规则 R19）"
+            ],
+            "buildWeeksLo": 0.5,
+            "buildWeeksHi": 1,
+            "weeksLo": 2.5,
+            "weeksHi": 3
+          },
+          {
+            "key": "accept",
+            "label": "验收",
+            "desc": "测试集回测、验收签字、运维移交",
+            "daysLo": 2,
+            "daysHi": 4,
+            "tasks": [
+              "历史单据回测与调优"
+            ],
+            "buildWeeksLo": 0.5,
+            "buildWeeksHi": 1,
+            "weeksLo": 0.5,
+            "weeksHi": 1
+          }
+        ],
+        "buildWeeksLo": 3,
+        "buildWeeksHi": 6,
+        "pilotWeeks": 2,
+        "totalWeeksLo": 5,
+        "totalWeeksHi": 8,
+        "pmNote": "项目管理人天贯穿全程，不单列阶段"
+      },
+      "pricing": {
+        "basis": "估算口径 · 供咨询立项参考",
+        "baseDaysLo": 15,
+        "baseDaysHi": 25,
+        "factors": [
+          {
+            "rule": "R11",
+            "label": "兼职管理员：带教 1 天",
+            "lo": 1,
+            "hi": 1
+          },
+          {
+            "rule": "R13",
+            "label": "内控要求：发送前脱敏",
+            "lo": 1,
+            "hi": 2
+          }
+        ],
+        "adjDaysLo": 17,
+        "adjDaysHi": 28,
+        "complexityLo": 1.13,
+        "complexityHi": 1.12,
+        "laborLo": 30100,
+        "laborHi": 69200,
+        "pmDaysLo": 1.5,
+        "pmDaysHi": 3,
+        "pmLo": 3300,
+        "pmHi": 9000,
+        "buildLo": 33400,
+        "buildHi": 78200,
+        "contingencyRate": 10,
+        "contLo": 3340,
+        "contHi": 7820,
+        "opsYearLo": 2526.7200000000003,
+        "opsYearHi": 8213.76,
+        "firstYearLo": 39266.72,
+        "firstYearHi": 94233.76,
+        "perDayLo": 1805,
+        "perDayHi": 2523
+      },
+      "opsBoundary": {
+        "included": [
+          "智能体平台托管（1 个应用实例）",
+          "按测算调用量计的云端模型费用（超量按实结算）",
+          "兼职管理员带教 1 天后由甲方自行维护知识与规则（规则 R11）",
+          "工作日远程问题响应，不含驻场"
+        ],
+        "excluded": [
+          "超出本报告任务清单的新功能或新场景开发",
+          "新增业务系统对接与历史数据迁移",
+          "7×24 值守与驻场运维",
+          "硬件、终端与网络设备采购",
+          "第三方软件许可费用"
+        ]
+      },
+      "lines": [
+        {
+          "name": "报价流程调研与定额梳理",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 2,
+          "hi": 3,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 4400,
+          "costHi": 9000
+        },
+        {
+          "name": "历史报价与定额表整理",
+          "role": "data",
+          "roleLabel": "数据工程师",
+          "lo": 3,
+          "hi": 5,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1500,
+          "rateHi": 2200,
+          "costLo": 4500,
+          "costHi": 11000
+        },
+        {
+          "name": "参数抽取与报价计算逻辑搭建",
+          "role": "dev",
+          "roleLabel": "开发工程师",
+          "lo": 5,
+          "hi": 8,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1800,
+          "rateHi": 2600,
+          "costLo": 9000,
+          "costHi": 20800
+        },
+        {
+          "name": "报价单模板与业务系统对接",
+          "role": "dev",
+          "roleLabel": "开发工程师",
+          "lo": 2,
+          "hi": 4,
+          "rule": "",
+          "integ": true,
+          "edited": false,
+          "rateLo": 1800,
+          "rateHi": 2600,
+          "costLo": 3600,
+          "costHi": 10400
+        },
+        {
+          "name": "历史单据回测与调优",
+          "role": "qa",
+          "roleLabel": "测试实施",
+          "lo": 2,
+          "hi": 4,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1200,
+          "rateHi": 1700,
+          "costLo": 2400,
+          "costHi": 6800
+        },
+        {
+          "name": "销售团队上线培训",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 1,
+          "hi": 1,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 2200,
+          "costHi": 3000
+        },
+        {
+          "name": "兼职管理员带教（知识与规则维护）",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 1,
+          "hi": 1,
+          "rule": "R11",
+          "integ": false,
+          "edited": false,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 2200,
+          "costHi": 3000
+        },
+        {
+          "name": "脱敏规则配置与抽检",
+          "role": "dev",
+          "roleLabel": "开发工程师",
+          "lo": 1,
+          "hi": 2,
+          "rule": "R13",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1800,
+          "rateHi": 2600,
+          "costLo": 1800,
+          "costHi": 5200
+        },
+        {
+          "name": "项目管理（按建设人天 10%）",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 1.5,
+          "hi": 3,
+          "rule": "R17",
+          "pm": true,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 3300,
+          "costHi": 9000
+        }
+      ],
+      "opsLines": [
+        {
+          "name": "智能体平台托管",
+          "formula": "1 个 × ¥200–600 / 月",
+          "lo": 200,
+          "hi": 600
+        },
+        {
+          "name": "云端模型调用",
+          "formula": "880 次 × 6,000 tokens ≈ 5.28 百万 tokens × ¥2–16",
+          "lo": 10.56,
+          "hi": 84.48
+        }
+      ],
+      "usage": {
+        "calls": 880,
+        "tokens": 6000,
+        "factor": 2.2,
+        "base": 400,
+        "mtok": 5.28,
+        "edited": false
+      },
+      "mvp": {
+        "buildLo": 16550,
+        "buildHi": 36250,
+        "daysLo": 9,
+        "daysHi": 14.5,
+        "weeks": {
+          "lo": 2,
+          "hi": 3,
+          "pilot": 2
+        }
+      }
+    },
+    {
+      "tplId": "qc",
+      "name": "质检记录与异常追溯智能体",
+      "category": "运营执行",
+      "oneLine": "质检员拍照加语音即可完成记录，异常自动归类并匹配历史案例。",
+      "score": 64,
+      "reasons": [
+        {
+          "rule": "R01",
+          "text": "对应第 2 位痛点「质检记录与异常追溯靠人工」",
+          "pts": 36
+        },
+        {
+          "rule": "R01",
+          "text": "兼顾痛点「设备故障排查靠老师傅经验」",
+          "pts": 10
+        },
+        {
+          "rule": "R03",
+          "text": "制造业适配度 3/3",
+          "pts": 18
+        }
+      ],
+      "inputs": [
+        "质检员现场拍照、语音描述的检验结果",
+        "ERP中的检验标准与历史不良记录",
+        "生产批次与工单号"
+      ],
+      "outputs": [
+        "结构化质检记录（批次、项目、结果、照片）",
+        "异常归类与可能原因清单（引用历史相似案例）",
+        "每日质量简报"
+      ],
+      "workflow": [
+        {
+          "actor": "人工",
+          "text": "质检员在手机端拍照并口述检验结果"
+        },
+        {
+          "actor": "系统",
+          "text": "发送模型前自动脱敏：姓名、手机号、门牌号、金额替换为占位符"
+        },
+        {
+          "actor": "AI",
+          "text": "语音转写并填入质检表字段，缺项即时提醒"
+        },
+        {
+          "actor": "AI",
+          "text": "超差项按缺陷类型归类，匹配历史相似不良与处置方式"
+        },
+        {
+          "actor": "人工",
+          "text": "质量主管确认原因与处置措施"
+        },
+        {
+          "actor": "系统",
+          "text": "生成批次追溯记录与质量日报"
+        }
+      ],
+      "review": [
+        "不良判定与放行决定由质量主管做出，AI 只给归类建议",
+        "新出现的缺陷类型由主管命名后再加入知识库",
+        "兼职管理员每周抽检 20 条 AI 输出，问题记入优化清单"
+      ],
+      "acceptance": [
+        "抽检 50 条拍照 / 语音记录：字段填写正确率不低于 95%",
+        "用 20 起历史不良事件回测相似案例召回，命中标准写入验收单",
+        "任一批次可在 1 分钟内查到完整检验链"
+      ],
+      "metrics": [
+        "质检记录完成时长",
+        "异常从发现到定责的时长"
+      ],
+      "risks": [
+        "车间网络与手机终端需先确认",
+        "缺陷分类口径需质量部门先统一"
+      ],
+      "schedule": {
+        "stages": [
+          {
+            "key": "survey",
+            "label": "调研",
+            "desc": "流程访谈、口径梳理、范围确认",
+            "daysLo": 2,
+            "daysHi": 3,
+            "tasks": [
+              "质检流程与缺陷分类梳理"
+            ],
+            "buildWeeksLo": 0.5,
+            "buildWeeksHi": 1,
+            "weeksLo": 0.5,
+            "weeksHi": 1
+          },
+          {
+            "key": "config",
+            "label": "配置",
+            "desc": "数据整理、智能体搭建、入口与对接",
+            "daysLo": 11,
+            "daysHi": 18,
+            "tasks": [
+              "检验标准与历史不良记录整理",
+              "拍照语音录入与归因逻辑搭建",
+              "生产批次数据对接",
+              "脱敏规则配置与抽检"
+            ],
+            "buildWeeksLo": 1,
+            "buildWeeksHi": 1.5,
+            "weeksLo": 1,
+            "weeksHi": 1.5
+          },
+          {
+            "key": "pilot",
+            "label": "试点",
+            "desc": "岗位培训 + 固定 2 周小范围试运行",
+            "daysLo": 2,
+            "daysHi": 2,
+            "tasks": [
+              "质检员上线培训",
+              "兼职管理员带教（知识与规则维护）",
+              "小范围试运行（固定 2 周，规则 R19）"
+            ],
+            "buildWeeksLo": 0.5,
+            "buildWeeksHi": 1,
+            "weeksLo": 2.5,
+            "weeksHi": 3
+          },
+          {
+            "key": "accept",
+            "label": "验收",
+            "desc": "测试集回测、验收签字、运维移交",
+            "daysLo": 3,
+            "daysHi": 4,
+            "tasks": [
+              "产线试点与验收"
+            ],
+            "buildWeeksLo": 1,
+            "buildWeeksHi": 1.5,
+            "weeksLo": 1,
+            "weeksHi": 1.5
+          }
+        ],
+        "buildWeeksLo": 3,
+        "buildWeeksHi": 5,
+        "pilotWeeks": 2,
+        "totalWeeksLo": 5,
+        "totalWeeksHi": 7,
+        "pmNote": "项目管理人天贯穿全程，不单列阶段"
+      },
+      "pricing": {
+        "basis": "估算口径 · 供咨询立项参考",
+        "baseDaysLo": 16,
+        "baseDaysHi": 24,
+        "factors": [
+          {
+            "rule": "R11",
+            "label": "兼职管理员：带教 1 天",
+            "lo": 1,
+            "hi": 1
+          },
+          {
+            "rule": "R13",
+            "label": "内控要求：发送前脱敏",
+            "lo": 1,
+            "hi": 2
+          }
+        ],
+        "adjDaysLo": 18,
+        "adjDaysHi": 27,
+        "complexityLo": 1.13,
+        "complexityHi": 1.13,
+        "laborLo": 31300,
+        "laborHi": 66600,
+        "pmDaysLo": 2,
+        "pmDaysHi": 2.5,
+        "pmLo": 4400,
+        "pmHi": 7500,
+        "buildLo": 35700,
+        "buildHi": 74100,
+        "contingencyRate": 10,
+        "contLo": 3570,
+        "contHi": 7410,
+        "opsYearLo": 2518.8,
+        "opsYearHi": 8150.400000000001,
+        "firstYearLo": 41788.8,
+        "firstYearHi": 89660.4,
+        "perDayLo": 1785,
+        "perDayHi": 2512
+      },
+      "opsBoundary": {
+        "included": [
+          "智能体平台托管（1 个应用实例）",
+          "按测算调用量计的云端模型费用（超量按实结算）",
+          "兼职管理员带教 1 天后由甲方自行维护知识与规则（规则 R11）",
+          "工作日远程问题响应，不含驻场"
+        ],
+        "excluded": [
+          "超出本报告任务清单的新功能或新场景开发",
+          "新增业务系统对接与历史数据迁移",
+          "7×24 值守与驻场运维",
+          "硬件、终端与网络设备采购",
+          "第三方软件许可费用"
+        ]
+      },
+      "lines": [
+        {
+          "name": "质检流程与缺陷分类梳理",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 2,
+          "hi": 3,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 4400,
+          "costHi": 9000
+        },
+        {
+          "name": "检验标准与历史不良记录整理",
+          "role": "data",
+          "roleLabel": "数据工程师",
+          "lo": 3,
+          "hi": 5,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1500,
+          "rateHi": 2200,
+          "costLo": 4500,
+          "costHi": 11000
+        },
+        {
+          "name": "拍照语音录入与归因逻辑搭建",
+          "role": "dev",
+          "roleLabel": "开发工程师",
+          "lo": 5,
+          "hi": 7,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1800,
+          "rateHi": 2600,
+          "costLo": 9000,
+          "costHi": 18200
+        },
+        {
+          "name": "生产批次数据对接",
+          "role": "dev",
+          "roleLabel": "开发工程师",
+          "lo": 2,
+          "hi": 4,
+          "rule": "",
+          "integ": true,
+          "edited": false,
+          "rateLo": 1800,
+          "rateHi": 2600,
+          "costLo": 3600,
+          "costHi": 10400
+        },
+        {
+          "name": "产线试点与验收",
+          "role": "qa",
+          "roleLabel": "测试实施",
+          "lo": 3,
+          "hi": 4,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1200,
+          "rateHi": 1700,
+          "costLo": 3600,
+          "costHi": 6800
+        },
+        {
+          "name": "质检员上线培训",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 1,
+          "hi": 1,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 2200,
+          "costHi": 3000
+        },
+        {
+          "name": "兼职管理员带教（知识与规则维护）",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 1,
+          "hi": 1,
+          "rule": "R11",
+          "integ": false,
+          "edited": false,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 2200,
+          "costHi": 3000
+        },
+        {
+          "name": "脱敏规则配置与抽检",
+          "role": "dev",
+          "roleLabel": "开发工程师",
+          "lo": 1,
+          "hi": 2,
+          "rule": "R13",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1800,
+          "rateHi": 2600,
+          "costLo": 1800,
+          "costHi": 5200
+        },
+        {
+          "name": "项目管理（按建设人天 10%）",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 2,
+          "hi": 2.5,
+          "rule": "R17",
+          "pm": true,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 4400,
+          "costHi": 7500
+        }
+      ],
+      "opsLines": [
+        {
+          "name": "智能体平台托管",
+          "formula": "1 个 × ¥200–600 / 月",
+          "lo": 200,
+          "hi": 600
+        },
+        {
+          "name": "云端模型调用",
+          "formula": "1,980 次 × 2,500 tokens ≈ 4.95 百万 tokens × ¥2–16",
+          "lo": 9.9,
+          "hi": 79.2
+        }
+      ],
+      "usage": {
+        "calls": 1980,
+        "tokens": 2500,
+        "factor": 2.2,
+        "base": 900,
+        "mtok": 4.95,
+        "edited": false
+      },
+      "mvp": {
+        "buildLo": 17750,
+        "buildHi": 34950,
+        "daysLo": 10,
+        "daysHi": 14,
+        "weeks": {
+          "lo": 2,
+          "hi": 3,
+          "pilot": 2
+        }
+      }
+    },
+    {
+      "tplId": "maint",
+      "name": "设备维保知识助手",
+      "category": "运营执行",
+      "oneLine": "把说明书和老师傅经验变成可问答的排查指引，维修记录自动成文。",
+      "score": 34,
+      "reasons": [
+        {
+          "rule": "R01",
+          "text": "对应第 3 位痛点「设备故障排查靠老师傅经验」",
+          "pts": 24
+        },
+        {
+          "rule": "R03",
+          "text": "制造业适配度 3/3",
+          "pts": 18
+        },
+        {
+          "rule": "R05",
+          "text": "与前序建议同属运营执行",
+          "pts": -8
+        }
+      ],
+      "inputs": [
+        "设备说明书、维修手册（PDF 或拍照）",
+        "表格与文档中的历史故障与维修记录",
+        "现场人员描述的故障现象（文字、语音、照片）"
+      ],
+      "outputs": [
+        "按可能性排序的排查步骤",
+        "所需备件与工具清单",
+        "规范化维修记录（自动生成）"
+      ],
+      "workflow": [
+        {
+          "actor": "人工",
+          "text": "维修工描述故障现象并上传照片"
+        },
+        {
+          "actor": "系统",
+          "text": "发送模型前自动脱敏：姓名、手机号、门牌号、金额替换为占位符"
+        },
+        {
+          "actor": "AI",
+          "text": "检索手册与历史记录，给出排查步骤并标注安全注意事项"
+        },
+        {
+          "actor": "人工",
+          "text": "维修工执行并反馈结果，AI 追问下一步"
+        },
+        {
+          "actor": "AI",
+          "text": "修复后自动生成维修记录"
+        },
+        {
+          "actor": "人工",
+          "text": "资深师傅审核记录后入库，每月汇总高频故障与备件消耗"
+        }
+      ],
+      "review": [
+        "涉及高压、带电、特种设备的操作只提示联系持证人员，不给操作步骤",
+        "新增维修经验须资深师傅审核后才进入知识库",
+        "兼职管理员每周抽检 20 条 AI 输出，问题记入优化清单"
+      ],
+      "acceptance": [
+        "选 20 个历史故障案例盲测，排查步骤覆盖真实原因的比例写入验收单",
+        "安全类问题 100% 触发转人工提示",
+        "维修记录字段完整率不低于 95%"
+      ],
+      "metrics": [
+        "平均故障排查时长",
+        "同类故障重复发生次数"
+      ],
+      "risks": [
+        "老师傅经验需安排 2–3 次访谈沉淀，需占用其工作时间"
+      ],
+      "schedule": {
+        "stages": [
+          {
+            "key": "survey",
+            "label": "调研",
+            "desc": "流程访谈、口径梳理、范围确认",
+            "daysLo": 2,
+            "daysHi": 3,
+            "tasks": [
+              "设备清单与故障分类梳理"
+            ],
+            "buildWeeksLo": 1,
+            "buildWeeksHi": 1.5,
+            "weeksLo": 1,
+            "weeksHi": 1.5
+          },
+          {
+            "key": "config",
+            "label": "配置",
+            "desc": "数据整理、智能体搭建、入口与对接",
+            "daysLo": 10,
+            "daysHi": 17,
+            "tasks": [
+              "手册与维修记录整理入库",
+              "排查问答与记录生成搭建",
+              "设备台账 / 工单数据对接",
+              "脱敏规则配置与抽检"
+            ],
+            "buildWeeksLo": 1,
+            "buildWeeksHi": 1.5,
+            "weeksLo": 1,
+            "weeksHi": 1.5
+          },
+          {
+            "key": "pilot",
+            "label": "试点",
+            "desc": "岗位培训 + 固定 2 周小范围试运行",
+            "daysLo": 2,
+            "daysHi": 2,
+            "tasks": [
+              "维修班组培训",
+              "兼职管理员带教（知识与规则维护）",
+              "小范围试运行（固定 2 周，规则 R19）"
+            ],
+            "buildWeeksLo": 0.5,
+            "buildWeeksHi": 1,
+            "weeksLo": 2.5,
+            "weeksHi": 3
+          },
+          {
+            "key": "accept",
+            "label": "验收",
+            "desc": "测试集回测、验收签字、运维移交",
+            "daysLo": 2,
+            "daysHi": 3,
+            "tasks": [
+              "案例盲测与安全规则测试"
+            ],
+            "buildWeeksLo": 0.5,
+            "buildWeeksHi": 1,
+            "weeksLo": 0.5,
+            "weeksHi": 1
+          }
+        ],
+        "buildWeeksLo": 3,
+        "buildWeeksHi": 5,
+        "pilotWeeks": 2,
+        "totalWeeksLo": 5,
+        "totalWeeksHi": 7,
+        "pmNote": "项目管理人天贯穿全程，不单列阶段"
+      },
+      "pricing": {
+        "basis": "估算口径 · 供咨询立项参考",
+        "baseDaysLo": 14,
+        "baseDaysHi": 22,
+        "factors": [
+          {
+            "rule": "R11",
+            "label": "兼职管理员：带教 1 天",
+            "lo": 1,
+            "hi": 1
+          },
+          {
+            "rule": "R13",
+            "label": "内控要求：发送前脱敏",
+            "lo": 1,
+            "hi": 2
+          }
+        ],
+        "adjDaysLo": 16,
+        "adjDaysHi": 25,
+        "complexityLo": 1.14,
+        "complexityHi": 1.14,
+        "laborLo": 28000,
+        "laborHi": 61900,
+        "pmDaysLo": 1.5,
+        "pmDaysHi": 2.5,
+        "pmLo": 3300,
+        "pmHi": 7500,
+        "buildLo": 31300,
+        "buildHi": 69400,
+        "contingencyRate": 10,
+        "contLo": 3130,
+        "contHi": 6940,
+        "opsYearLo": 2463.36,
+        "opsYearHi": 7706.88,
+        "firstYearLo": 36893.36,
+        "firstYearHi": 84046.88,
+        "perDayLo": 1789,
+        "perDayHi": 2524
+      },
+      "opsBoundary": {
+        "included": [
+          "智能体平台托管（1 个应用实例）",
+          "按测算调用量计的云端模型费用（超量按实结算）",
+          "兼职管理员带教 1 天后由甲方自行维护知识与规则（规则 R11）",
+          "工作日远程问题响应，不含驻场"
+        ],
+        "excluded": [
+          "超出本报告任务清单的新功能或新场景开发",
+          "新增业务系统对接与历史数据迁移",
+          "7×24 值守与驻场运维",
+          "硬件、终端与网络设备采购",
+          "第三方软件许可费用"
+        ]
+      },
+      "lines": [
+        {
+          "name": "设备清单与故障分类梳理",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 2,
+          "hi": 3,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 4400,
+          "costHi": 9000
+        },
+        {
+          "name": "手册与维修记录整理入库",
+          "role": "data",
+          "roleLabel": "数据工程师",
+          "lo": 4,
+          "hi": 6,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1500,
+          "rateHi": 2200,
+          "costLo": 6000,
+          "costHi": 13200
+        },
+        {
+          "name": "排查问答与记录生成搭建",
+          "role": "dev",
+          "roleLabel": "开发工程师",
+          "lo": 4,
+          "hi": 6,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1800,
+          "rateHi": 2600,
+          "costLo": 7200,
+          "costHi": 15600
+        },
+        {
+          "name": "设备台账 / 工单数据对接",
+          "role": "dev",
+          "roleLabel": "开发工程师",
+          "lo": 1,
+          "hi": 3,
+          "rule": "",
+          "integ": true,
+          "edited": false,
+          "rateLo": 1800,
+          "rateHi": 2600,
+          "costLo": 1800,
+          "costHi": 7800
+        },
+        {
+          "name": "案例盲测与安全规则测试",
+          "role": "qa",
+          "roleLabel": "测试实施",
+          "lo": 2,
+          "hi": 3,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1200,
+          "rateHi": 1700,
+          "costLo": 2400,
+          "costHi": 5100
+        },
+        {
+          "name": "维修班组培训",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 1,
+          "hi": 1,
+          "rule": "",
+          "integ": false,
+          "edited": false,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 2200,
+          "costHi": 3000
+        },
+        {
+          "name": "兼职管理员带教（知识与规则维护）",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 1,
+          "hi": 1,
+          "rule": "R11",
+          "integ": false,
+          "edited": false,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 2200,
+          "costHi": 3000
+        },
+        {
+          "name": "脱敏规则配置与抽检",
+          "role": "dev",
+          "roleLabel": "开发工程师",
+          "lo": 1,
+          "hi": 2,
+          "rule": "R13",
+          "integ": false,
+          "edited": false,
+          "rateLo": 1800,
+          "rateHi": 2600,
+          "costLo": 1800,
+          "costHi": 5200
+        },
+        {
+          "name": "项目管理（按建设人天 10%）",
+          "role": "consult",
+          "roleLabel": "咨询顾问",
+          "lo": 1.5,
+          "hi": 2.5,
+          "rule": "R17",
+          "pm": true,
+          "rateLo": 2200,
+          "rateHi": 3000,
+          "costLo": 3300,
+          "costHi": 7500
+        }
+      ],
+      "opsLines": [
+        {
+          "name": "智能体平台托管",
+          "formula": "1 个 × ¥200–600 / 月",
+          "lo": 200,
+          "hi": 600
+        },
+        {
+          "name": "云端模型调用",
+          "formula": "660 次 × 4,000 tokens ≈ 2.64 百万 tokens × ¥2–16",
+          "lo": 5.28,
+          "hi": 42.24
+        }
+      ],
+      "usage": {
+        "calls": 660,
+        "tokens": 4000,
+        "factor": 2.2,
+        "base": 300,
+        "mtok": 2.64,
+        "edited": false
+      },
+      "mvp": {
+        "buildLo": 16400,
+        "buildHi": 32400,
+        "daysLo": 9,
+        "daysHi": 13,
+        "weeks": {
+          "lo": 2,
+          "hi": 3,
+          "pilot": 2
+        }
+      }
+    }
+  ],
+  "common": {
+    "lines": [],
+    "buildLo": 0,
+    "buildHi": 0,
+    "daysLo": 0,
+    "daysHi": 0,
+    "serverMonthLo": 0,
+    "serverMonthHi": 0,
+    "yearLo": 0,
+    "yearHi": 0
+  },
+  "totals": {
+    "buildLo": 100400,
+    "buildHi": 221700,
+    "opsLo": 7508.880000000001,
+    "opsHi": 24071.04,
+    "daysLo": 56,
+    "daysHi": 88,
+    "contLo": 10040,
+    "contHi": 22170,
+    "totalLo": 117948.88,
+    "totalHi": 267941.04
+  },
+  "budget": {
+    "max": 400000,
+    "label": "15–40 万元",
+    "fits": true,
+    "phased": false
+  },
+  "plan": {
+    "totalWeeks": 11,
+    "phases": [
+      {
+        "no": 1,
+        "start": 0,
+        "end": 11,
+        "lo": 117948.88,
+        "hi": 267941.04,
+        "over": false,
+        "hiOver": false,
+        "mvp": false,
+        "items": [
+          {
+            "name": "报价助手智能体",
+            "mode": "full"
+          },
+          {
+            "name": "质检记录与异常追溯智能体",
+            "mode": "full"
+          },
+          {
+            "name": "设备维保知识助手",
+            "mode": "full"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": {
+    "label": "3 个月内",
+    "weeks": 13,
+    "firstLaunchLo": 3,
+    "firstLaunchHi": 6,
+    "tight": false,
+    "note": ""
+  },
+  "rates": {
+    "roles": {
+      "consult": {
+        "label": "咨询顾问",
+        "lo": 2200,
+        "hi": 3000
+      },
+      "dev": {
+        "label": "开发工程师",
+        "lo": 1800,
+        "hi": 2600
+      },
+      "data": {
+        "label": "数据工程师",
+        "lo": 1500,
+        "hi": 2200
+      },
+      "qa": {
+        "label": "测试实施",
+        "lo": 1200,
+        "hi": 1700
+      },
+      "ops": {
+        "label": "运维工程师",
+        "lo": 1500,
+        "hi": 2200
+      }
+    },
+    "tokenPrice": {
+      "label": "云端模型单价（元 / 百万 tokens）",
+      "lo": 2,
+      "hi": 16
+    },
+    "platform": {
+      "label": "智能体平台托管（元 / 个 / 月）",
+      "lo": 200,
+      "hi": 600
+    },
+    "server": {
+      "label": "本地推理服务器租用（元 / 月）",
+      "lo": 2000,
+      "hi": 3800
+    },
+    "contingency": {
+      "label": "风险预留比例（%）",
+      "value": 10
+    },
+    "pmRatio": {
+      "label": "项目管理（占建设人天 %）",
+      "value": 10
+    }
+  },
+  "rules": [
+    {
+      "id": "R01",
+      "group": "推荐",
+      "title": "痛点优先",
+      "text": "第 1、2、3 位痛点分别计 50、36、24 分；只匹配模板的次要痛点时计 10 分。",
+      "details": [
+        "报价助手智能体：对应第 1 位痛点「报价 / 询价响应慢」（+50）",
+        "质检记录与异常追溯智能体：对应第 2 位痛点「质检记录与异常追溯靠人工」（+36）",
+        "质检记录与异常追溯智能体：兼顾痛点「设备故障排查靠老师傅经验」（+10）",
+        "设备维保知识助手：对应第 3 位痛点「设备故障排查靠老师傅经验」（+24）"
+      ]
+    },
+    {
+      "id": "R03",
+      "group": "推荐",
+      "title": "行业适配",
+      "text": "模板对行业的适配度分 0–3 级，每级 6 分。",
+      "details": [
+        "报价助手智能体：制造业适配度 3/3（+18）",
+        "质检记录与异常追溯智能体：制造业适配度 3/3（+18）",
+        "设备维保知识助手：制造业适配度 3/3（+18）"
+      ]
+    },
+    {
+      "id": "R05",
+      "group": "推荐",
+      "title": "三项差异化",
+      "text": "痛点已被前序建议覆盖的模板扣 25 分，同类型（前台 / 运营 / 后台 / 洞察）扣 8 分，保证三项各有侧重。",
+      "details": [
+        "设备维保知识助手：与前序建议同属运营执行（-8）"
+      ]
+    },
+    {
+      "id": "R11",
+      "group": "方案",
+      "title": "兼职管理员",
+      "text": "有兼职 IT 时，每项增加 1 天管理员带教，便于后续自行维护知识与规则。",
+      "details": [
+        "报价助手智能体",
+        "质检记录与异常追溯智能体",
+        "设备维保知识助手"
+      ]
+    },
+    {
+      "id": "R13",
+      "group": "方案",
+      "title": "云端脱敏",
+      "text": "数据可上云但须脱敏时，发送模型前自动替换姓名、电话、金额，每项增加 1–2 开发人天。",
+      "details": [
+        "报价助手智能体",
+        "质检记录与异常追溯智能体",
+        "设备维保知识助手"
+      ]
+    },
+    {
+      "id": "R16",
+      "group": "价格",
+      "title": "规模用量",
+      "text": "月调用量 = 模板基准量 × 规模系数（20 人以内 0.4，21–100 人 1，101–300 人 2.2，301 人及以上 4）。301 人及以上数据与测试各 +1 人天。",
+      "details": [
+        "规模系数 2.2"
+      ]
+    },
+    {
+      "id": "R17",
+      "group": "价格",
+      "title": "价格公式",
+      "text": "建设费 = Σ（人天 × 角色单价），下限用人天下限 × 单价下限，上限用人天上限 × 单价上限；另加项目管理与风险预留；首年运行费 = 月运行费 × 12。",
+      "details": []
+    },
+    {
+      "id": "R19",
+      "group": "价格",
+      "title": "工期折算",
+      "text": "建设周数下限 = 人天下限 ÷ 8，上限 = 人天上限 ÷ 6（约 1.5 人并行），另加 2 周试运行；同期各项错开 2 周启动。首期上线超出期望时提示收窄范围。",
+      "details": []
+    },
+    {
+      "id": "R20",
+      "group": "边界",
+      "title": "不承诺收益",
+      "text": "报告只给验收标准与“上线前先测基线”的观察指标，不输出任何收益、节省或增长数字。",
+      "details": []
+    }
+  ],
+  "boundaries": [
+    "本报告不承诺任何收益、节省或增长数字；效果以试点期“上线前基线 vs 上线后”的实测对比为准。",
+    "价格为基于假设单价表的测算区间（估算口径 · 供咨询立项参考），按人天 × 角色单价 × 实施复杂度规则逐项可复算，不构成报价；正式价格以供应商书面报价为准。",
+    "首年运行费只覆盖各项“运维边界”列明的内容，新增功能、新系统对接、驻场与硬件均不在测算范围内。",
+    "智能体输出均设置人工审核节点，涉及对外承诺、资金、安全的决定始终由人作出。",
+    "报告由本地规则引擎生成，未联网、未调用任何大模型，诊断规则全部列于附录，可逐条复核。"
+  ],
+  "redline": {
+    "passed": true,
+    "checks": [
+      {
+        "key": "promise",
+        "label": "收益承诺扫描（数字、百分比、回报周期）",
+        "count": 0,
+        "ok": true,
+        "note": "全文扫描 0 处；只给验收标准与“上线前先测基线”的观察指标"
+      },
+      {
+        "key": "privacy",
+        "label": "隐私字段扫描（手机、证件、邮箱、卡号、信用代码）",
+        "count": 0,
+        "ok": true,
+        "note": "全文扫描 0 处；样例企业均为虚构"
+      },
+      {
+        "key": "pricing",
+        "label": "人天 × 单价 × 复杂度 价格口径一致",
+        "count": 0,
+        "ok": true,
+        "note": "各项人天、阶段周数、建设费与首年合计逐项复算一致"
+      },
+      {
+        "key": "offline",
+        "label": "无脚本、无外链（离线独立打开）",
+        "count": 0,
+        "ok": true,
+        "note": "报告为单文件 HTML，样式内联，不加载任何外部资源"
+      }
+    ],
+    "inputWarnings": []
+  }
+}

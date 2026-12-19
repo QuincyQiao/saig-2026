@@ -1,0 +1,19 @@
+# Mark印 · 企业与校园时间胶囊平台 (33) · 8833
+name: saig-33
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      ENTERPRISE_LOCK: "1"
+      ENTERPRISE_ADMIN_PIN: "${ENTERPRISE_ADMIN_PIN:?Set ENTERPRISE_ADMIN_PIN in .env}"
+      HOST: "0.0.0.0"
+      PORT: "8833"
+      DATA_DIR: /app/data
+    ports:
+      - "127.0.0.1:8833:8833"
+    volumes:
+      - enterprise-data:/app/data
+    restart: unless-stopped
+volumes:
+  enterprise-data: {}

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F5F7FA">
+<title>知序 · 企业 AI 落地可行性诊断工作台</title>
+<link rel="icon" type="image/png" href="./img/brand-logo.png">
+<link rel="stylesheet" href="./assets/style.css">
+<link rel="stylesheet" href="./assets/agent-simple.css">
+<link rel="stylesheet" href="./dialogue.css">
+<script src="./dialogue.js"></script>
+<link rel="stylesheet" href="./enterprise-console.css">
+<link rel="stylesheet" href="./assets/consult.css">
+<script defer src="./enterprise-console.js"></script>
+</head>
+<body class="saig-view-split">
+<header class="zx-topbar" id="zxTopbar">
+  <div class="zx-brand">
+    <img class="zx-mark codex-brand-icon" src="./img/brand-logo.png" width="36" height="36" alt="">
+    <div class="zx-brand-text"><b>知序</b><span>企业 AI 落地可行性诊断工作台</span></div>
+  </div>
+
+  <nav class="saig-mode-bar" id="saigModeBar" aria-label="工作台视图">
+    <div class="saig-mode-pills" role="tablist" aria-label="视图切换">
+      <button type="button" class="saig-mode-btn is-active" role="tab" data-view="split" data-saig-view="split" aria-selected="true">双端协同</button>
+      <button type="button" class="saig-mode-btn" role="tab" data-view="client" data-saig-mode="simple" data-mode="simple" aria-selected="false">企业端</button>
+      <button type="button" class="saig-mode-btn" role="tab" data-view="consultant" data-saig-mode="pro" data-mode="pro" aria-selected="false">顾问复核台</button>
+    </div>
+    <span class="saig-mode-sep" aria-hidden="true"></span>
+  </nav>
+
+  <div class="zx-top-tools">
+    <span class="zx-conn" id="backendStatus" aria-live="polite"><i aria-hidden="true"></i><span>正在同步</span></span>
+    <button type="button" class="saig-qr-btn zx-btn" id="qrBtn" data-do="qr" aria-haspopup="dialog">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2.5v2.5H14zM18 18h2M20 14v2M14 20h2"/></svg>
+      <span>扫码体验</span>
+    </button>
+    <button type="button" class="zx-btn" id="home">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span>新建诊断</span>
+    </button>
+  </div>
+</header>
+
+<div class="saig-split-layout" id="saigSplitLayout">
+  <section class="saig-client-pane" id="saigClientPane" aria-label="企业负责人自助诊断端">
+    <div id="clientShellMount" class="saig-client-mount"></div>
+  </section>
+
+  <section class="saig-consultant-pane" id="saigConsultantPane" aria-label="顾问诊断复核台">
+    <section id="aiConsultBar" class="zx-queue" aria-label="诊断档案队列"></section>
+    <main id="app" class="zx-bench"></main>
+  </section>
+</div>
+
+<dialog id="reset" class="zx-dialog">
+  <h2>新建一份诊断？</h2>
+  <p>企业端当前对话将清空，已提交的诊断档案仍保留在顾问复核台。</p>
+  <form method="dialog"><button value="no">返回</button><button class="blue" value="yes">确认新建</button></form>
+</dialog>
+
+<dialog id="qrDialog" class="saig-qr-dialog zx-dialog" aria-labelledby="qrDialogTitle">
+  <div class="saig-qr-head">
+    <div>
+      <h2 id="qrDialogTitle">手机扫码，双端协同</h2>
+      <p>同一网络下扫码打开，顾问签发后企业端自动同步</p>
+    </div>
+    <button type="button" class="saig-qr-close" id="qrCloseBtn" data-close aria-label="关闭">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="saig-qr-grid" id="qrGridMount">
+    <div class="saig-qr-card"><p>正在生成二维码…</p></div>
+  </div>
+  <div class="saig-qr-foot">
+    <span class="saig-qr-tip">两端共用服务端持久化档案</span>
+    <button type="button" id="qrDoneBtn" class="blue" data-close>完成</button>
+  </div>
+</dialog>
+
+<script src="./assets/qr-browser.js"></script>
+<script src="./assets/data.js"></script>
+<script src="./assets/engine.js"></script>
+<script src="./assets/metrics.js"></script>
+<script src="./assets/dossier.js"></script>
+<script src="./assets/report.js"></script>
+<script src="./assets/measurement.js"></script>
+<script src="./assets/app.js"></script>
+<script src="./assets/agent-simple.js"></script>
+<link rel="stylesheet" href="./demo-autoplay.css">
+<script defer src="./demo-autoplay.js"></script>
+</body>
+</html>

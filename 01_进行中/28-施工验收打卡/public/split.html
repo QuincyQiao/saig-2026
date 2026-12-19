@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>蜂鸟创意 #28 · 双端协同分屏演示</title>
+<link rel="icon" href="./img/brand-logo.png">
+<link rel="stylesheet" href="./app.css">
+<style>
+  .split-main { max-width: 1520px; margin: 0 auto; padding: 14px 18px 20px; display: grid; gap: 12px; }
+  .split-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; }
+  .split-hint { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12.5px; color: var(--ink-2); }
+  .split-hint code { font-family: var(--mono); background: var(--sunk); padding: 1px 6px; border-radius: 4px; color: var(--steel); }
+  .split-grid { display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 14px; align-items: start; }
+  .phone-shell { background: var(--panel); border: 1px solid #C5D0DB; border-radius: 24px; box-shadow: 0 12px 30px -16px rgba(22, 32, 42, .35); overflow: hidden; display: flex; flex-direction: column; }
+  .desk-shell { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--sh); overflow: hidden; display: flex; flex-direction: column; }
+  .shell-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; font-size: 12px; font-weight: 600; border-bottom: 1px solid var(--line-s); background: #F8FAFC; }
+  .shell-top .pill { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--steel-s); color: var(--steel); }
+  .shell-top .pill.mgr { background: var(--amber-s); color: var(--amber); }
+  .phone-shell iframe { width: 100%; height: 780px; border: 0; display: block; background: var(--bg); }
+  .desk-shell iframe { width: 100%; height: 780px; border: 0; display: block; background: var(--bg); }
+  @media (max-width: 1040px) {
+    .split-grid { grid-template-columns: 1fr; }
+    .phone-shell { max-width: 390px; width: 100%; margin: 0 auto; }
+  }
+</style>
+<link rel="stylesheet" href="./field.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img class="codex-brand-icon" src="./img/brand-logo.png" width="32" height="32" alt="">
+    <b>蜂鸟创意</b><span>双端协同分屏演示</span>
+  </div>
+  <div class="redline" style="margin-left:auto">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.3-2.9 7.9-7 9.5-4.1-1.6-7-5.2-7-9.5V6z"/><path d="M9.2 12.2l2 2 3.8-4"/></svg>
+    <span>各端独立登录 · 资料仅限内部查阅</span>
+  </div>
+  <button type="button" class="ghost sm saig-qr-btn" id="qrBtn">局域网扫码入场</button>
+  <a class="ghost sm" style="text-decoration:none" href="./">返回单端入口</a>
+</header>
+
+<main class="split-main">
+  <section class="card split-bar">
+    <div class="split-hint">
+      <b>现场协同</b>
+      <span>施工师傅和负责人使用各自的项目口令登录。下发的整改单会在施工端置顶。</span>
+    </div>
+    <div class="row gap">
+      <button type="button" class="ghost sm" id="reloadBothBtn">刷新双端视图</button>
+    </div>
+  </section>
+
+  <section class="split-grid">
+    <div class="phone-shell">
+      <div class="shell-top">
+        <span>施工师傅手机端（390px）</span>
+        <span class="pill">?portal=crew</span>
+      </div>
+      <iframe id="crewFrame" src="./?portal=crew&embed=1" title="施工师傅手机端"></iframe>
+    </div>
+    <div class="desk-shell">
+      <div class="shell-top">
+        <span>项目经理指挥台（实时总控与人工安全签认）</span>
+        <span class="pill mgr">?portal=manager</span>
+      </div>
+      <iframe id="mgrFrame" src="./?portal=manager&embed=1" title="项目经理指挥台"></iframe>
+    </div>
+  </section>
+</main>
+
+<dialog id="qrDialog" aria-label="局域网扫码入场二维码">
+  <div class="dhead">
+    <div><b>局域网扫码入场二维码</b> <span class="mute small">二维码不含登录信息，扫码后仍需输入项目口令。</span></div>
+    <button class="ghost icon" id="qrClose" aria-label="关闭"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+  </div>
+  <div class="qr-modal-body" id="qrModalBody"></div>
+</dialog>
+
+<script defer src="./qr.js"></script>
+<script type="module" src="./split.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# 蜂鸟创意 · 活动工程四步一体机 (fengniao-t05) · 8826
+name: fengniao-t05
+services:
+  fengniao-t05:
+    build: .
+    env_file: .env
+    environment:
+      ENTERPRISE_LOCK: "1"
+      ENTERPRISE_ADMIN_PIN: "${ENTERPRISE_ADMIN_PIN:?Set ENTERPRISE_ADMIN_PIN in .env}"
+      HOST: "0.0.0.0"
+      PORT: "8826"
+      DATA_DIR: /app/data
+    ports:
+      - "127.0.0.1:8905:8826"
+    volumes:
+      - enterprise-data:/app/data
+    restart: unless-stopped
+volumes:
+  enterprise-data: {}

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>平安街区 · 紧急救助复核台</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./public/styles.css" />
+  <link rel="stylesheet" href="./live-synth.css" />
+</head>
+<body>
+  <div class="compliance-strip">
+    <div class="compliance-tags">
+      <span class="pill warn">平安街区 · 公开模拟版 · 仅使用合成样例</span>
+      <span class="pill ok" id="badge-offline">画面本地分析</span>
+      <span class="pill ok" id="badge-noface">仅看人体轮廓</span>
+      <span class="pill ok" id="badge-advisory">仅作「救助提醒 · 待人工复核」</span>
+    </div>
+    <div class="compliance-actions">
+      <span id="engine-status-text" style="color:#94a3b8;">样例载入中</span>
+      <a class="btn sm ghost-dark" href="/split.html">双端分屏</a>
+      <button class="btn sm ghost-dark saig-qr-btn" id="qrBtn" type="button">扫码接单</button>
+      <button class="btn sm ghost-dark" id="btn-open-tech-drawer" type="button">样例核对</button>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <h1>平安街区 · 紧急救助复核台</h1>
+      <div class="subtitle">持续倒地即时提醒 · 值班复核派员救助</div>
+    </div>
+    <div class="threshold-control">
+      <label for="threshold-input"><strong>持续低姿超过</strong></label>
+      <input id="threshold-input" type="number" min="1" max="60" value="10" />
+      <span>秒提醒</span>
+      <button class="btn primary sm" id="btn-save-threshold" type="button">应用阈值</button>
+    </div>
+  </header>
+
+  <nav class="nav-tabs" role="tablist">
+    <div class="nav-tabs-left">
+      <button class="nav-tab active" data-tab="alerts" type="button">
+        救助复核 <span class="tab-badge" id="pending-badge">0</span>
+      </button>
+      <button class="nav-tab" data-tab="sequences" type="button">连续画面回放</button>
+      <button class="nav-tab" data-tab="live" type="button">现场图片即时复核</button>
+    </div>
+    <div style="font-size:12px;color:var(--text-muted);white-space:nowrap;" id="sse-status-label">双端实时联动就绪</div>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: 紧急救助复核台 -->
+    <section class="view-panel active" id="view-alerts">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">待人工复核救助</div>
+          <div class="kpi-value warn" id="kpi-pending">0</div>
+          <div class="kpi-sub">需值班人员点击确认或解除</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">已派街面赶赴</div>
+          <div class="kpi-value danger" id="kpi-dispatch">0</div>
+          <div class="kpi-sub">实时推送截图与点位至救助手机</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">已核实正常 / 歇脚无碍</div>
+          <div class="kpi-value ok" id="kpi-normal">0</div>
+          <div class="kpi-sub">含值班复核与街面回传无碍</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">持续门槛</div>
+          <div class="kpi-value" id="kpi-threshold">10 秒</div>
+          <div class="kpi-sub">持续超过门槛才提醒</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">信息保护</div>
+          <div class="kpi-value ok">匿名</div>
+          <div class="kpi-sub">零人脸识别 · 匿名编号</div>
+        </div>
+      </div>
+
+      <div class="advisory-banner">
+        <div>
+          <strong>合成演练</strong>　核对低姿时长、周围环境与点位后，由值班人员决定是否派员。
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <a class="btn sm outline-accent" href="/patrol.html">打开街面救助手机端</a>
+          <button class="btn sm" id="btn-refresh-alerts" type="button">刷新列表</button>
+        </div>
+      </div>
+
+      <div class="alert-list" id="alert-list"></div>
+    </section>
+
+    <!-- TAB 2: 连续倒地回放演练 -->
+    <section class="view-panel" id="view-sequences">
+      <div class="split-grid">
+        <div class="card">
+          <h2>街区连续画面演练场景（5 组）</h2>
+          <div id="sequence-list"></div>
+        </div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+            <div>
+              <h2 id="seq-active-title" style="margin-bottom:2px;">请选择演练场景</h2>
+              <div id="seq-active-desc" style="font-size:12px;color:var(--text-muted);"></div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn primary sm" id="btn-seq-play" type="button">自动回放画面</button>
+              <button class="btn sm" id="btn-seq-emit" type="button">写入紧急救助复核台</button>
+            </div>
+          </div>
+
+          <div class="snapshot-wrap" style="max-width:740px;">
+            <canvas id="seq-canvas" width="640" height="420"></canvas>
+          </div>
+
+          <div style="margin-top:12px;">
+            <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:600;">
+              <span id="seq-timer-label">持续倒地计时：0.0 s / 10 秒</span>
+              <span id="seq-status-label">等待分析</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="seq-progress-fill" style="width:0%"></div>
+            </div>
+          </div>
+
+          <div class="timeline-bar" id="seq-timeline"></div>
+          <div class="plain-evidence-box" id="seq-summary-box"></div>
+          <div id="reviewGuide" class="review-guide" role="status" hidden></div>
+          <details class="tech-fold">
+            <summary>查看姿态依据</summary>
+            <div class="meta-grid" id="seq-metrics" style="margin-bottom:0;"></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 现场图片即时复核 -->
+    <section class="view-panel" id="view-live">
+      <div class="split-grid">
+        <div class="card">
+          <h2>现场上传本地图片即时核验</h2>
+          <p style="font-size:12px;color:var(--text-muted);margin-top:0;">
+            在线模拟核验（绝不上传任何云端），支持任意街区测试图或照片（JPG/PNG/HEIC/WebP），自动屏蔽面部区域，单图 1 秒内出结果。
+          </p>
+
+          <div class="dropzone" id="dropzone" hidden inert>
+            <div style="font-weight:700;color:var(--navy);margin-bottom:4px;">点击选择图片或拖拽到此处</div>
+            <div style="font-size:12px;color:var(--text-muted);">图片现场图片仅在本机处理。</div>
+            <input type="hidden" disabled id="file-input" accept="image/*" style="display:none;" />
+          </div>
+
+          <div class="form-row">
+            <label for="live-camera-select">测试点位标签</label>
+            <select id="live-camera-select">
+              <option value="黎黄陂路北口-CAM02">黎黄陂路北口 · 02 号机位</option>
+              <option value="胜利街社区广场-CAM01">胜利街社区广场 · 01 号机位</option>
+              <option value="黎黄陂路步行街-CAM03">黎黄陂路步行街 · 03 号机位</option>
+              <option value="巴公房子广场长椅-CAM04">巴公房子广场长椅 · 04 号机位</option>
+              <option value="汉口江滩步道-CAM05">汉口江滩步道 · 05 号机位</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <label for="live-sim-duration">模拟持续倒地时长（秒，用于验证 10 秒提醒门槛）</label>
+            <input type="number" id="live-sim-duration" min="0" max="60" value="11" />
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <button class="btn primary" id="btn-live-analyze" type="button" disabled>重新本地复核</button>
+            <button class="btn" id="btn-live-emit-alert" type="button" disabled>满足门槛时生成救助提醒</button>
+          </div>
+
+          <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px;">
+            <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:8px;">快速载入内置演示图对比：</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;" id="quick-sample-buttons"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <h2 style="margin:0;">即时姿态复核结果（匿名轮廓）</h2>
+            <span class="status-chip pending_review" id="live-result-chip">请选择测试图</span>
+          </div>
+
+          <div class="snapshot-wrap" style="max-width:740px;">
+            <canvas id="live-canvas" width="640" height="420"></canvas>
+          </div>
+
+          <div class="plain-evidence-box" id="live-reason-box" style="margin-top:12px;">
+            点击快捷样例，查看分析过程和结果。
+          </div>
+
+          <details class="tech-fold">
+            <summary>查看姿态依据</summary>
+            <div class="meta-grid" id="live-metrics" style="margin-bottom:0;">
+              <div class="meta-item"><span>检测依据</span><strong>-</strong></div>
+              <div class="meta-item"><span>画面尺寸</span><strong>-</strong></div>
+              <div class="meta-item"><span>躯干与地面夹角</span><strong>-</strong></div>
+              <div class="meta-item"><span>肩髋垂直高差比</span><strong>-</strong></div>
+              <div class="meta-item"><span>外接框宽高比</span><strong>-</strong></div>
+              <div class="meta-item"><span>膝关节屈曲角</span><strong>-</strong></div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 样例核对抽屉 -->
+  <div class="drawer-backdrop" id="tech-drawer-backdrop"></div>
+  <aside class="tech-drawer" id="tech-drawer" aria-label="姿态依据与样例核对">
+    <div class="drawer-head">
+      <h2>姿态依据与样例核对</h2>
+      <button class="btn sm ghost-dark" id="btn-close-tech-drawer" type="button">关闭抽屉</button>
+    </div>
+    <div class="drawer-body">
+      <div class="card" style="margin-bottom:16px;">
+        <h2>如何区分倒地与蹲坐</h2>
+        <p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;">
+          重点核对躯干与地面的夹角、支撑点和连续低姿时长。蹲坐或弯腰时，结合膝部和脚踝位置判断是否仍有支撑。
+        </p>
+        <div class="meta-grid" style="margin-bottom:0;">
+          <div class="meta-item"><span>观测范围</span><strong>人体姿态与持续时间</strong></div>
+          <div class="meta-item"><span>关节白名单</span><strong>14 躯干/四肢点（0 面部点）</strong></div>
+          <div class="meta-item"><span>躯干与地面夹角</span><strong>倒地 0°~32° / 正常 ≥36°</strong></div>
+          <div class="meta-item"><span>肩髋垂直高差比</span><strong>贴地近水平 ≤0.54</strong></div>
+          <div class="meta-item"><span>外接框宽高比</span><strong>横向延展 ≥1.32 判定参考</strong></div>
+          <div class="meta-item"><span>臀踝支撑高差与膝角</span><strong>辅助区分蹲坐和系鞋带</strong></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div>
+            <h2 style="margin-bottom:3px;">24 场景样例核对（10 倒地晕倒 + 14 坐/蹲/系鞋带/拍照下蹲干扰）</h2>
+            <div style="font-size:12px;color:var(--text-muted);">
+              将合成场景中的识别结果与标注逐一核对。样例表现不等同于实际街区表现。
+            </div>
+          </div>
+          <button class="btn primary" id="btn-run-benchmark" type="button">运行 24 场景样例核对</button>
+        </div>
+
+        <div class="kpi-grid" style="margin-top:14px;margin-bottom:0;" id="bench-kpis">
+          <div class="kpi-card">
+            <div class="kpi-label">倒地事件召回率（目标 ≥85%）</div>
+            <div class="kpi-value ok" id="bm-recall">-</div>
+            <div class="kpi-sub" id="bm-recall-sub">点击按钮实时运行</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">正常动作误报率（目标 ≤10%）</div>
+            <div class="kpi-value ok" id="bm-fpr">-</div>
+            <div class="kpi-sub" id="bm-fpr-sub">涵盖坐/蹲/系鞋带/拍照下蹲</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">已核对样例</div>
+            <div class="kpi-value" id="bm-latency">-</div>
+            <div class="kpi-sub" id="bm-engine">-</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">命中 / 漏报 / 误报 / 正常</div>
+            <div class="kpi-value" id="bm-cm">-</div>
+            <div class="kpi-sub">总体准确率 <span id="bm-acc">-</span></div>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn sm primary" data-filter="all" type="button">全部场景（24）</button>
+            <button class="btn sm" data-filter="fall" type="button">倒地/晕倒场景（10）</button>
+            <button class="btn sm" data-filter="normal" type="button">正常动作干扰（14）</button>
+          </div>
+          <div style="font-size:12px;color:var(--text-muted);">点击卡片可在「现场图片即时复核」查看 14 关节点骨架</div>
+        </div>
+
+        <div class="sample-grid" id="sample-grid"></div>
+      </div>
+
+      <div class="card">
+        <h2>红线合规自检清单（一票否决硬约束）</h2>
+        <table class="redline-table">
+          <thead>
+            <tr>
+              <th>红线条款</th>
+              <th>工程硬拦截措施</th>
+              <th>实时状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>不做人脸识别、不做身份比对、不输出任何个人身份信息</td>
+              <td>仅使用匿名目标编号，关节信息不包含面部点。</td>
+              <td><strong style="color:var(--ok);">已启用</strong></td>
+            </tr>
+            <tr>
+              <td>所有识别结果只作「救助提醒 · 待人工复核」，不自动定性、不自动处置</td>
+              <td>提醒卡片默认 为待人工复核，须值班人员点击「确认派员赶赴 / 标为正常动作 / 解除提示」并联动街面手机端留痕</td>
+              <td><strong style="color:var(--ok);">已启用</strong></td>
+            </tr>
+            <tr>
+              <td>仅传递匿名统计量，不向外部发送图像</td>
+              <td>画面在本机分析，辅助研判只使用合成样例的统计量。</td>
+              <td><strong style="color:var(--ok);">已启用</strong></td>
+            </tr>
+            <tr>
+              <td>不使用真实监控图片，内置测试图显式标注 AI 合成演示图，不上公共大屏</td>
+              <td>全部测试图由本地脚本离线合成并烧录水印，界面显著标注「平安街区 · 公开模拟版 · 仅使用合成样例」</td>
+              <td><strong style="color:var(--ok);">已启用</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 局域网离线二维码弹窗 -->
+  <dialog class="qr-dialog" id="qrDialog" aria-label="局域网扫码连街面救助手机">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <strong>局域网扫码连街面救助手机端</strong>
+      <button class="btn sm" id="qrClose" type="button">关闭</button>
+    </div>
+    <div class="qr-svg-wrap" id="qrCanvas">正在生成离线二维码…</div>
+    <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">
+      同一局域网手机扫码即开「街面救助手机端」，接收指挥席派员指令、现场截图、点位与倒地秒数，仅用合成样例中转。
+    </div>
+    <code id="qrUrl" style="display:block;font-size:11px;word-break:break-all;background:var(--surface-alt);padding:6px 8px;border-radius:6px;border:1px solid var(--border);"></code>
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      <a class="btn primary sm" style="flex:1;" href="/split.html">进入双端同屏演示</a>
+      <a class="btn sm" style="flex:1;" href="/patrol.html">直接打开手机端</a>
+    </div>
+  </dialog>
+
+  <script defer src="/qr.js"></script>
+  <script type="module" src="./public/app.js"></script>
+  <script defer src="./live-synth.js"></script>
+</body>
+</html>

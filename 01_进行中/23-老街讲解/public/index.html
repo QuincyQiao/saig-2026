@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>江岸老街志 · 历史建筑故事讲解</title>
+    <link rel="icon" type="image/png" href="./img/brand-logo.png">
+  <link rel="stylesheet" href="./styles.css" />
+<link rel="stylesheet" href="./conversation.css">
+  <link rel="stylesheet" href="./guide.css">
+  <script src="./conversation.js"></script>
+  <script src="./guide.js"></script>
+</head>
+<body class="atlas">
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="brand">
+        <img class="brand-mark codex-brand-icon" src="./img/brand-logo.png" width="36" height="36" alt="">
+        <div class="brand-text">
+          <h1 class="brand-title" id="brandTitle">江岸老街志</h1>
+          <span class="brand-meta" id="brandMeta">12 处历史建筑 · 2026-12-18</span>
+        </div>
+      </div>
+      <div class="toolbar">
+        <a class="btn" href="./tour.html" id="navTourLink">随身导览</a>
+        <a class="btn" href="./curator.html" id="navCuratorLink">策展室</a>
+        <button type="button" class="btn" id="qrBtn">门牌二维码</button>
+        <div class="seg" role="group" aria-label="Language">
+          <svg class="icon seg-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h9M7.5 3v2M5 5c.6 3.4 2.9 6.2 6 7.6M10 5c-.7 3.8-3.2 6.9-6.5 8.4"/><path d="M12.5 21l4-9.5 4 9.5M14 17.6h5"/></svg>
+          <button type="button" id="langZh" aria-pressed="true">中文</button>
+          <button type="button" id="langEn" aria-pressed="false">EN</button>
+        </div>
+        <button type="button" class="btn" id="openSourcesBtn">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7.5h6M9 11h4"/></svg>
+          <span id="sourcesBtnLabel">出处清单</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Column: Heritage Map & Selected Building Dossier -->
+    <section class="panel folio" aria-label="江岸老街人文导览图与建筑档案">
+      <div class="site-nav"><select id="sitePicker" aria-label="选择建筑"></select>
+       <button id="atlasToggle" type="button" aria-controls="streetMap" aria-expanded="false">街区地图</button>
+       <button id="turnLeaf" type="button">下一站 →</button>
+      </div>
+      <div id="streetMap" hidden>
+      <div class="panel-head">
+        <h2 class="section-title" id="mapSectionTitle">江岸红砖人文地图</h2>
+        <div class="filter-row" id="categoryFilters" role="group" aria-label="建筑分类"></div>
+      </div>
+
+      <div class="map-wrap">
+        <svg id="heritageMap" class="heritage-map" viewBox="0 0 560 430" role="img" aria-label="江岸老街及周边历史建筑示意图"></svg>
+        <div class="map-caption">
+          <span><svg class="legend-key" viewBox="0 0 34 10" aria-hidden="true"><circle cx="5" cy="5" r="3.6" fill="#FFFDF8" stroke="#9E3B2E" stroke-width="1.6"/><path d="M12 5h22" stroke="#9E3B2E" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="3 3"/></svg><span id="mapCaptionLeft">历史建筑 · 步行串联</span></span>
+          <span id="mapCaptionRight">示意图，非导航</span>
+        </div>
+      </div>
+
+      <div class="building-strip" id="buildingStrip"></div>
+
+      </div>
+      <article class="dossier" id="dossierCard" aria-live="polite"></article>
+    </section>
+
+    <!-- Right Column: Bilingual QA + Web Speech Audio Console -->
+    <section class="panel qa-panel" aria-label="老街故事双语问答与语音播报">
+      <div class="panel-head">
+        <h2 class="section-title" id="qaSectionTitle">史实故事讲解</h2>
+        <span class="badge badge-aigc" id="guardBadge">史实附出处</span>
+      </div>
+
+      <div class="speech-bar">
+        <div class="speech-left">
+          <div class="waveform" id="waveform" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <span id="speechStatus" role="status">语音导览待命</span>
+        </div>
+        <div class="speech-controls">
+          <label for="rateSelect" class="sr-only">语速</label>
+          <select id="rateSelect" class="rate-select" title="语速">
+            <option value="0.85">0.85×</option>
+            <option value="1" selected>1.0×</option>
+            <option value="1.2">1.2×</option>
+          </select>
+          <button type="button" class="btn btn-ghost" id="pauseResumeBtn" disabled>暂停</button>
+          <button type="button" class="btn btn-ghost" id="replayBtn" disabled>重播</button>
+          <button type="button" class="btn btn-ghost" id="stopSpeechBtn" disabled>停止</button>
+        </div>
+      </div>
+
+      <section class="ai-judge-card" id="aiJudgeCard" hidden aria-label="AI 建筑定位与史实边界裁决"></section>
+
+      <div class="chat-stream" id="chatStream" aria-live="polite"></div>
+
+      <div class="quick-bar" id="quickPrompts"></div>
+
+      <form class="ask-form" id="askForm">
+        <div class="ask-field">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.6-4.6"/></svg>
+          <input
+            type="text"
+            id="askInput" maxlength="240"
+            class="ask-input"
+            autocomplete="off"
+            aria-label="提问"
+            placeholder="问建筑年代、故事、地址、开放时间，或输入英文提问…"
+          />
+        </div>
+        <button type="submit" class="btn btn-primary" id="askSubmitBtn">提问</button>
+      </form>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <span id="footLeft">《武汉旅游产品手册2026》摘录及政府公开资料 · 开放信息请以场馆公告为准</span>
+    <span id="footRight">墨以文化 · 江岸老街志</span>
+  </footer>
+
+  <!-- Quick QR Plaque Modal -->
+  <div class="qr-modal-backdrop" id="qrModalBackdrop" aria-hidden="true">
+    <div class="qr-modal-card" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+      <h3 class="qr-modal-title" id="qrModalTitle">手机扫码听讲门牌</h3>
+      <div class="qr-modal-sub" id="qrModalSub">扫码直达当前老建筑移动导览页</div>
+      <img id="qrModalImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="建筑导览二维码" />
+      <div class="qr-modal-actions">
+        <a class="btn btn-primary" id="qrModalOpenTour" href="./tour.html">打开游客导览端</a>
+        <a class="btn" href="./curator.html" id="qrModalOpenCurator">进入策展后台</a>
+        <button type="button" class="btn" id="closeQrModalBtn">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Source Catalog Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="sourcesDrawer" aria-hidden="true" aria-label="史实出处清单总表">
+    <div class="drawer-head">
+      <div>
+        <h2 class="section-title" id="drawerTitle">出处清单总表</h2>
+        <div class="drawer-subtitle" id="drawerSubtitle">12 处建筑 · 手册页码与政府公开资料</div>
+      </div>
+      <div class="drawer-actions">
+        <a class="btn btn-primary" href="./api/sources?download=1" id="downloadSourcesBtn">下载 出处清单.md</a>
+        <button type="button" class="btn" id="closeSourcesBtn">关闭</button>
+      </div>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+    <script defer src="./qr.js"></script>
+  <script defer src="./voice-player.js"></script>
+  <script defer src="./app.js"></script>
+</body>
+</html>

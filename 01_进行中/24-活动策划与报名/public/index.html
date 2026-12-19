@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F6F2E9" />
+  <title>墨以文化 · 文化活动策划与报名助手</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./demo-autoplay.css">
+  <link rel="stylesheet" href="./conversation.css">
+  <script defer src="./conversation.js"></script>
+  <script defer src="./presentation.js"></script>
+  <script defer src="./qr-scanner.js"></script>
+  <link rel="icon" type="image/png" href="./art/brand-logo.png">
+<script src="./staff-login.js" defer></script>
+</head>
+<body class="producer">
+  <header class="topbar no-print">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img class="brand-mark codex-brand-icon" src="./art/brand-logo.png" alt="">
+        <div>
+          <div class="brand-title">江岸活动策划室</div>
+          <div class="brand-sub">江岸区墨以文化</div>
+        </div>
+      </div>
+
+      <div class="topbar-controls" data-staff-actions>
+        <span data-approval></span>
+        <select id="activitySelect" class="activity-select" aria-label="切换当前文化活动"></select>
+        <button id="btnDualToggle" class="btn saig-dual-only" type="button" aria-pressed="false">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="11" height="16" rx="2"/><rect x="16" y="7" width="5" height="13" rx="1.5"/></svg>
+          <span>票页预览</span>
+        </button>
+        <button id="btnComplianceDrawer" class="btn" type="button" aria-expanded="false" aria-controls="complianceDrawer">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 5 6v5.4c0 4.3 2.9 8 7 9.4 4.1-1.4 7-5.1 7-9.4V6l-7-2.8Z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg>
+          <span>使用记录</span>
+        </button>
+        <button id="btnOpenNew" class="btn btn-primary" type="button">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>新建活动</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="workbench-split" id="workbenchSplit">
+  <main class="container">
+    <!-- 顶部折叠抽屉：使用记录（隔离红线自检） -->
+    <section id="complianceDrawer" class="card compliance-drawer no-print" hidden aria-label="使用记录抽屉">
+      <div class="card-head">
+        <h2>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 5 6v5.4c0 4.3 2.9 8 7 9.4 4.1-1.4 7-5.1 7-9.4V6l-7-2.8Z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg>
+          本场数据使用记录
+        </h2>
+        <div class="head-actions">
+          <span class="badge badge-indigo">按场次独立记录</span>
+          <button id="btnCloseComplianceDrawer" class="btn btn-sm btn-ghost" type="button" aria-label="收起使用记录">
+            <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>收起
+          </button>
+        </div>
+      </div>
+      <p class="card-note">这里只显示本场的操作摘要，报名名单不能跨场次使用。</p>
+      <div id="usageLedger" class="audit-list"></div><div class="redline-actions redline-actions-row" hidden>
+        <button id="btnTestCrossAccess" class="btn btn-sm btn-danger-outline" type="button">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/></svg>跨活动越权读取名单
+        </button>
+        <button id="btnTestMarketingBlock" class="btn btn-sm btn-danger-outline" type="button">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/></svg>二次营销 / 下期推销群发
+        </button>
+        <button id="btnTestCrossExport" class="btn btn-sm btn-danger-outline" type="button">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/></svg>跨活动合并导出名单
+        </button>
+      </div>
+      <pre hidden id="securityTestOutput" class="security-result" aria-live="polite"></pre>
+    </section>
+    <!-- 活动概览（刊头） -->
+    <section class="hero-card no-print" aria-labelledby="heroTitle">
+      <figure id="editionArt"><img id="heroArt" alt=""><figcaption>AI 辅助生成插画</figcaption></figure>
+      <div class="hero-main">
+        <div class="hero-tags">
+          <span id="heroCategory" class="badge badge-indigo">文化活动</span>
+          <span id="heroScopeBadge" class="badge badge-neutral"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>独立隔离域</span>
+        </div>
+        <h1 id="heroTitle">加载中…</h1>
+        <div class="hero-meta">
+          <span id="heroDate"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>—</span>
+          <span id="heroLocation"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.4"/></svg>—</span>
+        </div>
+      </div>
+      <div class="hero-stats" role="group" aria-label="本活动实时计数">
+        <div class="stat-pill">
+          <strong id="statRegistered">0/0</strong>
+          <span>报名 / 上限</span>
+          <div class="stat-meter" id="statRegisteredMeter" aria-hidden="true"><i></i></div>
+        </div>
+        <div class="stat-pill">
+          <strong id="statCheckedIn">0</strong>
+          <span>已签到</span>
+        </div>
+        <div class="stat-pill">
+          <strong id="statReminders">0</strong>
+          <span>提醒轮次</span>
+        </div>
+      </div>
+      <div class="privacy-strip" id="heroPrivacy" role="note">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 5 6v5.4c0 4.3 2.9 8 7 9.4 4.1-1.4 7-5.1 7-9.4V6l-7-2.8Z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg>
+        <strong>报名信息只用于本活动</strong>
+        <span class="privacy-detail">仅作签到核验与行前提醒，按活动隔离存储，不跨活动复用，不做二次营销。</span>
+      </div>
+    </section>
+
+    <div class="release-row no-print">
+      <div><strong id="releaseState">读取本场安排</strong><span id="releaseHint"></span></div>
+      <button class="btn btn-primary" type="button" id="publishEvent" hidden>确认发布</button>
+      <button class="btn" type="button" id="visitDesk">报名与核销 →</button>
+    </div>
+    <!-- 四大核心工作流标签 -->
+    <nav class="tabs no-print" role="tablist" aria-label="活动工作流">
+      <button class="tab-btn active" data-tab="plan" type="button" role="tab" aria-selected="true"><span class="tab-no">01</span>活动策划</button>
+      <button class="tab-btn" data-tab="poster" type="button" role="tab" aria-selected="false"><span class="tab-no">02</span>文化海报</button>
+      <button class="tab-btn" data-tab="registration" type="button" role="tab" aria-selected="false"><span class="tab-no">03</span>报名核销</button>
+      <button class="tab-btn" data-tab="summary" type="button" role="tab" aria-selected="false"><span class="tab-no">04</span>活动复盘</button>
+    </nav>
+
+    <!-- 视图 1：活动策划 -->
+    <section id="panel-plan" class="tab-panel active">
+      <!-- 发布前核查卡：活动冲突核查 · 文案合规改写 · 报名风险筛查 -->
+      <section id="aiReviewCard" class="card ai-review" aria-labelledby="aiReviewTitle">
+        <div class="ai-review-head">
+          <h2 id="aiReviewTitle">
+            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l1.8 4.7 4.7 1.8-4.7 1.8L12 16.5l-1.8-4.7L5.5 10l4.7-1.8L12 3.5Z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z"/></svg>
+            发布前核查
+          </h2>
+          <div id="aiReviewSummary" class="ai-review-summary"></div>
+        </div>
+        <div id="aiReviewList" class="ai-review-list"></div>
+      </section>
+
+      <!-- 场地与报名核查（真实后端裁决 + 磁盘审计留痕） -->
+      <section hidden id="aiJudgeCard" class="card ai-judge" aria-labelledby="aiJudgeTitle">
+        <div class="ai-judge-head">
+          <div class="ai-judge-title-wrap">
+            <h2 id="aiJudgeTitle">
+              <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 5 6v5.4c0 4.3 2.9 8 7 9.4 4.1-1.4 7-5.1 7-9.4V6l-7-2.8Z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg>
+              场地与报名核查
+            </h2>
+            <span id="aiJudgeVerdictBadge" class="verdict verdict-pass">等待核查</span>
+          </div>
+          <div class="head-actions">
+            <button id="btnRunAiJudge" class="btn btn-sm btn-indigo" type="button">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l1.8 4.7 4.7 1.8-4.7 1.8L12 16.5l-1.8-4.7L5.5 10l4.7-1.8L12 3.5Z"/></svg>
+              重新核查
+            </button>
+          </div>
+        </div>
+
+        <div class="ai-judge-toolbar">
+          <div hidden class="ai-judge-scenarios" role="group" aria-label="快捷场景裁决">
+            <button type="button" class="btn btn-sm" data-judge-preset="current">当前方案核查</button>
+            <button type="button" class="btn btn-sm" data-judge-preset="conflict">试测：展馆超容/夜场冲突</button>
+            <button type="button" class="btn btn-sm" data-judge-preset="copy">试测：极限词/缺AI标识</button>
+            <button type="button" class="btn btn-sm btn-danger-outline" data-judge-preset="redline">试测：隐私外发红线拦截</button>
+          </div>
+          <div class="ai-judge-probe">
+            <input id="aiJudgeCustomInput" class="input" placeholder="可选：输入待核查条件（如：85人老街展馆 / 暴雨无备选 / 收集身份证或外发赞助商）" aria-label="输入待裁决补充条件" />
+            <button id="btnRunCustomJudge" class="btn btn-sm btn-primary" type="button">执行裁决</button>
+          </div>
+        </div>
+
+        <div id="aiJudgeBody" class="ai-judge-body" aria-live="polite">
+          <div class="muted-line">正在同步当前活动的 AI 场地冲突与报名合规裁决…</div>
+        </div>
+
+        <div class="ai-judge-privacy" id="aiJudgePrivacyNotice" role="note">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+          <span><strong>隐私用途边界声明：</strong>报名信息仅用于本次活动签到核验与行前必要提醒，按活动 ID 严格隔离；严禁超范围收集身份证号/银行卡、严禁外发第三方或用于二次营销；触发隐私红线的敏感原文绝不落盘。</span>
+        </div>
+
+        <div class="ai-judge-override" id="aiJudgeOverrideBar">
+          <div class="ai-judge-override-controls">
+            <select id="aiJudgeOverrideSelect" class="select ai-judge-select" aria-label="选择复核意见">
+              <option value="EVENT_APPROVED">核查通过</option>
+              <option value="CONFLICT_ADJUST_NEEDED">冲突需调整</option>
+              <option value="COPY_FIX_REQUIRED">文案需修改</option>
+              <option value="REDLINE_BLOCKED">保留拦截</option>
+            </select>
+            <input id="aiJudgeOverrideNote" class="input ai-judge-note" placeholder="复核依据（请勿填写个人信息）" aria-label="复核依据" />
+            <button id="btnAiJudgeOverride" class="btn btn-sm btn-primary" type="button">记录复核意见</button>
+          </div>
+          <div id="aiJudgeHistory" class="ai-judge-history" aria-label="近期复核记录"></div>
+        </div>
+      </section>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>活动定位与核心亮点</h2>
+          <div class="head-actions">
+            <a id="btnExportMd" class="btn btn-sm" target="_blank">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>Markdown
+            </a>
+            <a id="btnExportHtml" class="btn btn-sm" target="_blank">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>独立 HTML
+            </a>
+            <button id="btnSavePlan" class="btn btn-sm btn-indigo" type="button">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>保存微调内容
+            </button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="editCoreValue">核心定位</label>
+            <textarea id="editCoreValue" class="textarea ta-sm"></textarea>
+          </div>
+          <div class="field">
+            <label for="editAudience">目标人群与规模</label>
+            <textarea id="editAudience" class="textarea ta-sm"></textarea>
+          </div>
+        </div>
+        <div id="highlightsList" class="highlight-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>筹备时间轴 <span class="badge badge-neutral num">筹备 · 当天 · 复盘</span></h2>
+        </div>
+        <div id="timelineGrid" class="timeline"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2>物料清单</h2></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>类别</th><th>物料</th><th>数量</th><th>责任组</th></tr></thead>
+              <tbody id="materialsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>现场动线与分工</h2></div>
+          <div id="routeList"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>风险预案</h2></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>风险项</th><th>等级</th><th>触发条件</th><th>应对预案</th></tr></thead>
+            <tbody id="risksBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>小红书文案</h2>
+            <button class="btn btn-sm" data-copy="xhs" type="button">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg>一键复制
+            </button>
+          </div>
+          <div class="field">
+            <label for="editXhsTitle">标题</label>
+            <input id="editXhsTitle" class="input" />
+          </div>
+          <div class="field">
+            <label for="editXhsBody">正文</label>
+            <textarea id="editXhsBody" class="textarea ta-md"></textarea>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>朋友圈文案</h2>
+            <button class="btn btn-sm" data-copy="moments" type="button">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg>一键复制
+            </button>
+          </div>
+          <div class="field">
+            <label for="editMomentsBody">正文</label>
+            <textarea id="editMomentsBody" class="textarea ta-lg"></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 视图 2：文化海报 -->
+    <section id="panel-poster" class="tab-panel">
+      <div class="grid-poster">
+        <div class="poster-stage">
+          <div class="poster-mode-bar no-print" role="group" aria-label="海报呈现方式">
+            <button type="button" class="btn btn-sm btn-primary" id="btnModeAiArt">AI 插画策展海报</button>
+            <button type="button" class="btn btn-sm" id="btnModeVector">纯矢量 SVG 海报</button>
+          </div>
+          <canvas id="posterCompositeCanvas" width="750" height="1050" aria-label="AI 策展插画活动海报合成预览"></canvas>
+          <img id="posterPreview" alt="江岸文化活动SVG海报预览" hidden />
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>主图与版式</h2>
+            <span class="badge badge-neutral num">1500×2100 · AIGC</span>
+          </div>
+
+          <div class="poster-art-box" id="ai-poster-art-bar">
+            <div class="poster-art-gen" hidden>
+              <input id="posterArtPrompt" class="input" maxlength="240" placeholder="描述想要的活动插画画面，如：黎黄陂路秋日梧桐红砖水彩插画" value="黎黄陂路梧桐树影下的红砖老里份建筑水彩插画，暖阳策展杂志风" />
+              <button id="btnPosterArtGen" class="btn btn-indigo btn-sm" type="button">AI 实时生图</button>
+            </div>
+            <div class="poster-art-status" id="posterArtStatus">精选老街策展插画已就绪</div>
+            <div class="poster-art-thumbs" id="posterArtThumbs"></div>
+          </div>
+
+          <div class="style-cards" id="posterStyleCards">
+            <button class="style-card" data-style="magazine" type="button">
+              <strong>杂志风</strong>
+              <span>江岸红砖 · 人文刊物</span>
+            </button>
+            <button class="style-card" data-style="exhibition" type="button">
+              <strong>展陈风</strong>
+              <span>深靛宣纸 · 美术馆特展</span>
+            </button>
+            <button class="style-card" data-style="market" type="button">
+              <strong>市集手绘风</strong>
+              <span>江风票根 · 朱砂印章</span>
+            </button>
+          </div>
+
+          <div class="field">
+            <label for="posterTitle">主标题</label>
+            <input id="posterTitle" maxlength="48" class="input" />
+          </div>
+          <div class="field">
+            <label for="posterSubtitle">副标题</label>
+            <input id="posterSubtitle" class="input" />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="posterDate">活动时间</label>
+              <input id="posterDate" class="input" />
+            </div>
+            <div class="field">
+              <label for="posterCapacity">名额上限</label>
+              <input id="posterCapacity" class="input" type="number" min="5" max="200" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="posterLocation">活动地点</label>
+            <input id="posterLocation" maxlength="72" class="input" />
+          </div>
+
+          <div class="btn-row" style="margin-top:18px;">
+            <button id="btnUpdatePoster" class="btn btn-indigo" type="button">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></svg>应用并刷新
+            </button>
+            <button id="btnDownloadSvg" class="btn btn-primary" type="button">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>下载 SVG
+            </button>
+            <button id="btnDownloadPng" class="btn" type="button">导出高清 PNG</button>
+            <button id="btnPrintPoster" class="btn" type="button">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 5 9h14a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 19 17h-2"/><rect x="7" y="14" width="10" height="6" rx="1"/></svg>打印
+            </button>
+          </div>
+
+          <div class="security-box compliance-row" aria-label="海报合规标识">
+            <span class="badge badge-aigc">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l1.8 4.7 4.7 1.8-4.7 1.8L12 16.5l-1.8-4.7L5.5 10l4.7-1.8L12 3.5Z"/></svg>AIGC 显式标识
+            </span>
+            <span class="badge badge-brick">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>二维码仅限本活动
+            </span>
+            <span class="badge badge-neutral">馆藏插画或原创矢量</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 视图 3：报名核销 -->
+    <section id="panel-registration" class="tab-panel">
+      <div class="grid-reg">
+        <!-- 左栏：独立 H5 报名表入口 -->
+        <div>
+          <div class="card">
+            <div class="card-head">
+              <h2>独立报名入口</h2>
+              <span class="badge badge-brick">仅限本活动</span>
+            </div>
+            <div class="qr-box">
+              <img id="regQrImg" alt="本活动独立报名二维码" />
+              <div id="regShareUrl" class="share-link"></div>
+              <div class="qr-actions">
+                <button id="btnCopyRegUrl" class="btn btn-sm" type="button">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg>复制链接
+                </button>
+                <a id="btnOpenRegPage" class="btn btn-sm btn-primary" target="_blank">
+                  打开报名页<svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg>
+                </a>
+                <button id="btnOpenDualFromReg" class="btn btn-sm btn-indigo saig-dual-only" type="button">
+                  预览报名页
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右栏：提醒发送 + 报名与签到名单 -->
+        <div>
+          <div class="card">
+            <div class="card-head">
+              <h2>票内提醒</h2>
+              <div class="head-actions" role="group" aria-label="提醒时点">
+                <button id="btnTiming24h" class="btn btn-sm btn-indigo" type="button"><span class="num">开场前 24 小时</span></button>
+                <button id="btnTiming2h" class="btn btn-sm" type="button"><span class="num">开场前 2 小时</span></button>
+              </div>
+            </div>
+            <div class="field">
+              <p class="card-note" id="dueInfo">开场前 24 小时和 2 小时自动写入本场电子票。本人可在票页查看。</p>
+              <label for="reminderMessage">补充提醒 · 仅限本场已授权参与者</label>
+              <textarea id="reminderMessage" class="textarea ta-xs"></textarea>
+            </div>
+            <div class="reminder-foot">
+              <span class="badge badge-neutral">
+                <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 5 6v5.4c0 4.3 2.9 8 7 9.4 4.1-1.4 7-5.1 7-9.4V6l-7-2.8Z"/></svg>自动拦截二次营销词
+              </span>
+              <button id="btnSendReminder" class="btn btn-primary" type="button">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 10 14M20.5 3.5l-6.5 17-4-6.5-6.5-4 17-6.5Z"/></svg>写入本场电子票
+              </button>
+            </div>
+            <div id="reminderHistory" style="margin-top:14px;"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div class="head-title-live">
+                <h2>报名名单与现场签到</h2>
+                <span id="regLiveBadge" class="badge badge-green"><i class="live-dot" aria-hidden="true"></i>自动更新</span>
+              </div>
+              <div class="quick-checkin">
+                <input id="quickTicketInput" class="input" placeholder="凭证号 / 扫码核销" aria-label="输入凭证号快捷签到" />
+                <button type="button" class="btn btn-sm btn-primary" id="scanPass">扫码核销</button>
+                <button id="btnQuickCheckIn" class="btn btn-sm btn-indigo" type="button">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M4 12h16"/></svg>核销签到
+                </button>
+                <button id="btnRefreshRegs" class="btn btn-sm" type="button" aria-label="刷新名单">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></svg>刷新
+                </button>
+                <button id="btnExportCsv" class="btn btn-sm" type="button">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>导出 CSV
+                </button>
+                <button id="btnImportCsv" class="btn btn-sm" type="button">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14"/></svg>导入签到表
+                </button>
+                <input id="csvImportInput" type="file" accept=".csv,text/csv" hidden />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>凭证号</th>
+                    <th>参与者</th>
+                    <th>脱敏联系</th>
+                    <th>授权</th>
+                    <th>签到</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="registrationsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>本场操作记录</h2><span class="badge badge-neutral">最近 8 条</span></div>
+            <div id="auditLogList" class="audit-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 视图 4：活动复盘小结 -->
+    <section id="panel-summary" class="tab-panel">
+      <div class="card no-print">
+        <div class="card-head">
+          <h2>一页复盘小结</h2>
+          <div class="head-actions">
+            <button id="btnGenerateSummary" class="btn btn-sm btn-indigo" type="button">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></svg>刷新复盘
+            </button>
+            <button id="btnDownloadSummaryMd" class="btn btn-sm" type="button">Markdown</button>
+            <button id="btnDownloadSummaryHtml" class="btn btn-sm" type="button">HTML</button>
+            <button id="btnPrintSummary" class="btn btn-sm btn-primary" type="button">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 5 9h14a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 19 17h-2"/><rect x="7" y="14" width="10" height="6" rx="1"/></svg>打印一页复盘
+            </button>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="summaryNoteInput">主理人现场观察</label>
+          <input id="summaryNoteInput" maxlength="260" class="input" placeholder="例如：巴公房子前光影出片率极高，建议下次增加15分钟互评互动时间。" />
+        </div>
+      </div>
+
+      <article id="summarySheet" class="summary-sheet"></article>
+    </section>
+  </main>
+
+  <!-- 右侧：票页预览（390px 市民手机画框 + 局域网真机扫码） -->
+  <aside id="dualPane" class="dual-pane saig-dual-only no-print" hidden aria-label="市民手机端票页预览">
+    <div class="dual-pane-head">
+      <div>
+        <strong>报名页预览</strong>
+        <div class="dual-pane-sub" id="dualActivityTitle">当前活动预览</div>
+      </div>
+      <div class="head-actions">
+        <button id="btnRefreshDual" class="btn btn-sm" type="button">刷新手机端</button>
+        <a id="dualOpenCitizenLink" class="btn btn-sm" target="_blank" rel="noopener">新窗口打开</a>
+      </div>
+    </div>
+
+    <div class="saig-phone-shell dual-phone-shell">
+      <div class="saig-phone-notch">
+        <span>随身电子票</span>
+        <span class="badge badge-green">实时联动</span>
+      </div>
+      <iframe id="dualPhoneIframe" class="dual-phone-iframe" title="市民手机端报名与电子票预览"></iframe>
+    </div>
+
+    <div class="dual-lan-card">
+      <div class="dual-lan-head">
+        <strong>手机扫码预览</strong>
+        <span class="badge badge-brick">无后台入口</span>
+      </div>
+      <div class="dual-lan-body">
+        <img id="dualLanQrImg" class="dual-lan-qr" alt="真机扫码进入市民报名页二维码" />
+        <div class="dual-lan-info">
+          <code id="dualLanUrl" class="dual-lan-url">正在获取局域网地址…</code>
+          <p class="dual-lan-tip">同 Wi-Fi 手机扫码直达市民端，报名或核销后双端状态 自动更新。</p>
+          <button id="btnCopyDualUrl" class="btn btn-sm" type="button">复制市民端链接</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+  </div>
+
+  <!-- 新建活动弹窗 -->
+  <div id="newActivityModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="card-head">
+        <h2 id="modalTitle">新建江岸文化活动</h2>
+        <button id="btnCloseModal" class="btn btn-sm btn-ghost" type="button" aria-label="关闭">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>关闭
+        </button>
+      </div>
+
+      <div class="preset-label">参考场景</div>
+      <div class="preset-chips" id="presetFillChips">
+        <button type="button" class="btn btn-sm" data-preset="0">黎黄陂路摄影沙龙</button>
+        <button type="button" class="btn btn-sm" data-preset="1">汉口江滩非遗市集</button>
+        <button type="button" class="btn btn-sm" data-preset="2">八七会址红色研学</button>
+        <button type="button" class="btn btn-sm" data-preset="custom">古德寺城市写生</button>
+      </div>
+
+      <form id="newActivityForm">
+        <div class="field">
+          <label for="newTitle">活动主题 *</label>
+          <input id="newTitle" maxlength="48" class="input" required placeholder="例如：咸安坊冬日黑胶读书沙龙" />
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="newDate">活动时间 *</label>
+            <input id="newDate" class="input" required placeholder="2026年12月28日（周一）15:00-17:30" />
+          </div>
+          <div class="field">
+            <label for="newCapacity">人数上限 *</label>
+            <input id="newCapacity" class="input" type="number" min="5" max="200" value="24" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="newLocation">活动地点 *</label>
+          <input id="newLocation" maxlength="72" class="input" required placeholder="例如：江岸区咸安坊民国里份文化空间" />
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="newStyle">默认海报版式</label>
+            <select id="newStyle" class="select">
+              <option value="magazine">杂志风（江岸红砖人文）</option>
+              <option value="exhibition">展陈风（深靛美术馆网格）</option>
+              <option value="market">市集手绘风（复古票根印章）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="newHost">主办方</label>
+            <input id="newHost" class="input" value="江岸区墨以文化" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="newNotes">特别说明（选填）</label>
+          <input id="newNotes" class="input" placeholder="如：适合零基础、自带手机或手账本即可" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="btnCancelModal" class="btn">取消</button>
+          <button type="submit" class="btn btn-primary">生成活动草稿</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="./agent-simple.css" />
+  <script defer src="./agent-simple.js"></script>
+  <link rel="stylesheet" href="./event.css">
+</body>
+</html>

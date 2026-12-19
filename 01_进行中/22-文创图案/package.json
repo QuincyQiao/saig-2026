@@ -1,0 +1,16 @@
+{
+  "name": "jiangan-heritage-pattern-studio",
+  "version": "2.0.0",
+  "description": "SAIG 2026 #22 老街文创图案设计助手（江岸区墨以文化）",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "samples": "node scripts/generate-samples.mjs",
+    "screenshots": "node scripts/capture-screenshots.mjs"
+  }
+}

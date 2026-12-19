@@ -1,0 +1,1533 @@
+{
+  "meta": {
+    "title": {
+      "zh": "江岸老街与周边历史建筑档案",
+      "en": "Historic places in and around Jiang’an"
+    },
+    "sourceDocument": "武汉旅游产品手册2026",
+    "checkedAt": "2026-10-28",
+    "buildingCount": 12,
+    "nullNotice": {
+      "zh": "暂无确切资料，手册摘录未载明",
+      "en": "No verified historical record found in the handbook excerpt"
+    },
+    "reviewedAt": "2026-12-18"
+  },
+  "buildings": [
+    {
+      "id": "bagong",
+      "order": 1,
+      "category": "lifen",
+      "chapter": "都市漫游",
+      "district": "江岸区",
+      "name": {
+        "zh": "巴公房子",
+        "en": "Bagong House"
+      },
+      "aliases": [
+        "巴公房子",
+        "巴公邸",
+        "武汉风貌巴公邸酒店",
+        "巴诺夫公寓",
+        "bagong",
+        "bagong house",
+        "bagong mansion",
+        "巴公",
+        "巴公房",
+        "巴公公寓",
+        "巴公邸酒店",
+        "巴公房子旧址",
+        "八公房子",
+        "巴公大楼",
+        "ba gong house",
+        "bagong apartments",
+        "bagong building",
+        "bagong hotel",
+        "panoff house",
+        "Bagong House",
+        "巴公邸大楼",
+        "巴公房",
+        "bagong residence"
+      ],
+      "yearNum": 1901,
+      "year": {
+        "zh": "1901年始建，1910年建成",
+        "en": "Started in 1901, completed in 1910"
+      },
+      "street": {
+        "zh": "洞庭街",
+        "en": "Dongting Street"
+      },
+      "address": {
+        "zh": "江岸区洞庭街78号附近",
+        "en": "Near 78 Dongting Street, Jiang'an District"
+      },
+      "price": {
+        "raw": "免费",
+        "zh": "免费（仅指外观游览）",
+        "en": "Free for exterior viewing"
+      },
+      "hours": {
+        "raw": "全天",
+        "zh": "全天（仅指外观游览）",
+        "en": "All day for exterior viewing"
+      },
+      "closedDays": [],
+      "summary": {
+        "zh": "俄国茶商巴诺夫兄弟于1901年开始兴建这座公寓，1910年建成。三角形楼体有红砖外墙和俄式装饰。如今这里是武汉风貌巴公邸酒店，内设万里茶道展览馆。",
+        "en": "The Panoff brothers, Russian tea merchants, began work on these apartments in 1901 and finished in 1910. Look for the triangular plan, red brick and Russian detailing. The building now houses the Wuhan Fengmao Bagong House Hotel and the Great Tea Road Exhibition Hall."
+      },
+      "tags": [
+        "公寓",
+        "历史建筑"
+      ],
+      "lon": 114.29437,
+      "lat": 30.58858,
+      "page": 65,
+      "sources": [
+        {
+          "doc": "武汉旅游产品手册2026",
+          "page": 65,
+          "label": "武汉旅游产品手册2026 · PDF第65页",
+          "checkedAt": "2026-10-28",
+          "kind": "handbook",
+          "factSummary": "俄式公寓，现为武汉风貌巴公邸酒店，内设万里茶道展览馆。江岸区洞庭街78号附近。免费（仅指外观游览）。全天（仅指外观游览）。",
+          "id": "SRC-02",
+          "factSummaryEn": "Russian-style apartments, now a hotel and Great Tea Road exhibition hall. Near 78 Dongting Street, Jiang'an District. Free for exterior viewing. All day for exterior viewing."
+        },
+        {
+          "id": "G-16",
+          "kind": "public",
+          "doc": "武汉市政府 · 武汉实施城市更新让老汉口焕发新活力",
+          "label": "武汉市政府 · 武汉实施城市更新让老汉口焕发新活力",
+          "url": "https://www.wuhan.gov.cn/sy/kwh/202412/t20241209_2495185.shtml",
+          "checkedAt": "2026-12-18",
+          "factSummary": "巴诺夫兄弟出资兴建，1910年建成。",
+          "factSummaryEn": "The Panoff brothers funded the building, completed in 1910."
+        },
+        {
+          "id": "G-01",
+          "kind": "public",
+          "doc": "武汉市政府 · 巴公房子复活记",
+          "label": "武汉市政府 · 巴公房子复活记",
+          "url": "https://www.wuhan.gov.cn/sy/whyw/202205/t20220525_1976737.shtml",
+          "checkedAt": "2026-12-18",
+          "factSummary": "巴诺夫兄弟建造公寓，1901年始建、1910年建成。三角形楼体、红砖和俄式装饰。",
+          "factSummaryEn": "Panoff brothers, apartments, 1901–1910, triangular plan, red brick and Russian detailing."
+        },
+        {
+          "id": "G-14",
+          "kind": "public",
+          "doc": "武汉市政府 · 春晚武汉地标地铁出行指引",
+          "label": "武汉市政府 · 春晚武汉地标地铁出行指引",
+          "url": "https://3g.wuhan.gov.cn/sy/whyw/202501/t20250131_2528060.shtml",
+          "checkedAt": "2026-12-18",
+          "factSummary": "可乘地铁1、6号线到大智路站，再步行前往。出行前请核对运营公告。",
+          "factSummaryEn": "Take Metro Line 1 or 6 to Dazhi Road Station and continue on foot. Check service notices before travel."
+        }
+      ],
+      "nearby": [
+        {
+          "id": "bayi-meeting",
+          "distanceM": 50
+        },
+        {
+          "id": "tongxingli",
+          "distanceM": 76
+        },
+        {
+          "id": "wb-ztybwg",
+          "distanceM": 109
+        }
+      ],
+      "followUps": {
+        "zh": [
+          "坐地铁怎么去巴公邸？",
+          "巴公房子有什么看点？",
+          "巴公房子附近还能逛哪里？"
+        ],
+        "en": [
+          "How do I get to Bagong House by metro?",
+          "Tell me about Bagong House.",
+          "What is near Bagong House?"
+        ]
+      },
+      "builder": {
+        "zh": "由俄国茶商巴诺夫兄弟共同出资兴建。",
+        "en": "The Panoff brothers, Russian tea merchants, financed construction.",
+        "ref": "G-16"
+      },
+      "metro": {
+        "zh": "可乘地铁1、6号线到大智路站，再步行前往。出行前请核对运营公告。",
+        "en": "Take Metro Line 1 or 6 to Dazhi Road Station and continue on foot. Check service notices before travel.",
+        "ref": "G-14"
+      }
+    },
+    {
+      "id": "pinghedabaochang",
+      "order": 2,
+      "category": "industrial",
+      "chapter": "都市漫游",
+      "district": "江岸区",
+      "name": {
+        "zh": "平和打包厂",
+        "en": "Pinghe Packing Plant"
+      },
+      "aliases": [
+        "平和打包厂",
+        "平和打包厂旧址",
+        "棉花打包厂",
+        "pinghedabaochang",
+        "pinghe packing plant",
+        "pinghe cotton packing plant",
+        "peace packing plant",
+        "peace packing factory",
+        "pinghe packing factory",
+        "cotton packing plant",
+        "平和打包工厂",
+        "平和打包场",
+        "平和包装厂",
+        "平和厂",
+        "平和棉花打包厂",
+        "pinghe cotton packing factory",
+        "pinghe factory",
+        "pinghe packing works",
+        "Pinghe Packing Plant"
+      ],
+      "yearNum": 1905,
+      "year": {
+        "zh": "1905年始建",
+        "en": "Construction began in 1905"
+      },
+      "street": {
+        "zh": "青岛路",
+        "en": "Qingdao Road"
+      },
+      "address": {
+        "zh": "江岸区青岛路10号",
+        "en": "10 Qingdao Road, Jiang'an District"
+      },
+      "price": {
+        "raw": "免费",
+        "zh": "免费",
+        "en": "Free"
+      },
+      "hours": {
+        "raw": "09:00—20:00",
+        "zh": "09:00—20:00",
+        "en": "09:00–20:00"
+      },
+      "closedDays": [],
+      "summary": {
+        "zh": "平和打包厂始建于1905年，曾用来打包棉花。钢筋混凝土厂房如今容纳摄影工作室、设计公司、文创店和艺术展厅。",
+        "en": "Construction began in 1905. This former cotton packing plant has a reinforced-concrete structure. Today it houses photography studios, design firms, craft shops and galleries."
+      },
+      "tags": [
+        "工业遗产",
+        "摄影",
+        "免费"
+      ],
+      "lon": 114.29302,
+      "lat": 30.58399,
+      "page": 66,
+      "sources": [
+        {
+          "doc": "武汉旅游产品手册2026",
+          "page": 66,
+          "label": "武汉旅游产品手册2026 · PDF第66页",
+          "checkedAt": "2026-10-28",
+          "kind": "handbook",
+          "factSummary": "钢筋混凝土棉花打包厂房，现有摄影、设计、文创及展览空间。江岸区青岛路10号。免费。09:00—20:00。",
+          "id": "SRC-02",
+          "factSummaryEn": "Reinforced-concrete cotton packing plant, now studios, shops and galleries. 10 Qingdao Road, Jiang'an District. Free. 09:00–20:00."
+        },
+        {
+          "id": "G-02",
+          "kind": "public",
+          "doc": "武汉设计之都 · 汉口平和打包厂",
+          "label": "武汉设计之都 · 汉口平和打包厂",
+          "url": "https://zrzyhgh.wuhan.gov.cn/ztzl/sjzd/",
+          "checkedAt": "2026-12-18",
+          "factSummary": "1905年始建，平和洋行经营棉花打包业务。",
+          "factSummaryEn": "The cotton packing plant dates to 1905."
+        }
+      ],
+      "nearby": [
+        {
+          "id": "taixingli",
+          "distanceM": 158
+        },
+        {
+          "id": "xianan",
+          "distanceM": 275
+        },
+        {
+          "id": "wb-ztybwg",
+          "distanceM": 419
+        }
+      ],
+      "followUps": {
+        "zh": [
+          "平和打包厂在哪儿？",
+          "平和打包厂有什么看点？",
+          "平和打包厂附近还能逛哪里？"
+        ],
+        "en": [
+          "Where is Pinghe Packing Plant?",
+          "Tell me about Pinghe Packing Plant.",
+          "What is near Pinghe Packing Plant?"
+        ]
+      }
+    },
+    {
+      "id": "wb-jhgbwg",
+      "order": 3,
+      "category": "museum",
+      "chapter": "文博场馆",
+      "district": "汉口",
+      "name": {
+        "zh": "江汉关博物馆（江汉关大楼）",
+        "en": "Jianghan Customs Museum (Jianghan Customs House)"
+      },
+      "aliases": [
+        "江汉关博物馆",
+        "江汉关大楼",
+        "江汉关",
+        "wb-jhgbwg",
+        "jianghan customs",
+        "jianghan customs house",
+        "jianghan customs museum",
+        "hankow custom house",
+        "江汉关大钟楼",
+        "江汉关钟楼",
+        "江汉关旧址",
+        "汉口海关大楼",
+        "jianghan custom house",
+        "jianghan customs building",
+        "hankow customs house",
+        "jianghan customs clock tower",
+        "江汉关博物馆（江汉关大楼）",
+        "Jianghan Customs Museum (Jianghan Customs House)",
+        "江汉关楼",
+        "江汉关大楼博物馆",
+        "jianghan customs house museum"
+      ],
+      "yearNum": 1924,
+      "year": {
+        "zh": "大楼1924年建成，博物馆2015年开放",
+        "en": "Building completed in 1924, museum opened in 2015"
+      },
+      "street": {
+        "zh": "沿江大道",
+        "en": "Yanjiang Avenue"
+      },
+      "address": {
+        "zh": "汉口沿江大道129号",
+        "en": "129 Yanjiang Avenue, Hankou"
+      },
+      "price": {
+        "raw": "免费，需预约",
+        "zh": "免费，需预约",
+        "en": "Free; advance reservation required"
+      },
+      "hours": {
+        "raw": "周二至周日 09:00—17:00（16:00 停止入场），周一闭馆（国家法定节假日除外）",
+        "zh": "周二至周日 09:00—17:00（16:00 停止入场），周一闭馆（国家法定节假日除外）",
+        "en": "Tue–Sun 09:00–17:00 (last entry 16:00); closed Mondays except statutory holidays"
+      },
+      "duration": {
+        "zh": "建议参观约1小时（见手册第185页）",
+        "en": "Recommended visit duration: about 1 hour (Handbook p. 185)"
+      },
+      "closedDays": [
+        1
+      ],
+      "summary": {
+        "zh": "江汉关大楼1924年建成，原供海关办公。外观融合希腊古典与欧洲文艺复兴风格，钟楼整点奏响威斯敏斯特钟曲。2015年博物馆开放，馆内还原了报关大厅，并设钟楼微缩陈列室。",
+        "en": "Completed in 1924 as a customs office, the building combines Greek classical and European Renaissance details. Its clock plays the Westminster chimes on the hour. The museum opened in 2015 with a reconstructed customs hall and a miniature clock-tower gallery."
+      },
+      "tags": [
+        "博物馆",
+        "历史",
+        "近代建筑",
+        "免费",
+        "预约"
+      ],
+      "lon": 114.29183,
+      "lat": 30.57856,
+      "page": 19,
+      "durationPage": 185,
+      "sources": [
+        {
+          "doc": "武汉旅游产品手册2026",
+          "page": 19,
+          "label": "武汉旅游产品手册2026 · PDF第19页",
+          "checkedAt": "2026-10-28",
+          "kind": "handbook",
+          "factSummary": "原海关大楼，整点威斯敏斯特钟曲，馆内有报关大厅复原和钟楼微缩陈列。汉口沿江大道129号。免费，需预约。周二至周日 09:00—17:00（16:00 停止入场），周一闭馆（国家法定节假日除外）。",
+          "id": "SRC-01",
+          "factSummaryEn": "Former customs office, Westminster chimes on the hour, customs hall and clock-tower exhibits. 129 Yanjiang Avenue, Hankou. Free; advance reservation required. Tue–Sun 09:00–17:00 (last entry 16:00); closed Mondays except statutory holidays."
+        },
+        {
+          "doc": "武汉旅游产品手册2026",
+          "page": 185,
+          "label": "武汉旅游产品手册2026 · PDF第185页",
+          "checkedAt": "2026-10-28",
+          "kind": "handbook",
+          "factSummary": "江汉关博物馆参考游览时长为1小时。",
+          "id": "SRC-01",
+          "factSummaryEn": "The handbook suggests a one-hour visit."
+        },
+        {
+          "id": "G-03",
+          "kind": "public",
+          "doc": "湖北档案信息网 · 江汉关大楼照片",
+          "label": "湖北档案信息网 · 江汉关大楼照片",
+          "url": "https://www.hbda.gov.cn/info/2439",
+          "checkedAt": "2026-12-18",
+          "factSummary": "1924年建成。该照片说明将设计署名为景明。",
+          "factSummaryEn": "The archive caption dates completion to 1924 and credits Jing Ming for the design."
+        },
+        {
+          "id": "G-17",
+          "kind": "public",
+          "doc": "武汉市文旅局 · 武汉十大镇馆之宝的前世今生",
+          "label": "武汉市文旅局 · 武汉十大镇馆之宝的前世今生",
+          "url": "https://wlj.wuhan.gov.cn/zwgk_27/zwdt/xydt/202305/t20230518_2202491.shtml",
+          "checkedAt": "2026-12-18",
+          "factSummary": "大楼外观兼具希腊古典和欧洲文艺复兴风格。",
+          "factSummaryEn": "Greek classical and European Renaissance influences on the exterior."
+        },
+        {
+          "id": "G-13",
+          "kind": "public",
+          "doc": "武汉市文旅局 · 江汉关博物馆",
+          "label": "武汉市文旅局 · 江汉关博物馆",
+          "url": "https://wlj.wuhan.gov.cn/zfxxgk/fdzdgknr/jgjj/zsdw/202008/t20200827_1437247.shtml",
+          "checkedAt": "2026-12-18",
+          "factSummary": "汉口沿江大道129号，博物馆2015年正式开放。",
+          "factSummaryEn": "129 Yanjiang Avenue, Hankou. The museum opened in 2015."
+        },
+        {
+          "id": "G-14",
+          "kind": "public",
+          "doc": "武汉市政府 · 春晚武汉地标地铁出行指引",
+          "label": "武汉市政府 · 春晚武汉地标地铁出行指引",
+          "url": "https://3g.wuhan.gov.cn/sy/whyw/202501/t20250131_2528060.shtml",
+          "checkedAt": "2026-12-18",
+          "factSummary": "可乘地铁2、6号线到江汉路站，再步行前往。出行前请核对运营公告。",
+          "factSummaryEn": "Take Metro Line 2 or 6 to Jianghan Road Station and continue on foot. Check service notices before travel."
+        }
+      ],
+      "nearby": [
+        {
+          "id": "pinghedabaochang",
+          "distanceM": 614
+        },
+        {
+          "id": "taixingli",
+          "distanceM": 732
+        },
+        {
+          "id": "xianan",
+          "distanceM": 736
+        }
+      ],
+      "followUps": {
+        "zh": [
+          "江汉关整点敲什么曲子？",
+          "江汉关博物馆有什么看点？",
+          "江汉关博物馆附近还能逛哪里？"
+        ],
+        "en": [
+          "What chimes does the Jianghan Customs House clock tower play?",
+          "Tell me about Jianghan Customs Museum (Jianghan Customs House).",
+          "What is near Jianghan Customs Museum (Jianghan Customs House)?"
+        ]
+      },
+      "architect": {
+        "zh": "湖北档案信息网将江汉关大楼的设计署名为英国恩九生洋行的景明。",
+        "en": "Hubei Archives credits the design of the Customs House to Jing Ming (景明).",
+        "ref": "G-03"
+      },
+      "metro": {
+        "zh": "可乘地铁2、6号线到江汉路站，再步行前往。出行前请核对运营公告。",
+        "en": "Take Metro Line 2 or 6 to Jianghan Road Station and continue on foot. Check service notices before travel.",
+        "ref": "G-14"
+      }
+    },
+    {
+      "id": "xianan",
+      "order": 4,
+      "category": "lifen",
+      "chapter": "都市漫游",
+      "district": "江岸区",
+      "name": {
+        "zh": "咸安坊",
+        "en": "Xian'an Fang"
+      },
+      "aliases": [
+        "咸安坊",
+        "xianan",
+        "xiananfang",
+        "xian'an fang",
+        "xian an fang",
+        "咸安坊里份",
+        "咸安坊老里份",
+        "咸安坊街区",
+        "xianan fang",
+        "xian an lane",
+        "Xian'an Fang"
+      ],
+      "yearNum": 1915,
+      "year": {
+        "zh": "1915年始建，2024年修缮后重开",
+        "en": "Started in 1915, reopened in 2024"
+      },
+      "street": {
+        "zh": "胜利街",
+        "en": "Shengli Street"
+      },
+      "address": {
+        "zh": "江岸区胜利街58号",
+        "en": "58 Shengli Street, Jiang'an District"
+      },
+      "price": {
+        "raw": "免费",
+        "zh": "免费",
+        "en": "Free"
+      },
+      "hours": {
+        "raw": "全天",
+        "zh": "全天",
+        "en": "Open all day"
+      },
+      "closedDays": [],
+      "summary": {
+        "zh": "咸安坊始建于1915年，曾是汉口高档里份住宅区。月亮门后是20余栋两层砖木石库门住宅。2024年修缮后重新开放，引入餐饮、零售和文创店。",
+        "en": "Work began in 1915 on this upscale Hankou residential quarter. Beyond the moon gate stand over 20 two-storey brick-and-timber Shikumen houses. It reopened in 2024 with restaurants, shops and local crafts."
+      },
+      "tags": [
+        "里份",
+        "历史建筑",
+        "打卡",
+        "免费"
+      ],
+      "lon": 114.29043,
+      "lat": 30.58507,
+      "page": 64,
+      "sources": [
+        {
+          "doc": "武汉旅游产品手册2026",
+          "page": 64,
+          "label": "武汉旅游产品手册2026 · PDF第64页",
+          "checkedAt": "2026-10-28",
+          "kind": "handbook",
+          "factSummary": "两层砖木石库门住宅20余栋。江岸区胜利街58号。免费。全天。",
+          "id": "SRC-02",
+          "factSummaryEn": "Over 20 two-storey brick-and-timber Shikumen homes. 58 Shengli Street, Jiang'an District. Free. Open all day."
+        },
+        {
+          "id": "G-04",
+          "kind": "public",
+          "doc": "武汉市政府 · 历史街区的变迁与新生",
+          "label": "武汉市政府 · 历史街区的变迁与新生",
+          "url": "https://www.wuhan.gov.cn/sy/whyw/202507/t20250728_2625309.shtml",
+          "checkedAt": "2026-12-18",
+          "factSummary": "1915年始建，石库门住宅与月亮门，2024年重开。",
+          "factSummaryEn": "Residential quarter begun in 1915, Shikumen houses, moon gate and 2024 reopening."
+        }
+      ],
+      "nearby": [
+        {
+          "id": "taixingli",
+          "distanceM": 155
+        },
+        {
+          "id": "pinghedabaochang",
+          "distanceM": 275
+        },
+        {
+          "id": "wb-whmsg-hk",
+          "distanceM": 312
+        }
+      ],
+      "followUps": {
+        "zh": [
+          "咸安坊在哪儿？",
+          "咸安坊有什么看点？",
+          "咸安坊附近还能逛哪里？"
+        ],
+        "en": [
+          "Where is Xian'an Fang?",
+          "Tell me about Xian'an Fang.",
+          "What is near Xian'an Fang?"
+        ]
+      }
+    },
+    {
+      "id": "wb-ztybwg",
+      "order": 5,
+      "category": "museum",
+      "chapter": "文博场馆",
+      "district": "江岸区",
+      "name": {
+        "zh": "詹天佑故居博物馆",
+        "en": "Zhan Tianyou Former Residence Museum"
+      },
+      "aliases": [
+        "詹天佑故居博物馆",
+        "詹天佑故居",
+        "詹天佑旧居",
+        "wb-ztybwg",
+        "zhan tianyou former residence",
+        "zhan tianyou museum",
+        "詹天佑故居纪念馆",
+        "詹天佑的故居",
+        "詹天佑汉口故居",
+        "詹天佑旧居纪念馆",
+        "詹天佑故宅",
+        "zhan tianyou former residence museum",
+        "zhan tianyou's former residence",
+        "zhan tianyou's residence",
+        "zhan tianyou house",
+        "zhan tianyou residence",
+        "former residence of zhan tianyou",
+        "Zhan Tianyou Former Residence Museum",
+        "詹天佑的家",
+        "詹天佑故居旧址",
+        "zhan tianyou's house",
+        "zhan tianyou's home"
+      ],
+      "yearNum": 1912,
+      "year": {
+        "zh": "1912年建成",
+        "en": "Built in 1912"
+      },
+      "street": {
+        "zh": "洞庭街",
+        "en": "Dongting Street"
+      },
+      "address": {
+        "zh": "江岸区洞庭街 65 号",
+        "en": "65 Dongting Street, Jiang'an District"
+      },
+      "price": {
+        "raw": null,
+        "zh": "暂无确切资料，手册摘录未载明",
+        "en": "No verified historical record found in the handbook excerpt"
+      },
+      "hours": {
+        "raw": null,
+        "zh": "暂无确切资料，手册摘录未载明",
+        "en": "No verified historical record found in the handbook excerpt"
+      },
+      "closedDays": [],
+      "summary": {
+        "zh": "这座西式砖木二层住宅建于1912年，由詹天佑亲自设计并监督施工。今天这里是詹天佑故居博物馆。",
+        "en": "Zhan Tianyou designed this two-storey Western-style brick-and-timber home and supervised construction in 1912. It now serves as a museum."
+      },
+      "tags": [
+        "博物馆",
+        "故居",
+        "历史",
+        "更多博物馆"
+      ],
+      "lon": 114.29395,
+      "lat": 30.58767,
+      "page": 21,
+      "sources": [
+        {
+          "doc": "武汉旅游产品手册2026",
+          "page": 21,
+          "label": "武汉旅游产品手册2026 · PDF第21页",
+          "checkedAt": "2026-10-28",
+          "kind": "handbook",
+          "factSummary": "1912年建造的西式砖木二层住宅，今为故居博物馆。江岸区洞庭街 65 号。",
+          "id": "SRC-01",
+          "factSummaryEn": "Two-storey Western-style brick-and-timber home built in 1912, now a museum. 65 Dongting Street, Jiang'an District."
+        },
+        {
+          "id": "G-05",
+          "kind": "public",
+          "doc": "岱山廉政网 · 走进武汉詹天佑故居",
+          "label": "岱山廉政网 · 走进武汉詹天佑故居",
+          "url": "https://dslzw.gov.cn/view/28562.html",
+          "checkedAt": "2026-12-18",
+          "factSummary": "詹天佑亲自画图设计并监督施工。",
+          "factSummaryEn": "Zhan Tianyou drew the plans and supervised construction."
+        }
+      ],
+      "nearby": [
+        {
+          "id": "tongxingli",
+          "distanceM": 53
+        },
+        {
+          "id": "bagong",
+          "distanceM": 109
+        },
+        {
+          "id": "bayi-meeting",
+          "distanceM": 158
+        }
+      ],
+      "followUps": {
+        "zh": [
+          "詹天佑故居是谁设计的？",
+          "詹天佑故居博物馆有什么看点？",
+          "詹天佑故居博物馆附近还能逛哪里？"
+        ],
+        "en": [
+          "Who designed Zhan Tianyou's former residence?",
+          "Tell me about Zhan Tianyou Former Residence Museum.",
+          "What is near Zhan Tianyou Former Residence Museum?"
+        ]
+      },
+      "architect": {
+        "zh": "詹天佑亲自设计并监督施工。",
+        "en": "Zhan Tianyou designed the house himself and supervised construction.",
+        "ref": "G-05"
+      }
+    },
+    {
+      "id": "wb-whmsg-hk",
+      "order": 6,
+      "category": "museum",
+      "chapter": "文博场馆",
+      "district": "江岸区",
+      "name": {
+        "zh": "武汉美术馆（汉口馆）· 汉口金城银行旧址",
+        "en": "Wuhan Art Museum (Hankou) · Former Kincheng Bank Building"
+      },
+      "aliases": [
+        "武汉美术馆（汉口馆）",
+        "武汉美术馆汉口馆",
+        "武汉美术馆",
+        "金城银行旧址",
+        "汉口金城银行旧址",
+        "金城银行",
+        "wb-whmsg-hk",
+        "wuhan art museum",
+        "wuhan art museum hankou",
+        "kincheng bank",
+        "jincheng bank",
+        "老金城银行",
+        "金城银行大楼",
+        "金城银行旧楼",
+        "汉口金城银行",
+        "汉口美术馆",
+        "武汉美术馆汉口分馆",
+        "wuhan art museum hankou branch",
+        "former kincheng bank building",
+        "hankou art museum",
+        "former kincheng bank",
+        "kincheng bank building",
+        "武汉美术馆（汉口馆）· 汉口金城银行旧址",
+        "Wuhan Art Museum (Hankou) · Former Kincheng Bank Building"
+      ],
+      "yearNum": 1930,
+      "year": {
+        "zh": "1930年始建，1931年建成，2008年美术馆迁入",
+        "en": "Started in 1930, completed in 1931, museum moved here in 2008"
+      },
+      "street": {
+        "zh": "中山大道",
+        "en": "Zhongshan Avenue"
+      },
+      "address": {
+        "zh": "江岸区中山大道保华街 2 号",
+        "en": "2 Baohua Street, Zhongshan Avenue, Jiang'an District"
+      },
+      "price": {
+        "raw": "免费，需提前预约",
+        "zh": "免费，需提前预约",
+        "en": "Free; advance reservation required"
+      },
+      "hours": {
+        "raw": "周二至周日 09:00—17:00（16:00 停止入场），周一闭馆（国家法定节假日除外）",
+        "zh": "周二至周日 09:00—17:00（16:00 停止入场），周一闭馆（国家法定节假日除外）",
+        "en": "Tue–Sun 09:00–17:00 (last entry 16:00); closed Mondays except statutory holidays"
+      },
+      "closedDays": [
+        1
+      ],
+      "summary": {
+        "zh": "庄俊设计的汉口金城银行大楼始建于1930年，1931年建成，采用欧式古典复兴风格。武汉美术馆于2008年迁入，主要收藏近现代和当代艺术作品。",
+        "en": "Zhuang Jun designed the former Kincheng Bank in the European Classical Revival style. Construction began in 1930 and ended in 1931. Wuhan Art Museum moved here in 2008 and focuses on modern and contemporary art."
+      },
+      "tags": [
+        "美术馆",
+        "艺术",
+        "近代建筑",
+        "免费",
+        "预约"
+      ],
+      "lon": 114.28758,
+      "lat": 30.58644,
+      "page": 23,
+      "sources": [
+        {
+          "doc": "武汉旅游产品手册2026",
+          "page": 23,
+          "label": "武汉旅游产品手册2026 · PDF第23页",
+          "checkedAt": "2026-10-28",
+          "kind": "handbook",
+          "factSummary": "1931年建成，2008年美术馆迁入，馆藏以近现代和当代艺术为主。江岸区中山大道保华街 2 号。免费，需提前预约。周二至周日 09:00—17:00（16:00 停止入场），周一闭馆（国家法定节假日除外）。",
+          "id": "SRC-01",
+          "factSummaryEn": "Completed in 1931. The museum moved in 2008 and focuses on modern and contemporary art. 2 Baohua Street, Zhongshan Avenue, Jiang'an District. Free; advance reservation required. Tue–Sun 09:00–17:00 (last entry 16:00); closed Mondays except statutory holidays."
+        },
+        {
+          "id": "G-06",
+          "kind": "public",
+          "doc": "武汉市文旅局 · 武汉美术馆",
+          "label": "武汉市文旅局 · 武汉美术馆",
+          "url": "https://wlj.wuhan.gov.cn/zfxxgk/fdzdgknr/jgjj/zsdw/202310/t20231017_2281350.shtml",
+          "checkedAt": "2026-12-18",
+          "factSummary": "金城银行大楼1930年始建，庄俊设计，欧式古典复兴风格。",
+          "factSummaryEn": "Zhuang Jun designed the bank in the European Classical Revival style. Construction began in 1930."
+        }
+      ],
+      "nearby": [
+        {
+          "id": "baoyuanli",
+          "distanceM": 71
+        },
+        {
+          "id": "xianan",
+          "distanceM": 312
+        },
+        {
+          "id": "taixingli",
+          "distanceM": 452
+        }
+      ],
+      "followUps": {
+        "zh": [
+          "金城银行旧址的建筑师是谁？",
+          "武汉美术馆（汉口馆）有什么看点？",
+          "武汉美术馆（汉口馆）附近还能逛哪里？"
+        ],
+        "en": [
+          "Who designed the Kincheng Bank building?",
+          "Tell me about Wuhan Art Museum (Hankou) · Former Kincheng Bank Building.",
+          "What is near Wuhan Art Museum (Hankou) · Former Kincheng Bank Building?"
+        ]
+      },
+      "architect": {
+        "zh": "原金城银行大楼由庄俊设计。",
+        "en": "Zhuang Jun designed the former Kincheng Bank building.",
+        "ref": "G-06"
+      }
+    },
+    {
+      "id": "dazhimen",
+      "order": 7,
+      "category": "industrial",
+      "chapter": "都市漫游",
+      "district": "江岸区",
+      "name": {
+        "zh": "大智门火车站",
+        "en": "Dazhimen Railway Station"
+      },
+      "aliases": [
+        "大智门火车站",
+        "大智门",
+        "老火车站",
+        "大智门车站",
+        "dazhimen",
+        "dazhimen railway station",
+        "dazhimen station",
+        "大智门站",
+        "大智门老车站",
+        "大智门老火车站",
+        "大智门火车站旧址",
+        "大智门火车站候车厅",
+        "大智门火车站旧站房",
+        "京汉铁路大智门火车站",
+        "dazhimen train station",
+        "old dazhimen railway station",
+        "da zhi men station",
+        "Dazhimen Railway Station",
+        "大智门火车站旧站",
+        "大智门火车站遗址"
+      ],
+      "yearNum": 1898,
+      "year": {
+        "zh": "据市政府2025年报道，1898年始建，1903年投用，1991年停用",
+        "en": "City account (2025): started in 1898, opened in 1903, closed in 1991"
+      },
+      "street": {
+        "zh": "京汉大道",
+        "en": "Jinghan Avenue"
+      },
+      "address": {
+        "zh": "江岸区京汉大道1232号",
+        "en": "1232 Jinghan Avenue, Jiang'an District"
+      },
+      "price": {
+        "raw": "免费",
+        "zh": "免费（仅指外观游览）",
+        "en": "Free for exterior viewing"
+      },
+      "hours": {
+        "raw": "全天",
+        "zh": "全天（仅指外观游览）",
+        "en": "All day for exterior viewing"
+      },
+      "closedDays": [],
+      "summary": {
+        "zh": "据市政府2025年报道，大智门火车站始建于1898年，1903年投入使用，1991年停用，已无客运。黄墙、红顶和钟楼穹顶是这座法式复兴风格车站的看点。",
+        "en": "The city’s 2025 account dates construction to 1898. The station opened in 1903 and closed in 1991. It no longer serves passenger trains. Look for yellow walls, red roofs and domed clock towers in the French Revival style."
+      },
+      "tags": [
+        "历史建筑",
+        "打卡",
+        "免费"
+      ],
+      "lon": 114.29171,
+      "lat": 30.59655,
+      "page": 67,
+      "sources": [
+        {
+          "doc": "武汉旅游产品手册2026",
+          "page": 67,
+          "label": "武汉旅游产品手册2026 · PDF第67页",
+          "checkedAt": "2026-10-28",
+          "kind": "handbook",
+          "factSummary": "法式复兴风格，黄墙红顶、钟楼穹顶，已停客运。江岸区京汉大道1232号。免费（仅指外观游览）。全天（仅指外观游览）。",
+          "id": "SRC-02",
+          "factSummaryEn": "French Revival style, yellow walls, red roofs, domes and clock towers. No passenger service. 1232 Jinghan Avenue, Jiang'an District. Free for exterior viewing. All day for exterior viewing."
+        },
+        {
+          "id": "G-18",
+          "kind": "public",
+          "doc": "武汉市政府 · 帧帧照片诉说江岸人间烟火",
+          "label": "武汉市政府 · 帧帧照片诉说江岸人间烟火",
+          "url": "https://3g.wuhan.gov.cn/sy/whyw/202508/t20250801_2628418.shtml",
+          "checkedAt": "2026-12-18",
+          "factSummary": "该文记载1898年始建，1903年投入使用。",
+          "factSummaryEn": "This account dates construction to 1898 and opening to 1903."
+        },
+        {
+          "id": "G-07",
+          "kind": "public",
+          "doc": "武汉市政府 · 江岸人间烟火 诗意栖居",
+          "label": "武汉市政府 · 江岸人间烟火 诗意栖居",
+          "url": "https://3g.wuhan.gov.cn/sy/tswh/202508/t20250801_2628420.shtml",
+          "checkedAt": "2026-12-18",
+          "factSummary": "1991年停用。",
+          "factSummaryEn": "Passenger service ended in 1991."
+        }
+      ],
+      "nearby": [
+        {
+          "id": "bayi-meeting",
+          "distanceM": 877
+        },
+        {
+          "id": "bagong",
+          "distanceM": 922
+        },
+        {
+          "id": "tongxingli",
+          "distanceM": 958
+        }
+      ],
+      "followUps": {
+        "zh": [
+          "大智门现在还能坐火车吗？",
+          "大智门火车站有什么看点？",
+          "大智门火车站附近还能逛哪里？"
+        ],
+        "en": [
+          "Can I still take a train at Dazhimen Station?",
+          "Tell me about Dazhimen Railway Station.",
+          "What is near Dazhimen Railway Station?"
+        ]
+      }
+    },
+    {
+      "id": "taixingli",
+      "order": 8,
+      "category": "lifen",
+      "chapter": "都市漫游",
+      "district": "江岸区",
+      "name": {
+        "zh": "泰兴里",
+        "en": "Taixing Li"
+      },
+      "aliases": [
+        "泰兴里",
+        "taixingli",
+        "taixing li",
+        "taixing lane",
+        "泰兴里里份",
+        "tai xing li",
+        "taixing alley",
+        "Taixing Li"
+      ],
+      "yearNum": 1907,
+      "year": {
+        "zh": "区政府记1907年投资兴建，市保护名录列1908年",
+        "en": "District account: investment in 1907. City register: 1908."
+      },
+      "street": {
+        "zh": "鄱阳街",
+        "en": "Poyang Street"
+      },
+      "address": {
+        "zh": "江岸区鄱阳街86号",
+        "en": "86 Poyang Street, Jiang'an District"
+      },
+      "price": {
+        "raw": "免费",
+        "zh": "免费",
+        "en": "Free"
+      },
+      "hours": {
+        "raw": "全天",
+        "zh": "全天",
+        "en": "Open all day"
+      },
+      "closedDays": [],
+      "summary": {
+        "zh": "江岸区政府记载，泰兴里于1907年由白俄茶商投资兴建。市保护名录将建筑年代列为1908年。里巷长约50米，有两层砖木住宅、茶馆和文创工作室。",
+        "en": "The district dates investment by Russian tea merchants to 1907. The city register lists 1908. The lane is about 50 meters long, with two-storey brick-and-timber homes, teahouses and creative studios."
+      },
+      "tags": [
+        "里份",
+        "历史建筑",
+        "免费"
+      ],
+      "lon": 114.29205,
+      "lat": 30.58514,
+      "page": 65,
+      "sources": [
+        {
+          "doc": "武汉旅游产品手册2026",
+          "page": 65,
+          "label": "武汉旅游产品手册2026 · PDF第65页",
+          "checkedAt": "2026-10-28",
+          "kind": "handbook",
+          "factSummary": "里巷长约50米，有茶馆和文创工作室。江岸区鄱阳街86号。免费。全天。",
+          "id": "SRC-02",
+          "factSummaryEn": "Lane about 50 meters long with teahouses and creative studios. 86 Poyang Street, Jiang'an District. Free. Open all day."
+        },
+        {
+          "id": "G-08",
+          "kind": "public",
+          "doc": "江岸区政府 · 市政协第20200691号提案答复",
+          "label": "江岸区政府 · 市政协第20200691号提案答复",
+          "url": "https://www.jiangan.gov.cn/jaxxw/zfxxgk/fdzdgk/qtzdgknr/jytabl_41355/zxya/202010/t20201027_1478495.shtml",
+          "checkedAt": "2026-12-18",
+          "factSummary": "1907年投资兴建，白俄茶商投资，两层砖木住宅。",
+          "factSummaryEn": "Russian tea merchants invested in 1907. Two-storey brick-and-timber homes."
+        },
+        {
+          "id": "G-09",
+          "kind": "public",
+          "doc": "武汉市优秀历史建筑名录 · 第2页第4项",
+          "label": "武汉市优秀历史建筑名录 · 第2页第4项",
+          "url": "https://www.wuhan.gov.cn/zwgk/xxgk/zfwj/szfwj/202003/P020191022607981678104.pdf#page=2",
+          "checkedAt": "2026-12-18",
+          "factSummary": "泰兴里建筑年代列为1908年。",
+          "factSummaryEn": "The city register lists 1908 for Taixing Li."
+        }
+      ],
+      "nearby": [
+        {
+          "id": "xianan",
+          "distanceM": 155
+        },
+        {
+          "id": "pinghedabaochang",
+          "distanceM": 158
+        },
+        {
+          "id": "wb-ztybwg",
+          "distanceM": 335
+        }
+      ],
+      "followUps": {
+        "zh": [
+          "泰兴里有多长？",
+          "泰兴里有什么看点？",
+          "泰兴里附近还能逛哪里？"
+        ],
+        "en": [
+          "How long is Taixing Li?",
+          "Tell me about Taixing Li.",
+          "What is near Taixing Li?"
+        ]
+      },
+      "builder": {
+        "zh": "据江岸区政府，白俄茶商于1907年投资兴建。",
+        "en": "The district credits Russian tea merchants with the investment in 1907.",
+        "ref": "G-08"
+      }
+    },
+    {
+      "id": "tongxingli",
+      "order": 9,
+      "category": "lifen",
+      "chapter": "都市漫游",
+      "district": "江岸区",
+      "name": {
+        "zh": "同兴里",
+        "en": "Tongxing Li"
+      },
+      "aliases": [
+        "同兴里",
+        "tongxingli",
+        "tongxing li",
+        "tongxing lane",
+        "同兴里里份",
+        "tong xing li",
+        "tongxing alley",
+        "Tongxing Li"
+      ],
+      "yearNum": 1932,
+      "year": {
+        "zh": "1932年建成",
+        "en": "Completed in 1932"
+      },
+      "street": {
+        "zh": "胜利街与洞庭街之间",
+        "en": "Between Shengli Street and Dongting Street"
+      },
+      "address": {
+        "zh": "江岸区胜利街与洞庭街之间",
+        "en": "Between Shengli Street and Dongting Street, Jiang'an District"
+      },
+      "price": {
+        "raw": "免费",
+        "zh": "免费",
+        "en": "Free"
+      },
+      "hours": {
+        "raw": "全天",
+        "zh": "全天",
+        "en": "Open all day"
+      },
+      "closedDays": [],
+      "summary": {
+        "zh": "据江岸区政府记载，同兴里建于1932年。巷道两旁有25栋两层石库门住宅，原为富商住宅区。如今可见咖啡馆、手作店、独立书店和巷口涂鸦墙。",
+        "en": "The district dates this residential lane to 1932. Its 25 two-storey Shikumen houses once accommodated wealthy merchants. Look for cafés, craft shops, independent bookstores and the graffiti wall at the entrance."
+      },
+      "tags": [
+        "里份",
+        "咖啡",
+        "打卡",
+        "免费"
+      ],
+      "lon": 114.29378,
+      "lat": 30.58812,
+      "page": 66,
+      "sources": [
+        {
+          "doc": "武汉旅游产品手册2026",
+          "page": 66,
+          "label": "武汉旅游产品手册2026 · PDF第66页",
+          "checkedAt": "2026-10-28",
+          "kind": "handbook",
+          "factSummary": "原为富商住宅，现有咖啡馆、手作店、独立书店和巷口涂鸦墙。江岸区胜利街与洞庭街之间。免费。全天。",
+          "id": "SRC-02",
+          "factSummaryEn": "Former merchant homes, now cafés, craft shops, bookstores and a graffiti wall. Between Shengli Street and Dongting Street, Jiang'an District. Free. Open all day."
+        },
+        {
+          "id": "G-08",
+          "kind": "public",
+          "doc": "江岸区政府 · 市政协第20200691号提案答复",
+          "label": "江岸区政府 · 市政协第20200691号提案答复",
+          "url": "https://www.jiangan.gov.cn/jaxxw/zfxxgk/fdzdgk/qtzdgknr/jytabl_41355/zxya/202010/t20201027_1478495.shtml",
+          "checkedAt": "2026-12-18",
+          "factSummary": "1932年建成，25栋两层石库门小楼。",
+          "factSummaryEn": "Built in 1932 with 25 two-storey Shikumen houses."
+        }
+      ],
+      "nearby": [
+        {
+          "id": "wb-ztybwg",
+          "distanceM": 53
+        },
+        {
+          "id": "bagong",
+          "distanceM": 76
+        },
+        {
+          "id": "bayi-meeting",
+          "distanceM": 119
+        }
+      ],
+      "followUps": {
+        "zh": [
+          "同兴里在哪儿？",
+          "同兴里有什么看点？",
+          "同兴里附近还能逛哪里？"
+        ],
+        "en": [
+          "Where is Tongxing Li?",
+          "Tell me about Tongxing Li.",
+          "What is near Tongxing Li?"
+        ]
+      }
+    },
+    {
+      "id": "baoyuanli",
+      "order": 10,
+      "category": "lifen",
+      "chapter": "都市漫游",
+      "district": "江岸区",
+      "name": {
+        "zh": "保元里",
+        "en": "Baoyuan Li"
+      },
+      "aliases": [
+        "保元里",
+        "baoyuanli",
+        "baoyuan li",
+        "baoyuan lane",
+        "保元里街区",
+        "保元里里份",
+        "bao yuan li",
+        "baoyuan alley",
+        "Baoyuan Li",
+        "汉口保元里"
+      ],
+      "yearNum": 1912,
+      "year": {
+        "zh": "1912年始建",
+        "en": "Construction began in 1912"
+      },
+      "street": {
+        "zh": "中山大道",
+        "en": "Zhongshan Avenue"
+      },
+      "address": {
+        "zh": "江岸区中山大道与保元街交会处附近",
+        "en": "Near the intersection of Zhongshan Avenue and Baoyuan Street, Jiang'an District"
+      },
+      "price": {
+        "raw": "免费（晚上观看演出《保元风云》需购票）",
+        "zh": "免费（晚上观看演出《保元风云》需购票）",
+        "en": "Free admission (evening performance 'Baoyuan Fengyun' requires a separate ticket)"
+      },
+      "hours": {
+        "raw": null,
+        "zh": "暂无确切资料，手册摘录未载明",
+        "en": "No verified historical record found in the handbook excerpt"
+      },
+      "closedDays": [],
+      "summary": {
+        "zh": "保元里建于1912年，因当年为民国元年而得名。这里的新古典主义立面和石库门保留了老里份的特色，如今已改造成创意街区。",
+        "en": "Built in 1912, Baoyuan Li takes its name from the first year of the Republic. Neoclassical facades and Shikumen entrances survive in this creative quarter."
+      },
+      "tags": [
+        "里份",
+        "历史建筑",
+        "免费"
+      ],
+      "lon": 114.28693,
+      "lat": 30.58614,
+      "page": 66,
+      "sources": [
+        {
+          "doc": "武汉旅游产品手册2026",
+          "page": 66,
+          "label": "武汉旅游产品手册2026 · PDF第66页",
+          "checkedAt": "2026-10-28",
+          "kind": "handbook",
+          "factSummary": "新古典主义立面与石库门，现为创意街区。江岸区中山大道与保元街交会处附近。免费（晚上观看演出《保元风云》需购票）。",
+          "id": "SRC-02",
+          "factSummaryEn": "Neoclassical facades and Shikumen gates, now a creative quarter. Near the intersection of Zhongshan Avenue and Baoyuan Street, Jiang'an District. Free admission (evening performance 'Baoyuan Fengyun' requires a separate ticket)."
+        },
+        {
+          "id": "G-10",
+          "kind": "public",
+          "doc": "武汉市商务局 · 汉口保元里开街图集",
+          "label": "武汉市商务局 · 汉口保元里开街图集",
+          "url": "https://sw.wuhan.gov.cn/xwdt/gzdt/202402/t20240229_2365612.shtml",
+          "checkedAt": "2026-12-18",
+          "factSummary": "建于1912年，得名与民国元年有关。",
+          "factSummaryEn": "Built in 1912 and named for the first year of the Republic."
+        }
+      ],
+      "nearby": [
+        {
+          "id": "wb-whmsg-hk",
+          "distanceM": 71
+        },
+        {
+          "id": "xianan",
+          "distanceM": 356
+        },
+        {
+          "id": "taixingli",
+          "distanceM": 503
+        }
+      ],
+      "followUps": {
+        "zh": [
+          "保元里晚上看演出要买票吗？",
+          "保元里有什么看点？",
+          "保元里附近还能逛哪里？"
+        ],
+        "en": [
+          "Is admission to Baoyuan Li free?",
+          "Tell me about Baoyuan Li.",
+          "What is near Baoyuan Li?"
+        ]
+      }
+    },
+    {
+      "id": "bayi-meeting",
+      "order": 11,
+      "category": "red",
+      "chapter": "红色旅游",
+      "district": "江岸区",
+      "name": {
+        "zh": "八七会议会址纪念馆",
+        "en": "August 7 Conference Site Memorial Hall"
+      },
+      "aliases": [
+        "八七会议会址纪念馆",
+        "八七会议会址",
+        "八七会议旧址",
+        "怡和新房",
+        "bayi-meeting",
+        "august 7 conference",
+        "august 7 conference site",
+        "august 7 meeting site",
+        "baqi meeting site",
+        "yihe xinfang",
+        "八七会议纪念馆",
+        "八七会址",
+        "八七会议会址旧址",
+        "八七会议旧址纪念馆",
+        "八七会议",
+        "87会议会址",
+        "august 7 conference site memorial hall",
+        "august 7th conference site",
+        "august 7 meeting memorial hall",
+        "august 7 conference memorial hall",
+        "August 7 Conference Site Memorial Hall"
+      ],
+      "yearNum": 1920,
+      "year": {
+        "zh": "1920年公寓落成，1927年8月7日召开会议，1978年纪念馆开放",
+        "en": "Apartments completed in 1920, conference on 7 August 1927, memorial opened in 1978"
+      },
+      "street": {
+        "zh": "鄱阳街",
+        "en": "Poyang Street"
+      },
+      "address": {
+        "zh": "武汉市江岸区鄱阳街139号",
+        "en": "139 Poyang Street, Jiang'an District, Wuhan"
+      },
+      "price": {
+        "raw": "免费",
+        "zh": "免费",
+        "en": "Free"
+      },
+      "hours": {
+        "raw": "09:00—17:00（16:30停止入馆，每周五闭馆，法定节假日除外）",
+        "zh": "09:00—17:00（16:30停止入馆，每周五闭馆，法定节假日除外）",
+        "en": "09:00–17:00 (last entry 16:30; closed Fridays except statutory holidays)"
+      },
+      "closedDays": [
+        5
+      ],
+      "summary": {
+        "zh": "英国人建造的西式公寓“怡和新房”于1920年落成。八七会议于1927年8月7日在此召开。1978年纪念馆开放，馆藏包括会议记录和邓小平的回忆手迹。",
+        "en": "The British-built Western-style apartments called Yihe Xinfang were completed in 1920. The conference took place here on 7 August 1927. The memorial opened in 1978. Its collection includes conference records and handwritten recollections by Deng Xiaoping."
+      },
+      "tags": [
+        "红色",
+        "纪念馆",
+        "免费"
+      ],
+      "lon": 114.29445,
+      "lat": 30.58902,
+      "page": 91,
+      "sources": [
+        {
+          "doc": "武汉旅游产品手册2026",
+          "page": 91,
+          "label": "武汉旅游产品手册2026 · PDF第91页",
+          "checkedAt": "2026-10-28",
+          "kind": "handbook",
+          "factSummary": "英国人建造的西式公寓，馆藏包括会议记录和邓小平回忆手迹。武汉市江岸区鄱阳街139号。免费。09:00—17:00（16:30停止入馆，每周五闭馆，法定节假日除外）。",
+          "id": "SRC-03",
+          "factSummaryEn": "British-built Western-style apartments. The collection includes conference records and handwritten recollections by Deng Xiaoping. 139 Poyang Street, Jiang'an District, Wuhan. Free. 09:00–17:00 (last entry 16:30; closed Fridays except statutory holidays)."
+        },
+        {
+          "id": "G-11",
+          "kind": "public",
+          "doc": "武汉市政府 · 快门定格江岸记忆",
+          "label": "武汉市政府 · 快门定格江岸记忆",
+          "url": "https://www.wuhan.gov.cn/zjwh/whrw/202507/t20250702_2604584.shtml",
+          "checkedAt": "2026-12-18",
+          "factSummary": "怡和新房1920年落成，1927年8月7日召开会议。",
+          "factSummaryEn": "Apartments completed in 1920. The conference took place on 7 August 1927."
+        },
+        {
+          "id": "G-15",
+          "kind": "public",
+          "doc": "武汉市文旅局 · 百年建筑再现峥嵘岁月",
+          "label": "武汉市文旅局 · 百年建筑再现峥嵘岁月",
+          "url": "https://wlj.wuhan.gov.cn/zwgk_27/zwdt/xydt/202101/t20210125_1616677.shtml",
+          "checkedAt": "2026-12-18",
+          "factSummary": "纪念馆1978年建成开放。",
+          "factSummaryEn": "The memorial opened in 1978."
+        }
+      ],
+      "nearby": [
+        {
+          "id": "bagong",
+          "distanceM": 50
+        },
+        {
+          "id": "tongxingli",
+          "distanceM": 119
+        },
+        {
+          "id": "wb-ztybwg",
+          "distanceM": 158
+        }
+      ],
+      "followUps": {
+        "zh": [
+          "八七会议会址哪天闭馆？",
+          "八七会议会址纪念馆有什么看点？",
+          "八七会议会址纪念馆附近还能逛哪里？"
+        ],
+        "en": [
+          "When is the August 7 Conference Site closed?",
+          "Tell me about August 7 Conference Site Memorial Hall.",
+          "What is near August 7 Conference Site Memorial Hall?"
+        ]
+      }
+    },
+    {
+      "id": "songqingling-hankou",
+      "order": 12,
+      "category": "red",
+      "chapter": "红色旅游",
+      "district": "江岸区",
+      "name": {
+        "zh": "宋庆龄汉口旧居纪念馆",
+        "en": "Soong Ching Ling Former Residence Memorial Hall in Hankou"
+      },
+      "aliases": [
+        "宋庆龄汉口旧居纪念馆",
+        "宋庆龄旧居",
+        "宋庆龄汉口旧居",
+        "华俄道胜银行",
+        "华俄道胜银行旧址",
+        "songqingling-hankou",
+        "russo-chinese bank",
+        "宋庆龄故居",
+        "宋庆龄汉口故居",
+        "宋庆龄旧居纪念馆",
+        "宋庆龄故居纪念馆",
+        "宋庆龄在汉口的旧居",
+        "宋庆龄汉口旧址",
+        "soong ching ling former residence memorial hall",
+        "soong ching ling former residence",
+        "soong ching ling's former residence",
+        "song qingling former residence",
+        "song qingling's former residence",
+        "soong ching-ling residence",
+        "Soong Ching Ling Former Residence Memorial Hall in Hankou"
+      ],
+      "yearNum": null,
+      "year": {
+        "zh": "手册记宋庆龄居住期为1926年底至1927年7月",
+        "en": "The handbook dates her stay to late 1926 through July 1927"
+      },
+      "street": {
+        "zh": "沿江大道",
+        "en": "Yanjiang Avenue"
+      },
+      "address": {
+        "zh": "江岸区沿江大道162号",
+        "en": "162 Yanjiang Avenue, Jiang'an District"
+      },
+      "price": {
+        "raw": null,
+        "zh": "暂无确切资料，手册摘录未载明",
+        "en": "No verified historical record found in the handbook excerpt"
+      },
+      "hours": {
+        "raw": "周二至周日9:00—16:30（16:00后停止入馆），周一闭馆",
+        "zh": "周二至周日9:00—16:30（16:00后停止入馆），周一闭馆",
+        "en": "Tue–Sun 09:00–16:30 (last entry 16:00); closed Mondays"
+      },
+      "closedDays": [
+        1
+      ],
+      "summary": {
+        "zh": "这里原为华俄道胜银行，后曾作武汉国民政府财政部办公地。据手册，宋庆龄于1926年底至1927年7月在这里工作、生活。如今这里是旧居纪念馆。",
+        "en": "The former Russo-Chinese Bank later housed the Ministry of Finance of the Wuhan National Government. The handbook places Soong Ching Ling here from late 1926 to July 1927. Her residence is now a memorial hall."
+      },
+      "tags": [
+        "红色",
+        "纪念馆",
+        "历史建筑"
+      ],
+      "lon": 114.29682,
+      "lat": 30.58897,
+      "page": 93,
+      "sources": [
+        {
+          "doc": "武汉旅游产品手册2026",
+          "page": 93,
+          "label": "武汉旅游产品手册2026 · PDF第93页",
+          "checkedAt": "2026-10-28",
+          "kind": "handbook",
+          "factSummary": "曾为武汉国民政府财政部所在地。手册记宋庆龄在此工作生活的时间为1926年底至1927年7月。江岸区沿江大道162号。周二至周日9:00—16:30（16:00后停止入馆），周一闭馆。",
+          "id": "SRC-03",
+          "factSummaryEn": "Former Ministry of Finance of the Wuhan National Government. The handbook dates her stay to late 1926 through July 1927. 162 Yanjiang Avenue, Jiang'an District. Tue–Sun 09:00–16:30 (last entry 16:00); closed Mondays."
+        },
+        {
+          "id": "G-12",
+          "kind": "public",
+          "doc": "江岸区政府 · 江岸区文物保护单位名录",
+          "label": "江岸区政府 · 江岸区文物保护单位名录",
+          "url": "https://www.jiangan.gov.cn/jaxxw/zfxxgk/fdzdgk/shgysy_41394/ggwhtyly/ggwhtyfw/202312/t20231215_2320835.shtml",
+          "checkedAt": "2026-12-18",
+          "factSummary": "汉口华俄道胜银行旧址（原宋庆龄汉口旧居），沿江大道162号。",
+          "factSummaryEn": "Former Russo-Chinese Bank and Soong Ching Ling residence at 162 Yanjiang Avenue."
+        }
+      ],
+      "nearby": [
+        {
+          "id": "bayi-meeting",
+          "distanceM": 227
+        },
+        {
+          "id": "bagong",
+          "distanceM": 238
+        },
+        {
+          "id": "tongxingli",
+          "distanceM": 306
+        }
+      ],
+      "followUps": {
+        "zh": [
+          "宋庆龄汉口旧居纪念馆在哪儿？",
+          "宋庆龄汉口旧居纪念馆有什么看点？",
+          "宋庆龄汉口旧居纪念馆附近还能逛哪里？"
+        ],
+        "en": [
+          "Where is Soong Ching Ling Former Residence Memorial Hall in Hankou?",
+          "Tell me about Soong Ching Ling Former Residence Memorial Hall in Hankou.",
+          "What is near Soong Ching Ling Former Residence Memorial Hall in Hankou?"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>平安街区 · 街面协查手机卡（强制遮头22% · 合成演练）</title>
+  <link rel="stylesheet" href="/assist.css" />
+</head>
+<body>
+  <div class="phone-wrap">
+    <header class="assist-topbar">
+      <div class="top-row">
+        <div class="brand-pill">
+          <span class="brand-code">07</span>
+          <span class="brand-title">街面协查</span>
+        </div>
+        <a class="back-link" href="/">← 指挥工作台</a>
+      </div>
+      <div class="privacy-bar">
+        <span class="chip chip-safe">● 合成演练</span>
+        <span class="chip chip-mask">强制遮头22% · 零人脸/无身份</span>
+        <span class="chip chip-session" id="sessionChip">会话定位中...</span>
+      </div>
+    </header>
+
+    <main class="assist-main">
+      <div class="notice-banner">
+        <strong>合成演练　</strong>平安街区 · 公开模拟版 · 仅使用合成样例。仅核对衣着与物品，不能据此确认身份。
+      </div>
+
+      <!-- Waiting state when <2 points confirmed -->
+      <section class="card hidden" id="waitingCard">
+        <div class="card-head">
+          <h2>⏳ 等待指挥席确认轨迹点位</h2>
+          <span class="status-badge" id="waitProgressBadge">0 / 2</span>
+        </div>
+        <p id="waitingDesc">当前会话尚未在中栏轨迹图确认 ≥2 个点位，请指挥席值班人员复核确认后刷新本页。</p>
+        <button class="action-btn action-recover" id="btnReloadAssist" type="button">↻ 刷新协查卡状态</button>
+      </section>
+
+      <!-- Active Street Assist Card -->
+      <div id="assistContent" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <!-- 1. Masked Appearance -->
+        <section class="card">
+          <div class="card-head">
+            <h2>1. 外观核对</h2>
+            <span class="status-badge" id="cardStatusBadge">协查中</span>
+          </div>
+          <div class="target-title" id="targetLabel">--</div>
+          <div class="appearance-grid">
+            <div class="app-img-card">
+              <div class="app-img-caption" id="queryCaption">目标参考外观（遮头22%）</div>
+              <div class="app-img-frame">
+                <img id="assistQueryImg" alt="强制遮头22%衣着箱包外观参考图" />
+              </div>
+            </div>
+            <div class="app-img-card">
+              <div class="app-img-caption" id="lastCapCaption">末次抓拍裁剪（遮头22%）</div>
+              <div class="app-img-frame">
+                <img id="assistLastImg" alt="最后点位遮头22%抓拍局部外观图" />
+              </div>
+            </div>
+          </div>
+          <div class="tag-row" id="appearanceTags"></div>
+        </section>
+
+        <!-- 2. Last Appearance Point & Time -->
+        <section class="card">
+          <div class="card-head">
+            <h2>2. 最后出现点位与时间</h2>
+            <span class="chip chip-mask" id="confirmedBadge">已确认 -- 点</span>
+          </div>
+          <div class="kv-grid">
+            <div class="kv-box">
+              <div class="kv-label">最后确认点位</div>
+              <div class="kv-val cyan" id="lastPointVal">--</div>
+            </div>
+            <div class="kv-box">
+              <div class="kv-label">最后抓拍时间</div>
+              <div class="kv-val amber" id="lastTimeVal">--</div>
+            </div>
+          </div>
+          <div class="chain-box" id="confirmedChainText">已确认轨迹：--</div>
+        </section>
+
+        <!-- 3. Predicted Route -->
+        <section class="card">
+          <div class="card-head">
+            <h2>3. 推断去向路线（辅助参考）</h2>
+            <span class="chip chip-safe" id="routeEtaChip">推算中</span>
+          </div>
+          <div class="route-headline" id="routeHeadline">--</div>
+          <svg class="mini-corridor-svg" id="miniCorridorSvg" viewBox="0 0 360 118" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="街面去向推算示意图"></svg>
+          <div class="route-advice" id="routeAdvice">--</div>
+        </section>
+
+        <!-- 4. Street Officer Disposition Action -->
+        <section class="card">
+          <div class="card-head">
+            <h2>4. 街面民警处置回传</h2>
+            <span class="chip chip-session" id="cardIdChip">--</span>
+          </div>
+          <div class="field-group">
+            <label for="unitInput">街面巡防编组（匿名代号）</label>
+            <input type="text" id="unitInput" value="街面巡防组-01" maxlength="32" />
+          </div>
+          <div class="field-group">
+            <label for="noteInput">现场协查情况备注（选填）</label>
+            <input type="text" id="noteInput" placeholder="例如：已在沿江大道口安全护送至平安驿站 / 已寻回拉杆箱" maxlength="120" />
+          </div>
+          <div class="action-grid">
+            <button class="action-btn action-assist" id="btnInterceptAssist" type="button">✓ 已拦截协助</button>
+            <button class="action-btn action-recover" id="btnRecoverItem" type="button">寻回物品</button>
+          </div>
+          <div class="feedback-toast hidden" id="dispositionFeedback"></div>
+        </section>
+
+        <!-- 5. Session Audit Log -->
+        <section class="card">
+          <div class="card-head">
+            <h2>5. 会话审计日志</h2>
+            <span class="chip chip-session" id="auditCountChip">0 条</span>
+          </div>
+          <div class="audit-list" id="assistAuditLog"></div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="assist-footer">
+      平安街区 · 街面协查 · 仅凭衣着与物品外观核对
+    </footer>
+  </div>
+
+  <script src="/assist.js"></script>
+</body>
+</html>

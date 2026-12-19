@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>墨以 · AIGC 作品标识与版权自查</title>
+<link rel="icon" type="image/png" href="./brand-logo.png">
+<link rel="stylesheet" href="./style.css"><script src="./qr-browser.js"></script><script src="./staff-login.js" defer></script><script type="module" src="./app.js"></script>
+<link rel="stylesheet" href="./registry.css"><link rel="stylesheet" href="./audit-paper.css">
+<script src="./presentation.js"></script><script src="./audit-paper.js"></script>
+</head>
+<body>
+<header><div class="wrap" data-staff-actions>
+<div class="brand"><img class="codex-brand-icon" src="./brand-logo.png" width="34" height="34" alt="">墨以<span id="brandSub">版权自查</span></div>
+<nav id="mainNav" aria-label="视图"><button data-view="home" class="active">作品查验</button><button data-view="ledger">版权登记表</button><button data-view="audit">合规审计</button></nav>
+<span id="approval-slot" data-approval></span><span class="local" id="runtimeBadge">原件只读</span>
+</div></header>
+<div class="notice" id="complianceNotice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 5.8v5.6c0 4.3 2.9 7.6 7 9.1 4.1-1.5 7-4.8 7-9.1V5.8Z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.6"/></svg>仅用于合规查验与补标 · 严禁去除他人标识</div>
+<main class="wrap">
+<section id="home">
+<div class="intake">
+<div class="hero">
+<div class="intro"><small>墨以文化　/　作品档案</small>
+<h1>AIGC 标识与版权自查</h1>
+<div class="actions">
+<button class="primary" id="pick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>选择作品</button>
+<button id="batch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4Zm9 0h7v7h-7ZM4 13h7v7H4Zm9 0h7v7h-7Z"/></svg>核验 24 件样本</button>
+<button id="qrBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h2v2h-2ZM18 14h2v4h-2ZM14 18h4v2h-4Z"/></svg>扫码验真凭证</button>
+</div>
+</div>
+<svg class="land" viewBox="0 0 640 116" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
+<circle class="sun" cx="586" cy="26" r="11"/>
+<g class="ink">
+<path d="M0 94H640"/>
+<path d="M14 94V60H58L70 49L82 60H128V54H176L188 44L200 54H246V94"/>
+<path d="M30 94V78a9 9 0 0 1 18 0V94M154 94V76a10 10 0 0 1 20 0V94M208 94V80a7 7 0 0 1 14 0V94"/>
+<path d="M60 70h12v10H60ZM88 68h12v12H88ZM106 68h12v12h-12ZM132 64h10v10h-10ZM228 62h8v10h-8Z"/>
+<path d="M276 94V56H404V94M270 56H410M282 62H398"/>
+<path d="M292 62V94M310 62V94M370 62V94M388 62V94"/>
+<path d="M330 94V78a10 10 0 0 1 20 0V94"/>
+<path d="M318 56V30H362V56M314 30H366"/>
+<path d="M321 30Q340 6 359 30M340 14V3"/>
+<circle cx="340" cy="43" r="7"/>
+<path d="M340 43V39M340 43l3 2"/>
+<path d="M424 94V80M424 82c-8 0-10-6-7-11 1-5 6-7 9-6 5 0 8 5 6 10-1 4-4 7-8 7Z"/>
+<path d="M440 94V64H486L498 54L510 64H560V58H620V94"/>
+<path d="M456 94V80a8 8 0 0 1 16 0V94M572 94V78a9 9 0 0 1 18 0V94"/>
+<path d="M520 70h12v12h-12ZM540 70h12v12h-12ZM600 66h10v10h-10Z"/>
+<path d="M498 24q4-4 8 0q4-4 8 0M524 34q3-3 6 0q3-3 6 0"/>
+</g>
+<g class="water"><path d="M18 102H170M206 102H392M430 102H610M70 109H250M290 109H520"/></g>
+</svg>
+</div>
+<button id="drop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m4 18 5-4 3 2 5-6 4 5"/></svg><strong>拖放图片到此处</strong><span>PNG / JPEG / SVG · 每张 ≤ 24 MB · 支持多选</span></button>
+</div>
+<input id="files" type="file" accept="image/png,image/jpeg,image/svg+xml" multiple hidden>
+<div class="heading"><h2 id="galleryTitle">示例作品</h2><div id="stats"></div><button id="reset" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>返回示例</button></div>
+<div id="summary" hidden></div>
+<div id="gallery"></div>
+
+<section id="aiJudgeCard" class="ai-judge-card" aria-label="标识与版权风险复核">
+<div class="ai-head">
+<div>
+<h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7Z"/><path d="M10 10h4v4h-4Z"/><path d="M4 10h3M4 14h3M17 10h3M17 14h3M10 4v3M14 4v3M10 17v3M14 17v3"/></svg>标识与版权风险复核</h2>
+<p class="sub">选取作品后自动核对标识和风险。以下意见用于复核，不能替代权利人许可。</p>
+</div>
+<div class="ai-badges">
+<span id="aiModelBadge" class="ai-pill">风险复核</span>
+<span id="aiSocketState" class="ai-pill muted">待查验</span>
+</div>
+</div>
+
+<div class="ai-presets">
+<button type="button" class="ai-preset" data-preset="pass"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 5.8v5.6c0 4.3 2.9 7.6 7 9.1 4.1-1.5 7-4.8 7-9.1V5.8Z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.6"/></svg>双标 AI 样例（江岸-01）</button>
+<button type="button" class="ai-preset" data-preset="original"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg>原创自绘放行（江岸-22）</button>
+<button type="button" class="ai-preset" data-preset="need"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.5M12 17.3v.01"/></svg>仅显式待补标（江岸-08）</button>
+<button type="button" class="ai-preset" data-preset="redline"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9.2 9.2 5.6 5.6m0-5.6-5.6 5.6"/></svg>版权高危拦截示例</button>
+</div>
+
+<form id="aiQuickForm" class="ai-quick-form">
+<input id="aiInputName" maxlength="120" placeholder="作品文件名（如：江岸手绘插画.png）" aria-label="作品文件名">
+<select id="aiInputSource" aria-label="素材来源声明">
+<option value="待确认">来源：待确认</option>
+<option value="原创绘制">来源：原创绘制</option>
+<option value="摄影">来源：实拍摄影</option>
+<option value="公有领域">来源：公有领域</option>
+<option value="AI 辅助合成">来源：AI 辅助合成</option>
+<option value="自制程序绘图">来源：自制程序绘图</option>
+</select>
+<input id="aiInputDecl" maxlength="260" placeholder="补充版权/元数据说明（如：Canon 实拍、含迪士尼元素、视觉中国图库等）" aria-label="版权与元数据声明">
+<button type="submit" class="primary" id="aiJudgeSubmit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>识别风险</button>
+</form>
+
+<div id="aiJudgeEmpty" class="ai-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.8v.01"/></svg>查验完成后，可在这里查看判断依据和复核记录。</div>
+
+<div id="aiJudgeResult" class="ai-result" hidden>
+<div class="ai-verdict-row">
+<span id="aiDecisionTag" class="ai-decision"></span>
+<strong id="aiVerdictLabel"></strong>
+<span id="aiRiskBadge" class="ai-risk"></span>
+<span id="aiConfidenceBadge" class="ai-conf"></span>
+</div>
+<div class="ai-conf-track" aria-hidden="true"><i id="aiConfFill"></i></div>
+<p id="aiReasoning" class="ai-reasoning"></p>
+<div class="ai-grid">
+<div>
+<h4>命中元数据与版权证据</h4>
+<ul id="aiEvidenceList" class="ai-evidence"></ul>
+</div>
+<div>
+<h4>处置建议与风险标记</h4>
+<p id="aiSuggestedAction" class="ai-action-text"></p>
+<div id="aiRiskFlags" class="ai-flags"></div>
+<div id="aiMetaLine" class="ai-meta-line"></div>
+</div>
+</div>
+<form id="aiOverrideForm" class="ai-override-form">
+<select id="aiOverrideDecision" aria-label="人工复核结论">
+<option value="COMPLIANT_PASS">两项标识已检出</option>
+<option value="ORIGINAL_VERIFIED">暂未检出生成信号</option>
+<option value="LABEL_REQUIRED">AI 作品待补标</option>
+<option value="HIGH_RISK_BLOCKED">版权高危拦截</option>
+</select>
+<input required id="aiOverrideNote" maxlength="180" placeholder="请填写复核依据" aria-label="人工复核理由">
+<button type="submit" id="aiOverrideBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg>提交人工复核并留痕</button>
+</form>
+</div>
+
+<div id="aiHistoryWrap" class="ai-history" hidden>
+<div class="ai-history-head"><span>最近复核记录</span><span id="aiHistoryCount" class="sub"></span></div>
+<div id="aiHistoryList" class="ai-history-list"></div>
+</div>
+</section>
+</section>
+
+<section id="ledger" hidden>
+<div class="heading"><h2>素材来源与版权登记表</h2><span id="count"></span><a class="button" href="./api/export.json"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>导出 JSON</a><a class="button primary" href="./api/export.csv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>导出 CSV</a></div>
+<div id="records"></div>
+</section>
+<section id="audit" hidden>
+<div class="heading"><h2>合规审计</h2><span class="sub">记录每次补标放行与越权拦截留痕</span></div>
+<div id="logs"></div>
+<details id="guardSelfCheck" class="guard-fold">
+  <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 5.8v5.6c0 4.3 2.9 7.6 7 9.1 4.1-1.5 7-4.8 7-9.1V5.8Z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.6"/></svg>核验标识保护<span>不改动作品</span></summary>
+  <div class="guard-fold-body">
+    <p class="sub">用两项模拟请求验证原有标识受保护。结果会写入本次审计记录，原件保持不变。</p>
+    <button id="probe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 5.8v5.6c0 4.3 2.9 7.6 7 9.1 4.1-1.5 7-4.8 7-9.1V5.8Z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.6"/></svg>核验标识保护</button>
+  </div>
+</details>
+</section>
+<section id="verifyView" hidden aria-label="公众扫码验真凭证">
+  <div id="verifyLoading" class="verify-card">正在核验作品数字凭证…</div>
+  <div id="verifyError" class="verify-card verify-error" hidden></div>
+  <div id="verifyBody" hidden>
+    <article id="verifySealCard" class="verify-card verify-seal-card">
+      <div class="verify-seal-main">
+        <div class="verify-seal-stamp" id="verifyStamp">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 5.8v5.6c0 4.3 2.9 7.6 7 9.1 4.1-1.5 7-4.8 7-9.1V5.8Z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.6"/></svg>
+          <span id="verifySealBadge">合规验真印章</span>
+        </div>
+        <h1 id="verifyTitle"></h1>
+        <p id="verifySealTitle" class="verify-seal-title"></p>
+        <p id="verifySealSub" class="verify-seal-sub"></p>
+        <div id="verifyTags" class="verify-tags"></div>
+      </div>
+      <div id="verifyThumbWrap" class="verify-thumb-wrap"></div>
+    </article>
+
+    <div class="verify-grid">
+      <article class="verify-card">
+        <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg>隐式元数据明细</h2>
+        <div id="verifyMetaList" class="verify-kv"></div>
+      </article>
+      <article class="verify-card">
+        <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/></svg>素材来源与版权许可</h2>
+        <div id="verifyLicenseList" class="verify-kv"></div>
+      </article>
+    </div>
+
+    <article class="verify-card">
+      <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7Z"/><path d="M10 10h4v4h-4Z"/></svg>原件与补标副本</h2>
+      <div id="verifyLineage" class="verify-lineage"></div>
+    </article>
+
+    <article class="verify-card verify-hash-card">
+      <div class="verify-hash-head">
+        <div>
+          <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 5.8v5.6c0 4.3 2.9 7.6 7 9.1 4.1-1.5 7-4.8 7-9.1V5.8Z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.6"/></svg>本地文件 文件指纹 一致性核验</h2>
+          <p class="sub">在本机比对成品与登记记录，文件不上传。</p>
+        </div>
+        <button type="button" class="primary" id="verifyPickFile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>选择本地图片核验</button>
+      </div>
+      <div id="verifyDropZone" class="verify-drop" role="button" tabindex="0">拖放或点选图片，在本机比对文件指纹</div>
+      <input id="verifyFileInput" type="file" accept="image/png,image/jpeg,image/svg+xml" hidden>
+      <div id="verifyHashResult" class="verify-hash-result" hidden></div>
+    </article>
+
+    <article class="verify-card verify-qr-foot">
+      <div id="verifyPageQr" class="verify-qr-svg"></div>
+      <div class="verify-qr-info">
+        <strong>本凭证只读验真码</strong>
+        <p class="sub">媒体编审、印厂印前或公众可随时扫码复核本件 AIGC 标识与版权登记状态。本页面无全量列表访问及数据修改权限。</p>
+        <code id="verifyPageUrl"></code>
+      </div>
+    </article>
+  </div>
+</section>
+</main>
+<dialog id="detail" aria-labelledby="detailTitle">
+<div class="heading"><h2 id="detailTitle">作品查验</h2><button id="print-report" type="button">打印 A4 报告</button><button class="close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div class="split">
+<div class="pane">
+<img id="preview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E" alt="原图预览"><h3 id="name"></h3><div id="digest"></div>
+<form id="declaration">
+<label>作品类型<select name="type"><option>数字图像</option><option>插画</option><option>摄影</option><option>海报</option><option>设计稿</option></select></label>
+<label>素材来源<select name="source"><option>待确认</option><option>原创绘制</option><option>AI 辅助合成</option><option>公有领域</option><option>已获授权</option><option>自制程序绘图</option></select></label>
+<label>版权许可<select name="license"><option>待确认</option><option>自有版权</option><option>商用授权</option><option>非商用授权</option><option>公有领域</option><option>CC BY</option></select></label>
+<button>保存登记</button></form></div>
+<div class="pane">
+<div id="verdict"></div>
+<div id="detailAiBox" class="detail-ai" hidden>
+<div class="detail-ai-head"><span id="detailAiTag" class="ai-decision"></span><span id="detailAiMeta" class="sub"></span></div>
+<p id="detailAiReason" class="detail-ai-reason"></p>
+</div>
+<div id="signals"></div>
+<div id="readback" hidden><strong id="verified"></strong><pre id="json"></pre><a id="download" class="primary button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>下载补标副本</a></div>
+<div id="detailQrBox" class="detail-qr" hidden>
+  <div id="detailQrImg" class="detail-qr-svg"></div>
+  <div class="detail-qr-meta">
+    <strong>公众扫码验真凭证</strong>
+    <p class="sub">扫码可核对来源声明、标识和文件指纹。</p>
+    <div class="detail-qr-actions">
+      <a id="detailVerifyLink" class="button" target="_blank" rel="noopener">打开验真页</a>
+      <button id="detailCopyLink" type="button">复制验真链接</button>
+    </div>
+  </div>
+</div>
+<form id="write" hidden><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg>补写隐式标识</h3>
+<label>生成服务提供者<input id="producer" required maxlength="100" placeholder="填写实际提供者名称或编码"></label>
+<label class="check"><input id="owned" type="checkbox" required>我确认本作品为自有 AI 生成作品</label>
+<button class="primary">写入副本并读回校验</button></form>
+</div>
+</div>
+</dialog>
+<dialog id="edit" aria-label="登记详情"><div class="heading"><h2>登记详情</h2><button class="close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div id="entry"></div></dialog>
+<dialog id="qrModal" aria-label="公众扫码验真凭证">
+  <div class="heading"><h2>公众扫码验真凭证</h2><button class="close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="qr-modal-body">
+    <p class="sub">仅展示内置样本和已确认公示的凭证。选取文件比对指纹时，文件留在当前设备。</p>
+    <div id="qrModalGrid" class="qr-grid"></div>
+  </div>
+</dialog>
+<div role="status" id="toast" hidden></div>
+<article id="audit-paper" class="audit-paper"></article>
+</body></html>

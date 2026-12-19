@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#9E3B2E" />
+  <title>文化活动报名 · 江岸区墨以文化</title>
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="../event.css" />
+  <link rel="icon" type="image/png" href="../art/brand-logo.png" />
+</head>
+<body class="participant">
+  <main class="h5-shell">
+    <article class="h5-card">
+      <div class="h5-banner">
+        <div id="invitationArt" hidden><img id="eventPicture" alt=""><span>AI 辅助生成插画</span></div>
+        <div class="eyebrow" id="h5Host">江岸区墨以文化 · 活动报名通道</div>
+        <h1 id="h5Title">活动加载中…</h1>
+        <div id="h5Subtitle" class="h5-subtitle"></div>
+        <div class="h5-privacy-pill">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 5 6v5.4c0 4.3 2.9 8 7 9.4 4.1-1.4 7-5.1 7-9.4V6l-7-2.8Z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg>
+          报名信息只用于本活动
+        </div>
+      </div>
+
+      <div class="h5-body">
+        <div id="h5Meta" class="h5-meta">
+          <div id="h5Date"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg><span>—</span></div>
+          <div id="h5Location"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.4"/></svg><span>—</span></div>
+          <div id="h5Slots" class="h5-slots"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5"/><path d="M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.8c1.6.6 2.7 2.1 3 4.7"/></svg><span>余位查询中…</span></div>
+        </div>
+
+        <div id="h5Highlights" class="h5-highlights"></div>
+
+        <div id="h5Error" class="h5-error" role="alert"></div>
+        <button id="h5Retry" class="btn" type="button" hidden>重新载入</button>
+        <div id="entryNote" role="status" hidden></div>
+        <form id="h5Form">
+          <div class="field">
+            <label for="regName">称呼 *</label>
+            <input id="regName" maxlength="48" class="input" required autocomplete="off" placeholder="请输入您的称呼或昵称" />
+          </div>
+
+          <div class="field">
+            <label for="regContact">联系电话（本场核验）*</label>
+            <input id="regContact" maxlength="25" class="input" required inputmode="tel" autocomplete="off" placeholder="便于识别重复报名，脱敏保存" />
+          </div>
+
+          <div class="field">
+            <label for="regNote">参与期待（选填）</label>
+            <input id="regNote" maxlength="120" class="input" placeholder="需要主办方留意的事项，请勿填写隐私信息" />
+          </div>
+
+          <div class="h5-privacy-hint">
+            <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+            <span>行前提醒会写入这张电子票。请保存票页，出发前再次打开查看。</span>
+          </div>
+          <input id="regVirtualFlag" type="checkbox" hidden />
+
+          <label class="consent-box">
+            <input id="regConsent" type="checkbox" />
+            <span>
+              <strong>仅授权用于本次活动通知与现场签到</strong>
+              <span id="h5PrivacyNotice" class="consent-detail">您的信息仅用于本次活动签到核验与行前提醒，手机号脱敏存储，各场名单独立保存，绝不跨活动复用或二次营销。</span>
+            </span>
+          </label>
+
+          
+
+          <button id="btnSubmitReg" type="submit" class="btn btn-primary h5-submit">提交本次活动报名</button>
+        </form>
+
+        <div id="h5Success" style="display:none;">
+          <div class="ticket-card" id="ticketCard">
+            <div class="ticket-status-pill" id="ticketStatusBadge">报名成功 · 待到场核销</div>
+            <div class="ticket-qr-wrap">
+              <img id="ticketQrImg" class="ticket-qr-img" alt="电子票核销二维码" />
+            </div>
+            <div class="ticket-code" id="ticketCode">—</div>
+            <div id="ticketMeta" class="ticket-meta"></div>
+            <div id="ticketCheckInTime" class="ticket-checkin-time" style="display:none;"></div>
+            <div class="ticket-foot" id="ticketFoot">请向现场工作人员出示此电子票二维码或凭证号核销入场。本报名记录仅限当前活动使用。</div>
+          </div>
+
+          <div class="ticket-options"><button id="savePass" type="button" class="btn btn-primary">保存电子票</button>
+          <button id="copyPass" type="button" class="btn">复制票页链接</button></div>
+          <div class="pass-note" id="ticketSync" role="status">仅限本人使用，请勿转发。</div>
+          <div id="ticketRemindersBox" class="ticket-reminders" style="display:none;">
+            <div class="ticket-reminders-head">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span>本场行前提醒</span>
+            </div>
+            <div id="ticketRemindersList" class="ticket-reminders-list"></div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <div class="h5-back" id="h5BackWrap" hidden>
+      <a href="../" class="host-back-link" hidden><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>← 返回主办方策划工作台</a>
+    </div>
+  </main>
+
+  <script type="module" src="../register.js"></script>
+</body>
+</html>

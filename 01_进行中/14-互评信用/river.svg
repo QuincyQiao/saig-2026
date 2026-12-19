@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 510 210" fill="none">
+  <title>江豚逐星 · AI 辅助绘制</title>
+  <defs>
+    <linearGradient id="blue" x1="204" y1="29" x2="293" y2="161" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#19c9b1"/><stop offset="1" stop-color="#00978d"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="142" y1="28" x2="180" y2="73" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffe58a"/><stop offset="1" stop-color="#ffb633"/>
+    </linearGradient>
+    <linearGradient id="fade"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".35" stop-color="#fff"/></linearGradient>
+    <mask id="edge"><path fill="url(#fade)" d="M0 0h510v210H0z"/></mask>
+    <path id="spark" d="M0-10Q1-1 9 0Q1 1 0 10Q-1 1-9 0Q-1-1 0-10Z"/>
+    <path id="bay" d="M0 0l13 13L26 0M0 13L13 0l13 13"/>
+    <g id="pier">
+      <path fill="#5bc8b7" d="M-4 0H4V35H-4zM-7 0H7V4H-7zM-6 30H6V37H-6z"/>
+      <path fill="#edfff5" d="M-5-37H5V-16H-5zM-7-39H7V-36H-7z"/>
+      <path fill="#60c5ad" d="M-6-34H6V-31H-6zM-2-29H2V-20H-2z"/>
+    </g>
+  </defs>
+  <g mask="url(#edge)">
+    <circle cx="405" cy="86" r="63" fill="#fff8cd"/>
+    <g fill="#f3fff6">
+      <path d="M30 65Q32 55 47 56Q55 36 75 47Q86 36 97 56Q114 56 121 65Z"/>
+      <path d="M352 37Q356 27 367 29Q379 8 395 28Q409 27 412 37Z"/>
+      <path d="M444 72Q450 54 466 59Q479 32 497 55Q509 53 518 72Z"/>
+    </g>
+    <g stroke="#36b09d" stroke-width="2.4" stroke-linecap="round">
+      <path d="M112 32q7-1 10 5q1-7 9-9M88 42q5-1 7 4q1-6 7-7M420 56q6-2 10 4q1-7 8-9"/>
+    </g>
+    <path d="M2 147L2 123 27 123V103H42V113H56V95H72V117H79V105H93V122H101V116H119V99H129V126H165V96H175V87H185V101H206V113H369V110H387V90H399V107H414V113H428V96H445V116H460V100H477V101H486V83H501V118H510V160H2Z" fill="#a1e5d1"/>
+    <g transform="translate(440 67)">
+      <path d="M-13 0H13V15H-13zM-17 15H17V31H-17zM-21 31H21V51H-21z" fill="#79d5bb"/>
+      <path d="M0-13L5-7Q12-1 23-6Q15 3 0 3Q-15 3-23-6Q-12-1-5-7ZM-13 8Q-20 13-28 9Q-21 19 0 18Q21 19 28 9Q20 13 13 8ZM-17 23Q-24 28-32 24Q-27 34 0 33Q27 34 32 24Q24 28 17 23ZM-21 39Q-26 43-37 40Q-28 50 0 49Q28 50 37 40Q26 43 21 39Z" fill="#42beaa"/>
+      <path d="M0-10V-21" stroke="#42beaa" stroke-width="2.5"/>
+    </g>
+    <path d="M0 141Q35 116 73 135T183 121T329 140Q391 95 417 124Q455 136 475 112Q501 93 525 100V170H0Z" fill="#74d6ba"/>
+    <path d="M0 152H510V211H0Z" fill="#76e5cf"/>
+    <g transform="translate(24 120)">
+      <path stroke="#52bda9" stroke-width="3" d="M-24 0H500M-24 14H500"/>
+      <g stroke="#54c6b2" stroke-width="1.8">
+        <use href="#bay"/><use href="#bay" x="26"/><use href="#bay" x="52"/><use href="#bay" x="78"/><use href="#bay" x="104"/>
+        <use href="#bay" x="130"/><use href="#bay" x="156"/><use href="#bay" x="182"/><use href="#bay" x="208"/><use href="#bay" x="234"/>
+        <use href="#bay" x="260"/><use href="#bay" x="286"/><use href="#bay" x="312"/><use href="#bay" x="338"/><use href="#bay" x="364"/>
+        <use href="#bay" x="390"/><use href="#bay" x="416"/><use href="#bay" x="442"/><use href="#bay" x="468"/>
+      </g>
+      <use href="#pier" x="78" y="14"/><use href="#pier" x="156" y="14"/><use href="#pier" x="390" y="14"/><use href="#pier" x="468" y="14"/>
+    </g>
+    <path d="M0 164Q90 178 164 158T317 161Q389 185 510 151V210H0Z" fill="#4bd8c0"/>
+    <path d="M0 179Q59 158 140 181T298 175T451 177T550 165V211H0Z" fill="#21c6ae"/>
+    <path d="M23 203Q141 161 225 192T408 189T531 197V211H0Z" fill="#0db19f"/>
+    <path d="M68 166H107M125 166H134M423 161H458M90 185H164M187 193H233M327 194H393M413 187H426M457 173H481" stroke="#c6ffed" stroke-width="3" stroke-linecap="round"/>
+    <!-- Porpoise and a trail of spray -->
+    <path d="M186 165Q162 162 161 148Q170 142 188 153Q169 128 187 126Q194 127 205 143Q241 133 275 154Q321 125 360 142Q387 109 401 119Q403 127 379 150Q405 139 413 148Q413 156 387 166Q363 180 297 172Q231 158 186 165Z" fill="#effff9"/>
+    <path d="M342 143Q365 143 373 116M195 157Q190 134 176 131M357 156Q377 134 390 140" stroke="#b7f6e6" stroke-width="6" stroke-linecap="round"/>
+    <path d="M234 95Q222 135 199 129Q192 124 209 107L223 88" fill="#008c82"/>
+    <path d="M335 128C355 134 376 109 368 91Q366 84 358 95Q349 106 337 106Q335 85 319 81Q309 81 314 92Z" fill="#009d90"/>
+    <path d="M197 79C191 54 213 27 248 30C300 31 317 97 340 109L352 112C353 126 335 143 305 131C276 120 257 113 236 112C211 109 192 98 197 79Z" fill="url(#blue)"/>
+    <path d="M197 77C198 95 218 96 233 88C257 75 280 88 301 111Q320 133 344 127Q329 141 302 132C277 124 261 118 237 116Q191 109 197 77Z" fill="#fbfff2"/>
+    <path d="M262 88C263 107 283 120 277 132C270 145 237 121 240 101" fill="#00968a"/>
+    <path d="M250 93Q256 110 272 113" stroke="#08b19e" stroke-width="5" stroke-linecap="round"/>
+    <path d="M212 52Q226 36 248 39" stroke="#60ead5" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="222" cy="69" r="7" fill="#073e41"/><circle cx="220" cy="66" r="2.5" fill="white"/>
+    <ellipse cx="240" cy="78" rx="8" ry="4" fill="#ffb29b"/>
+    <path d="M198 82Q208 92 222 86" stroke="#064743" stroke-width="3" stroke-linecap="round"/>
+    <path transform="rotate(-13 163 57)" d="M158 35Q163 23 168 35L174 46L187 48Q198 50 190 58L181 67L183 81Q184 91 174 86L163 80L151 86Q141 91 143 80L145 67L135 58Q128 50 139 48L152 46Z" fill="url(#glow)" stroke="#fff9d9" stroke-width="3.5"/>
+    <g fill="#fff"><use href="#spark" x="131" y="93"/><use href="#spark" x="306" y="43"/><use href="#spark" x="324" y="64" transform="translate(107 21) scale(.67)"/></g>
+    <g fill="#f9b83b"><use href="#spark" x="181" y="20"/><use href="#spark" x="386" y="88"/></g>
+    <g fill="#f4fffd"><circle cx="148" cy="135" r="4"/><circle cx="403" cy="132" r="4"/><circle cx="386" cy="111" r="3"/><circle cx="237" cy="175" r="4"/><circle cx="362" cy="177" r="3"/></g>
+  </g>
+</svg>

@@ -1,0 +1,19 @@
+# pingan-t01 · 8901
+name: pingan-t01
+services:
+  pingan-t01:
+    build: .
+    env_file: .env
+    environment:
+      ENTERPRISE_LOCK: "1"
+      ENTERPRISE_ADMIN_PIN: "${ENTERPRISE_ADMIN_PIN:?Set ENTERPRISE_ADMIN_PIN in .env}"
+      HOST: "0.0.0.0"
+      PORT: "8901"
+      DATA_DIR: /app/runtime
+    ports:
+      - "127.0.0.1:8901:8901"
+    volumes:
+      - enterprise-data:/app/runtime
+    restart: unless-stopped
+volumes:
+  enterprise-data: {}

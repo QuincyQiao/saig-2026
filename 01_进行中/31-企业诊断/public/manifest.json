@@ -1,0 +1,21 @@
+{
+  "name": "知序 · 企业 AI 落地可行性诊断工作台",
+  "short_name": "知序诊断",
+  "description": "知序 · 企业 AI 落地可行性诊断工作台",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#1d1d1f",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

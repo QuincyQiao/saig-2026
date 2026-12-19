@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>江岸老街志 · 策展室</title>
+  <script src="./qr.js"></script>
+  <style>
+    :root {
+      --bg: #F6F2E9;
+      --bg-subtle: #EFE9DC;
+      --surface: #FFFDF8;
+      --ink: #1E1D1A;
+      --ink-2: #45413A;
+      --ink-muted: #7A7368;
+      --border: #DFD7C8;
+      --border-strong: #CABFAB;
+      --brick: #9E3B2E;
+      --brick-hover: #832F24;
+      --brick-soft: #F7ECE7;
+      --bronze: #234B45;
+      --bronze-soft: #E8EFEB;
+      --bronze-line: #C6D5CF;
+      --guard-bg: #FDF1EC;
+      --guard-line: #D87A67;
+      --guard-ink: #8E2519;
+      --warn-bg: #F7EEDD;
+      --warn-line: #E5D2AE;
+      --warn-ink: #8A4B12;
+      --font-serif: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --radius: 12px;
+      --shadow: 0 2px 6px rgba(30, 29, 26, 0.04), 0 12px 26px -18px rgba(30, 29, 26, 0.18);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 14.5px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font-family: inherit; font-size: inherit; color: inherit; }
+    button { cursor: pointer; }
+    a { color: inherit; text-decoration: none; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(246, 242, 233, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand h1 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 20px;
+      letter-spacing: 0.05em;
+    }
+    .brand-sub {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 6px 13px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-2);
+      white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--brick); color: var(--brick); }
+    .btn-primary {
+      background: var(--brick);
+      border-color: var(--brick);
+      color: #FFFDF8;
+    }
+    .btn-primary:hover { background: var(--brick-hover); color: #FFFDF8; }
+    .btn-bronze {
+      background: var(--bronze);
+      border-color: var(--bronze);
+      color: #FFFDF8;
+    }
+    .btn-bronze:hover { opacity: 0.92; color: #FFFDF8; }
+
+    .layout {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 18px 24px 36px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 400px;
+      gap: 20px;
+      align-items: start;
+    }
+    .layout.phone-hidden {
+      grid-template-columns: 1fr;
+    }
+    .layout.phone-hidden .phone-col {
+      display: none;
+    }
+
+    .left-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .panel-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 18px;
+      color: var(--ink);
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--bronze-soft);
+      color: var(--bronze);
+      border: 1px solid var(--bronze-line);
+    }
+    .dot-live {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #1B8754;
+      display: inline-block;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      padding: 6px 14px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-2);
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--surface);
+      color: var(--brick);
+      box-shadow: 0 1px 3px rgba(30, 29, 26, 0.12);
+    }
+
+    /* 红色待核查工单弹窗/卡片 */
+    .ticket-banner {
+      border: 2px solid var(--guard-line);
+      background: var(--guard-bg);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      animation: fadePop 220ms ease-out;
+    }
+    @keyframes fadePop {
+      from { opacity: 0.5; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .ticket-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .ticket-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--brick);
+      color: #FFFDF8;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .ticket-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ticket-item {
+      background: #FFFDF8;
+      border: 1px solid #EAB5AA;
+      border-radius: 9px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .ticket-q {
+      font-weight: 700;
+      color: var(--guard-ink);
+      font-size: 14px;
+    }
+    .ticket-meta {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    /* 实时日志流 */
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 440px;
+      overflow-y: auto;
+    }
+    .log-row {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      border-radius: 9px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .log-row.is-unverified {
+      border-color: var(--guard-line);
+      background: var(--guard-bg);
+    }
+    .log-tag {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .log-tag.ok { background: var(--bronze-soft); color: var(--bronze); }
+    .log-tag.guard { background: var(--brick); color: #FFFDF8; }
+
+    /* 二维码工坊 */
+    .base-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      margin-bottom: 14px;
+    }
+    .base-bar input {
+      flex: 1;
+      min-width: 220px;
+      min-height: 34px;
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 13px;
+    }
+    .qr-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .qr-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    .qr-card-num {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--brick);
+      background: var(--brick-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .qr-card-title {
+      margin: 6px 0 2px;
+      font-family: var(--font-serif);
+      font-size: 15.5px;
+      font-weight: 700;
+    }
+    .qr-card-addr {
+      font-size: 12px;
+      color: var(--ink-muted);
+      min-height: 34px;
+    }
+    .qr-box {
+      width: 152px;
+      height: 152px;
+      margin: 8px auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #FFFDF8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .qr-box svg, .qr-box img {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .qr-url {
+      font-size: 11px;
+      color: var(--ink-muted);
+      word-break: break-all;
+      margin-bottom: 8px;
+    }
+    .qr-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .qr-actions .btn {
+      min-height: 30px;
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+
+    /* 出处总表与缺失审计 */
+    .audit-box {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-line);
+      color: var(--warn-ink);
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+    .src-table-wrap { overflow-x: auto; }
+    .src-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .src-table th, .src-table td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .src-table th {
+      font-size: 12px;
+      color: var(--ink-muted);
+      background: var(--bg);
+    }
+    .src-link {
+      color: var(--bronze);
+      text-decoration: underline;
+      font-size: 12px;
+    }
+
+    /* 右侧随身导览预览 */
+    .phone-col {
+      position: sticky;
+      top: 74px;
+    }
+    .phone-shell {
+      background: #FFFDF8;
+      border: 1px solid var(--border-strong);
+      border-radius: 26px;
+      box-shadow: 0 14px 36px rgba(30, 29, 26, 0.14);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .phone-notch {
+      padding: 10px 14px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .phone-frame {
+      width: 100%;
+      height: 700px;
+      border: 0;
+      display: block;
+      background: var(--bg);
+    }
+    .phone-tip {
+      padding: 8px 14px;
+      font-size: 12px;
+      color: var(--ink-muted);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    @media (max-width: 1100px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+      .phone-col {
+        position: static;
+      }
+      .phone-frame {
+        height: 600px;
+      }
+    }
+    @media (max-width: 640px) {
+      .topbar-inner, .layout { padding-left: 12px; padding-right: 12px; }
+    }
+  </style>
+<script src="./staff-login.js" defer></script>
+<link rel="stylesheet" href="./conversation.css">
+  <link rel="stylesheet" href="./guide.css">
+  <script src="./conversation.js"></script>
+  <script src="./guide.js"></script>
+</head>
+<body class="catalogue">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <h1>江岸老街志 · 策展室</h1>
+        <span class="brand-sub" id="lanSummary">访客问答 · 门牌 · 馆藏</span>
+      </div>
+      <div class="top-actions" data-staff-actions>
+        <a class="btn" href="./index.html">街区总览</a>
+        <a class="btn" id="openTourTab" href="./tour.html?b=bagong" target="_blank">打开随身导览</a>
+        <button type="button" class="btn btn-bronze" id="togglePhoneBtn">收起手机预览</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout" id="mainLayout">
+    <div class="left-col">
+      <!-- 1. 待核查 + 实时游客问答监控 -->
+      <section class="panel" aria-label="游客问答守卫回流与实时监控">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">访客问答与史料核查</h2>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <span class="status-pill"><span class="dot-live"></span><span id="pollState">正在同步</span></span>
+            <button type="button" class="btn" id="refreshLogsBtn">立即刷新</button>
+          </div>
+        </div>
+
+        <div id="unverifiedAlertBox"></div>
+
+        <div class="panel-head" style="margin-top:8px;margin-bottom:8px">
+          <div class="tabs" role="tablist">
+            <button type="button" class="tab-btn" id="filterAllBtn" aria-selected="true">全部脱敏记录 (<span id="totalLogCount">0</span>)</button>
+            <button type="button" class="tab-btn" id="filterGuardBtn" aria-selected="false">仅看待核查工单 (<span id="guardLogCount">0</span>)</button>
+          </div>
+        </div>
+
+        <div class="log-list" id="logsContainer"></div>
+      </section>
+
+      <!-- 2. 12 栋老建筑门牌二维码工坊 -->
+      <section class="panel" aria-label="12栋老建筑门牌二维码工坊">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">街区门牌</h2>
+            <div class="brand-sub">游客扫码后即可用中文或英文听讲、查阅原文与提问。</div>
+          </div>
+          <button class="btn btn-primary" id="printSigns" type="button">打印门牌</button>
+        </div>
+        <details class="destination"><summary>调整扫码地址</summary><div class="base-bar">
+          <label for="baseUrlInput" style="font-size:12.5px;font-weight:600">导览地址</label>
+          <input id="baseUrlInput" type="text" placeholder="使用本站地址" />
+          <button type="button" class="btn" id="applyBaseBtn">应用到 12 张门牌</button>
+          <button type="button" class="btn" id="resetBaseBtn">恢复自动探测</button>
+        </div>
+        </details><div class="qr-grid" id="qrGrid"></div>
+      </section>
+
+      <!-- 3. 史料出处总表与缺失字段审计 -->
+      <section class="panel" aria-label="史料出处总表与缺失审计">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">已核验史料出处总表 &amp; 缺失字段透明审计</h2>
+            <div class="brand-sub" id="sourcesMeta">正在读取出处档案…</div>
+          </div>
+          <a class="btn btn-primary" href="./api/sources?download=1" id="downloadMdBtn">下载出处清单</a>
+        </div>
+        <div class="audit-box" id="missingAuditBox">正在审计开放时间与门票缺失字段…</div>
+        <div class="src-table-wrap">
+          <table class="src-table">
+            <thead>
+              <tr>
+                <th>门牌</th>
+                <th>建筑与核实地址</th>
+                <th>建造年代</th>
+                <th>未载明审计</th>
+                <th>核验出处</th>
+              </tr>
+            </thead>
+            <tbody id="sourcesTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- 右侧：游客随身导览预览 -->
+    <aside class="phone-col" aria-label="游客手机扫码模拟框">
+      <div class="phone-shell">
+        <div class="phone-notch">
+          <span id="simLabel">游客预览 · #01 巴公房子</span>
+          <a id="simPopout" href="./tour.html?b=bagong" target="_blank" style="color:var(--brick);text-decoration:underline">独立窗口</a>
+        </div>
+        <iframe id="simFrame" class="phone-frame" src="./tour.html?b=bagong&amp;embed=1" title="游客手机扫码导览模拟"></iframe>
+        <div class="phone-tip">
+          <span>待核实的问题会进入核查清单</span>
+          <button type="button" class="btn" id="simTrapTestBtn" style="min-height:28px;padding:2px 8px;font-size:11.5px">查看待核查记录</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+    const state = {
+      buildings: [],
+      logsData: { total: 0, unverifiedCount: 0, logs: [], lanIp: '', tourBaseUrl: '' },
+      filterGuardOnly: false,
+      customBaseUrl: '',
+      currentSimId: 'bagong',
+      ackedIds:new Set(),
+      phoneVisible: true
+    };
+
+    function effectiveTourBase() {
+      if (state.customBaseUrl) return state.customBaseUrl;
+      return state.logsData.tourBaseUrl || (window.location.origin + window.location.pathname.replace(/\/curator\.html.*$/, '/tour.html'));
+    }
+
+    function switchSimBuilding(id) {
+      const b = state.buildings.find((item) => item.id === id);
+      if (!b) return;
+      state.currentSimId = b.id;
+      const num = '#' + String(b.order).padStart(2, '0');
+      $('simLabel').textContent = `游客预览 · ${num} ${b.name.zh}`;
+      $('simFrame').src = `./tour.html?b=${encodeURIComponent(b.id)}&embed=1`;
+      $('simPopout').href = `./tour.html?b=${encodeURIComponent(b.id)}`;
+      $('openTourTab').href = `./tour.html?b=${encodeURIComponent(b.id)}`;
+      if (!state.phoneVisible) togglePhone(true);
+    }
+
+    function togglePhone(forceShow) {
+      state.phoneVisible = typeof forceShow === 'boolean' ? forceShow : !state.phoneVisible;
+      $('mainLayout').classList.toggle('phone-hidden', !state.phoneVisible);
+      $('togglePhoneBtn').textContent = state.phoneVisible ? '收起手机预览' : '展开手机预览';
+    }
+
+    function renderQrWorkshop() {
+      const base = effectiveTourBase();
+      const useClientQr = Boolean(state.customBaseUrl) && typeof window.SAIG_QR_SVG === 'function';
+      $('qrGrid').innerHTML = state.buildings.map((b) => {
+        const targetUrl = `${base}?b=${encodeURIComponent(b.id)}`;
+        const num = '#' + String(b.order).padStart(2, '0');
+        let qrGraphic = `<img src="./api/buildings/${encodeURIComponent(b.id)}/qrcode.svg" alt="${esc(b.name.zh)} 门牌二维码" />`;
+        if (useClientQr) {
+          try {
+            qrGraphic = window.SAIG_QR_SVG(targetUrl, {
+              border: 3,
+              color: '#1E1D1A',
+              background: '#FFFDF8',
+              label: `${b.name.zh} 扫码导览`
+            });
+          } catch {}
+        }
+        return `
+          <article class="qr-card">
+            <span class="qr-card-num">${esc(num)} · 门牌</span>
+            <div class="qr-card-title">${esc(b.name.zh)}</div>
+            <div class="qr-card-addr">${esc(b.address.zh)}</div>
+            <div class="qr-box">${qrGraphic}</div><span class="scan-hint">扫码听讲 · Audio guide</span>
+            <details class="qr-url"><summary>查看链接</summary>${esc(targetUrl)}</details>
+            <div class="qr-actions">
+              <button type="button" class="btn btn-primary" data-sim-id="${esc(b.id)}">预览门牌</button>
+              <button type="button" class="btn" data-copy-url="${esc(targetUrl)}">复制链接</button>
+              <a class="btn" href="./api/buildings/${encodeURIComponent(b.id)}/qrcode.svg${state.customBaseUrl?'?base='+encodeURIComponent(base):''}" download="${esc(b.id)}-qrcode.svg">下载门牌</a>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderLogs() {
+      const { total, unverifiedCount, logs } = state.logsData;
+      $('totalLogCount').textContent = String(total || 0);
+      $('guardLogCount').textContent = String(unverifiedCount || 0);
+
+      const pendingTickets = (logs || []).filter((l) => l.unverified && !state.ackedIds.has(l.id));
+      if (pendingTickets.length) {
+        $('unverifiedAlertBox').innerHTML = `
+          <div class="ticket-banner" role="alert">
+            <div class="ticket-head">
+              <span class="ticket-badge">待查史料（${pendingTickets.length} 条）</span>
+              <span style="font-size:12px;color:var(--guard-ink)">请核对文献后再补充答案。接收问题不会更改已发布的史料。</span>
+            </div>
+            <div class="ticket-list">
+              ${pendingTickets.slice(0, 5).map((t) => `
+                <div class="ticket-item">
+                  <div>
+                    <div class="ticket-q">「${esc(StreetGuide.readable(t.question))}」</div>
+                    <div class="ticket-meta">
+                      门牌：${esc(t.buildingName || t.buildingId || '全街区')} · 语言：${t.lang==='en'?'英文':'中文'} · 时间：${esc(new Date(t.createdAt).toLocaleTimeString('zh-CN', { hour12: false }))}
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    ${t.buildingId ? `<button type="button" class="btn" data-sim-id="${esc(t.buildingId)}">查看建筑</button>` : ''}
+                    <button type="button" class="btn btn-primary" data-ack-id="${esc(t.id)}">接收核查</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else {
+        $('unverifiedAlertBox').innerHTML = '';
+      }
+
+      const visible = state.filterGuardOnly ? (logs || []).filter((l) => l.unverified) : (logs || []);
+      if (!visible.length) {
+        $('logsContainer').innerHTML = `
+          <div style="padding:18px;text-align:center;color:var(--ink-muted);background:var(--bg);border-radius:9px">
+            ${state.filterGuardOnly ? '暂无待核查的提问。' : '暂无访客提问。游客扫码提问后，脱敏记录会自动出现在这里。'}
+          </div>
+        `;
+        return;
+      }
+
+      $('logsContainer').innerHTML = visible.map((item) => `
+        <div class="log-row ${item.unverified ? 'is-unverified' : ''}">
+          <div style="min-width:0;flex:1">
+            <div style="font-weight:600;color:var(--ink)">${esc(StreetGuide.readable(item.question))}</div>
+            <div class="ticket-meta">
+              门牌：${esc(item.buildingName || item.buildingId || '全街区')}
+              · 渠道：${({tour:'随身导览',pc:'街区总览',curator:'策展室'})[item.channel]||'随身导览'}
+              · 语言：${item.lang==='en'?'英文':'中文'}
+              · 出处：${item.sourceIds?.length ? item.sourceIds.length+' 条' : '待核实'}
+              · ${esc(new Date(item.createdAt).toLocaleTimeString('zh-CN', { hour12: false }))}
+            </div>
+          </div>
+          <span class="log-tag ${item.unverified ? 'guard' : 'ok'}">
+            ${item.unverified ? (state.ackedIds.has(item.id) ? '已接收核查' : '待核查') : '已核验回答'}
+          </span>
+        </div>
+      `).join('');
+    }
+
+    async function refreshLogs() {
+      try {
+        const res = await fetch('./api/curator/logs?limit=60');
+        if(res.status===403){location.reload();return}
+        if(!res.ok)throw new Error();
+        $('pollState').textContent='已同步';
+        const data = await res.json();
+        const prevUrl = state.logsData.tourBaseUrl;
+        state.logsData = data;
+        state.ackedIds=new Set(data.logs.filter(row=>row.acknowledged).map(row=>row.id));
+        $('lanSummary').textContent='访客问答 · 门牌 · 馆藏';
+        if (!state.customBaseUrl && !$('baseUrlInput').value) {
+          $('baseUrlInput').value = data.tourBaseUrl || '';
+        }
+        if (prevUrl !== data.tourBaseUrl && !state.customBaseUrl && state.buildings.length) {
+          renderQrWorkshop();
+        }
+        renderLogs();
+      } catch { $('pollState').textContent='同步中断，请刷新' }
+    }
+
+    async function loadSources() {
+      const res = await fetch('./api/sources');
+      const data = await res.json();
+      const items = data.items || [];
+      $('sourcesMeta').textContent = `来源：${data.meta?.sourceDocument || '武汉旅游产品手册2026'} · 共 ${items.length} 处建筑 · 手册核验 ${data.meta?.checkedAt || ''}`;
+
+      const missingItems = items.filter((it) => (it.nullFields || []).length > 0);
+      $('missingAuditBox').innerHTML = missingItems.length
+        ? `<strong>缺失字段透明审计（${missingItems.length} 处未载明字段，系统已严禁杜撰）：</strong>` +
+          missingItems.map((it) => `${esc(it.name.zh)}（缺：${it.nullFields.map((f) => f === 'price' ? '门票' : '开放时间').join('、')}）`).join('；')
+        : '所有 12 处建筑字段均已核验完整。';
+
+      $('sourcesTableBody').innerHTML = items.map((it) => `
+        <tr>
+          <td>#${String(it.order).padStart(2, '0')}</td>
+          <td><strong>${esc(it.name.zh)}</strong><div style="font-size:12px;color:var(--ink-muted)">${esc(it.address.zh)}</div></td>
+          <td>${esc(it.year.zh)}</td>
+          <td>${it.nullFields.length ? `<span style="color:var(--warn-ink);font-weight:600">${esc(it.nullFields.map((f) => f === 'price' ? '门票未载明' : '开放时间未载明').join('、'))}</span>` : '<span style="color:var(--bronze)">字段完整</span>'}</td>
+          <td>
+            ${(it.sources || []).map((s) => s.url
+              ? `<div><a class="src-link" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${StreetGuide.cite(s)} · ${esc(s.doc)}</a></div>`
+              : `<div>${StreetGuide.cite(s)} · ${esc(s.doc)}</div>`
+            ).join('')}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function init() {
+      $('printSigns').onclick=()=>window.print();
+      $('togglePhoneBtn').addEventListener('click', () => togglePhone());
+      $('refreshLogsBtn').addEventListener('click', refreshLogs);
+      $('filterAllBtn').addEventListener('click', () => {
+        state.filterGuardOnly = false;
+        $('filterAllBtn').setAttribute('aria-selected', 'true');
+        $('filterGuardBtn').setAttribute('aria-selected', 'false');
+        renderLogs();
+      });
+      $('filterGuardBtn').addEventListener('click', () => {
+        state.filterGuardOnly = true;
+        $('filterAllBtn').setAttribute('aria-selected', 'false');
+        $('filterGuardBtn').setAttribute('aria-selected', 'true');
+        renderLogs();
+      });
+
+      $('applyBaseBtn').addEventListener('click', () => {
+        const val = $('baseUrlInput').value.trim();
+        if(val && !/^https?:\/\/[a-zA-Z0-9.:-]+(?:\/[\w.~/-]*)?\/tour\.html$/.test(val)){
+          $('baseUrlInput').setCustomValidity('请填写完整的导览页面地址');$('baseUrlInput').reportValidity();return;
+        }
+        $('baseUrlInput').setCustomValidity('');
+        state.customBaseUrl = val;
+        renderQrWorkshop();
+      });
+      $('resetBaseBtn').addEventListener('click', () => {
+        state.customBaseUrl = '';
+        $('baseUrlInput').value = state.logsData.tourBaseUrl || '';
+        renderQrWorkshop();
+      });
+
+      document.body.addEventListener('click', async (e) => {
+        const simBtn = e.target.closest('[data-sim-id]');
+        if (simBtn) {
+          switchSimBuilding(simBtn.getAttribute('data-sim-id'));
+          return;
+        }
+        const ackBtn = e.target.closest('[data-ack-id]');
+        if (ackBtn) {
+          ackBtn.disabled=true;
+          try{
+            const res=await fetch('./api/curator/acknowledge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:ackBtn.dataset.ackId})});
+            if(!res.ok)throw new Error();
+            await refreshLogs();
+          }catch{ackBtn.disabled=false;ackBtn.textContent='接收失败，请重试'}
+          return;
+        }
+        const copyBtn = e.target.closest('[data-copy-url]');
+        if (copyBtn) {
+          const u = copyBtn.getAttribute('data-copy-url');
+          const old=copyBtn.textContent;
+          try {await navigator.clipboard.writeText(u);copyBtn.textContent='已复制'}
+          catch {copyBtn.textContent='复制失败，请手动选择'}
+          setTimeout(() => { copyBtn.textContent = old; }, 1200);
+        }
+      });
+
+      $('simTrapTestBtn').addEventListener('click',()=>{
+        $('filterGuardBtn').click();
+        $('unverifiedAlertBox').scrollIntoView({block:'center'});
+      });
+
+      window.addEventListener('message', (ev) => {
+        if (ev.origin === window.location.origin && ev.data?.type === 'saig23-tour-ask') {
+          refreshLogs();
+        }
+      });
+
+      const bRes = await fetch('./api/buildings');
+      const bData = await bRes.json();
+      state.buildings = bData.buildings || [];
+
+      await Promise.all([refreshLogs(), loadSources()]);
+      renderQrWorkshop();
+      setInterval(refreshLogs, 2500);
+    }
+
+    init().catch(() => {
+      $('lanSummary').textContent = '策展数据加载失败，请刷新页面';
+    });
+  </script>
+</body>
+</html>

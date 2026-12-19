@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F4F6F8">
+<meta name="robots" content="noindex, nofollow">
+<title>蜂鸟创意 · 施工验收打卡</title>
+<link rel="icon" href="./img/brand-logo.png">
+<link rel="stylesheet" href="./app.css">
+<link rel="stylesheet" href="./field.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img class="codex-brand-icon" src="./img/brand-logo.png" width="32" height="32" alt="">
+    <b>蜂鸟创意</b><span>施工验收打卡</span>
+  </div>
+  <nav class="views" id="views" hidden>
+    <button data-view="crew" class="on">师傅打卡</button>
+    <button data-view="board">总控看板</button>
+  </nav>
+  <div class="redline" title="施工照片与效果图仅限项目内部凭证访问；AI 初审不替代负责人安全验收签认">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.3-2.9 7.9-7 9.5-4.1-1.6-7-5.2-7-9.5V6z"/><path d="M9.2 12.2l2 2 3.8-4"/></svg>
+    <span>内部留存 · 严禁外传</span>
+  </div>
+  <button type="button" class="ghost sm saig-qr-btn" id="qrBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v4h-2zM14 18h6v2h-6z"/></svg><span>扫码入场</span></button>
+  <a class="ghost sm split-entry-link" id="splitLink" href="./split.html">双端分屏</a>
+  <div class="who" id="who"></div>
+</header>
+
+<main>
+  <!-- 登录：项目内部凭证 -->
+  <section id="login" class="login-wrap">
+    <section class="site-intro">
+      <div class="eyeline"><i></i> 蜂鸟创意　/　现场工程</div>
+      <h2>施工与现场验收</h2>
+      <p>按点位收集照片，核对进度。<br>负责人下发整改，班组重拍后再复核。</p>
+      <div class="site-route" aria-label="施工流程">
+        <div><i></i><b>施工打卡</b><span>现场拍摄</span></div>
+        <div><i></i><b>质量复核</b><span>比对与整改</span></div>
+        <div><i></i><b>安全签认</b><span>负责人到场</span></div>
+      </div>
+      <small>所有现场照片仅在项目内查看</small>
+    </section>
+    <div class="login card">
+      <div class="row between wrap" style="gap:6px">
+        <h1>进入项目</h1>
+        <span class="portal-badge" id="portalBadge" hidden></span>
+      </div>
+      <form id="loginForm">
+        <label>选择项目<select name="projectId" id="projSel"></select></label>
+        <label id="siteIdBox" hidden>项目编号<input id="siteId" autocomplete="off" placeholder="输入负责人提供的项目编号" maxlength="16"></label>
+        <div class="seg" id="roleSeg">
+          <button type="button" data-role="crew" class="on">施工师傅</button>
+          <button type="button" data-role="manager">现场负责人</button>
+        </div>
+        <label id="crewField">施工班组<select name="crew" id="crewSel"></select></label>
+        <label id="pinField">项目口令<input type="password" name="accessCode" id="codeInput" autocomplete="current-password" maxlength="64" placeholder="请输入本角色的口令"></label>
+        <p class="site-help" id="projectHint"></p>
+        <button class="primary big" id="siteLogin" type="submit">进入项目</button>
+        <button type="button" class="ghost" id="newSite">新建内部项目</button>
+        <p class="err" id="loginErr" role="alert"></p>
+      </form>
+    </div>
+
+    <section id="portalHub" class="portal-hub card">
+      <div class="ph-links">
+        <a class="ph-card" href="./?portal=crew"><b>施工师傅</b><span>查看整改任务，三步拍照打卡</span></a>
+        <a class="ph-card" href="./?portal=manager"><b>现场负责人</b><span>核对点位，安排整改，导出进度表</span></a>
+        <a class="ph-card" href="./split.html"><b>双端分屏</b><span>在同一屏幕上查看班组与负责人操作</span></a>
+      </div>
+    </section>
+
+    <section id="crewLoginGuide" class="crew-guide card" hidden>
+      <b>现场打卡</b>
+      <ol class="small mute">
+        <li>点击待整改工单，直接进入重拍。</li>
+        <li>选点位，拍摄全景，核对清单后提交。</li>
+        <li>外观初审后，由负责人到场检查并签认。</li>
+      </ol>
+      <div class="cg-badges small">
+        <span class="rl-chip">实时接收整改工单</span>
+        <span class="rl-chip">照片仅限项目内留存</span>
+      </div>
+    </section>
+  </section>
+
+  <!-- 师傅极速打卡：3 步 -->
+  <section id="crew" class="crew" hidden>
+    <div class="field-caption"><div><small id="crewInfo">施工师傅</small><h2 id="crewTitle"></h2></div><button type="button" id="fieldExit" class="ghost sm">退出</button></div>
+    <section id="reworkBanner" class="rework-banner" hidden aria-live="polite">
+      <div class="rw-head">
+        <span class="rw-title">待整改工单 <em id="rwCount">0</em></span>
+        <span class="rw-sync" id="crewSyncBadge"><i class="live"></i>实时推送</span>
+      </div>
+      <div class="rw-list" id="rwList"></div>
+    </section>
+
+    <ol class="stepper" id="stepper">
+      <li data-s="1" class="on"><i>1</i>选点位</li>
+      <li data-s="2"><i>2</i>拍照</li>
+      <li data-s="3"><i>3</i>提交</li>
+    </ol>
+
+    <div class="step" data-step="1">
+      <div class="row gap">
+        <div class="field-ic grow">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+          <input id="codeJump" class="grow" placeholder="点位码，如 S01" maxlength="4" autocomplete="off" autocapitalize="characters">
+        </div>
+        <button id="scanBtn" class="ghost" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 012-2h2M16 4h2a2 2 0 012 2v2M20 16v2a2 2 0 01-2 2h-2M8 20H6a2 2 0 01-2-2v-2M7 12h10"/></svg>扫码</button>
+        <input id="scanFile" type="file" accept="image/*" capture="environment" hidden>
+      </div>
+      <div class="zones" id="zoneTabs"></div>
+      <div class="pgrid" id="pointGrid"></div>
+    </div>
+
+    <div class="step" data-step="2" hidden>
+      <div class="phead" id="phead2"></div>
+      <label class="shoot">
+        <input id="photoFile" type="file" accept="image/*" capture="environment">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 015.5 7h2.2l1.6-2.2h5.4L16.3 7h2.2A1.5 1.5 0 0120 8.5v9a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 17.5z" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><circle cx="12" cy="12.8" r="3.4" fill="none" stroke="currentColor" stroke-width="1.65"/></svg>
+        <span>拍照 / 上传现场图</span>
+      </label>
+      <div class="simhead">选择现场样例 <em>合成样例</em></div>
+      <div class="sims" id="sims"></div>
+      <button class="link" data-back="1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg>换点位</button>
+    </div>
+
+    <div class="step" data-step="3" hidden>
+      <div class="phead" id="phead3"></div>
+      <div class="preview" id="preview"></div>
+      <div class="seg small" id="stageSeg">
+        <button type="button" data-stage="done" class="on">完工验收</button>
+        <button type="button" data-stage="progress">施工中进度</button>
+      </div>
+      <ul class="checks" id="checks"></ul>
+      <textarea id="remark" rows="2" placeholder="自检备注（可空）"></textarea>
+      <button class="primary big" id="submitBtn">提交打卡</button>
+      <button class="link" data-back="2"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg>重拍</button>
+    </div>
+
+    <div class="result card" id="result" hidden></div>
+  </section>
+
+  <!-- 负责人总控看板 -->
+  <section id="board" class="board" hidden>
+    <div class="field-caption">
+      <div><small id="boardInfo"></small><h2 id="boardTitle"></h2></div>
+      <div class="board-actions"><button class="ghost sm" id="cApproval" aria-pressed="false">需人工审批</button><button class="ghost sm" id="cInspect">隐患初审</button><button class="primary sm" id="cPrint">打印进度表</button></div>
+    </div>
+    <div class="site-counts"><span>施工质量与安全签认分别记录</span><strong id="cSigns"></strong><strong id="cWorks"></strong></div>
+    <section class="card handoff-bar" id="handoffBanner">
+      <div class="row between wrap" style="gap:10px">
+        <div class="hb-info">
+          <span class="aitag">布置方案与核价清单</span>
+          <span class="small mute" id="handoffStatus">可接收方案或报价工作台发来的本项目清单。</span>
+        </div>
+        <div class="row gap wrap">
+          <button type="button" class="primary sm" id="importDetectedBtn" hidden>核对并导入</button>
+          <button type="button" class="ghost sm" id="importJsonBtn">导入项目清单</button>
+          <input type="file" id="importJsonFile" accept=".json,application/json" hidden>
+        </div>
+      </div>
+      <div id="importedPlanCard" class="imported-plan" hidden></div>
+    </section>
+
+    <div class="kpis card">
+      <div class="ring card">
+        <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" class="track"/><circle cx="60" cy="60" r="50" class="bar" id="ringBar"/></svg>
+        <div class="ringtxt"><b id="kRate">0</b><span>完成率</span></div>
+      </div>
+      <div class="kgrid">
+        <button class="k card" data-filter="done"><span>已完成</span><b id="kDone">0</b></button>
+        <button class="k card" data-filter="in_progress"><span>施工中</span><b id="kProg">0</b></button>
+        <button class="k card" data-filter="pending"><span>待施工</span><b id="kPend">0</b></button>
+        <button class="k card warn" data-filter="missing"><span>缺项告警</span><b id="kMiss">0</b></button>
+        <button class="k card bad" data-filter="mismatch"><span>与效果图不符</span><b id="kMis">0</b></button>
+        <button class="k card" data-filter="all"><span>点位总数</span><b id="kTotal">0</b></button>
+      </div>
+    </div>
+    <div class="zbars card" id="zoneBars"></div>
+    <section hidden class="card ai-judge" id="aiJudgeCard" aria-label="AI 工序达标初审与隐患分级催办">
+      <div class="aj-head">
+        <div class="aj-title">
+          <span class="aitag"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2.5V5M15 2.5V5M9 19v2.5M15 19v2.5M2.5 9H5M2.5 15H5M19 9h2.5M19 15h2.5"/><path d="M9.5 14.5l1.6-5h1.8l1.6 5M10.1 12.8h3.8"/></svg>工序与现场隐患初审</span>
+          <span class="mute small">以当前点位的最新打卡记录为准</span>
+        </div>
+        <span class="aj-bound-pill">安全签认请打开具体点位</span>
+      </div>
+      <div class="aj-grid">
+        <div class="aj-form">
+          <div hidden class="aj-presets" id="ajPresets">
+            <button type="button" class="ghost sm" data-preset="pass">达标初审（待签认）</button>
+            <button type="button" class="ghost sm" data-preset="p1">P1 质量缺陷</button>
+            <button type="button" class="ghost sm" data-preset="p0">P0 安全隐患停工</button>
+            <button type="button" class="ghost sm danger" data-preset="redline">受限事项</button>
+          </div>
+          <div class="aj-row">
+            <label>验收点位<select id="ajPoint"></select></label>
+            <label hidden>影像情况<select id="ajPhotoState">
+              <option value="ok">已拍内部全景照</option>
+              <option value="mismatch">已拍照 · 需核对</option>
+              <option value="missing">未拍照 / 缺少现场验收图</option>
+              <option value="blurry">照片模糊 / 逆光待补拍</option>
+            </select></label>
+          </div>
+          <div class="aj-checks" hidden>
+            <label><input type="checkbox" id="ajChkStruct"><span>桁架/配重结构稳固</span></label>
+            <label><input type="checkbox" id="ajChkWire"><span>强电线缆收纳无裸露</span></label>
+            <label><input type="checkbox" id="ajChkFire"><span>消防通道畅通无占用</span></label>
+          </div>
+          <label class="aj-lbl">现场工序与缺陷描述<textarea id="ajDesc" rows="2" placeholder="例如：主舞台右侧强电线缆裸露、桁架配重不足、横幅歪斜或尺寸偏差 5cm（空则按清单与照片初审）"></textarea></label>
+          <div class="row gap wrap">
+            <button type="button" class="primary" id="ajRunBtn">核对当前点位</button>
+            <button type="button" class="ghost" id="ajLoadHistBtn">刷新记录</button>
+          </div>
+        </div>
+        <div class="aj-out" id="ajResult">
+          <p class="mute small aj-empty">请选择施工点位。初审会核对打卡状态、缺项与现场记录，并给出复拍建议。</p>
+        </div>
+      </div>
+      <details class="why-d aj-hist" id="ajHistDetails">
+        <summary>隐患初审与复核记录（<b id="ajHistCount">0</b> 条）</summary>
+        <ol class="aj-hlist small" id="ajHistList"></ol>
+      </details>
+    </section>
+    <div class="bgrid">
+      <div class="lpane">
+        <div class="row between ltool">
+          <div class="chips" id="filters"></div>
+          <span class="mute small" id="updated"></span>
+        </div>
+        <div class="plist" id="plist"></div>
+      </div>
+      <aside class="side">
+        <div class="card guard">
+          <h3><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.3-2.9 7.9-7 9.5-4.1-1.6-7-5.2-7-9.5V6z"/><path d="M9.2 12.2l2 2 3.8-4"/></svg>内部隔离</h3>
+          <ul class="mute small">
+            <li>照片仅限本项目查看</li>
+            <li>出图自带「内部施工验收留存 · 严禁外传」水印</li>
+            
+            <li>外观初审不能替代现场安全检查</li>
+          </ul>
+          <div class="row gap wrap">
+            <button class="ghost" id="csvBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3.5H7.5A1.5 1.5 0 006 5v14a1.5 1.5 0 001.5 1.5h9A1.5 1.5 0 0018 19V7.5z"/><path d="M14 3.5v4h4M12 11v6M9.5 14.5L12 17l2.5-2.5"/></svg>导出内部进度表</button>
+            <button class="ghost" id="dispatchBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2.5V5M15 2.5V5M9 19v2.5M15 19v2.5M2.5 9H5M2.5 15H5M19 9h2.5M19 15h2.5"/><path d="M9.5 14.5l1.6-5h1.8l1.6 5M10.1 12.8h3.8"/></svg>整改简报</button>
+            <button class="ghost" id="printBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5.5A1.5 1.5 0 014 15.5v-5A1.5 1.5 0 015.5 9h13a1.5 1.5 0 011.5 1.5v5a1.5 1.5 0 01-1.5 1.5H17"/><path d="M7 14h10v6H7z"/></svg>打印</button>
+          </div>
+          <details hidden class="redline-drawer">
+            <summary>照片使用范围</summary>
+            <div class="rd-body">
+              <p class="small mute" style="margin:0 0 8px">施工照片仅在项目内留存。</p>
+              <button class="ghost danger sm" id="leakBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1M4 4l16 16"/></svg>内部留存</button>
+              <p class="small" id="leakOut"></p>
+            </div>
+          </details>
+          <div class="dispatch" id="dispatchBox" hidden>
+            <div class="row between">
+              <span class="dtitle"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2.5V5M15 2.5V5M9 19v2.5M15 19v2.5M2.5 9H5M2.5 15H5M19 9h2.5M19 15h2.5"/><path d="M9.5 14.5l1.6-5h1.8l1.6 5M10.1 12.8h3.8"/></svg>整改简报</span>
+              <button class="ghost sm" type="button" id="dispatchCopy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 00-1.5-1.5H6A1.5 1.5 0 004.5 6v8A1.5 1.5 0 006 15.5h2.5"/></svg>复制</button>
+            </div>
+            <pre class="small" id="dispatchOut" hidden></pre>
+          </div>
+        </div>
+        <div class="card mgr-qr" id="mgrQrCard">
+          <div class="row between">
+            <h3>施工端扫码入场</h3>
+            <span class="tag-pure">凭口令进入</span>
+          </div>
+          <div class="mgr-qr-box" id="mgrQrSvg"></div>
+          <code class="mgr-qr-url" id="mgrQrUrl"></code>
+          <p class="small mute" style="margin:6px 0 0">二维码只提供入口。内部项目需另行输入口令。</p>
+        </div>
+        <div class="card audit">
+          <h3><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>最近活动</h3>
+          <ol id="auditList" class="small"></ol>
+        </div>
+        <button class="link small" id="resetBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.8h3.8"/></svg>恢复练习样例</button>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<dialog id="newField">
+  <form id="cProjectForm">
+    <h2>新建内部项目</h2>
+    <p>本项目的清单与照片仅供参与人员查看。请分别向班组和现场负责人告知各自的口令。</p>
+    <label>项目名称<input name="title" maxlength="64" required placeholder="活动名称"></label>
+    <label>施工地点<input name="site" maxlength="72" required placeholder="场馆与楼层"></label>
+    <label>点位清单<textarea name="roster" rows="4" maxlength="7500" required placeholder="每行一个点位，可按名称、区域、规格分列，用逗号隔开。&#10;例如　签到墙，入口，长宽待量"></textarea></label>
+    <div class="pins">
+      <label>施工班组口令<input name="crewCode" type="password" minlength="6" maxlength="64" required autocomplete="new-password" placeholder="至少 6 位"></label>
+      <label>负责人口令<input name="managerCode" type="password" minlength="6" maxlength="64" required autocomplete="new-password" placeholder="与班组口令不同"></label>
+    </div>
+    <p class="err" role="alert"></p>
+    <div class="row gap"><button type="button" class="ghost" id="cCancel">取消</button><button type="submit" class="primary grow">创建并进入负责人工作台</button></div>
+  </form>
+</dialog>
+<section id="progressPaper"></section>
+<dialog id="detail">
+  <div class="dhead">
+    <div id="dTitle"></div>
+    <button class="ghost icon" id="dClose" aria-label="关闭"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+  </div>
+  <div class="compare">
+    <figure><figcaption>效果图</figcaption><div class="frame" id="dEffect"></div></figure>
+    <figure><figcaption>现场图 <span id="dShotMeta" class="mute"></span></figcaption><div class="frame" id="dPhoto"></div></figure>
+  </div>
+  <div class="dbody">
+    <div class="aicol">
+      <h4>比对结论</h4>
+      <div id="dVerdict"></div>
+      <ul class="issues" id="dIssues"></ul>
+      <div class="nudge" id="dNudge" hidden></div>
+      <div class="row gap" id="dReview"></div>
+    </div>
+    <div>
+      <h4>打卡时间轴</h4>
+      <ol class="timeline" id="dTimeline"></ol>
+    </div>
+  </div>
+</dialog>
+<dialog id="qrDialog" aria-label="局域网双端扫码入场">
+  <div class="dhead">
+    <div><b>扫码入场</b> <span class="mute small">内部项目仍需输入口令</span></div>
+    <button class="ghost icon" id="qrClose" aria-label="关闭"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+  </div>
+  <div class="qr-modal-body" id="qrModalBody"></div>
+</dialog>
+<div id="toast" role="status"></div>
+<script defer src="./qr.js"></script>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

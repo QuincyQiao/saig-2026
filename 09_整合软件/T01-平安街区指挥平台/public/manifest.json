@@ -1,0 +1,21 @@
+{
+  "name": "江岸平安街区 · AI 智巡指挥平台",
+  "short_name": "平安街区",
+  "description": "江岸平安街区 · AI 智巡指挥平台",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#FFFFFF",
+  "background_color": "#F5F7FA",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

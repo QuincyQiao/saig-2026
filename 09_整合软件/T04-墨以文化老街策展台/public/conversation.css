@@ -1,0 +1,14 @@
+.dialog-actions{position:relative;display:inline-flex;align-items:center;flex:0 0 auto;gap:3px;vertical-align:middle}
+.dialog-actions .dialog-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:0;box-sizing:border-box;width:40px;height:40px;min-width:0;min-height:0;line-height:1;border-radius:50%;color:var(--talk-ink,#733125);border:1px solid #967e6438;background:var(--talk-bg,#fffcf6);cursor:pointer;touch-action:manipulation;flex:0 0 auto}
+.dialog-actions .dialog-btn svg{display:block;flex:none}
+.dialog-actions .dialog-mic{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.dialog-actions .dialog-btn:hover,.dialog-actions .dialog-toggle[aria-pressed=true]{background:var(--talk-active,#f2e3d6)}
+.dialog-actions .dialog-btn:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.dialog-actions .dialog-btn[aria-pressed=true]:not(.dialog-toggle){color:#fff;background:#90342b}
+.dialog-actions .dialog-toggle[aria-pressed=false]{opacity:.65;position:relative}
+.dialog-actions .dialog-toggle[aria-pressed=false]::after{content:"";position:absolute;width:24px;height:1.5px;background:currentColor;transform:rotate(45deg)}
+.dialog-actions .dialog-hint{position:absolute;inset:auto 0 calc(100% + 10px) auto;z-index:24;border-radius:8px;box-shadow:0 3px 12px #331d1220;background:#233d38;color:white;font:500 13px/1.65 system-ui,sans-serif;padding:8px 12px;max-width:min(65vw,270px);width:max-content;white-space:normal}
+.dialog-hint[hidden]{display:none}
+@media(max-width:520px){.dialog-actions{gap:2px}.dialog-actions .dialog-btn{width:38px;height:40px}.dialog-actions .dialog-hint{position:fixed;inset:auto auto 95px 50%;transform:translateX(-50%);max-width:85vw}}
+@media print,(prefers-reduced-motion:reduce){*,*::after,*::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media print{.dialog-actions{display:none!important}}

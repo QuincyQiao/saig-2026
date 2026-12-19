@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>蜂鸟创意 · 物料报价核算</title>
+<link rel="icon" type="image/png" href="./brand-logo.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="agent-simple.css">
+<link rel="stylesheet" href="dual-shell.css">
+<script defer src="qr.js"></script>
+<script type="module" src="app.mjs"></script>
+  <link rel="stylesheet" href="demo-autoplay.css">
+  <script defer src="demo-autoplay.js"></script>
+<link rel="stylesheet" href="dialogue.css">
+<link rel="stylesheet" href="quote.css">
+<script src="dialogue.js"></script>
+</head>
+<body>
+<div class="pipe" id="pipelineBar">
+ <div class="pipe-title"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h4v4H4zM16 14h4v4h-4zM8 8h5a3 3 0 0 1 3 3v3"/></svg><strong>蜂鸟创意 / 活动工程</strong></div>
+ <div class="pipe-steps">
+  <a href="#to26" data-pipe="26"><b>#26</b>方案与工程布场</a><em aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></em>
+  <span class="cur" aria-current="step"><b>#27</b>报价自动核算</span><em aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></em>
+  <a href="#to28" data-pipe="28"><b>#28</b>施工验收打卡</a><em aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></em>
+  <a href="#to29" data-pipe="29"><b>#29</b>印刷文件出图</a>
+ </div>
+</div>
+<header><div class="wrap flex">
+  <div class="brand"><img class="codex-brand-icon" src="./brand-logo.png" width="34" height="34" alt="">蜂鸟创意</div>
+  <span class="product">报价核算</span>
+  <strong class="notice"><i data-icon="shield"></i><span title="示例演示数据，不含任何真实客户历史报价，不外传历史报价单" id="noticeText">示例数据 · 历史报价仅本机核对</span></strong>
+  <nav aria-label="文件操作">
+    <input id="file" hidden type="file" accept=".csv,.json">
+    <details id="draft" hidden><summary>本机草稿<i data-icon="down"></i></summary><div class="menu"><button id="save">保存草稿</button><button id="restore">读取草稿</button></div></details>
+    <button id="import"><i data-icon="upload"></i>导入</button>
+    <details id="export"><summary><i data-icon="download"></i>导出<i data-icon="down"></i></summary><div class="menu"><button id="csv">导出 CSV</button><button id="json">导出 JSON</button></div></details>
+    <button id="print"><i data-icon="print"></i>打印核价单</button>
+    <a id="splitLink" class="nav-link embed-hide" href="split" target="_blank" rel="noopener">双端分屏</a>
+    <button type="button" id="qrBtn" class="saig-qr-btn embed-hide">客户扫码</button>
+  </nav>
+</div></header>
+<main class="wrap">
+  <section id="handoff26" class="handoff-banner" hidden>
+    <span class="hb-icon"><i data-icon="inbox"></i></span>
+    <div class="hb-txt"><strong id="hbTitle"></strong><small id="hbMeta"></small></div>
+    <div class="actions"><button id="hbDismiss">忽略</button><button id="hbLoad" class="primary"><i data-icon="check"></i>一键载入并设为本单基准</button></div>
+  </section>
+  <div class="intro flex">
+    <div><div class="eyebrow"><span id="projectMark">示例项目</span><span id="draftStatus" aria-live="polite">正在核对</span></div>
+    <h1><strong id="project">江城造物节</strong><span>物料报价单</span><button type="button" id="editTitle" class="text-link">改名</button></h1></div>
+    <div class="actions">
+      <button id="qReview" type="button" aria-pressed="false"><i data-icon="shield"></i>需人工审批</button>
+      <button id="reset"><i data-icon="reset"></i>恢复样例</button>
+      <button id="demo" class="warm"><i data-icon="flask"></i>查看 5 处错漏样例</button>
+      <button id="check" class="primary"><i data-icon="scan"></i>查看核对结果</button>
+    </div>
+  </div>
+  <section class="panel assistant" aria-label="物料整理与核价助理">
+    <div class="assistant-head flex">
+      <h2><i data-icon="wand"></i>物料整理 <span>· 核价助理</span></h2>
+      <div class="actions">
+        <span id="engine" class="live">表内核价</span>
+        <button id="example" class="saig-chip">试填示例</button>
+        <button id="diagnose" class="saig-chip">解读当前报价</button>
+        <button class="saig-mode-btn" data-mode="simple" id="expand">展开对话</button>
+        <button class="saig-mode-btn" data-mode="pro" id="collapse" hidden>收起对话</button>
+      </div>
+    </div>
+    <div id="feed" class="saig-chat-feed" aria-live="polite" hidden></div>
+    <form id="composer" class="saig-composer">
+      <textarea id="prompt" rows="1" maxlength="8000" class="saig-textarea" aria-label="报价指令或物料清单输入" placeholder="例如，做两块签到墙，5 米 × 2.8 米，每平 65 元；再加八个立牌，每个 158 元"></textarea>
+      <button id="voice" type="button">语音输入</button>
+      <button type="submit" id="send" class="primary saig-send-btn"><i data-icon="scan"></i>解析清单</button>
+    </form>
+    <div id="more" hidden>
+      <div class="actions">
+        <button id="pasteFile"><i data-icon="upload"></i>选择文本清单</button><input type="file" hidden id="textFile" accept=".txt,.tsv,.csv,.json">
+
+        <button id="clearChat">清空对话</button>
+        <small><kbd>Enter</kbd> 发送 · <kbd>Shift</kbd>+<kbd>Enter</kbd> 换行</small>
+      </div>
+      <label id="remote" hidden><input id="useAI" type="checkbox" checked>联网整理新需求。仅发送本次新描述，请勿输入历史报价或个人信息。</label>
+    </div>
+    <div id="preview" hidden></div>
+  </section>
+  <section class="summary">
+    <svg class="wave" viewBox="0 0 460 160" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div class="amount"><label>未税小计<button id="declare" title="录入待核对金额">核对手填金额</button></label><b id="subtotalCents"></b></div>
+    <div class="amount"><div class="tax">税额
+      <select id="rate" aria-label="税率"><option value="0">0%</option><option value="1">1%</option><option value="3">3%</option><option value="6" selected>6%</option><option value="9">9%</option><option value="13">13%</option><option value="custom">自定义</option></select>
+      <span id="custom" hidden><input id="percent" inputmode="decimal" aria-label="自定义税率">%</span>
+    </div><b id="taxCents"></b></div>
+    <div class="amount total"><label>含税总计</label><b id="totalCents"></b></div>
+    <div class="upper"><div class="flex">人民币大写<button id="auto" title="按含税总计重新生成大写"><i data-icon="reset"></i>自动填写</button></div>
+    <input id="uppercase" aria-label="人民币大写" autocomplete="off"><small id="correct"></small></div>
+  </section>
+  <section class="panel ai-judge" id="aiJudgePanel" aria-label="审价建议">
+    <div class="ai-judge-head flex">
+      <div class="ai-judge-title">
+        <h2><i data-icon="shield"></i>审价建议</h2>
+        <span id="judgeChannel" class="src">随明细更新</span>
+      </div>
+      <div class="ai-judge-controls actions">
+        <label class="budget-field" title="预算上限可不填">
+          <span>预算上限 ¥</span>
+          <input id="judgeBudget" inputmode="decimal" placeholder="选填" aria-label="预算上限（元）">
+        </label>
+        <button id="aiJudgeSpokenBtn" class="secondary" type="button"><i data-icon="wand"></i>核对口述需求</button>
+        <button id="aiJudgeQuoteBtn" class="primary" type="button"><i data-icon="scan"></i>重新审价</button>
+      </div>
+    </div>
+    <details id="qDetails"><summary><span id="qCheckTitle">查看本次审价依据</span><i data-icon="down"></i></summary><div id="aiJudgeResult" class="ai-judge-body" aria-live="polite">
+      <p class="ai-judge-empty">正在核对规格、单价、税额和预算。</p>
+    </div>
+    <div id="aiOverrideBox" class="ai-override-box" hidden>
+      <form id="aiOverrideForm" class="ai-override-form">
+        <label>复核结论
+          <select id="overrideDecision" aria-label="人工复核结论">
+            <option value="QUOTE_APPROVED">人工核准放行</option>
+            <option value="FIX_REQUIRED">退回核改</option>
+            <option value="OVER_BUDGET_WARN">超预算待审批</option>
+            <option value="REDLINE_BLOCKED">红线拦截</option>
+          </select>
+        </label>
+        <label>复核人
+          <input id="overrideOperator" maxlength="40" placeholder="填写姓名" required aria-label="复核人">
+        </label>
+        <label class="reason-col">复核依据（必填，不填客户隐私）
+          <input id="overrideReason" maxlength="500" placeholder="例如：客户书面确认工艺方案与预算增补，准予放行" required aria-label="覆写原因">
+        </label>
+        <div class="actions">
+          <button type="button" id="overrideCancel">取消</button>
+          <button type="submit" id="overrideSubmit" class="primary">确认复核并签名</button>
+        </div>
+      </form>
+    </div>
+    <details id="aiHistoryWrap" class="ai-history-wrap" hidden>
+      <summary><span id="aiHistorySummary">审价记录 · 0 条</span><i data-icon="down"></i></summary>
+      <div id="aiJudgeHistory" class="ai-history-list"></div>
+    </details>
+    </details>
+  </section>
+  <div id="catSummary" class="catbar27" hidden></div>
+  <div class="workspace">
+    <section class="panel sheet">
+      <div class="panelhead flex"><h2><i data-icon="list"></i>报价明细 <span id="count"></span></h2>
+        <div class="actions"><button id="undo" disabled><i data-icon="undo"></i>撤销</button><button id="blank">新建空单</button><button id="reference"><i data-icon="book"></i>查看基准</button><button id="add" class="secondary"><i data-icon="plus"></i>新增行</button></div>
+      </div>
+      <div class="scroll"><table id="sheet">
+        <thead><tr><th>编号</th><th>点位名称</th><th>材质</th><th>计价</th><th>长 / m</th><th>宽 / m</th><th>数量</th><th>面积 / ㎡</th><th>单价 / 元</th><th>小计 / 元</th><th>操作</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <footer><span>面积 = 长 × 宽 × 数量</span><span>逐行四舍五入至分</span><span>整单按复算金额计税一次</span></footer>
+    </section>
+    <div class="side-stack">
+      <aside class="panel" id="audit">
+        <div class="panelhead flex"><h2><i data-icon="shield"></i>核对结果</h2><span class="live">实时核对</span></div>
+        <div id="result" aria-live="polite"></div>
+        <div class="fix"><small id="fixNote"></small><button id="repair" class="primary"><i data-icon="wand"></i>按基准修复</button></div>
+      </aside>
+      <section class="panel client-quote-panel" id="clientQuotePanel" aria-label="对外正式报价单与下游发单">
+        <div class="panelhead flex">
+          <h2><i data-icon="check"></i>对外正式报价单</h2>
+          <span id="clientQuoteStatusPill" class="cq-pill">未生成</span>
+        </div>
+        <div class="cq-panel-body">
+          <p class="cq-panel-tip" id="clientQuoteTip">核对完成后可生成只含对外价格的客户单。</p>
+          <div class="cq-panel-actions">
+            <button type="button" id="publishQuoteBtn" class="primary">生成对外正式报价单</button>
+            <button type="button" id="showQuoteQrBtn" class="secondary" disabled>扫码给客户确认</button>
+            <a id="openClientQuoteLink" class="cq-link-btn" href="?view=quote" target="_blank" rel="noopener" hidden>打开客户报价单</a>
+          </div>
+          <div id="clientQuoteMeta" class="cq-meta-card" hidden></div>
+          <div id="downstreamHandoffBox" class="cq-handoff-box" hidden>
+            <div class="cq-handoff-head">客户已确认签认 · 一键下发下游生产单</div>
+            <div class="cq-handoff-actions">
+              <button type="button" id="dispatch28Btn" class="primary">下发至 #28 施工验收</button>
+              <button type="button" id="dispatch29Btn" class="secondary">保存本机印前交接单</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<dialog id="qGate" aria-label="报价人员登录"><form id="qAuth"><h2>登录商务核价台</h2><label>账户姓名<input name="name" autocomplete="username" maxlength="96" placeholder="管理员可留空"></label><label>登录码<input name="pin" inputmode="numeric" type="password" autocomplete="current-password" minlength="4" maxlength="16" required></label><p role="alert"></p><button type="submit" class="primary">登录</button></form></dialog>
+<dialog id="qTitle"><form><h2>项目名称</h2><input name="title" placeholder="请输入新项目名称" maxlength="60" required autocomplete="off"><div class="actions"><button type="button" id="cancelTitle">取消</button><button type="submit" class="primary">保存名称</button></div></form></dialog>
+<dialog id="baseline"><div class="flex"><h2><i data-icon="book"></i>核对基准</h2><button id="close" aria-label="关闭"><i data-icon="close"></i></button></div>
+<div class="tabs"><button type="button" id="importPrices">导入价格表</button><button type="button" id="downloadPrices">下载表样</button><input type="file" id="ratesFile" accept=".csv" hidden><button id="points">点位清单 · 12</button><button id="prices">基准价格表 · 10</button></div>
+<div id="ratesPreview" hidden></div><div id="refTable" class="scroll"></div>
+<div class="ref-actions flex"><small id="refInfo"></small><button id="adopt" class="secondary">用当前明细建立基准</button></div></dialog>
+<dialog id="declared"><div class="flex"><h2>核对手填金额</h2><button id="closeDeclared" aria-label="关闭"><i data-icon="close"></i></button></div>
+<p>填写报价单上的标注金额（元），留空按复算值。</p>
+<form id="declaredForm">
+<label>未税小计<input id="dSubtotal" inputmode="decimal"></label>
+<label>税额<input id="dTax" inputmode="decimal"></label>
+<label>含税总计<input id="dTotal" inputmode="decimal"></label>
+<button class="primary" type="submit">核对金额</button></form></dialog>
+<article id="report"></article>
+<section id="clientQuoteView" class="cq-shell" hidden aria-label="脱敏对外正式报价单"></section>
+<section id="splitView" class="split-inline-shell" hidden aria-label="双端协同分屏"></section>
+<dialog id="qrDialog" aria-label="局域网扫码查看对外报价单">
+  <div class="flex"><h2>客户扫码核对报价</h2><button type="button" id="qrClose" aria-label="关闭"><i data-icon="close"></i></button></div>
+  <p class="qr-desc">扫码直达脱敏正式报价单（不含基准底价、内部核错记录与覆写留痕），客户可在线签认或提交议价诉求。</p>
+  <div id="qrBody"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+</body></html>

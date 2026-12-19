@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta name="referrer" content="no-referrer">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>活动方案 · 请确认</title>
+<style>
+:root{--bg:#F4F6F8;--card:#fff;--line:#D8E0E8;--ink:#18181B;--sub:#6B7280;--accent:#234B6E;--soft:#E8F0F6;--warn:#975D07}
+[hidden]{display:none!important}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+button,textarea{font:inherit;color:inherit}
+.wrap{max-width:560px;margin:0 auto;padding:14px 14px calc(28px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.brand{display:flex;align-items:center;gap:6px;font-weight:650}
+.brand svg{width:20px;height:20px;color:var(--accent)}
+.pill{font-size:12px;padding:3px 9px;border-radius:12px;background:#EDEDE9;color:var(--sub)}
+.pill.change{background:#FDF3E7;color:var(--warn)}.pill.ok{background:var(--soft);color:var(--accent)}
+h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}
+.meta{color:var(--sub);font-size:13px;margin-bottom:12px}
+.seg{display:inline-flex;padding:2px;background:#EDEDE9;border-radius:8px;margin-bottom:8px}
+.seg button{height:30px;padding:0 14px;border:0;background:none;border-radius:6px;color:var(--sub)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.shot{position:relative;border-radius:12px;overflow:hidden;background:#1b1b1d;border:1px solid var(--line);min-height:220px}
+.shot img{width:100%;height:auto;display:block;transition:opacity .3s}
+.shot .wm{position:absolute;right:10px;bottom:10px;padding:3px 9px;border-radius:6px;background:rgba(24,24,27,.72);color:#fff;font-size:11px;font-weight:600}
+.shot .wait{position:absolute;inset:0;display:grid;place-items:center;color:#c9c9c2;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
+.lbl{font-size:12px;color:var(--sub)}
+.total{font-size:28px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.note{font-size:13px;color:var(--accent);font-variant-numeric:tabular-nums}
+.note.over{color:var(--warn)}
+.cat{display:grid;grid-template-columns:96px 1fr 40px;gap:8px;align-items:center;font-size:13px;margin-top:8px}
+.cat i{display:block;height:6px;border-radius:3px;background:var(--accent)}
+.cat span:last-child{text-align:right;color:var(--sub);font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{padding:4px 10px;border-radius:14px;background:#F2F2EF;font-size:13px}
+button.chip{border:1px solid var(--line);background:#fff;cursor:pointer}
+button.chip.on{border-color:var(--accent);background:var(--soft);color:var(--accent)}
+.sched{margin:8px 0 0;padding:0;list-style:none;font-size:14px}
+.sched li{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid #F0F0EC}
+.sched li:last-child{border:0}.sched b{font-variant-numeric:tabular-nums;font-weight:600;min-width:44px}
+textarea{width:100%;min-height:72px;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;resize:vertical;outline:none}
+textarea:focus{border-color:var(--accent)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.btn{height:44px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:.5}
+.hist{font-size:13px;color:var(--sub);margin-top:6px}
+.hist div{padding:6px 0;border-bottom:1px solid #F0F0EC}
+.foot{font-size:12px;color:var(--sub);text-align:center;margin-top:16px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:10px 14px;background:#18181B;color:#fff;border-radius:10px;font-size:13px;z-index:9}
+body{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.top{gap:12px}.brand{min-width:0}.brand img{width:34px;height:34px;object-fit:contain}.brand svg{flex:none}
+.pill{flex:none}.contact{display:flex;align-items:center;min-height:44px;text-decoration:none;color:var(--accent);font-size:14px}
+.seg button,button.chip{min-height:44px;cursor:pointer}
+#options{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 10px}
+#options button{flex:1 1 90px;min-width:0;padding:8px 4px;font-size:14px;border:1px solid var(--line);border-radius:10px;background:white;cursor:pointer}
+#options button[aria-pressed=true]{color:var(--accent);border-color:currentColor;background:color-mix(in srgb,var(--accent) 8%,white);font-weight:650}
+#options small{display:block;font-size:12px;letter-spacing:-.02em}
+h2{font-size:18px;margin:0 0 8px}
+#receipt{border-top:3px solid var(--accent);scroll-margin-top:16px}
+#receipt code{display:block;color:var(--sub);font-size:12px;word-break:break-all;margin-top:8px}
+dialog{border:none;border-radius:18px;padding:22px;width:min(92vw,430px);color:var(--ink)}
+dialog::backdrop{background:rgb(14 23 29 / 48%)}
+label{display:block;margin-top:12px}
+input,textarea{font:inherit;font-size:16px;width:100%;min-height:46px;margin-top:4px;border-radius:9px;border:1px solid var(--line);padding:10px}
+#signError{color:#a4411c}#signSummary{font-weight:600;color:var(--accent)}
+[hidden]{display:none!important}
+#viewOnly{background:#e7f0f7;color:#234b6e;padding:8px 12px;border-radius:7px;font-size:12px;margin-top:10px}
+#signature .sign-confirm{display:flex;align-items:flex-start;gap:9px;font-size:13px;line-height:1.6}
+#signature .sign-confirm input{width:18px;height:18px;flex:none;accent-color:#234b6e}
+#receipt summary{cursor:pointer;font-size:13px;color:#234b6e}
+#receipt details{margin-top:12px}#digest{overflow-wrap:anywhere}
+[hidden]{display:none!important}.brand img{border-radius:7px}
+@media print,(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media print{#digest,details,.toast,.acts,#tags,#comment{display:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 15.5c3.2-.6 5.6-2.6 7.4-5.6 1.4-2.4 3.2-4 5.6-4 1.3 0 2.3.6 2.8 1.6l2.2-.6-2 1.6c.1 3.4-2.3 6.4-6 7.4l-3.3.9-2.2 3.7-.9-3.4-3.6-1.6z"/></svg><img hidden id="logo" alt=""><div><span id="companyName">蜂鸟活动</span><a hidden id="contact" class="contact"></a></div></div>
+    <span class="pill" id="statusPill">加载中</span>
+  </div>
+  <div id="viewOnly" hidden></div><h1 id="title">活动方案</h1>
+  <div class="meta" id="meta"></div>
+  <nav id="options" aria-label="对比方案" hidden></nav>
+  <div class="seg" id="viewSeg"><button data-v="render" class="on">效果图</button><button data-v="map">平面图</button></div>
+  <div class="shot"><img id="shot" alt="活动布置效果图"><div class="wait" id="wait">设计师正在出图</div><div class="wm" id="wm">效果图示意 · AI 生成合成</div></div>
+  <div class="card"><div class="lbl">含税总价</div><div class="total" id="total">¥0.00</div><div class="note" id="budgetNote"></div><div id="cats"></div></div>
+  <section id="receipt" class="card" aria-live="polite" hidden>
+    <h2>电子确认回执</h2><div id="signedVersion"></div><div id="signer"></div>
+    <div id="signedAt" class="meta"></div><details><summary>回执验真</summary><span class="lbl">SHA-256</span><code id="digest"></code></details>
+  </section>
+  <div class="card"><div class="lbl">方案内容</div><div id="concept" style="margin-top:4px"></div><div class="chips" id="highlights"></div></div>
+  <div class="card"><div class="lbl">当天安排建议 · 具体时间待双方确认</div><ul class="sched" id="sched"></ul></div>
+  <div class="card">
+    <div class="lbl">想改哪里？点一下或写一句</div>
+    <div class="chips" id="tags"></div>
+    <textarea id="comment" maxlength="300" placeholder="比如：打卡墙放门口，整体再暖一点"></textarea>
+    <div class="acts"><button class="btn" id="sendBtn">提交修改意见</button><button class="btn primary" id="okBtn">确认这版方案</button></div>
+    <div class="hist" id="hist"></div>
+  </div>
+  <div class="foot">效果图为示意，尺寸以现场复尺为准</div>
+</div>
+<dialog id="signature" aria-labelledby="signTitle">
+  <form id="signForm">
+    <h2 id="signTitle">电子签收</h2><div id="signSummary"></div>
+    <label>签署人姓名<input name="signerName" autocomplete="name" required maxlength="120"></label>
+    <label>公司 / 单位名称<input name="company" autocomplete="organization" required maxlength="120"></label>
+    <label>备注（选填）<textarea name="note" maxlength="500" rows="2"></textarea></label>
+    <label class="sign-confirm"><input id="signConfirm" type="checkbox" required>我已核对方案、版本及金额，确认本人代表甲方签收。现场安全另行验收。</label>
+    <p id="signError" role="alert"></p>
+    <div class="acts"><button class="btn" id="cancel" type="button">取消</button><button class="btn primary" id="sign" type="submit">签署并确认</button></div>
+  </form>
+</dialog>
+<div class="toast" id="toast" hidden></div>
+<script src="./client.js"></script>
+</body>
+</html>

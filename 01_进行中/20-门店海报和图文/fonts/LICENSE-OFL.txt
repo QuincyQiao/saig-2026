@@ -1,0 +1,4 @@
+本目录内置的开源中文字体子集遵循 SIL Open Font License 1.1 (OFL-1.1)：
+1. ZhuqueFangsong-Regular.ttf（朱雀仿宋 · TrionesType / SIL OFL 1.1）
+2. NotoSansSC-Regular.ttf / NotoSansSC-Bold.ttf（Google Noto Sans SC · SIL OFL 1.1）
+仅包含 GB2312 一级常用汉字与餐饮/印刷常用标点子集（约 3930 字），用于离线矢量转曲输出，避免跨平台缺字。

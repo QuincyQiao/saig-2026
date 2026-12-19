@@ -1,0 +1,682 @@
+{
+  "meta": {
+    "project": "SAIG 2026 订单 #10 统一预警看板与人工复核闭环",
+    "district": "江岸老街区（模拟示范片区）",
+    "shiftName": "2026-12-18 白班模拟值守（08:30 - 12:30）",
+    "complianceNotice": "在线模拟 · 不做人脸识别与身份比对 · 所有结果仅作人工复核提示 · 抓拍均为模拟生成示意 · 公开模拟版 · 仅使用合成样例"
+  },
+  "categories": [
+    { "code": "#01", "name": "大客流提示", "shortName": "大客流", "color": "#dc2626", "description": "局部区域客流密度接近参考阈值提示" },
+    { "code": "#02", "name": "车流穿行提示", "shortName": "车流穿行", "color": "#ea580c", "description": "步行街区或窄巷出现异常车流穿行提示" },
+    { "code": "#03", "name": "疑似倒地提示", "shortName": "疑似倒地", "color": "#e11d48", "description": "地面出现疑似低姿/倒地轮廓提示" },
+    { "code": "#04", "name": "肢体冲突提示", "shortName": "肢体冲突", "color": "#be123c", "description": "局部出现剧烈动作幅度与推搡态势提示" },
+    { "code": "#05", "name": "异常聚集提示", "shortName": "异常聚集", "color": "#d97706", "description": "非排队区域短时人员滞留围聚提示" },
+    { "code": "#06", "name": "疑似长条物提示", "shortName": "疑似长条物", "color": "#7c3aed", "description": "画面中出现疑似长条状物品轮廓提示" },
+    { "code": "#07", "name": "外观轨迹提示", "shortName": "外观轨迹", "color": "#2563eb", "description": "基于衣着颜色与外形轮廓的跨点位轨迹提示（不做生物识别）" },
+    { "code": "#08", "name": "特殊遮面/大件提示", "shortName": "遮面/大件", "color": "#0891b2", "description": "携带超大件包裹或特殊遮挡轮廓提示" },
+    { "code": "#09", "name": "图文检索命中提示", "shortName": "图文检索", "color": "#059669", "description": "按值班图文语义条件检索命中的参考片段提示" }
+  ],
+  "points": [
+    { "id": "PT-01", "name": "巴公房子广场", "zone": "鄱阳街与黎黄陂路交汇", "cameraCode": "SIM-JA-01", "x": 420, "y": 175, "landmark": "三角形历史建筑广场" },
+    { "id": "PT-02", "name": "黎黄陂路北口", "zone": "黎黄陂路步行街北端", "cameraCode": "SIM-JA-02", "x": 270, "y": 115, "landmark": "老街慢行入口" },
+    { "id": "PT-03", "name": "平和打包厂东门", "zone": "青岛路与洞庭街片区", "cameraCode": "SIM-JA-03", "x": 585, "y": 140, "landmark": "文创园区东通道" },
+    { "id": "PT-04", "name": "咸安坊路口", "zone": "胜利街与南京路片区", "cameraCode": "SIM-JA-04", "x": 335, "y": 265, "landmark": "里分商业街区口" },
+    { "id": "PT-05", "name": "同兴里口", "zone": "洞庭街同兴里巷口", "cameraCode": "SIM-JA-05", "x": 475, "y": 275, "landmark": "特色小巷出入口" },
+    { "id": "PT-06", "name": "洞庭街路口", "zone": "洞庭街中段十字口", "cameraCode": "SIM-JA-06", "x": 565, "y": 320, "landmark": "主次干道交汇口" },
+    { "id": "PT-07", "name": "江汉关广场", "zone": "沿江大道江汉关前广场", "cameraCode": "SIM-JA-07", "x": 680, "y": 425, "landmark": "钟楼广场观景带" },
+    { "id": "PT-08", "name": "泰兴里口", "zone": "胜利街泰兴里巷口", "cameraCode": "SIM-JA-08", "x": 225, "y": 345, "landmark": "社区历史里弄口" },
+    { "id": "PT-09", "name": "胜利街路口", "zone": "胜利街西段主街口", "cameraCode": "SIM-JA-09", "x": 150, "y": 215, "landmark": "街区西向联络口" }
+  ],
+  "alerts": [
+    {
+      "id": "ALT-20261218-001",
+      "categoryCode": "#01",
+      "categoryName": "大客流提示",
+      "pointId": "PT-01",
+      "pointName": "巴公房子广场",
+      "cameraCode": "SIM-JA-01",
+      "severity": "high",
+      "status": "pending",
+      "createdAt": "2026-12-18T10:18:00+08:00",
+      "updatedAt": "2026-12-18T10:18:00+08:00",
+      "summary": "模拟监测到巴公房子打卡角西侧短时人流密度偏高，建议值班员人工复核通行秩序。",
+      "cueMetrics": {
+        "confidenceHint": "模拟参考值 91%",
+        "regionLabel": "三角广场西侧拍照区",
+        "sceneHint": "局部排队密集 · 需人工核实是否需引导分流"
+      },
+      "auditLog": [
+        {
+          "logId": "LOG-001-0",
+          "timestamp": "2026-12-18T10:18:00+08:00",
+          "action": "created",
+          "actionLabel": "生成模拟提示",
+          "fromStatus": null,
+          "toStatus": "pending",
+          "operator": "模拟采集队列",
+          "note": "仅作人工复核提示，未做任何自动定性或自动处置"
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-002",
+      "categoryCode": "#02",
+      "categoryName": "车流穿行提示",
+      "pointId": "PT-02",
+      "pointName": "黎黄陂路北口",
+      "cameraCode": "SIM-JA-02",
+      "severity": "high",
+      "status": "pending",
+      "createdAt": "2026-12-18T10:14:00+08:00",
+      "updatedAt": "2026-12-18T10:14:00+08:00",
+      "summary": "模拟检测到步行段北口有两轮配送车辆穿行轨迹，请值班员人工复核是否违规驶入慢行区。",
+      "cueMetrics": {
+        "confidenceHint": "模拟参考值 87%",
+        "regionLabel": "北口石桩隔离带",
+        "sceneHint": "慢行通道车流交叉 · 建议人工核实"
+      },
+      "auditLog": [
+        {
+          "logId": "LOG-002-0",
+          "timestamp": "2026-12-18T10:14:00+08:00",
+          "action": "created",
+          "actionLabel": "生成模拟提示",
+          "fromStatus": null,
+          "toStatus": "pending",
+          "operator": "模拟采集队列",
+          "note": "仅作人工复核提示，未做任何自动定性或自动处置"
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-003",
+      "categoryCode": "#03",
+      "categoryName": "疑似倒地提示",
+      "pointId": "PT-07",
+      "pointName": "江汉关广场",
+      "cameraCode": "SIM-JA-07",
+      "severity": "high",
+      "status": "pending",
+      "createdAt": "2026-12-18T10:11:00+08:00",
+      "updatedAt": "2026-12-18T10:11:00+08:00",
+      "summary": "模拟检测到广场南侧台阶附近出现持续低姿轮廓，疑似滑倒或蹲坐休息，请人工复核确认。",
+      "cueMetrics": {
+        "confidenceHint": "模拟参考值 84%",
+        "regionLabel": "钟楼广场南侧台阶",
+        "sceneHint": "低姿轮廓停留超 20 秒 · 待人工确认"
+      },
+      "auditLog": [
+        {
+          "logId": "LOG-003-0",
+          "timestamp": "2026-12-18T10:11:00+08:00",
+          "action": "created",
+          "actionLabel": "生成模拟提示",
+          "fromStatus": null,
+          "toStatus": "pending",
+          "operator": "模拟采集队列",
+          "note": "仅作人工复核提示，未做任何自动定性或自动处置"
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-004",
+      "categoryCode": "#04",
+      "categoryName": "肢体冲突提示",
+      "pointId": "PT-04",
+      "pointName": "咸安坊路口",
+      "cameraCode": "SIM-JA-04",
+      "severity": "high",
+      "status": "pending",
+      "createdAt": "2026-12-18T10:06:00+08:00",
+      "updatedAt": "2026-12-18T10:06:00+08:00",
+      "summary": "模拟检测到路口通道处两人轮廓出现大幅挥臂与近距离推搡态势，请人工复核现场情况。",
+      "cueMetrics": {
+        "confidenceHint": "模拟参考值 82%",
+        "regionLabel": "咸安坊主牌坊前",
+        "sceneHint": "局部动作幅度突增 · 待人工核查"
+      },
+      "auditLog": [
+        {
+          "logId": "LOG-004-0",
+          "timestamp": "2026-12-18T10:06:00+08:00",
+          "action": "created",
+          "actionLabel": "生成模拟提示",
+          "fromStatus": null,
+          "toStatus": "pending",
+          "operator": "模拟采集队列",
+          "note": "仅作人工复核提示，未做任何自动定性或自动处置"
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-005",
+      "categoryCode": "#05",
+      "categoryName": "异常聚集提示",
+      "pointId": "PT-03",
+      "pointName": "平和打包厂东门",
+      "cameraCode": "SIM-JA-03",
+      "severity": "medium",
+      "status": "pending",
+      "createdAt": "2026-12-18T10:02:00+08:00",
+      "updatedAt": "2026-12-18T10:02:00+08:00",
+      "summary": "模拟检测到东门非活动区域出现环形围聚态势，可能为临时路演或围观，请人工复核。",
+      "cueMetrics": {
+        "confidenceHint": "模拟参考值 88%",
+        "regionLabel": "东门通道外广场",
+        "sceneHint": "短时围聚轮廓 · 建议确认是否影响消防通道"
+      },
+      "auditLog": [
+        {
+          "logId": "LOG-005-0",
+          "timestamp": "2026-12-18T10:02:00+08:00",
+          "action": "created",
+          "actionLabel": "生成模拟提示",
+          "fromStatus": null,
+          "toStatus": "pending",
+          "operator": "模拟采集队列",
+          "note": "仅作人工复核提示，未做任何自动定性或自动处置"
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-006",
+      "categoryCode": "#06",
+      "categoryName": "疑似长条物提示",
+      "pointId": "PT-05",
+      "pointName": "同兴里口",
+      "cameraCode": "SIM-JA-05",
+      "severity": "medium",
+      "status": "pending",
+      "createdAt": "2026-12-18T09:57:00+08:00",
+      "updatedAt": "2026-12-18T09:57:00+08:00",
+      "summary": "模拟检测到巷口通道出现细长条状物体轮廓（可能为灯架、长柄伞或施工杆件），请人工复核。",
+      "cueMetrics": {
+        "confidenceHint": "模拟参考值 79%",
+        "regionLabel": "同兴里北侧巷口",
+        "sceneHint": "长条物轮廓特征 · 需人工区分日常器具"
+      },
+      "auditLog": [
+        {
+          "logId": "LOG-006-0",
+          "timestamp": "2026-12-18T09:57:00+08:00",
+          "action": "created",
+          "actionLabel": "生成模拟提示",
+          "fromStatus": null,
+          "toStatus": "pending",
+          "operator": "模拟采集队列",
+          "note": "仅作人工复核提示，未做任何自动定性或自动处置"
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-007",
+      "categoryCode": "#07",
+      "categoryName": "外观轨迹提示",
+      "pointId": "PT-06",
+      "pointName": "洞庭街路口",
+      "cameraCode": "SIM-JA-06",
+      "severity": "medium",
+      "status": "pending",
+      "createdAt": "2026-12-18T09:52:00+08:00",
+      "updatedAt": "2026-12-18T09:52:00+08:00",
+      "summary": "模拟按「亮黄色外套+双肩包轮廓」匹配到跨点位移动轨迹（不含任何生物特征识别），待人工核对寻物协助需求。",
+      "cueMetrics": {
+        "confidenceHint": "模拟参考值 85%",
+        "regionLabel": "洞庭街自西向东人行道",
+        "sceneHint": "仅衣着与箱包外观特征 · 无身份比对"
+      },
+      "auditLog": [
+        {
+          "logId": "LOG-007-0",
+          "timestamp": "2026-12-18T09:52:00+08:00",
+          "action": "created",
+          "actionLabel": "生成模拟提示",
+          "fromStatus": null,
+          "toStatus": "pending",
+          "operator": "模拟采集队列",
+          "note": "仅作人工复核提示，未做任何自动定性或自动处置"
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-008",
+      "categoryCode": "#08",
+      "categoryName": "特殊遮面/大件提示",
+      "pointId": "PT-08",
+      "pointName": "泰兴里口",
+      "cameraCode": "SIM-JA-08",
+      "severity": "medium",
+      "status": "pending",
+      "createdAt": "2026-12-18T09:46:00+08:00",
+      "updatedAt": "2026-12-18T09:46:00+08:00",
+      "summary": "模拟检测到巷口有携带超大尺寸箱体及全盔遮挡轮廓进入窄巷，请人工复核是否影响通行安全。",
+      "cueMetrics": {
+        "confidenceHint": "模拟参考值 81%",
+        "regionLabel": "泰兴里窄巷入口",
+        "sceneHint": "大件行李与头盔轮廓 · 建议人工核实"
+      },
+      "auditLog": [
+        {
+          "logId": "LOG-008-0",
+          "timestamp": "2026-12-18T09:46:00+08:00",
+          "action": "created",
+          "actionLabel": "生成模拟提示",
+          "fromStatus": null,
+          "toStatus": "pending",
+          "operator": "模拟采集队列",
+          "note": "仅作人工复核提示，未做任何自动定性或自动处置"
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-009",
+      "categoryCode": "#09",
+      "categoryName": "图文检索命中提示",
+      "pointId": "PT-09",
+      "pointName": "胜利街路口",
+      "cameraCode": "SIM-JA-09",
+      "severity": "low",
+      "status": "pending",
+      "createdAt": "2026-12-18T09:41:00+08:00",
+      "updatedAt": "2026-12-18T09:41:00+08:00",
+      "summary": "模拟图文检索「红色折叠推车停放消防通道」命中该点位参考画面，请人工复核是否占道。",
+      "cueMetrics": {
+        "confidenceHint": "模拟参考值 89%",
+        "regionLabel": "胜利街西口消防通道标线区",
+        "sceneHint": "检索词命中：红色折叠推车 · 待人工复核"
+      },
+      "auditLog": [
+        {
+          "logId": "LOG-009-0",
+          "timestamp": "2026-12-18T09:41:00+08:00",
+          "action": "created",
+          "actionLabel": "生成模拟提示",
+          "fromStatus": null,
+          "toStatus": "pending",
+          "operator": "模拟采集队列",
+          "note": "仅作人工复核提示，未做任何自动定性或自动处置"
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-010",
+      "categoryCode": "#01",
+      "categoryName": "大客流提示",
+      "pointId": "PT-07",
+      "pointName": "江汉关广场",
+      "cameraCode": "SIM-JA-07",
+      "severity": "high",
+      "status": "confirmed",
+      "createdAt": "2026-12-18T09:34:00+08:00",
+      "updatedAt": "2026-12-18T09:37:00+08:00",
+      "summary": "模拟监测到沿江观景栏杆前客流短时集中，经人工复核确认需安排巡逻志愿岗引导。",
+      "cueMetrics": {
+        "confidenceHint": "模拟参考值 93%",
+        "regionLabel": "江汉关观景护栏北段",
+        "sceneHint": "旅游团集中驻足 · 人工已确认"
+      },
+      "auditLog": [
+        {
+          "logId": "LOG-010-0",
+          "timestamp": "2026-12-18T09:34:00+08:00",
+          "action": "created",
+          "actionLabel": "生成模拟提示",
+          "fromStatus": null,
+          "toStatus": "pending",
+          "operator": "模拟采集队列",
+          "note": "仅作人工复核提示，未做任何自动定性或自动处置"
+        },
+        {
+          "logId": "LOG-010-1",
+          "timestamp": "2026-12-18T09:37:00+08:00",
+          "action": "confirm",
+          "actionLabel": "人工确认提示",
+          "fromStatus": "pending",
+          "toStatus": "confirmed",
+          "operator": "值班员A",
+          "note": "已人工核对现场态势，确认团客滞留，已通知巡查岗前往疏导"
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-011",
+      "categoryCode": "#05",
+      "categoryName": "异常聚集提示",
+      "pointId": "PT-01",
+      "pointName": "巴公房子广场",
+      "cameraCode": "SIM-JA-01",
+      "severity": "medium",
+      "status": "confirmed",
+      "createdAt": "2026-12-18T09:28:00+08:00",
+      "updatedAt": "2026-12-18T09:31:00+08:00",
+      "summary": "模拟监测到广场东角短暂围观聚集，值班员已确认属实并持续关注人流疏散。",
+      "cueMetrics": {
+        "confidenceHint": "模拟参考值 86%",
+        "regionLabel": "巴公房子东侧转角",
+        "sceneHint": "局部围观滞留 · 人工确认跟进中"
+      },
+      "auditLog": [
+        {
+          "logId": "LOG-011-0",
+          "timestamp": "2026-12-18T09:28:00+08:00",
+          "action": "created",
+          "actionLabel": "生成模拟提示",
+          "fromStatus": null,
+          "toStatus": "pending",
+          "operator": "模拟采集队列",
+          "note": "仅作人工复核提示，未做任何自动定性或自动处置"
+        },
+        {
+          "logId": "LOG-011-1",
+          "timestamp": "2026-12-18T09:31:00+08:00",
+          "action": "confirm",
+          "actionLabel": "人工确认提示",
+          "fromStatus": "pending",
+          "toStatus": "confirmed",
+          "operator": "值班员B",
+          "note": "人工复核确认为街拍围观，提示现场人员保持车行道畅通"
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-012",
+      "categoryCode": "#07",
+      "categoryName": "外观轨迹提示",
+      "pointId": "PT-01",
+      "pointName": "巴公房子广场",
+      "cameraCode": "SIM-JA-01",
+      "severity": "low",
+      "status": "confirmed",
+      "createdAt": "2026-12-18T09:20:00+08:00",
+      "updatedAt": "2026-12-18T09:24:00+08:00",
+      "summary": "模拟按「藏青色防风衣+白色帆布袋」外貌轮廓匹配到广场北向移动路径，供志愿服务台参考。",
+      "cueMetrics": {
+        "confidenceHint": "模拟参考值 83%",
+        "regionLabel": "巴公房子北侧人行道",
+        "sceneHint": "仅衣物颜色轮廓匹配 · 无生物识别"
+      },
+      "auditLog": [
+        {
+          "logId": "LOG-012-0",
+          "timestamp": "2026-12-18T09:20:00+08:00",
+          "action": "created",
+          "actionLabel": "生成模拟提示",
+          "fromStatus": null,
+          "toStatus": "pending",
+          "operator": "模拟采集队列",
+          "note": "仅作人工复核提示，未做任何自动定性或自动处置"
+        },
+        {
+          "logId": "LOG-012-1",
+          "timestamp": "2026-12-18T09:24:00+08:00",
+          "action": "confirm",
+          "actionLabel": "人工确认提示",
+          "fromStatus": "pending",
+          "toStatus": "confirmed",
+          "operator": "值班员A",
+          "note": "人工核对与失物招领登记外观描述一致，已同步服务台协助指引"
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-013",
+      "categoryCode": "#06",
+      "categoryName": "疑似长条物提示",
+      "pointId": "PT-03",
+      "pointName": "平和打包厂东门",
+      "cameraCode": "SIM-JA-03",
+      "severity": "low",
+      "status": "false_positive",
+      "createdAt": "2026-12-18T09:15:00+08:00",
+      "updatedAt": "2026-12-18T09:18:00+08:00",
+      "summary": "模拟提示东门附近出现长条状轮廓，人工复核确认为布展人员搬运的铝合金展板支架。",
+      "cueMetrics": {
+        "confidenceHint": "模拟参考值 76%",
+        "regionLabel": "文创园装卸通道",
+        "sceneHint": "常规布展物料 · 人工已标为误报"
+      },
+      "auditLog": [
+        {
+          "logId": "LOG-013-0",
+          "timestamp": "2026-12-18T09:15:00+08:00",
+          "action": "created",
+          "actionLabel": "生成模拟提示",
+          "fromStatus": null,
+          "toStatus": "pending",
+          "operator": "模拟采集队列",
+          "note": "仅作人工复核提示，未做任何自动定性或自动处置"
+        },
+        {
+          "logId": "LOG-013-1",
+          "timestamp": "2026-12-18T09:18:00+08:00",
+          "action": "false_positive",
+          "actionLabel": "人工标为误报",
+          "fromStatus": "pending",
+          "toStatus": "false_positive",
+          "operator": "值班员B",
+          "note": "人工复核为园区报备布展铝合金支架，无安全隐患，归档误报"
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-014",
+      "categoryCode": "#03",
+      "categoryName": "疑似倒地提示",
+      "pointId": "PT-05",
+      "pointName": "同兴里口",
+      "cameraCode": "SIM-JA-05",
+      "severity": "medium",
+      "status": "false_positive",
+      "createdAt": "2026-12-18T09:08:00+08:00",
+      "updatedAt": "2026-12-18T09:11:00+08:00",
+      "summary": "模拟提示巷口地面低姿轮廓，人工复核确认为游客低机位俯拍老建筑，属正常拍摄姿势。",
+      "cueMetrics": {
+        "confidenceHint": "模拟参考值 74%",
+        "regionLabel": "同兴里砖墙打卡位",
+        "sceneHint": "低机位拍摄误触发 · 人工已标为误报"
+      },
+      "auditLog": [
+        {
+          "logId": "LOG-014-0",
+          "timestamp": "2026-12-18T09:08:00+08:00",
+          "action": "created",
+          "actionLabel": "生成模拟提示",
+          "fromStatus": null,
+          "toStatus": "pending",
+          "operator": "模拟采集队列",
+          "note": "仅作人工复核提示，未做任何自动定性或自动处置"
+        },
+        {
+          "logId": "LOG-014-1",
+          "timestamp": "2026-12-18T09:11:00+08:00",
+          "action": "false_positive",
+          "actionLabel": "人工标为误报",
+          "fromStatus": "pending",
+          "toStatus": "false_positive",
+          "operator": "值班员A",
+          "note": "经人工观察为游客蹲姿拍照，随后自行起身离开，标为误报"
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-015",
+      "categoryCode": "#02",
+      "categoryName": "车流穿行提示",
+      "pointId": "PT-04",
+      "pointName": "咸安坊路口",
+      "cameraCode": "SIM-JA-04",
+      "severity": "medium",
+      "status": "resolved",
+      "createdAt": "2026-12-18T08:58:00+08:00",
+      "updatedAt": "2026-12-18T09:05:00+08:00",
+      "summary": "模拟提示送货三轮车短时停靠在人行路口，经人工复核并现场引导已驶离。",
+      "cueMetrics": {
+        "confidenceHint": "模拟参考值 88%",
+        "regionLabel": "咸安坊西侧人行口",
+        "sceneHint": "通道已恢复畅通 · 人工闭环"
+      },
+      "auditLog": [
+        {
+          "logId": "LOG-015-0",
+          "timestamp": "2026-12-18T08:58:00+08:00",
+          "action": "created",
+          "actionLabel": "生成模拟提示",
+          "fromStatus": null,
+          "toStatus": "pending",
+          "operator": "模拟采集队列",
+          "note": "仅作人工复核提示，未做任何自动定性或自动处置"
+        },
+        {
+          "logId": "LOG-015-1",
+          "timestamp": "2026-12-18T09:00:00+08:00",
+          "action": "confirm",
+          "actionLabel": "人工确认提示",
+          "fromStatus": "pending",
+          "toStatus": "confirmed",
+          "operator": "值班员A",
+          "note": "确认有配送三轮车临时停靠通道，通知就近物业岗引导"
+        },
+        {
+          "logId": "LOG-015-2",
+          "timestamp": "2026-12-18T09:05:00+08:00",
+          "action": "resolve",
+          "actionLabel": "人工标记已处置",
+          "fromStatus": "confirmed",
+          "toStatus": "resolved",
+          "operator": "值班员A",
+          "note": "现场引导车辆移至指定卸货区，路口恢复畅通，闭环结单"
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-016",
+      "categoryCode": "#04",
+      "categoryName": "肢体冲突提示",
+      "pointId": "PT-06",
+      "pointName": "洞庭街路口",
+      "cameraCode": "SIM-JA-06",
+      "severity": "high",
+      "status": "resolved",
+      "createdAt": "2026-12-18T08:50:00+08:00",
+      "updatedAt": "2026-12-18T08:59:00+08:00",
+      "summary": "模拟提示路口因非机动车剐蹭引发口角推搡态势，经人工确认及现场劝解已平息离开。",
+      "cueMetrics": {
+        "confidenceHint": "模拟参考值 85%",
+        "regionLabel": "洞庭街东南斑马线",
+        "sceneHint": "现场已调解平息 · 人工闭环"
+      },
+      "auditLog": [
+        {
+          "logId": "LOG-016-0",
+          "timestamp": "2026-12-18T08:50:00+08:00",
+          "action": "created",
+          "actionLabel": "生成模拟提示",
+          "fromStatus": null,
+          "toStatus": "pending",
+          "operator": "模拟采集队列",
+          "note": "仅作人工复核提示，未做任何自动定性或自动处置"
+        },
+        {
+          "logId": "LOG-016-1",
+          "timestamp": "2026-12-18T08:52:00+08:00",
+          "action": "confirm",
+          "actionLabel": "人工确认提示",
+          "fromStatus": "pending",
+          "toStatus": "confirmed",
+          "operator": "值班员C",
+          "note": "人工复核确认为路口剐蹭争执，通知街区联勤人员到场劝导"
+        },
+        {
+          "logId": "LOG-016-2",
+          "timestamp": "2026-12-18T08:59:00+08:00",
+          "action": "resolve",
+          "actionLabel": "人工标记已处置",
+          "fromStatus": "confirmed",
+          "toStatus": "resolved",
+          "operator": "值班员C",
+          "note": "双方经劝导握手言和各自离开，现场秩序恢复正常"
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-017",
+      "categoryCode": "#08",
+      "categoryName": "特殊遮面/大件提示",
+      "pointId": "PT-02",
+      "pointName": "黎黄陂路北口",
+      "cameraCode": "SIM-JA-02",
+      "severity": "low",
+      "status": "resolved",
+      "createdAt": "2026-12-18T08:44:00+08:00",
+      "updatedAt": "2026-12-18T08:51:00+08:00",
+      "summary": "模拟提示有超大体积纸箱沿步行街推运，经人工复核并提醒避让行人后安全通过。",
+      "cueMetrics": {
+        "confidenceHint": "模拟参考值 80%",
+        "regionLabel": "北口商户补货通道",
+        "sceneHint": "大件补货已通过 · 人工闭环"
+      },
+      "auditLog": [
+        {
+          "logId": "LOG-017-0",
+          "timestamp": "2026-12-18T08:44:00+08:00",
+          "action": "created",
+          "actionLabel": "生成模拟提示",
+          "fromStatus": null,
+          "toStatus": "pending",
+          "operator": "模拟采集队列",
+          "note": "仅作人工复核提示，未做任何自动定性或自动处置"
+        },
+        {
+          "logId": "LOG-017-1",
+          "timestamp": "2026-12-18T08:46:00+08:00",
+          "action": "confirm",
+          "actionLabel": "人工确认提示",
+          "fromStatus": "pending",
+          "toStatus": "confirmed",
+          "operator": "值班员B",
+          "note": "确认为沿街咖啡馆大件耗材补货，提醒错峰靠边通行"
+        },
+        {
+          "logId": "LOG-017-2",
+          "timestamp": "2026-12-18T08:51:00+08:00",
+          "action": "resolve",
+          "actionLabel": "人工标记已处置",
+          "fromStatus": "confirmed",
+          "toStatus": "resolved",
+          "operator": "值班员B",
+          "note": "补货推车已进入商户后院，步行街恢复净空"
+        }
+      ]
+    },
+    {
+      "id": "ALT-20261218-018",
+      "categoryCode": "#09",
+      "categoryName": "图文检索命中提示",
+      "pointId": "PT-07",
+      "pointName": "江汉关广场",
+      "cameraCode": "SIM-JA-07",
+      "severity": "low",
+      "status": "pending",
+      "createdAt": "2026-12-18T09:38:00+08:00",
+      "updatedAt": "2026-12-18T09:38:00+08:00",
+      "summary": "模拟图文检索「遗留蓝色行李箱无看护」命中钟楼广场长椅旁参考区域，请人工复核确认。",
+      "cueMetrics": {
+        "confidenceHint": "模拟参考值 87%",
+        "regionLabel": "钟楼西侧休息长椅",
+        "sceneHint": "检索词命中：蓝色行李箱 · 待人工核实"
+      },
+      "auditLog": [
+        {
+          "logId": "LOG-018-0",
+          "timestamp": "2026-12-18T09:38:00+08:00",
+          "action": "created",
+          "actionLabel": "生成模拟提示",
+          "fromStatus": null,
+          "toStatus": "pending",
+          "operator": "模拟采集队列",
+          "note": "仅作人工复核提示，未做任何自动定性或自动处置"
+        }
+      ]
+    }
+  ]
+}

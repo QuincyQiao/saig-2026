@@ -1,0 +1,55 @@
+/* 程序化合成演练 · 实时像素核验 — 底部折叠抽屉，沿用 T01 浅色 */
+.ls-panel{max-width:1400px;margin:4px auto 16px;border:1px solid #DFE6F0;border-radius:12px;background:#FFFFFF;color:#0F1D33;font-size:13px;overflow:hidden}
+@media (max-width:1440px){.ls-panel{margin-left:20px;margin-right:20px}}
+.ls-i{width:16px;height:16px;flex:none}
+.ls-bar{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:0 16px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.ls-bar:hover{background:#F8FAFD}
+.ls-bar:focus-visible{outline:2px solid #1D4ED8;outline-offset:-2px}
+.ls-title{display:inline-flex;align-items:center;gap:8px;font-weight:650;white-space:nowrap}
+.ls-title .ls-i{color:#1D4ED8}
+.ls-sub{min-width:0;color:#53637A;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ls-chev{margin-left:auto;display:inline-flex;color:#53637A;transition:transform 200ms cubic-bezier(.22,1,.36,1)}
+.ls-open .ls-chev{transform:rotate(180deg)}
+.ls-body{padding:14px 16px 16px;border-top:1px solid #DFE6F0;background:#F4F7FB;animation:ls-rise 220ms cubic-bezier(.22,1,.36,1)}
+.ls-body[hidden]{display:none}
+.ls-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin-bottom:12px}
+.ls-field{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:#3D516D;cursor:pointer}
+.ls-field input{width:18px;height:18px;margin:0;accent-color:#1D4ED8}
+.ls-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;margin-left:auto;border:1px solid #1D4ED8;border-radius:8px;background:#1D4ED8;color:#FFFFFF;font:inherit;font-weight:650;cursor:pointer;transition:transform 160ms cubic-bezier(.22,1,.36,1)}
+.ls-btn:active{transform:translateY(1px)}
+.ls-btn:disabled{opacity:.6;cursor:wait}
+.ls-btn:focus-visible{outline:2px solid #1D4ED8;outline-offset:2px}
+.ls-error{margin:0;color:#CE293E;font-size:12px}
+.ls-error:empty{display:none}
+.ls-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;align-items:start}
+.ls-stage{position:relative;margin:0;border:1px solid #DFE6F0;border-radius:10px;overflow:hidden;background:#E9EEF6}
+.ls-stage canvas{display:block;width:100%;height:auto}
+.ls-watermark{position:absolute;left:8px;bottom:8px;padding:2px 8px;border-radius:5px;background:rgba(255,255,255,.86);border:1px solid rgba(245,158,11,.4);color:#AB5C05;font-size:11px}
+.ls-info{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ls-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin:0;border:1px solid #DFE6F0;border-radius:10px;overflow:hidden;background:#DFE6F0}
+.ls-metric{padding:10px 12px;background:#FFFFFF;min-width:0}
+.ls-metric dt{color:#53637A;font-size:12px}
+.ls-metric dd{margin:2px 0 0;font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ls-ok{color:#07805D}.ls-warn{color:#AB5C05}.ls-danger{color:#CE293E}
+.ls-truth{margin:0;padding:10px 12px;border-radius:8px;background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.26);color:#086F57;font-size:12px;line-height:1.6;font-variant-numeric:tabular-nums}
+.ls-truth.ls-miss{background:rgba(245,158,11,.08);border-color:rgba(245,158,11,.3);color:#9B5207}
+.ls-meta{margin:0;color:#627089;font:11px/1.5 ui-monospace,"SF Mono",Menlo,monospace;word-break:break-all;font-variant-numeric:tabular-nums}
+.ls-compliance{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0;padding-top:10px;border-top:1px solid #DFE6F0;color:#627089;font-size:12px}
+@keyframes ls-rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (max-width:820px){.ls-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){
+  .ls-panel{margin:4px 12px 12px}
+  .ls-sub{display:none}
+  .ls-btn{margin-left:0;width:100%;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){.ls-chev,.ls-body,.ls-btn{transition:none;animation:none}}
+
+.ls-proof { margin-block:10px 2px; max-width:100%; min-width:0; font-size:12px }
+.ls-proof summary { padding-block:6px; cursor:pointer; font-weight:550 }
+.ls-proof #ls-meta { white-space:normal; overflow-wrap:anywhere; word-break:break-word; line-height:1.65; padding:4px 0 }
+@media (prefers-reduced-motion:reduce),print {
+  *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important }
+}
+@media print { .ls-panel,.ls-proof,#ls-toggle,#ls-body {display:none!important} }
+
+[inert][hidden],#dropzone[hidden]{display:none!important}

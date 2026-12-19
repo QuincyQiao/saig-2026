@@ -1,0 +1,19 @@
+# moyi-t04 · 8904
+name: moyi-t04
+services:
+  moyi-t04:
+    build: .
+    env_file: .env
+    environment:
+      ENTERPRISE_LOCK: "1"
+      ENTERPRISE_ADMIN_PIN: "${ENTERPRISE_ADMIN_PIN:?Set ENTERPRISE_ADMIN_PIN in .env}"
+      HOST: "0.0.0.0"
+      PORT: "8904"
+      DATA_DIR: /app/runtime
+    ports:
+      - "127.0.0.1:8904:8904"
+    volumes:
+      - moyi-t04-data:/app/runtime
+    restart: unless-stopped
+volumes:
+  moyi-t04-data: {}

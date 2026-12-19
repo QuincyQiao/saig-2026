@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>平安街区 · 冲突复核台</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./live-synth.css" />
+</head>
+<body>
+  <div class="compliance-strip" id="compliance-strip">
+    <div class="compliance-tags">
+      <span class="pill warn">平安街区 · 公开模拟版 · 仅使用合成样例</span>
+      <span class="pill ok">画面本地分析</span>
+      <span class="pill ok">仅核对躯干与四肢</span>
+      <span class="pill ok">仅作「冲突提示 · 待人工复核」</span>
+    </div>
+    <div id="engine-status-text">正在核对画面…</div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <h1>平安街区 · 冲突复核台</h1>
+      <div class="subtitle">连续画面核对 · 人工派单</div>
+    </div>
+    <div class="topbar-actions">
+      <div class="view-switcher" role="tablist" aria-label="指挥席主视图">
+        <button class="view-pill active" data-view="alerts" type="button">
+          事件复核 <span class="tab-badge" id="pending-badge">0</span>
+        </button>
+        <button class="view-pill" data-view="sequences" type="button">
+          动作对照
+        </button>
+      </div>
+      <div class="tool-buttons">
+        <a class="btn sm embed-hide" href="./split.html" title="指挥席与街面手机双端同屏">双端分屏</a>
+        <button class="btn sm saig-qr-btn" id="qrBtn" data-do="qr" type="button">扫码接单</button>
+        <button class="btn primary sm" id="btn-tools-drawer" type="button">样例核对</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- VIEW 1: 事件复核 -->
+    <section class="view-panel active" id="view-alerts">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">待快核冲突提示</div>
+          <div class="kpi-value warn" id="kpi-pending">0</div>
+          <div class="kpi-sub">逐帧核查11帧后决定派单或排除</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">已派街面快反劝解</div>
+          <div class="kpi-value danger" id="kpi-mediate">0</div>
+          <div class="kpi-sub" id="kpi-patrol-sub">含街面回传与稳控动态</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">已排除打闹/表演误报</div>
+          <div class="kpi-value ok" id="kpi-fp">0</div>
+          <div class="kpi-sub">人工或一线复核排除干扰</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">前后帧</div>
+          <div class="kpi-value">5 + 1 + 5</div>
+          <div class="kpi-sub">前5秒 + 触发帧 + 后5秒连续回放</div>
+        </div>
+      </div>
+
+      <div class="advisory-banner">
+        <div>
+          <strong>复核要点</strong>　结合动作前后变化，排除拥抱、嬉闹和表演。派发须由值班员确认。
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="btn sm" id="btn-refresh-alerts" type="button">刷新快核队列</button>
+        </div>
+      </div>
+
+      <div class="alert-list" id="alert-list"></div>
+    </section>
+
+    <!-- VIEW 2: 6组点位 11帧时序排误报对比 -->
+    <section class="view-panel" id="view-sequences">
+      <div class="split-grid">
+        <div class="card">
+          <h2>街区点位 11 帧时序对照（6 组）</h2>
+          <div class="seq-group-label">激烈肢体冲突升级（触发快核提醒）</div>
+          <div id="sequence-list-conflict"></div>
+          <div class="seq-group-label" style="margin-top:14px;">打闹/拥抱/跳舞/表演对照（仅供对照）</div>
+          <div id="sequence-list-distractor"></div>
+        </div>
+
+        <div class="card">
+          <div class="panel-header-row">
+            <div>
+              <h2 id="seq-active-title" style="margin-bottom:2px;">请选择点位时序</h2>
+              <div id="seq-active-desc" class="muted-text"></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn primary sm" id="btn-seq-play" type="button">自动回放 11 帧</button>
+              <button class="btn sm" id="btn-seq-emit" type="button">推送至快核派单台</button>
+            </div>
+          </div>
+
+          <div class="canvas-stage">
+            <canvas id="seq-canvas" width="640" height="420"></canvas>
+          </div>
+
+          <div class="seq-status-bar">
+            <span id="seq-frame-badge" class="status-chip pending_review">等待加载</span>
+            <span id="seq-motion-badge" class="muted-text">时序连续研判状态</span>
+          </div>
+
+          <div class="filmstrip-section">
+            <div class="filmstrip-header">
+              <strong>前 5 张 + 触发帧 + 后 5 张 = 11 帧时序回放条</strong>
+              <span class="muted-text">点选任意缩略帧切换画面（动作指标可在右上角「样例核对」查看）</span>
+            </div>
+            <div class="filmstrip-grid" id="seq-filmstrip"></div>
+          </div>
+
+          <div class="reason-box" id="seq-summary-box"></div>
+          <div id="reviewGuide" class="review-guide" role="status" hidden></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 局域网扫码连街面快反端弹窗 -->
+  <dialog id="qrDlg" class="modal-dialog">
+    <div class="modal-head">
+      <strong>街面快反劝解手机端 · 局域网扫码直连</strong>
+      <button class="btn sm" id="qrClose" type="button">关闭</button>
+    </div>
+    <p class="muted-text" style="margin:6px 0 10px;">
+      扫码查看街面任务，在现场核对后回传。
+    </p>
+    <div id="qrCanvas" class="qr-canvas-box"></div>
+    <div id="qrUrl" class="qr-url-text"></div>
+  </dialog>
+
+  <!-- 右上角「样例核对」抽屉 -->
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+  <aside class="tools-drawer" id="tools-drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <strong>验收 / 样例核对与 14 关节点参数</strong>
+        <div class="muted-text">单图核对 · 动作指标 · 场景对照</div>
+      </div>
+      <button class="btn sm" id="btn-close-drawer" type="button">收起抽屉</button>
+    </div>
+
+    <div class="drawer-tabs">
+      <button class="drawer-tab active" data-dtab="vectors" type="button">14关节点矢量参数</button>
+      <button class="drawer-tab" data-dtab="live" type="button">样例测试</button>
+      <button class="drawer-tab" data-dtab="benchmark" type="button">28场景样例核对</button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- 抽屉子页1: 14 关节点矢量参数 & 门槛配置 -->
+      <div class="drawer-panel active" id="dpanel-vectors">
+        <div class="card" style="margin-bottom:14px;">
+          <div class="panel-header-row">
+            <h2 style="margin:0;">当前选中事件 / 帧 · 14 关节点交互矢量参数</h2>
+            <span class="status-chip pending_review" id="vec-frame-badge">读取中</span>
+          </div>
+          <p class="muted-text" style="margin:4px 0 10px;">
+            仅读取 14 躯干四肢白名单关节点（颈/双肩/双肘/双腕/骨盆/双髋/双膝/双踝），严格过滤面部点。
+          </p>
+          <div class="meta-grid" id="vec-metrics-grid"></div>
+          <div class="reason-box" id="vec-reason-box">在主界面点选任意告警帧或切换到「动作对照」，此处同步展示该帧 14 关节点矢量明细。</div>
+        </div>
+
+        <div class="card">
+          <h2>冲突风险提示门槛调节</h2>
+          <div class="threshold-control">
+            <label for="threshold-input"><strong>冲突风险提示门槛</strong></label>
+            <input id="threshold-input" type="number" min="30" max="90" value="52" />
+            <span>分（默认 52 分 · 前后各 5 张抓拍）</span>
+            <button class="btn primary sm" id="btn-save-threshold" type="button">应用门槛</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 抽屉子页2: 样例测试 -->
+      <div class="drawer-panel" id="dpanel-live">
+        <div class="drawer-live-grid">
+          <div class="card">
+            <h2>样例复核</h2><p>选择下方合成场景，调整参数后重新分析。</p>
+            <div class="dropzone" id="dropzone" hidden inert>
+              <div style="font-weight:700;color:var(--navy);margin-bottom:4px;">点击选择本地图片或拖拽到此处</div>
+              <div class="muted-text">现场图片仅在本机处理。</div>
+              <input type="hidden" disabled id="file-input" accept="image/*" style="display:none;" />
+            </div>
+
+            <div class="form-row">
+              <label for="live-camera-select">演示摄像头点位标签</label>
+              <select id="live-camera-select">
+                <option value="黎黄陂路北口-CAM01">黎黄陂路北口 · 01 号机位</option>
+                <option value="胜利街路口-CAM02">胜利街路口 · 02 号机位</option>
+                <option value="江汉路夜市入口-CAM03">江汉路夜市入口 · 03 号机位</option>
+                <option value="巴公房子广场-CAM04">巴公房子广场 · 04 号机位</option>
+                <option value="汉口江滩步广场-CAM05">汉口江滩步广场 · 05 号机位</option>
+                <option value="胜利街社区广场-CAM06">胜利街社区广场 · 06 号机位</option>
+              </select>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+              <button class="btn primary sm" id="btn-live-analyze" type="button" disabled>重新样例分析</button>
+              <button class="btn sm" id="btn-live-emit-alert" type="button" disabled>写入快核派单台</button>
+            </div>
+
+            <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px;">
+              <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:8px;">快速载入对比样图：</div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;" id="quick-sample-buttons"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="panel-header-row">
+              <h2 style="margin:0;">多人 14 关节点骨架与交互矢量分析</h2>
+              <span class="status-chip pending_review" id="live-result-chip">请选择样图</span>
+            </div>
+            <div class="canvas-stage">
+              <canvas id="live-canvas" width="640" height="420"></canvas>
+            </div>
+            <div class="score-bars" id="live-score-bars"></div>
+            <div class="meta-grid" id="live-metrics" style="margin-top:10px;"></div>
+            <div class="reason-box" id="live-reason-box">
+              点击快捷样例，查看分析过程和结果。
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 抽屉子页3: 28场景样例核对 -->
+      <div class="drawer-panel" id="dpanel-benchmark">
+        <div class="card">
+          <div class="panel-header-row">
+            <div>
+              <h2 style="margin-bottom:3px;">28 场景模拟样例核对（12 激烈冲突 + 16 干扰）</h2>
+              <div class="muted-text">
+                全部样例均为标有水印的合成画面，结果仅反映当前样例集。
+              </div>
+            </div>
+            <button class="btn primary sm" id="btn-run-benchmark" type="button">运行 28 场景样例核对</button>
+          </div>
+
+          <div class="kpi-grid" style="margin-top:12px;margin-bottom:10px;">
+            <div class="kpi-card">
+              <div class="kpi-label">激烈冲突召回率（目标 ≥80%）</div>
+              <div class="kpi-value ok" id="bm-recall">-</div>
+              <div class="kpi-sub" id="bm-recall-sub">点击按钮实时运行</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">干扰误报率（目标 ≤10%）</div>
+              <div class="kpi-value ok" id="bm-fpr">-</div>
+              <div class="kpi-sub" id="bm-fpr-sub">4 类干扰全覆盖防误报</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">已核对样例</div>
+              <div class="kpi-value" id="bm-latency">-</div>
+              <div class="kpi-sub" id="bm-engine">-</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">命中 / 漏报 / 误报 / 正常</div>
+              <div class="kpi-value" id="bm-cm">-</div>
+              <div class="kpi-sub">准确率 <span id="bm-acc">-</span></div>
+            </div>
+          </div>
+
+          <div class="category-pills" id="bm-category-pills"></div>
+
+          <div style="margin-top:12px;margin-bottom:14px;">
+            <h3 style="margin:0 0 8px;font-size:13.5px;color:var(--navy);">红线合规硬拦截核验清单</h3>
+            <table class="redline-table">
+              <thead>
+                <tr>
+                  <th>红线要求</th>
+                  <th>工程硬拦截与验证手段</th>
+                  <th>状态</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>零人脸识别、零身份比对</td>
+                  <td>仅读取 14 躯干四肢点，匿名编号 目标 01</td>
+                  <td><strong style="color:var(--ok);">匿名</strong></td>
+                </tr>
+                <tr>
+                  <td>仅作「冲突提示 · 待人工复核」</td>
+                  <td>禁止系统自动处置，11 帧回放后由人工派单与一线回传闭环</td>
+                  <td><strong style="color:var(--ok);">匿名</strong></td>
+                </tr>
+                <tr>
+                  <td>在线模拟零外联</td>
+                  <td>画面在本机分析，辅助研判只使用合成样例的统计量。</td>
+                  <td><strong style="color:var(--ok);">匿名</strong></td>
+                </tr>
+                <tr>
+                  <td>合规合成水印图</td>
+                  <td>98 张内置图全量加盖「AI合成模拟图 · 平安街区公开模拟版 · 仅使用合成样例」</td>
+                  <td><strong style="color:var(--ok);">匿名</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="filter-bar">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;" id="bm-filter-buttons">
+              <button class="btn sm primary" data-filter="all" type="button">全部（28）</button>
+              <button class="btn sm" data-filter="conflict" type="button">激烈冲突（12）</button>
+              <button class="btn sm" data-filter="hug" type="button">拥抱（4）</button>
+              <button class="btn sm" data-filter="playful" type="button">打闹（4）</button>
+              <button class="btn sm" data-filter="dance" type="button">舞蹈（4）</button>
+              <button class="btn sm" data-filter="performance" type="button">表演与正常（4）</button>
+            </div>
+          </div>
+
+          <div class="sample-grid" id="sample-grid"></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <script src="./qr.js"></script>
+  <script type="module" src="./app.js"></script>
+  <script src="./live-synth.js" defer></script>
+</body>
+</html>

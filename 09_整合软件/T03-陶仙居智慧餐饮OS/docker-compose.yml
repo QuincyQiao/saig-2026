@@ -1,0 +1,19 @@
+# 陶仙居 (taoxianju-os) · 8903
+name: taoxianju-os
+services:
+  taoxianju-os:
+    build: .
+    env_file: .env
+    environment:
+      ENTERPRISE_LOCK: "1"
+      ENTERPRISE_ADMIN_PIN: "${ENTERPRISE_ADMIN_PIN:?Set ENTERPRISE_ADMIN_PIN in .env}"
+      HOST: "0.0.0.0"
+      PORT: "8903"
+      DATA_DIR: /app/data
+    ports:
+      - "127.0.0.1:8903:8903"
+    volumes:
+      - enterprise-data:/app/data
+    restart: unless-stopped
+volumes:
+  enterprise-data: {}

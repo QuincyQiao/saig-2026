@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="theme-color" content="#F5F7FA">
+<title>平安街区 · 抓拍图片检索</title><link rel="icon" href="data:,"><link rel="stylesheet" href="./app.css"><link rel="stylesheet" href="./live-synth.css"><script type="module" src="./app.mjs"></script><script src="./live-synth.js" defer></script></head>
+<body>
+<svg class="symbols" aria-hidden="true"><defs>
+<symbol id="scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4.5A1.5 1.5 0 0 1 4.5 3H8m8 0h3.5A1.5 1.5 0 0 1 21 4.5V8m0 8v3.5a1.5 1.5 0 0 1-1.5 1.5H16m-8 0H4.5A1.5 1.5 0 0 1 3 19.5V16"/><circle cx="12" cy="12" r="3.6"/><path d="M7 12h1.4m7.2 0H17"/></symbol>
+<symbol id="lens" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></symbol>
+<symbol id="upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m-4.5 4.5L12 4l4.5 4.5M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></symbol>
+<symbol id="download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+<symbol id="sym-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6.5" width="12.5" height="11" rx="1.8"/><path d="m15.5 10.5 5.5-3v9l-5.5-3"/></symbol>
+<symbol id="sym-review" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 5 6v5.5c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+<symbol id="shirt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 4 6.5 5.5 11 7.5 10v10h9V10l2 1L20 6.5 15 4a3 3 0 0 1-6 0z"/></symbol>
+<symbol id="bag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9.5A3.5 3.5 0 0 1 10 6h4a3.5 3.5 0 0 1 3.5 3.5V19a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M9.5 6V5a2.5 2.5 0 0 1 5 0v1M9 14h6"/></symbol>
+<symbol id="users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0M16 5.2a3 3 0 0 1 0 5.6M17.5 14.2a5.4 5.4 0 0 1 3 5.3"/></symbol>
+<symbol id="cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9.5 9.5h5v5h-5zM9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 5 6v5.5c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6z"/><path d="m9.5 9.5 5 5m0-5-5 5"/></symbol>
+<symbol id="alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5m0 3v.01"/></symbol>
+<symbol id="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11m0-11-11 11"/></symbol>
+<symbol id="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+<symbol id="ban" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/></symbol>
+<symbol id="pending" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></symbol>
+<symbol id="list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/></symbol>
+<symbol id="sym-reset" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9M4.5 4.5V9H9"/></symbol>
+<symbol id="edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
+<symbol id="route" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8"/></symbol>
+<symbol id="board" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M10 9v11"/></symbol>
+<symbol id="flask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3.5h5M10 3.5V9l-5 8.5A2 2 0 0 0 6.7 20.5h10.6a2 2 0 0 0 1.7-3L14 9V3.5M7.5 14.5h9"/></symbol>
+<symbol id="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m7 9.5 5 5 5-5"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4H20v5.5M9.5 20H4v-5.5M20 4l-6.5 6.5M4 20l6.5-6.5"/></symbol>
+<symbol id="history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9M4.5 4.5V9H9"/><path d="M12 8.5V12l2.5 1.5"/></symbol>
+</defs></svg>
+
+<header class="top"><div class="top-bar">
+<img class="logo codex-brand-icon" src="data:image/jpeg;base64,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" width="32" height="32" alt=""><strong class="brand">平安街区</strong><span class="sep"></span><span class="app-name">抓拍图片检索</span>
+<span class="spacer"></span>
+<span id="online" hidden class="ready">在线模拟索引就绪（0外联）</span>
+<button id="uploadBtn" hidden inert type="button" class="btn ghost"><svg class="i"><use href="#upload"/></svg><span>导入图片</span></button>
+</div></header>
+
+<main class="shell">
+<section class="command" aria-label="检索指令">
+<form id="form" class="cmd" role="search">
+<svg class="i lens"><use href="#lens"/></svg>
+<input id="q" placeholder="描述时间、点位、衣着或随身物品…" aria-label="中文检索" maxlength="180" autocomplete="off" enterkeyhint="search">
+<kbd class="kbd" aria-hidden="true">/</kbd>
+<button type="button" class="clear" id="clear" aria-label="清空条件"><svg class="i"><use href="#x"/></svg></button>
+<button class="btn primary" id="go" type="submit">检索</button>
+</form>
+<div class="parse-row">
+<span class="parse-label" id="parseLabel"><svg class="i"><use href="#cpu"/></svg><span>实时解析</span></span>
+<div id="parsed" class="caps" aria-live="polite"></div>
+<div id="quick" class="quick"><span class="quick-label">示例</span></div>
+<button id="showExamples" type="button" class="btn subtle"><svg class="i"><use href="#list"/></svg><span>全部示例</span></button>
+</div>
+<div class="filter-control"><button type="button" id="filterToggle" class="btn" aria-controls="filterFields" aria-expanded="false"><svg class="i"><use href="#sym-camera"/></svg>时段与点位筛选<svg class="i chev"><use href="#chevron"/></svg></button></div>
+<div class="filters" id="filterFields">
+<div class="fgroup"><span class="flabel"><svg class="i"><use href="#clock"/></svg>时段</span><input type="time" id="from" aria-label="开始时间"><span class="dash">至</span><input type="time" id="to" aria-label="结束时间"></div>
+<div class="fgroup"><label class="flabel" for="camera"><svg class="i"><use href="#sym-camera"/></svg>点位</label><select id="camera"><option value="">全部点位</option></select></div>
+<div class="fgroup"><label class="flabel" for="review"><svg class="i"><use href="#sym-review"/></svg>复核</label><select id="review" aria-label="复核状态"><option value="">全部状态</option><option>待人工复核</option><option>确认线索</option><option>排除</option></select></div>
+<span class="spacer"></span>
+<button class="btn link" id="reset" type="button"><svg class="i"><use href="#sym-reset"/></svg><span>重置条件</span></button>
+</div>
+</section>
+
+<div id="error" class="alert" role="alert" hidden></div>
+
+<div class="workspace">
+<section class="results" id="results" aria-label="检索结果">
+<div class="toolbar">
+<div class="tb-title"><h2>检索结果</h2><em id="count">0</em><small id="duration"></small><small id="printScope"></small></div>
+<span class="spacer"></span>
+<label class="check"><input type="checkbox" id="all"><span>全选</span></label>
+<button id="to07" hidden type="button" class="btn" disabled>转入 #07 轨迹溯源（打开本地 8807）</button>
+<button id="sync10" type="button" class="btn" disabled>同步线索至 #10 看板</button>
+<button id="printResult" class="btn" type="button">打印</button>
+<button id="export" type="button" class="btn" disabled><svg class="i"><use href="#download"/></svg><span>导出全部命中</span></button>
+</div>
+<div id="handoffMsg" class="handoff-msg" role="status" hidden></div>
+<div class="progress" aria-hidden="true"><i></i></div>
+<section id="grid"></section>
+</section>
+
+<aside class="side" aria-label="检索分析">
+<section id="ai" class="ai" data-state="idle" aria-live="polite">
+<div class="ai-head"><span class="ai-title"><svg class="i"><use href="#cpu"/></svg>检索分析</span><span id="aiModel" class="model">待检索</span></div>
+<div class="ai-cols">
+<div class="ai-col">
+<div class="ai-verdict"><span id="aiDecision" class="decision"></span><p id="aiVerdict" class="verdict">输入描述后自动拆解条件并重排线索</p></div>
+<div id="overview"></div><div class="conf"><span class="conf-label">命中占比</span><span class="track"><i id="aiBar"></i></span><b id="aiConf">—</b></div>
+<div id="aiFlags" class="flags"></div>
+<details class="fold" id="aiWhy" open><summary><span>研判依据</span><svg class="i chev"><use href="#chevron"/></svg></summary>
+<p id="aiReason" class="reason"></p>
+<div id="aiEvidence" class="evidence"></div>
+</details>
+</div>
+<div class="ai-col">
+<div class="ai-sub"><h3>复核顺序</h3><span id="aiLatency" class="num"></span></div>
+<ol id="aiRank" class="rank"></ol>
+<p id="aiAction" class="next"></p>
+<details class="fold" id="ovWrap" open><summary><span><svg class="i"><use href="#edit"/></svg>人工覆写</span><span id="ovLast" class="ov-last"></span><svg class="i chev"><use href="#chevron"/></svg></summary>
+<form id="ovForm" class="override">
+<div class="presets" id="ovPresets"><button type="button" class="chip-btn" data-decision="人工确认重点线索">确认重点</button><button type="button" class="chip-btn" data-decision="维持待人工复核">维持待复核</button><button type="button" class="chip-btn" data-decision="人工排除误命中">排除误命中</button></div>
+<div class="ov-row"><select id="ovClue" aria-label="覆写对象"><option value="">整体研判</option></select><input id="ovDecision" maxlength="48" placeholder="覆写结论" aria-label="覆写结论" autocomplete="off"></div>
+<textarea id="ovReason" rows="2" maxlength="200" placeholder="覆写依据" aria-label="覆写依据"></textarea>
+<button id="ovSubmit" type="submit" class="btn primary block">提交覆写并留痕</button>
+<p id="ovMsg" class="ov-msg" role="status"></p>
+</form>
+</details>
+</div>
+</div>
+</section>
+</aside>
+</div>
+
+<section id="ls-slot" class="ls-slot" aria-label="程序化合成抓拍演练"></section>
+
+<footer class="policy"><span class="notice"><svg class="i"><use href="#sym-review"/></svg>辅助线索提示 · 待人工复核</span><span>平安街区 · 公开模拟版 · 仅使用合成样例</span><span class="policy-scope">值班内勤语义筛图 · 替代人工翻看海量抓拍 · 绝不涉及人脸/身份</span></footer>
+</main>
+
+<dialog id="handoffConfirm" aria-labelledby="handoffTitle"><div class="dlg-head"><h2 id="handoffTitle">确认移交看板</h2></div><p id="handoffText"></p>
+<div class="save-tools"><button id="handoffNo" type="button" autofocus class="btn">取消</button><button id="handoffYes" type="button" class="btn primary">确认移交</button></div></dialog>
+<dialog id="examples" class="sheet"><div class="dlg-head"><h2>选择一条描述检索</h2><button class="close" type="button" aria-label="关闭"><svg class="i"><use href="#x"/></svg></button></div><div id="choices"></div></dialog>
+
+<dialog id="detail" class="sheet wide">
+<div class="dlg-head"><h2>人工复核</h2><span id="detailScore" class="score-pill" hidden></span><button class="close" type="button" aria-label="关闭"><svg class="i"><use href="#x"/></svg></button></div>
+<div class="detail-body">
+<figure class="viewer" id="viewer"><span class="capture-frame"><img id="large" alt="抓拍图片"></span><button type="button" class="zoom" id="zoom" aria-label="放大查看"><svg class="i"><use href="#expand"/></svg></button><figcaption>顶部 20% 已遮蔽 · 脱敏预览</figcaption></figure>
+<div class="detail-info">
+<h3 id="place"></h3>
+<div id="detailTags" class="tags"></div>
+<div class="block"><h4>外观特征</h4><div id="attrs"></div></div>
+<p id="source"></p>
+<div class="block"><h4>人工标注</h4><div class="actions"><button type="button" class="btn st" data-review="待人工复核"><svg class="i"><use href="#pending"/></svg>待人工复核</button><button type="button" class="btn st" data-review="排除"><svg class="i"><use href="#ban"/></svg>排除</button><button type="button" class="btn st" data-review="确认线索"><svg class="i"><use href="#check"/></svg>确认线索</button></div></div>
+<div class="save-tools"><a id="downloadOne" class="btn primary" download>导出图片</a><button type="button" id="detailPrint" class="btn">打印复核页</button></div>
+<div class="handoff"><button id="detailTo07" hidden type="button" class="btn">转入 #07 轨迹溯源（打开本地 8807）</button><button id="detailSync10" type="button" class="btn">同步线索至 #10 看板</button></div>
+<p id="detailMsg" class="handoff-msg" role="status" hidden></p>
+</div>
+</div>
+</dialog>
+
+<dialog id="import" class="sheet"><div class="dlg-head"><h2>导入本地图片</h2><button class="close" type="button" aria-label="关闭"><svg class="i"><use href="#x"/></svg></button></div>
+<p class="dlg-note">PNG / JPEG · 禁止真实监控图片，请勿导入含身份信息的素材。</p>
+<label class="drop"><svg class="i"><use href="#upload"/></svg><span>选择本机图片</span><input type="hidden" disabled id="file" accept="image/png,image/jpeg"></label>
+<canvas id="preview" hidden></canvas><p id="cropTip" class="dlg-note">自动检测人体，也可在图上拖框选取单人全身。只存马赛克预览，框内顶部 20% 强制遮蔽。</p>
+<div class="import-row"><select id="location" aria-label="导入点位"></select><input type="time" id="time" aria-label="抓拍时间"><button class="btn link" id="auto" type="button">清除选框</button></div>
+<label class="check consent"><input type="checkbox" id="authorized"><span>已确认图片为合成素材或经本人同意的非监控图片</span></label>
+<button id="save" type="button" class="btn primary block">提取外观并入库</button><p id="importMsg" class="ov-msg" role="alert"></p></dialog>
+
+<template id="card"><article class="card"><div class="thumb"><button class="open" type="button"><img loading="lazy" alt="打开复核"></button><span class="ai-score" hidden></span><label class="pick"><input type="checkbox" aria-label="选择图片"></label></div><button class="meta" type="button"><span class="meta-top"><strong></strong><small></small><span class="spacer"></span><b></b></span><span class="mtags"></span><span class="features"></span></button></article></template>
+</body></html>

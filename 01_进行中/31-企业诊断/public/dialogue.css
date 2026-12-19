@@ -1,0 +1,10 @@
+.talk-control{position:relative;display:inline-flex;flex:none;align-items:center;gap:1px;border-radius:7px;color:#496780}
+.talk-control button,.talk-control button.saig-tool-btn{display:inline-grid;place-items:center;flex:none;background:transparent;color:inherit;border:0;width:32px;height:34px;min-width:0;border-radius:6px;padding:0;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;line-height:1}
+.talk-control button:hover,.talk-control button:focus-visible{background:#e9f1f8;color:#234b6e}
+.talk-control .talk-hint{position:absolute;bottom:calc(100% + 9px);right:0;background:#183850;color:#fff;border-radius:7px;font:12px/1.5 -apple-system,"PingFang SC",sans-serif;padding:6px 10px;width:max-content;max-width:235px;box-shadow:0 3px 12px #192d4226;z-index:15;pointer-events:none}
+.talk-control .talk-hint[hidden]{display:none}
+.talk-control.listening button:first-child,.talk-control.calling button:nth-child(2){color:#fff;background:#226c5b}
+.talk-control.calling button:nth-child(2){background:#ae3f39}
+.talk-control button:nth-child(3)[aria-pressed=false]{color:#8192a1}
+@media(max-width:720px){.talk-control .talk-hint{right:auto;left:0}.talk-control button,.talk-control button.saig-tool-btn{width:33px;min-height:36px}}
+@media print{.talk-control{display:none!important}}

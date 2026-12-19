@@ -1,0 +1,14 @@
+{
+  "name": "saig-24-cultural-event-assistant",
+  "version": "1.0.0",
+  "description": "江岸区墨以文化 · 文化活动策划和报名助手（SAIG 2026 #24）",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

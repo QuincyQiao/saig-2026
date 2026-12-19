@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="1600" height="1200" role="img" aria-label="黎黄陂路里份拱门 - 扁平几何版">
+  <title>黎黄陂路里份拱门 · 扁平几何版</title>
+  <desc>“街头博物馆”黎黄陂路典雅里份门楼：红砖柱墩托起半圆石雕券拱，配锻铁花窗、百叶窗洋房立面与法桐枝影。 | AI 辅助生成矢量图案标识（SAIG-AIGC） | 选手原创程序矢量绘制 + 公有领域历史测绘参考</desc>
+  <metadata>
+    <saig-provenance xmlns="urn:saig2026:jiangan:cultural-pattern">
+      <theme>黎黄陂路里份拱门</theme>
+      <style>扁平几何版</style>
+      <sourceType>选手原创程序矢量绘制 / 公有领域历史测绘参考</sourceType>
+      <historicalReference>公有领域历史测绘参考（武汉江岸区黎黄陂路历史风貌街区公开保护导则与传统里份拱门测绘比例）</historicalReference>
+      <aiLabel>AI 辅助生成矢量图案标识（SAIG-AIGC）</aiLabel>
+      <aiCode>SAIG-AIGC</aiCode>
+      <heritageRespect>尊重历史建筑原貌与比例</heritageRespect>
+    </saig-provenance>
+  </metadata>
+  
+    <g class="style-flat-geometric">
+      <rect x="0" y="0" width="800" height="600" fill="#FBF8F1"/>
+      <!-- Geometric museum poster background bands -->
+      <rect x="34" y="34" width="732" height="532" fill="#EFE5CE" stroke="#2D2318" stroke-width="2"/>
+      <!-- Warm sun / moon disk behind architectural skyline -->
+      <circle cx="400" cy="252" r="168" fill="#F4EBD7"/>
+      <circle cx="400" cy="252" r="136" fill="#9B3B2B" opacity="0.22"/>
+      <!-- Stylized cloud bands -->
+      <path d="M 96 156 H 224 A 12 12 0 0 1 224 180 H 136 A 12 12 0 0 1 136 156 Z" fill="#FBF8F1" opacity="0.72"/>
+      <path d="M 564 134 H 694 A 11 11 0 0 1 694 156 H 604 A 11 11 0 0 1 604 134 Z" fill="#FBF8F1" opacity="0.72"/>
+
+      <!-- Geometric top editorial banner -->
+      <rect x="34" y="34" width="732" height="44" fill="#966B2B"/>
+      <text x="58" y="61" font-family="'Georgia',serif" font-size="13" font-weight="700" fill="#FBF8F1" letter-spacing="3.5">LIHUANGPI ROAD · 1900</text>
+      <text x="742" y="61" font-family="'Songti SC','STSong',serif" font-size="13" fill="#F8F2E4" text-anchor="end" letter-spacing="2">武汉江岸 · 墨以文创</text>
+
+      <!-- Architectural hero illustration -->
+      <g transform="translate(0, -4)">
+        
+  <g class="architecture-lihuangpi">
+    <!-- Flanking historic Hankou street facades (background) -->
+    <rect x="128" y="218" width="136" height="260" fill="#EFE5CE" stroke="#2D2318" stroke-width="1.4"/>
+    <polygon points="122,218 196,174 268,218" fill="#5B3F1B" stroke="#2D2318" stroke-width="1.4"/>
+    <rect x="536" y="218" width="136" height="260" fill="#EFE5CE" stroke="#2D2318" stroke-width="1.4"/>
+    <polygon points="532,218 604,174 678,218" fill="#5B3F1B" stroke="#2D2318" stroke-width="1.4"/>
+
+    <!-- Shuttered windows on flanking historic houses -->
+    
+      <rect x="150" y="252" width="32" height="58" fill="#F8F2E4" stroke="#2D2318" stroke-width="1.2"/>
+      <rect x="155" y="257" width="22" height="48" fill="#6B724E" opacity="0.72" stroke="#2D2318" stroke-width="1"/>
+      <line x1="166" y1="257" x2="166" y2="305" stroke="#F8F2E4" stroke-width="1"/>
+      <rect x="150" y="346" width="32" height="62" fill="#F8F2E4" stroke="#2D2318" stroke-width="1.2"/>
+      <rect x="155" y="351" width="22" height="52" fill="#6B724E" opacity="0.72" stroke="#2D2318" stroke-width="1"/>
+    
+      <rect x="208" y="252" width="32" height="58" fill="#F8F2E4" stroke="#2D2318" stroke-width="1.2"/>
+      <rect x="213" y="257" width="22" height="48" fill="#6B724E" opacity="0.72" stroke="#2D2318" stroke-width="1"/>
+      <line x1="224" y1="257" x2="224" y2="305" stroke="#F8F2E4" stroke-width="1"/>
+      <rect x="208" y="346" width="32" height="62" fill="#F8F2E4" stroke="#2D2318" stroke-width="1.2"/>
+      <rect x="213" y="351" width="22" height="52" fill="#6B724E" opacity="0.72" stroke="#2D2318" stroke-width="1"/>
+    
+      <rect x="560" y="252" width="32" height="58" fill="#F8F2E4" stroke="#2D2318" stroke-width="1.2"/>
+      <rect x="565" y="257" width="22" height="48" fill="#6B724E" opacity="0.72" stroke="#2D2318" stroke-width="1"/>
+      <line x1="576" y1="257" x2="576" y2="305" stroke="#F8F2E4" stroke-width="1"/>
+      <rect x="560" y="346" width="32" height="62" fill="#F8F2E4" stroke="#2D2318" stroke-width="1.2"/>
+      <rect x="565" y="351" width="22" height="52" fill="#6B724E" opacity="0.72" stroke="#2D2318" stroke-width="1"/>
+    
+      <rect x="618" y="252" width="32" height="58" fill="#F8F2E4" stroke="#2D2318" stroke-width="1.2"/>
+      <rect x="623" y="257" width="22" height="48" fill="#6B724E" opacity="0.72" stroke="#2D2318" stroke-width="1"/>
+      <line x1="634" y1="257" x2="634" y2="305" stroke="#F8F2E4" stroke-width="1"/>
+      <rect x="618" y="346" width="32" height="62" fill="#F8F2E4" stroke="#2D2318" stroke-width="1.2"/>
+      <rect x="623" y="351" width="22" height="52" fill="#6B724E" opacity="0.72" stroke="#2D2318" stroke-width="1"/>
+    
+
+    <!-- Grand Lifen Archway Gate Body -->
+    <rect x="256" y="196" width="288" height="282" fill="#966B2B" stroke="#2D2318" stroke-width="1.5"/>
+    <!-- Stepped classical gable pediment -->
+    <polygon points="244,196 400,136 556,196" fill="#F8F2E4" stroke="#2D2318" stroke-width="1.5"/>
+    <polygon points="276,190 400,148 524,190" fill="#966B2B" stroke="#2D2318" stroke-width="1.2"/>
+    <circle cx="400" cy="172" r="10" fill="#9B3B2B" stroke="#2D2318" stroke-width="1.2"/>
+
+    <!-- Carved Stone Plaque Lintel -->
+    <rect x="292" y="206" width="216" height="36" fill="#F8F2E4" stroke="#2D2318" stroke-width="1.5"/>
+    <rect x="298" y="211" width="204" height="26" fill="none" stroke="#9B3B2B" stroke-width="1.2"/>
+    <text x="400" y="230" font-family="'Songti SC','STSong','Noto Serif CJK SC',serif" font-size="18" font-weight="700" fill="#2D2318" text-anchor="middle" letter-spacing="6">黎黄陂路</text>
+
+    <!-- Brick piers & stone cornice caps -->
+    <rect x="248" y="246" width="84" height="10" fill="#F8F2E4" stroke="#2D2318" stroke-width="1.2"/>
+    <rect x="468" y="246" width="84" height="10" fill="#F8F2E4" stroke="#2D2318" stroke-width="1.2"/>
+    <line x1="258" y1="256" x2="328" y2="256" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="472" y1="256" x2="542" y2="256" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="258" y1="270" x2="328" y2="270" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="472" y1="270" x2="542" y2="270" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="258" y1="284" x2="328" y2="284" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="472" y1="284" x2="542" y2="284" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="258" y1="298" x2="328" y2="298" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="472" y1="298" x2="542" y2="298" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="258" y1="312" x2="328" y2="312" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="472" y1="312" x2="542" y2="312" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="258" y1="326" x2="328" y2="326" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="472" y1="326" x2="542" y2="326" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="258" y1="340" x2="328" y2="340" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="472" y1="340" x2="542" y2="340" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="258" y1="354" x2="328" y2="354" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="472" y1="354" x2="542" y2="354" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="258" y1="368" x2="328" y2="368" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="472" y1="368" x2="542" y2="368" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="258" y1="382" x2="328" y2="382" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="472" y1="382" x2="542" y2="382" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="258" y1="396" x2="328" y2="396" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="472" y1="396" x2="542" y2="396" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="258" y1="410" x2="328" y2="410" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="472" y1="410" x2="542" y2="410" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="258" y1="424" x2="328" y2="424" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="472" y1="424" x2="542" y2="424" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="258" y1="438" x2="328" y2="438" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="472" y1="438" x2="542" y2="438" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="258" y1="452" x2="328" y2="452" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="472" y1="452" x2="542" y2="452" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="258" y1="466" x2="328" y2="466" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/><line x1="472" y1="466" x2="542" y2="466" stroke="#FAF7F2" stroke-width="0.7" opacity="0.2"/>
+
+    <!-- Grand Semicircular Stone Voussoir Arch -->
+    <path d="M 314 478 V 344 A 86 86 0 0 1 486 344 V 478 H 468 V 344 A 68 68 0 0 0 332 344 V 478 Z" fill="#F8F2E4" stroke="#2D2318" stroke-width="1.4"/>
+    <line x1="335.3" y1="323.0" x2="318.2" y2="317.4" stroke="#2D2318" stroke-width="1.1"/><line x1="345.0" y1="304.0" x2="330.4" y2="293.5" stroke="#2D2318" stroke-width="1.1"/><line x1="360.0" y1="289.0" x2="349.5" y2="274.4" stroke="#2D2318" stroke-width="1.1"/><line x1="379.0" y1="279.3" x2="373.4" y2="262.2" stroke="#2D2318" stroke-width="1.1"/><line x1="400.0" y1="276.0" x2="400.0" y2="258.0" stroke="#2D2318" stroke-width="1.1"/><line x1="421.0" y1="279.3" x2="426.6" y2="262.2" stroke="#2D2318" stroke-width="1.1"/><line x1="440.0" y1="289.0" x2="450.5" y2="274.4" stroke="#2D2318" stroke-width="1.1"/><line x1="455.0" y1="304.0" x2="469.6" y2="293.5" stroke="#2D2318" stroke-width="1.1"/><line x1="464.7" y1="323.0" x2="481.8" y2="317.4" stroke="#2D2318" stroke-width="1.1"/>
+    <!-- Central Stone Keystone -->
+    <polygon points="391,254 409,254 406,278 394,278" fill="#9B3B2B" stroke="#2D2318" stroke-width="1.2"/>
+
+    <!-- Warm interior Lifen lane seen through archway -->
+    <path d="M 332 478 V 344 A 68 68 0 0 1 468 344 V 478 Z" fill="#F6E7C8" stroke="#2D2318" stroke-width="1.3"/>
+    <!-- Perspective inner lane walls & tiled eaves -->
+    <polygon points="332,348 378,376 378,454 332,478" fill="#966B2B" opacity="0.38" stroke="#2D2318" stroke-width="1"/>
+    <polygon points="468,348 422,376 422,454 468,478" fill="#5B3F1B" opacity="0.44" stroke="#2D2318" stroke-width="1"/>
+    <line x1="378" y1="454" x2="422" y2="454" stroke="#2D2318" stroke-width="1"/>
+    <line x1="354" y1="466" x2="446" y2="466" stroke="#2D2318" stroke-width="0.9" opacity="0.5"/>
+    <!-- Vintage lane lantern hanging from arch -->
+    <line x1="400" y1="344" x2="400" y2="368" stroke="#2D2318" stroke-width="1.2"/>
+    <ellipse cx="400" cy="376" rx="7" ry="10" fill="#9B3B2B" stroke="#2D2318" stroke-width="1.1"/>
+
+    <!-- Wrought-iron radial fanlight transom -->
+    <line x1="332" y1="344" x2="468" y2="344" stroke="#2D2318" stroke-width="2"/>
+    <path d="M 358 344 A 42 42 0 0 1 442 344" fill="none" stroke="#2D2318" stroke-width="1.4"/>
+    <path d="M 380 344 A 20 20 0 0 1 420 344" fill="none" stroke="#2D2318" stroke-width="1.2"/>
+    <line x1="400" y1="344" x2="334.0" y2="344.0" stroke="#2D2318" stroke-width="1.2"/><line x1="400" y1="344" x2="339.0" y2="318.7" stroke="#2D2318" stroke-width="1.2"/><line x1="400" y1="344" x2="353.3" y2="297.3" stroke="#2D2318" stroke-width="1.2"/><line x1="400" y1="344" x2="374.7" y2="283.0" stroke="#2D2318" stroke-width="1.2"/><line x1="400" y1="344" x2="400.0" y2="278.0" stroke="#2D2318" stroke-width="1.2"/><line x1="400" y1="344" x2="425.3" y2="283.0" stroke="#2D2318" stroke-width="1.2"/><line x1="400" y1="344" x2="446.7" y2="297.3" stroke="#2D2318" stroke-width="1.2"/><line x1="400" y1="344" x2="461.0" y2="318.7" stroke="#2D2318" stroke-width="1.2"/><line x1="400" y1="344" x2="466.0" y2="344.0" stroke="#2D2318" stroke-width="1.2"/>
+
+    <!-- Traditional wooden doors slightly ajar -->
+    <rect x="332" y="346" width="22" height="132" fill="#5B3F1B" stroke="#2D2318" stroke-width="1.2"/>
+    <rect x="446" y="346" width="22" height="132" fill="#5B3F1B" stroke="#2D2318" stroke-width="1.2"/>
+
+    <!-- Stone curb street baseline -->
+    <rect x="110" y="476" width="580" height="10" fill="#F8F2E4" stroke="#2D2318" stroke-width="1.4"/>
+
+    <!-- Hankou Sycamore (法桐) branches framing upper corners -->
+    
+  <g transform="translate(112, 162) scale(1, 1)" opacity="0.72">
+    <path d="M 0 0 Q 28 -18 68 -14 Q 95 -10 120 -26" fill="none" stroke="#6B724E" stroke-width="2" stroke-linecap="round"/>
+    <path d="M 38 -15 Q 52 -36 72 -44" fill="none" stroke="#6B724E" stroke-width="1.3"/>
+    <path d="M 76 -16 Q 94 -32 108 -36" fill="none" stroke="#6B724E" stroke-width="1.2"/>
+    <path d="M 32 -14 C 24 -28, 34 -42, 46 -34 C 52 -44, 62 -36, 54 -22 Z" fill="#6B724E" opacity="0.55"/>
+    <path d="M 68 -44 C 60 -58, 76 -66, 84 -52 C 94 -58, 98 -44, 82 -38 Z" fill="#6B724E" opacity="0.65"/>
+    <path d="M 102 -28 C 98 -42, 114 -48, 122 -36 C 132 -40, 134 -24, 116 -22 Z" fill="#6B724E" opacity="0.5"/>
+    <circle cx="56" cy="-6" r="3" fill="#6B724E" opacity="0.6"/>
+    <circle cx="94" cy="-8" r="2.6" fill="#6B724E" opacity="0.6"/>
+  </g>
+    
+  <g transform="translate(688, 162) scale(-1, 1)" opacity="0.72">
+    <path d="M 0 0 Q 28 -18 68 -14 Q 95 -10 120 -26" fill="none" stroke="#6B724E" stroke-width="2" stroke-linecap="round"/>
+    <path d="M 38 -15 Q 52 -36 72 -44" fill="none" stroke="#6B724E" stroke-width="1.3"/>
+    <path d="M 76 -16 Q 94 -32 108 -36" fill="none" stroke="#6B724E" stroke-width="1.2"/>
+    <path d="M 32 -14 C 24 -28, 34 -42, 46 -34 C 52 -44, 62 -36, 54 -22 Z" fill="#6B724E" opacity="0.55"/>
+    <path d="M 68 -44 C 60 -58, 76 -66, 84 -52 C 94 -58, 98 -44, 82 -38 Z" fill="#6B724E" opacity="0.65"/>
+    <path d="M 102 -28 C 98 -42, 114 -48, 122 -36 C 132 -40, 134 -24, 116 -22 Z" fill="#6B724E" opacity="0.5"/>
+    <circle cx="56" cy="-6" r="3" fill="#6B724E" opacity="0.6"/>
+    <circle cx="94" cy="-8" r="2.6" fill="#6B724E" opacity="0.6"/>
+  </g>
+  </g>
+      </g>
+
+      <!-- Layered ground bar -->
+      <rect x="34" y="482" width="732" height="84" fill="#FBF8F1"/>
+      <rect x="34" y="482" width="732" height="6" fill="#9B3B2B"/>
+      <text x="64" y="524" font-family="'Songti SC','STSong','Noto Serif CJK SC',serif" font-size="25" font-weight="700" fill="#2D2318" letter-spacing="4">黎黄陂路里份拱门</text>
+      <text x="64" y="546" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="11.5" fill="#7E6B52" letter-spacing="1">1900年 · 武汉市江岸区黎黄陂路历史文化街区</text>
+
+      <!-- Color swatch bars (editorial print aesthetic) -->
+      <g transform="translate(550, 514)">
+        <rect x="0" y="0" width="24" height="10" fill="#966B2B"/>
+        <rect x="30" y="0" width="24" height="10" fill="#5B3F1B"/>
+        <rect x="60" y="0" width="24" height="10" fill="#9B3B2B"/>
+        <rect x="90" y="0" width="24" height="10" fill="#2D2318"/>
+      </g>
+
+      
+  <g class="jiangan-seal" transform="translate(692, 498)">
+    <rect x="0" y="0" width="48" height="48" rx="3" fill="#966B2B" stroke="#966B2B" stroke-width="1.5"/>
+    <rect x="2.5" y="2.5" width="43" height="43" rx="1.5" fill="none" stroke="#FAF7F2" stroke-width="1.2" opacity="0.9"/>
+    <text x="33.6" y="20.16" font-family="'Songti SC','STSong','Noto Serif CJK SC',serif" font-size="17" font-weight="700" fill="#FAF7F2" text-anchor="middle">黎</text>
+    <text x="33.6" y="41.28" font-family="'Songti SC','STSong','Noto Serif CJK SC',serif" font-size="17" font-weight="700" fill="#FAF7F2" text-anchor="middle">黄</text>
+    <text x="14.399999999999999" y="20.16" font-family="'Songti SC','STSong','Noto Serif CJK SC',serif" font-size="17" font-weight="700" fill="#FAF7F2" text-anchor="middle">陂</text>
+    <text x="14.399999999999999" y="41.28" font-family="'Songti SC','STSong','Noto Serif CJK SC',serif" font-size="17" font-weight="700" fill="#FAF7F2" text-anchor="middle">路</text>
+  </g>
+
+      <!-- Required AIGC Label -->
+      <text x="400" y="586" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="9.5" fill="#7E6B52" text-anchor="middle" letter-spacing="0.8">AI 辅助生成矢量图案标识（SAIG-AIGC） · 选手原创程序矢量绘制 · 公有领域历史测绘参考</text>
+    </g>
+</svg>

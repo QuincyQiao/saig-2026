@@ -1,0 +1,2067 @@
+{
+  "meta": {
+    "name": "巴公房子（武汉风貌巴公邸酒店）中英双语住客知识库",
+    "nameEn": "Bagong House (Wuhan Fengmao Bagong House Hotel) Bilingual Concierge Knowledge Base",
+    "version": "2026.12.18",
+    "hotelCoordinate": {
+      "lon": 114.29437,
+      "lat": 30.58858,
+      "addressZh": "武汉市江岸区洞庭街78号附近（黎黄陂路路口）",
+      "addressEn": "Near No. 78 Dongting Street (at the Lihuangpi Road junction), Jiang'an District, Wuhan"
+    },
+    "officialPrimarySource": "《武汉旅游产品手册2026》官方核准数据（PDF 第16、19、21、34、36、48、61、64–66、76–79、91–93、105、152–158、183、185、191、200–202页）",
+    "samplePolicyDisclaimerZh": "示例住宿须知（供现场核对）：酒店入住退房、早餐、Wi-Fi、洗衣等运营细则仅供现场演示参考，实际执行请以武汉风貌巴公邸酒店一楼前台当日公示为准。",
+    "samplePolicyDisclaimerEn": "Sample Hotel Policy (Verify at Front Desk): Operational details such as check-in/out, breakfast, Wi-Fi, and laundry are sample concierge guidelines for live demonstration; please confirm current arrangements at our 1F Front Desk."
+  },
+  "entries": [
+    {
+      "id": "bagong_overview",
+      "category": "history",
+      "titleZh": "巴公房子百年历史与巴诺夫兄弟",
+      "titleEn": "History of Bagong House & The Panoff Brothers (1910)",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第65页、第183页、第202页 · 武汉市政府《巴公房子复活记》（2026-12-18 核验）",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, pp. 65, 183, 202 · Wuhan Municipal Government, “巴公房子复活记” (checked 18 Dec 2026)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "巴公房子历史",
+        "谁建的",
+        "巴诺夫",
+        "巴诺夫兄弟",
+        "1910",
+        "哪一年建",
+        "什么时候建",
+        "来历",
+        "历史背景",
+        "俄国茶商",
+        "前身是什么"
+      ],
+      "aliasesZh": [
+        "建造年代",
+        "百年历史",
+        "俄式建筑历史",
+        "为什么叫巴公",
+        "巴公是谁",
+        "讲讲巴公房子",
+        "介绍巴公房子"
+      ],
+      "keywordsEn": [
+        "who built",
+        "panoff",
+        "1910",
+        "when was it built",
+        "history of bagong",
+        "russian tea merchant",
+        "origin",
+        "historical background",
+        "constructed"
+      ],
+      "aliasesEn": [
+        "tell me about bagong house",
+        "story behind",
+        "built in what year",
+        "why is it called bagong",
+        "heritage story",
+        "century old"
+      ],
+      "answerZh": "巴公房子于 **1901 年动工，1910 年建成**，由俄国茶商巴诺夫兄弟出资兴建。这里曾是汉口的高档公寓楼，见证了万里茶道的茶叶贸易。如今这里是武汉风貌巴公邸酒店，内设万里茶道展览馆。",
+      "answerEn": "The **Panoff brothers**, two Russian tea merchants, funded Bagong House. Work began in **1901** and the building was completed in **1910**. Once a luxury apartment building in Hankou, it now houses the Wuhan Fengmao Bagong House Hotel and the Great Tea Road Exhibition Hall."
+    },
+    {
+      "id": "bagong_architecture",
+      "category": "history",
+      "titleZh": "三角形轮船式红砖建筑与大巴公/小巴公",
+      "titleEn": "Triangular Ship-Shaped Red-Brick Architecture (Big & Little Bagong)",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第65页、第183页",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, PDF pp. 65, 183",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "三角形",
+        "轮船",
+        "航船",
+        "船形",
+        "红砖",
+        "建筑风格",
+        "建筑特色",
+        "大巴公",
+        "小巴公",
+        "外观",
+        "俄式风情"
+      ],
+      "aliasesZh": [
+        "为什么是三角形",
+        "像一艘船",
+        "复古红砖",
+        "建筑结构",
+        "设计特点",
+        "街角轮船",
+        "船头"
+      ],
+      "keywordsEn": [
+        "triangular",
+        "triangle",
+        "ship",
+        "steamship",
+        "vessel",
+        "red brick",
+        "red-brick",
+        "architecture",
+        "architectural style",
+        "big bagong",
+        "little bagong"
+      ],
+      "aliasesEn": [
+        "flatiron",
+        "shaped like a ship",
+        "facade",
+        "building design",
+        "russian style architecture",
+        "why is it shaped"
+      ],
+      "answerZh": "巴公房子顺着街角的地形建成**三角形**。从黎黄陂路路口望过去，红砖外墙在转角处收拢，像一艘船的船头。建筑分为“大巴公”和“小巴公”两部分。",
+      "answerEn": "The **triangular** building follows the shape of the street corner. From Lihuangpi Road, the red-brick walls meet in a point like the bow of a **ship**. The two sections are known as Big Bagong and Little Bagong."
+    },
+    {
+      "id": "bagong_location",
+      "category": "history",
+      "titleZh": "巴公房子地理位置与详细地址",
+      "titleEn": "Address & Exact Location of Bagong House",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第65页、第183页、第201页",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, PDF pp. 65, 183, 201",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "地址",
+        "洞庭街78号",
+        "哪个区",
+        "坐标",
+        "黎黄陂路路口",
+        "怎么定位"
+      ],
+      "aliasesZh": [
+        "酒店地址",
+        "巴公房子在哪",
+        "具体位置",
+        "打车定位",
+        "属于哪个街道"
+      ],
+      "keywordsEn": [
+        "address",
+        "where is bagong",
+        "exact location",
+        "dongting street",
+        "which district",
+        "coordinates",
+        "taxi address"
+      ],
+      "aliasesEn": [
+        "hotel address",
+        "located where",
+        "street number",
+        "find the hotel",
+        "78 dongting"
+      ],
+      "answerZh": "巴公房子（武汉风貌巴公邸酒店）位于**武汉市江岸区洞庭街78号附近**（胜利街东行至**黎黄陂路路口**街角，紧邻黎黄陂路步行街起点；参考坐标 `114.29437°E, 30.58858°N`）。打车或导航可直接定位「**巴公房子**」或「**武汉风貌巴公邸酒店（江岸区洞庭街78号附近）**」。建筑外立面街区全天免费开放观赏。",
+      "answerEn": "Bagong House (Wuhan Fengmao Bagong House Hotel) is located **near No. 78 Dongting Street, at the corner of Lihuangpi Road in Jiang'an District, Wuhan** (coordinates: `114.29437°E, 30.58858°N`), right at the entrance to Lihuangpi Road Pedestrian Street. For taxis or ride-hailing apps, you may show the driver: **江岸区洞庭街78号 巴公房子（黎黄陂路路口）**."
+    },
+    {
+      "id": "bagong_tea_road",
+      "category": "history",
+      "titleZh": "万里茶道展览馆与汉口东方茶港记忆",
+      "titleEn": "Great Tea Road Exhibition Hall Inside Bagong House",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第65页、第202页",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, PDF pp. 65, 202",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "万里茶道",
+        "展览馆",
+        "茶道展览",
+        "茶商",
+        "砖茶",
+        "看展",
+        "酒店里有什么展",
+        "博物馆"
+      ],
+      "aliasesZh": [
+        "万里茶道展览馆",
+        "茶叶贸易",
+        "东方茶港",
+        "内部展览",
+        "茶文化展"
+      ],
+      "keywordsEn": [
+        "tea road",
+        "great tea road",
+        "exhibition hall",
+        "on-site museum",
+        "tea exhibition",
+        "tea trade",
+        "exhibit inside"
+      ],
+      "aliasesEn": [
+        "gallery inside hotel",
+        "tea merchant exhibit",
+        "brick tea history",
+        "cultural exhibition"
+      ],
+      "answerZh": "兴建巴公房子的巴诺夫兄弟是俄国茶商，在汉口经营茶叶贸易。今天，酒店内的**万里茶道展览馆**通过老照片和史料讲述汉口的茶叶贸易与这座红砖建筑的修缮。参观时间和导览安排请向一楼前台确认。",
+      "answerEn": "The Panoff brothers, who financed Bagong House, were Russian tea merchants in Hankou. The hotel’s **Great Tea Road exhibition** uses photographs and historical records to tell the story of the tea trade and the building’s restoration. Ask reception about opening times and tours."
+    },
+    {
+      "id": "bagong_hotel_transformation",
+      "category": "history",
+      "titleZh": "从汉口高档公寓楼到武汉风貌巴公邸酒店",
+      "titleEn": "From Historic Luxury Apartments to Wuhan Fengmao Bagong House Hotel",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第65页、第183页",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, PDF pp. 65, 183",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "巴公邸酒店",
+        "武汉风貌",
+        "以前是做什么的",
+        "高档公寓",
+        "公寓楼",
+        "改造",
+        "活化修缮"
+      ],
+      "aliasesZh": [
+        "现在是酒店吗",
+        "巴公邸",
+        "历史建筑酒店",
+        "老房子改酒店"
+      ],
+      "keywordsEn": [
+        "bagong house hotel",
+        "apartment building",
+        "formerly used for",
+        "restoration",
+        "boutique hotel",
+        "fengmao"
+      ],
+      "aliasesEn": [
+        "what was it originally",
+        "converted into a hotel",
+        "luxury apartments",
+        "historic hotel"
+      ],
+      "answerZh": "巴公房子于 **1910 年建成**，最初是汉口的高档公寓楼。经过修缮，今天这里是**武汉风貌巴公邸酒店**，仍可看到红砖外墙、木楼梯和回廊。",
+      "answerEn": "When it was completed in **1910**, Bagong House was an apartment building in Hankou. Today it is the **Wuhan Fengmao Bagong House Hotel**. You can still see the red-brick façade, timber stairs and verandas."
+    },
+    {
+      "id": "bagong_photo_tips",
+      "category": "history",
+      "titleZh": "巴公房子拍照打卡机位与穿搭贴士",
+      "titleEn": "Best Photo Spots & Styling Tips at Bagong House",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第183页、第191页、第201–202页",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, PDF pp. 183, 191, 201–202",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "拍照",
+        "打卡",
+        "机位",
+        "出片",
+        "穿搭",
+        "穿什么",
+        "怎么拍"
+      ],
+      "aliasesZh": [
+        "复古大片",
+        "船头机位",
+        "最佳角度",
+        "摄影建议"
+      ],
+      "keywordsEn": [
+        "photo spot",
+        "photography",
+        "take photos",
+        "instagram",
+        "best angle",
+        "what to wear"
+      ],
+      "aliasesEn": [
+        "picture spot",
+        "iconic shot",
+        "vintage photo",
+        "dress code for walk"
+      ],
+      "answerZh": "拍摄巴公房子最经典的“巨轮船头”全景机位，位于**黎黄陂路与洞庭街/鄱阳街交汇的锐角街角**。官方手册建议搭配**浅色系、复古或文艺感服饰**（可巧用透明伞或复古配饰增加氛围感），清晨或午后斜阳映照红砖立面时质感最佳；因周边百年里份多为青石板路，强烈建议穿着**舒适平底鞋或运动鞋**漫步。",
+      "answerEn": "For the iconic \"ship's prow\" wide-angle shot, stand across the **acute junction where Lihuangpi Road meets Dongting and Poyang Streets**. Light-colored or vintage-inspired attire photographs beautifully against the warm 1910 red brick, especially in soft morning or late-afternoon sunlight. As nearby historic *lifen* lanes are paved with uneven flagstones, **comfortable walking shoes** are highly recommended."
+    },
+    {
+      "id": "stay_checkin_checkout",
+      "category": "stay",
+      "titleZh": "入住与退房时间规定（14:00 入住 / 12:00 退房）",
+      "titleEn": "Check-In (14:00) & Check-Out (12:00) Schedule",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample Hotel Policy (Please verify with 1F Front Desk)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "入住时间",
+        "退房时间",
+        "几点入住",
+        "几点退房",
+        "办理入住",
+        "退房几点",
+        "check in",
+        "check out"
+      ],
+      "aliasesZh": [
+        "什么时候能入住",
+        "最晚几点退房",
+        "入住和退房",
+        "办入住",
+        "离店时间"
+      ],
+      "keywordsEn": [
+        "check-in",
+        "check in",
+        "check-out",
+        "check out",
+        "checkin",
+        "checkout",
+        "what time is check",
+        "arrival time",
+        "departure time"
+      ],
+      "aliasesEn": [
+        "when can i check in",
+        "when is check out",
+        "room ready time"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n**14:00 起入住，离店当天 12:00 前退房**。请带有效证件原件到一楼前台核验。早到可先免费寄存行李。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nYou can **check in from 14:00**. Please **check out by noon (12:00)** on departure day. Bring your original ID or passport to the first-floor front desk. If you arrive early, you can leave your bags there free of charge."
+    },
+    {
+      "id": "stay_late_checkout",
+      "category": "stay",
+      "titleZh": "延迟退房与提前入住规则",
+      "titleEn": "Late Check-Out & Early Check-In Policy",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample Hotel Policy (Please verify with 1F Front Desk)",
+      "handoffRecommended": true,
+      "handoffReasonZh": "申请查询房态办理延迟退房/提前入住",
+      "handoffReasonEn": "Request availability check for late check-out / early check-in",
+      "keywordsZh": [
+        "延迟退房",
+        "晚点退房",
+        "推迟退房",
+        "提前入住",
+        "早到能住吗",
+        "延住",
+        "两点退房"
+      ],
+      "aliasesZh": [
+        "可以晚退房吗",
+        "延时退房",
+        "晚一点退房",
+        "下午两点退房"
+      ],
+      "keywordsEn": [
+        "late check-out",
+        "late checkout",
+        "early check-in",
+        "early checkin",
+        "extend check-out",
+        "check out later"
+      ],
+      "aliasesEn": [
+        "stay until 2pm",
+        "extend my room",
+        "delay check out"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n提前入住或延迟退房需前台确认空房情况。可申请免费延至 **13:00–14:00**，14:00–18:00 退房可能加收半日房费，18:00 后可能按全天计费。请转前台说明希望入住或离店的时间。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nEarly check-in and late check-out depend on availability. Ask the front desk if you can stay until **13:00 or 14:00** at no extra charge. A half-day rate may apply from 14:00 to 18:00 and a full day’s rate after 18:00."
+    },
+    {
+      "id": "stay_luggage",
+      "category": "stay",
+      "titleZh": "免费行李寄存与礼宾搬运服务",
+      "titleEn": "Complimentary Luggage Storage & Porter Assistance",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample Hotel Policy (Please verify with 1F Front Desk)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "行李寄存",
+        "存行李",
+        "寄存行李",
+        "寄放行李",
+        "行李放前台",
+        "行李搬运",
+        "存包"
+      ],
+      "aliasesZh": [
+        "退房后行李放哪",
+        "免费寄存",
+        "早到存箱子",
+        "行李服务"
+      ],
+      "keywordsEn": [
+        "luggage storage",
+        "store my luggage",
+        "baggage storage",
+        "leave my bags",
+        "store bags",
+        "hold my suitcase",
+        "porter"
+      ],
+      "aliasesEn": [
+        "keep luggage after check-out",
+        "left luggage",
+        "bag drop",
+        "complimentary storage"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n入住前、退房后都可到**一楼礼宾台免费寄存行李**，全天 24 小时服务。请保管好寄存牌，贵重物品随身携带。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nYou can leave your **luggage free of charge** at the first-floor concierge desk before check-in or after check-out. It’s open 24 hours. Keep your claim ticket and valuables with you."
+    },
+    {
+      "id": "stay_breakfast",
+      "category": "stay",
+      "titleZh": "早餐时间（07:00–10:00）与汉味过早+西式餐点",
+      "titleEn": "Breakfast Hours (07:00–10:00) & Wuhan \"Guozao\" + Western Menu",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample Hotel Policy (Please verify with 1F Front Desk)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "早餐",
+        "早饭",
+        "早餐时间",
+        "几点吃早饭",
+        "热干面",
+        "豆皮",
+        "酒店过早",
+        "早餐厅"
+      ],
+      "aliasesZh": [
+        "含早",
+        "早餐几点到几点",
+        "早餐吃什么",
+        "有西式早餐吗",
+        "早餐在哪里吃"
+      ],
+      "keywordsEn": [
+        "breakfast",
+        "morning meal",
+        "hot dry noodles",
+        "reganmian",
+        "doupi",
+        "wuhan noodles",
+        "breakfast hours",
+        "when is breakfast"
+      ],
+      "aliasesEn": [
+        "what time is breakfast",
+        "breakfast menu",
+        "western breakfast",
+        "dining room"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n早餐在**一楼早餐厅**供应，时间为 **07:00–10:00**。周末和节假日可能延至 10:30。可选热干面、三鲜豆皮、汤包，也有面包、鸡蛋、酸奶和咖啡。打包、素食、清真或过敏原问题，请提前一晚联系前台确认。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\n**Breakfast runs from 07:00 to 10:00** in the first-floor dining room. It may run until 10:30 on weekends and holidays. Try Wuhan’s hot dry noodles, doupi or soup dumplings, or choose bread, eggs, yogurt and coffee. For a packed breakfast, dietary needs or allergy information, please ask the front desk the night before."
+    },
+    {
+      "id": "stay_wifi",
+      "category": "stay",
+      "titleZh": "免费高速 Wi-Fi 无线网络连接指引",
+      "titleEn": "Complimentary High-Speed Wi-Fi Access",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample Hotel Policy (Please verify with 1F Front Desk)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "wifi",
+        "wi-fi",
+        "无线网",
+        "上网",
+        "网络密码",
+        "wifi密码",
+        "连网",
+        "网速"
+      ],
+      "aliasesZh": [
+        "怎么连wifi",
+        "房间网络",
+        "宽带",
+        "无线密码",
+        "热点名称"
+      ],
+      "keywordsEn": [
+        "wifi",
+        "wi-fi",
+        "internet",
+        "wireless",
+        "wifi password",
+        "network",
+        "connect to wifi",
+        "ssid"
+      ],
+      "aliasesEn": [
+        "broadband",
+        "online access",
+        "internet password",
+        "how to get online"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n选择免费 Wi-Fi **`Bagong_Guest`**，在联网认证页输入房号和登记姓氏拼音，或使用房卡套内的密码。请勿在聊天中填写登录信息。如未弹出认证页或连不上，请联系前台。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nSelect **`Bagong_Guest`** for free Wi-Fi. On the sign-in page, enter your room number and surname in Latin letters as registered, or use the password inside your key card sleeve. Keep login details out of chat. If the page doesn’t appear, please contact the front desk."
+    },
+    {
+      "id": "stay_laundry",
+      "category": "stay",
+      "titleZh": "自助洗衣房、烘干与衣物熨烫服务",
+      "titleEn": "Self-Service Laundry, Drying & Ironing Facilities",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample Hotel Policy (Please verify with 1F Front Desk)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "洗衣",
+        "洗衣房",
+        "自助洗衣",
+        "烘干",
+        "熨烫",
+        "熨斗",
+        "挂烫机",
+        "干洗",
+        "洗衣服"
+      ],
+      "aliasesZh": [
+        "熨衣服",
+        "烫衣服",
+        "洗衣机",
+        "烘干机"
+      ],
+      "keywordsEn": [
+        "laundry",
+        "washing machine",
+        "dryer",
+        "ironing",
+        "iron",
+        "garment steamer",
+        "dry cleaning",
+        "wash clothes"
+      ],
+      "aliasesEn": [
+        "self-service laundry",
+        "laundromat",
+        "press my shirt",
+        "steamer"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n**自助洗衣房每天 08:00–22:00 开放**，住客可免费使用洗衣机、烘干机、洗衣凝珠和挂烫机。需要熨斗和熨衣板，可请前台送到房间。付费送洗通常要到次日取回，请先向前台确认。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nThe **self-service laundry is open from 08:00 to 22:00**. Washers, dryers, detergent pods and a steamer are free for guests. Reception can lend you an iron and ironing board. For paid laundry service, please check the return time with reception."
+    },
+    {
+      "id": "stay_front_desk_24h",
+      "category": "stay",
+      "titleZh": "24小时双语前台与礼宾服务",
+      "titleEn": "24-Hour Bilingual Front Desk & Concierge Service",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample Hotel Policy (Please verify with 1F Front Desk)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "前台电话",
+        "24小时前台",
+        "前台在哪",
+        "礼宾部",
+        "客服电话",
+        "总机",
+        "人工服务",
+        "前台几点下班"
+      ],
+      "aliasesZh": [
+        "怎么联系前台",
+        "内线电话",
+        "半夜到店",
+        "凌晨入住"
+      ],
+      "keywordsEn": [
+        "front desk hours",
+        "24-hour front desk",
+        "reception",
+        "concierge desk",
+        "call front desk",
+        "late arrival",
+        "midnight check-in"
+      ],
+      "aliasesEn": [
+        "is reception open 24/7",
+        "phone extension",
+        "contact staff"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n**一楼前台 24 小时有人值守**，可用中文或英文沟通。客房电话拨 **0**，或在这里选择「转前台」联系工作人员。凌晨抵达、叫车或借雨伞和转换插头，都可以直接向前台咨询。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nThe **front desk on the first floor is open 24/7**. Our team speaks English and Chinese. Dial **0** from your room, or select **Contact front desk** here. We can help with late arrivals, taxis, umbrellas and plug adapters."
+    },
+    {
+      "id": "stay_nonsmoking",
+      "category": "stay",
+      "titleZh": "百年历史建筑全馆禁烟政策",
+      "titleEn": "Strict Non-Smoking Policy in Heritage Building",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample Hotel Policy (Please verify with 1F Front Desk)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "抽烟",
+        "吸烟",
+        "禁烟",
+        "无烟",
+        "电子烟",
+        "烟灰缸",
+        "吸烟区"
+      ],
+      "aliasesZh": [
+        "房间能抽烟吗",
+        "可以吸烟吗",
+        "哪里能抽烟",
+        "有吸烟房吗"
+      ],
+      "keywordsEn": [
+        "smoking",
+        "smoke",
+        "non-smoking",
+        "cigarette",
+        "vape",
+        "e-cigarette",
+        "smoking area"
+      ],
+      "aliasesEn": [
+        "can i smoke in the room",
+        "is smoking allowed",
+        "smoking room",
+        "designated smoking"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n酒店**全面禁烟**，客房、走廊、天井和室内公共区域均不得吸烟或使用电子烟。如需吸烟，请向前台问清室外指定区域的位置。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nThis is a **non-smoking hotel**. Smoking and vaping are not allowed in rooms, corridors, courtyards or indoor public areas. Please ask the front desk where you can smoke outdoors."
+    },
+    {
+      "id": "stay_quiet_hours",
+      "category": "stay",
+      "titleZh": "夜间静音时段（22:00–08:00）与访客须知",
+      "titleEn": "Quiet Hours (22:00–08:00) & Visitor Policy",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample Hotel Policy (Please verify with 1F Front Desk)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "静音",
+        "安静",
+        "隔音",
+        "访客",
+        "朋友来访",
+        "探访",
+        "几点不能喧哗",
+        "静音时段"
+      ],
+      "aliasesZh": [
+        "晚上安静吗",
+        "会客",
+        "带朋友进房间",
+        "留宿登记"
+      ],
+      "keywordsEn": [
+        "quiet hours",
+        "noise policy",
+        "visitor",
+        "guest policy",
+        "soundproof",
+        "friends visiting"
+      ],
+      "aliasesEn": [
+        "visiting hours",
+        "overnight guest",
+        "curfew"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n**静音时段为 22:00 至次日 08:00**。请放低音量，轻声经过走廊。如受噪音困扰，可转前台协调。访客可在大堂会面，进入客房或夜间留宿前请到前台登记。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\n**Quiet hours are 22:00 to 08:00**. Please keep voices and devices low. If noise is keeping you awake, contact the front desk. Visitors can meet you in the lobby and should register at reception before entering a guest room or staying overnight."
+    },
+    {
+      "id": "stay_currency_invoice_parcel",
+      "category": "stay",
+      "titleZh": "开具发票",
+      "titleEn": "VAT invoices",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample Hotel Policy (Please verify with 1F Front Desk)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "发票",
+        "专票",
+        "普票",
+        "开票",
+        "报销",
+        "抬头",
+        "税号"
+      ],
+      "aliasesZh": [],
+      "keywordsEn": [
+        "invoice",
+        "receipt",
+        "fapiao",
+        "invoices",
+        "vat",
+        "receipts"
+      ],
+      "aliasesEn": [],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n**发票**可在退房时向一楼前台申请，支持增值税电子普票或专票。请到前台当面核对抬头和税号。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nFor a **VAT invoice (fapiao)**, ask the first-floor front desk at check-out. Standard electronic and special VAT invoices are available. Please confirm billing details in person."
+    },
+    {
+      "id": "stay_accessibility",
+      "category": "stay",
+      "titleZh": "无障碍通道、电梯与适老亲子协助",
+      "titleEn": "Wheelchair Accessibility, Elevators & Family Assistance",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample Hotel Policy (Please verify with 1F Front Desk)",
+      "handoffRecommended": true,
+      "handoffReasonZh": "预约无障碍坡道迎候/轮椅或亲子适老设施协助",
+      "handoffReasonEn": "Request wheelchair ramp greeting or accessible/family assistance",
+      "keywordsZh": [
+        "无障碍",
+        "轮椅",
+        "电梯",
+        "老人",
+        "坡道",
+        "婴儿车",
+        "行动不便",
+        "无障碍通道"
+      ],
+      "aliasesZh": [
+        "有电梯吗",
+        "推轮椅方便吗",
+        "台阶多吗",
+        "适老服务"
+      ],
+      "keywordsEn": [
+        "accessible",
+        "accessibility",
+        "wheelchair",
+        "elevator",
+        "lift",
+        "ramp",
+        "stroller",
+        "mobility"
+      ],
+      "aliasesEn": [
+        "step-free access",
+        "elderly guest",
+        "barrier-free",
+        "is there an elevator"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n主入口可提供**坡道协助**，楼内有**客用电梯**。部分门廊仍有石阶。需要轮椅、婴儿车通行或长者协助，请转前台确认适合的路线及轮椅借用安排。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nThere’s a **guest elevator**, and ramp access is available at the main entrance. Some doorways still have steps. Please contact reception to plan a wheelchair or stroller route or ask to borrow a wheelchair."
+    },
+    {
+      "id": "stay_parking_adapters",
+      "category": "stay",
+      "titleZh": "自驾停车指引与电源转换插头借用",
+      "titleEn": "Parking Guidance & Universal Power Adapters",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample Hotel Policy (Please verify with 1F Front Desk)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "停车",
+        "停车场",
+        "车位",
+        "自驾",
+        "转换插头",
+        "充电器",
+        "充电线"
+      ],
+      "aliasesZh": [
+        "开车怎么停",
+        "免费停车吗",
+        "英标美标插头",
+        "借充电线"
+      ],
+      "keywordsEn": [
+        "parking",
+        "car park",
+        "drive",
+        "adapter",
+        "power plug",
+        "charger",
+        "voltage",
+        "socket"
+      ],
+      "aliasesEn": [
+        "where to park",
+        "universal adapter",
+        "220v",
+        "usb cable"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n一楼前台可免费借用**英标、美标或欧标转换插头**和充电线。客房电源为 220V、50Hz，配有多制式插座和 USB 接口。自驾抵店前，请先向前台确认周边停车场入口，黎黄陂路一带部分时段限行。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nYou can borrow a **UK, US or European plug adapter** and a charging cable at reception free of charge. Rooms have 220V, 50Hz power, multi-standard sockets and USB ports. If you’re driving, ask us about parking before you arrive. Access to Lihuangpi Road is restricted at certain times."
+    },
+    {
+      "id": "nearby_pinghe_packing",
+      "category": "nearby",
+      "titleZh": "平和打包厂（SAIG 2026 线下赛主会场 · 步行约6–8分钟）",
+      "titleEn": "Pinghe Packing Plant (SAIG 2026 Main Venue · 6–8 Min Walk)",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第66页、第183页（含赛事主会场步行路线）",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, PDF pp. 66, 183 (with SAIG venue walking route)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "平和打包厂",
+        "打包厂",
+        "saig",
+        "主会场",
+        "比赛会场",
+        "赛场",
+        "青岛路10号",
+        "青岛路",
+        "去会场"
+      ],
+      "aliasesZh": [
+        "怎么去平和打包厂",
+        "数命大赛会场",
+        "线下赛会场",
+        "棉花打包厂",
+        "走路去打包厂多久"
+      ],
+      "keywordsEn": [
+        "pinghe",
+        "packing plant",
+        "cotton packing",
+        "saig",
+        "competition venue",
+        "main venue",
+        "qingdao road",
+        "10 qingdao"
+      ],
+      "aliasesEn": [
+        "walk to pinghe",
+        "conference venue",
+        "industrial heritage",
+        "how far is pinghe"
+      ],
+      "answerZh": "**平和打包厂**在青岛路 10 号，从酒店步行约 **6–8 分钟**。沿洞庭街向西南走，到青岛路口左转。这里始建于 **1905 年**，原为棉花打包厂。手册列出的开放时间为 09:00–20:00，免费入场，出发前请核对场馆公告。",
+      "answerEn": "**Pinghe Packing Plant** is at 10 Qingdao Road, about a **6–8 minute walk** from the hotel. Head southwest along Dongting Street and turn left onto Qingdao Road. Construction of this former cotton packing plant began in **1905**. The handbook lists free admission from 09:00 to 20:00. Check the venue’s notice before you go."
+    },
+    {
+      "id": "nearby_lihuangpi",
+      "category": "nearby",
+      "titleZh": "黎黄陂路步行街（街头博物馆 · 出门即达）",
+      "titleEn": "Lihuangpi Road Pedestrian Street (\"Street Museum\" · Right Outside)",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第76页、第183页、第201页",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, PDF pp. 76, 183, 201",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "黎黄陂路",
+        "街头博物馆",
+        "慢生活街区",
+        "步行街",
+        "门口老街",
+        "604米"
+      ],
+      "aliasesZh": [
+        "酒店门口那条街",
+        "黎黄陂路怎么逛",
+        "欧式老街",
+        "巴公房子旁边的街"
+      ],
+      "keywordsEn": [
+        "lihuangpi",
+        "lihuangpi road",
+        "street museum",
+        "slow life",
+        "pedestrian street outside"
+      ],
+      "aliasesEn": [
+        "historic street outside hotel",
+        "old concession street",
+        "604 meters"
+      ],
+      "answerZh": "**黎黄陂路步行街**就在巴公房子正门街角，**推门下楼即达（步行 0–1 分钟）**！这条修建于 **1900 年**、全长 **604 米** 的百年老街，两侧完整保留了 **17 处旧租界时期欧式历史建筑**及红色场馆，被誉为武汉的**“街头博物馆”**与**“慢生活街区”**。街边遍布独立咖啡馆、西餐厅、画廊、小酒馆与古着店，全天免费开放，最适合清晨或傍晚悠闲漫步。",
+      "answerEn": "**Lihuangpi Road Pedestrian Street** begins right at our doorstep (**0–1 minute walk**). Constructed in **1900** and stretching **604 meters**, it preserves **17 European-style historic buildings** and museums, earning it the title of Wuhan's **\"Open-Air Street Museum\"** and premier \"Slow-Living Quarter.\" Lined with specialty cafés, bistros, galleries, and vintage boutiques, it is open 24 hours with free admission."
+    },
+    {
+      "id": "nearby_xiananfang",
+      "category": "nearby",
+      "titleZh": "咸安坊（百年石库门高级里份 · 步行约6–8分钟）",
+      "titleEn": "Xian'anfang (Historic Shikumen Lane Quarter · 6–8 Min Walk)",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》第64、183页 · 武汉市政府《历史街区的变迁与新生》",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, pp. 64, 183 · Wuhan Municipal Government, 历史街区的变迁与新生",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "咸安坊",
+        "石库门",
+        "胜利街58号",
+        "高级里份"
+      ],
+      "aliasesZh": [
+        "咸安坊怎么走",
+        "咸安坊有什么好玩的",
+        "打包厂旁边的里份"
+      ],
+      "keywordsEn": [
+        "xiananfang",
+        "xian'anfang",
+        "xian an fang",
+        "shikumen",
+        "58 shengli"
+      ],
+      "aliasesEn": [
+        "upscale lifen",
+        "historic lane near pinghe"
+      ],
+      "answerZh": "**咸安坊**在江岸区胜利街 58 号，从酒店步行约 6–8 分钟。武汉市政府资料记载，咸安坊于 **1915 年始建**，2024 年修缮后重新开放。走过月亮门，可以看到二十余栋两层石库门住宅，沿途有餐饮、零售和文创店。",
+      "answerEn": "**Xian’an Fang** is at 58 Shengli Street, about a 6–8 minute walk from the hotel. According to the city’s account, construction began in **1915**. The quarter reopened in 2024 after restoration. Beyond the moon gate are more than twenty two-storey shikumen houses, along with cafés and shops."
+    },
+    {
+      "id": "nearby_tongxingli_taixingli",
+      "category": "nearby",
+      "titleZh": "同兴里与泰兴里（市井烟火与文艺百年里份 · 步行2–5分钟）",
+      "titleEn": "Tongxingli & Taixingli (Authentic Old-Hankou Lifen Alleys · 2–5 Min Walk)",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》第65、66、183页 · 江岸区政府《市政协第20200691号提案答复》 · 武汉市优秀历史建筑名录第2页第4项",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, pp. 65–66, 183 · Jiang’an District reply to proposal 20200691 · Wuhan heritage register, p. 2, item 4",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "同兴里",
+        "泰兴里",
+        "里份",
+        "老巷子",
+        "一线天",
+        "涂鸦墙",
+        "鄱阳街86号"
+      ],
+      "aliasesZh": [
+        "附近里份推荐",
+        "同兴里怎么去",
+        "泰兴里在哪",
+        "老汉口里份"
+      ],
+      "keywordsEn": [
+        "tongxingli",
+        "taixingli",
+        "lifen",
+        "old alleys",
+        "historic alleys",
+        "graffiti alley"
+      ],
+      "aliasesEn": [
+        "hidden alleys nearby",
+        "local lanes",
+        "86 poyang"
+      ],
+      "answerZh": "从巴公房子步行约 2–5 分钟，可以到两条老里份。\n**同兴里**在胜利街与洞庭街之间。江岸区政府资料记载，同兴里建于 **1932 年**。巷道两旁有两层石库门住宅，沿街可以找咖啡馆和独立书店。\n**泰兴里**在鄱阳街 86 号。区政府资料记载，俄国茶商于 **1907 年**投资兴建，市优秀历史建筑名录将建筑年代列为 **1908 年**。约 50 米长的里巷里有茶馆和文创工作室。",
+      "answerEn": "Two old residential lanes are about a 2–5 minute walk from Bagong House.\n**Tongxing Li**, between Shengli and Dongting streets, dates to **1932** according to the district government. Look for two-storey shikumen houses, cafés and independent bookshops.\n**Taixing Li** is at 86 Poyang Street. The district records investment by Russian tea merchants in **1907**, while the municipal heritage register lists **1908** as the building date. The lane is about 50 metres long, with tearooms and design studios."
+    },
+    {
+      "id": "nearby_red_heritage",
+      "category": "nearby",
+      "titleZh": "八七会议会址纪念馆 & 中共中央机关旧址纪念馆（步行2–4分钟）",
+      "titleEn": "August 7th Meeting Memorial & CPC Central Committee Former Site (2–4 Min Walk)",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第91页、第92页、第183页、第191页",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, PDF pp. 91, 92, 183, 191",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "八七会议",
+        "八七会址",
+        "中共中央机关旧址",
+        "红色景点",
+        "纪念馆",
+        "鄱阳街139号",
+        "胜利街163号"
+      ],
+      "aliasesZh": [
+        "八七会议纪念馆几点开门",
+        "周几闭馆",
+        "附近红色旅游",
+        "61号旧址"
+      ],
+      "keywordsEn": [
+        "august 7",
+        "august 7th",
+        "87 meeting",
+        "cpc central",
+        "red heritage",
+        "revolutionary museum",
+        "139 poyang",
+        "163 shengli"
+      ],
+      "aliasesEn": [
+        "memorial halls nearby",
+        "history museums next door"
+      ],
+      "answerZh": "酒店步行 **2–4 分钟** 范围内有两座重点红色历史纪念馆（均**免费参观**，请留意各自闭馆日不同）：\n1. **八七会议会址纪念馆**（鄱阳街139号，距酒店约100米）：1927年8月7日八七会议旧址（原西式公寓“怡和新房”），馆藏文物千余件。开放时间 **09:00–17:00**（16:30停止入馆，**每周五闭馆**，法定节假日除外，PDF第91、191页）。\n2. **中共中央机关旧址纪念馆**（胜利街163号，距酒店约250米）：1927年4月中共中央迁汉办公地（代称“61号”）。开放时间 **09:00–17:00**（16:00停止入馆，**每周一闭馆**，法定节假日除外，PDF第92、191页）。",
+      "answerEn": "Two major modern-history memorial halls lie just a **2–4 minute walk** from the hotel (**free admission**; note their different weekly closing days):\n1. **August 7th Meeting Site Memorial Hall** (No. 139 Poyang Street, ~100m away): Housed in a historic Western-style apartment where the pivotal 1927 meeting took place. Open **09:00–17:00** (last entry 16:30; **closed Fridays** except statutory holidays, PDF pp. 91, 191).\n2. **Former Site of the CPC Central Committee Memorial** (No. 163 Shengli Street, ~250m away): Historic 1927 headquarters complex. Open **09:00–17:00** (last entry 16:00; **closed Mondays** except statutory holidays, PDF pp. 92, 191)."
+    },
+    {
+      "id": "nearby_jianghanguan",
+      "category": "nearby",
+      "titleZh": "江汉关博物馆与江汉路步行街（步行约12–15分钟）",
+      "titleEn": "Jianghanguan Museum (Hankou Customs House) & Jianghan Road",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第19页、第77页、第185页",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, PDF pp. 19, 77, 185",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "江汉关",
+        "江汉关博物馆",
+        "江汉路",
+        "海关大楼",
+        "钟楼",
+        "沿江大道129号"
+      ],
+      "aliasesZh": [
+        "去江汉关怎么走",
+        "江汉路步行街有多远",
+        "整点钟声",
+        "江汉关需要预约吗"
+      ],
+      "keywordsEn": [
+        "jianghanguan",
+        "customs house",
+        "hankou customs",
+        "jianghan road",
+        "clock tower",
+        "129 yanjiang"
+      ],
+      "aliasesEn": [
+        "customs museum",
+        "westminster chimes",
+        "shopping street"
+      ],
+      "answerZh": "从酒店沿洞庭街或沿江大道向西南**步行约 12–15 分钟**（或大智路乘地铁6号线1站至江汉路站），即可抵达：\n• **江汉关博物馆**（沿江大道129号）：大楼 **1924 年**建成，是汉口开埠标志建筑，整点奏响威斯敏斯特钟曲，馆内实景还原近代报关大厅。**免费参观（需预约/登记）**，周二至周日 **09:00–17:00**（16:00停止入场，**周一闭馆**，法定节假日除外，PDF第19页）。\n• **江汉路步行街**：紧邻江汉关，全长 **1.6 公里** 的百年商业步行街，汇聚历史建筑、老字号、茑屋书店（江汉路18号）及水塔美食街（PDF第36、77、185页）。",
+      "answerEn": "A scenic **12–15 minute walk** southwest along Dongting Street or the riverfront (or 1 stop on Metro Line 6 to Jianghan Road) brings you to:\n• **Jianghanguan Museum (Hankou Customs House)** at No. 129 Yanjiang Avenue: Completed in **1924**, this neoclassical clock tower chimes the Westminster quarters on the hour and features recreated early-20th-century customs halls. **Free admission (reservation/registration required)**; open Tue–Sun **09:00–17:00** (last entry 16:00, **closed Mondays** except holidays, PDF p. 19).\n• **Jianghan Road Pedestrian Street**: Stretching **1.6 km** right beside the Customs House, packed with heritage facades, Tsutaya Bookstore (No. 18 Jianghan Rd), and vibrant street food (PDF pp. 36, 77, 185)."
+    },
+    {
+      "id": "nearby_ferry",
+      "category": "nearby",
+      "titleZh": "武汉关轮渡过江（1.5元横渡长江赏大桥与黄鹤楼）",
+      "titleEn": "Wuhanguan Yangtze River Ferry (RMB 1.5 Crossing to Wuchang & Yellow Crane Tower)",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第158页",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, PDF p. 158",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "轮渡",
+        "坐船过江",
+        "武汉关码头",
+        "中华路码头",
+        "渡船",
+        "1.5元",
+        "水路去武昌"
+      ],
+      "aliasesZh": [
+        "怎么坐轮渡",
+        "轮渡几点到几点",
+        "坐轮渡去黄鹤楼",
+        "过江轮渡票价"
+      ],
+      "keywordsEn": [
+        "ferry",
+        "wuhanguan pier",
+        "wuhanguan wharf",
+        "cross the yangtze",
+        "boat across river",
+        "zhonghualu pier",
+        "river ferry"
+      ],
+      "aliasesEn": [
+        "take the ferry",
+        "ferry to yellow crane tower",
+        "ferry ticket price",
+        "1.5 yuan ferry"
+      ],
+      "answerZh": "体验老武汉最地道的过江方式，推荐前往**武汉关码头**（沿江大道江滩14号，江汉关对面，距酒店步行约 15 分钟或打车 5 分钟）搭乘**武汉轮渡**前往武昌**中华路码头**（临江大道江滩78号，下船即近户部巷、斗级营与黄鹤楼）：\n• **票价**：**1.5 元/人**（1.4米以下儿童免费，可刷武汉通或乘车码）\n• **运营时间**：常规航线 **06:30–20:00**，航程约 **20 分钟**\n• **江上看点**：1900年开通的百年航线，江心可一次饱览龟山电视塔、晴川阁、武汉长江大桥与黄鹤楼同框美景。",
+      "answerEn": "For the quintessential Wuhan river experience, walk about 15 minutes (or take a 5-minute taxi) to **Wuhanguan Pier** (No. 14 Yanjiang Ave Riverfront, opposite Hankou Customs House) and board the historic **Wuhan Yangtze River Ferry** to **Zhonghualu Pier** in Wuchang (near Yellow Crane Tower & Hubu Alley):\n• **Fare**: **RMB 1.5 per person** (free for children under 1.4m)\n• **Operating Hours**: **06:30–20:00** daily; crossing takes approx. **20 minutes**\n• **Scenic Views**: Operating since 1900, the ferry offers sweeping mid-river views of Guishan TV Tower, Qingchuan Pavilion, Wuhan Yangtze River Bridge, and Yellow Crane Tower."
+    },
+    {
+      "id": "nearby_hankou_jiangtan",
+      "category": "nearby",
+      "titleZh": "汉口江滩、长江灯光秀、《知音号》与两江夜游",
+      "titleEn": "Hankou Riverbeach (Jiangtan), Light Show, Zhiyinhao & Night Cruises",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第48页、第61页、第105页、第152–156页、第183页",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, PDF pp. 48, 61, 105, 152–156, 183",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "汉口江滩",
+        "江滩",
+        "江边",
+        "长江灯光秀",
+        "两江夜游",
+        "知音号",
+        "夜游长江",
+        "粤汉码头",
+        "荻花"
+      ],
+      "aliasesZh": [
+        "去江边散步",
+        "晚上看夜景",
+        "坐游船看夜景",
+        "江滩怎么走",
+        "芦苇荡"
+      ],
+      "keywordsEn": [
+        "hankou riverbeach",
+        "hankou jiangtan",
+        "jiangtan",
+        "riverfront park",
+        "light show",
+        "night cruise",
+        "zhiyinhao",
+        "yangtze river walk"
+      ],
+      "aliasesEn": [
+        "walk by the river",
+        "evening river cruise",
+        "reed marshes",
+        "cherry blossoms riverbeach"
+      ],
+      "answerZh": "从酒店向东南走，穿过沿江大道，约 **5–8 分钟**就到**汉口江滩**。春天可以去樱园，秋天沿江看芦苇，晚上可以从江边看灯光秀。想坐船夜游，请先向码头确认当日班次。",
+      "answerEn": "**Hankou River Beach** is a **5–8 minute walk** southeast of the hotel, across Yanjiang Avenue. The park has cherry blossoms in spring, riverside reeds in autumn and views of the evening light show. Check with the pier for current cruise times."
+    },
+    {
+      "id": "nearby_jiqing_shanhaiguan",
+      "category": "nearby",
+      "titleZh": "吉庆街非遗老字号与山海关路地道“过早”美食",
+      "titleEn": "Jiqing Street Heritage Eateries & Shanhaiguan Road Local \"Guozao\" Food",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第183页、第191页、第201–202页",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, PDF pp. 183, 191, 201–202",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "吉庆街",
+        "山海关路",
+        "过早",
+        "美食",
+        "好吃的",
+        "老字号",
+        "老通城",
+        "四季美",
+        "小吃街",
+        "宵夜"
+      ],
+      "aliasesZh": [
+        "附近吃什么",
+        "哪里过早最地道",
+        "汤包",
+        "武汉特色小吃",
+        "夜宵去哪吃"
+      ],
+      "keywordsEn": [
+        "jiqing street",
+        "shanhaiguan road",
+        "guozao",
+        "local food",
+        "street food",
+        "where to eat",
+        "soup dumplings",
+        "night market"
+      ],
+      "aliasesEn": [
+        "best breakfast street",
+        "wuhan snacks",
+        "traditional restaurants nearby",
+        "late night food"
+      ],
+      "answerZh": "想吃夜宵，可以走去**吉庆街**，从酒店步行约 8–10 分钟。想尝武汉人早餐常吃的热干面、鸡冠饺和糊汤粉，可以去**山海关路**，从酒店打车约 6 分钟。",
+      "answerEn": "For an evening snack, try **Jiqing Street**, about an 8–10 minute walk from the hotel. For a local breakfast, **Shanhaiguan Road** is about six minutes away by taxi. Look for hot dry noodles, fried dumplings and rice noodles in a thick fish broth."
+    },
+    {
+      "id": "nearby_zhan_song_xintiandi",
+      "category": "nearby",
+      "titleZh": "詹天佑故居、宋庆龄旧居、古德寺与武汉新天地",
+      "titleEn": "Zhan Tianyou & Soong Ching Ling Residences, Gude Temple & Wuhan Xintiandi",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第21页、第79页、第93页、第183页",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, PDF pp. 21, 79, 93, 183",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "詹天佑",
+        "詹天佑故居",
+        "宋庆龄",
+        "宋庆龄旧居",
+        "古德寺",
+        "武汉新天地",
+        "武汉天地"
+      ],
+      "aliasesZh": [
+        "洞庭街65号",
+        "沿江大道162号",
+        "古德寺门票",
+        "新天地怎么去"
+      ],
+      "keywordsEn": [
+        "zhan tianyou",
+        "soong ching ling",
+        "gude temple",
+        "wuhan xintiandi",
+        "wuhan tiandi"
+      ],
+      "aliasesEn": [
+        "65 dongting",
+        "162 yanjiang",
+        "temple in hankou"
+      ],
+      "answerZh": "巴公房子周边还串联多处人文与时尚打卡点：\n• **詹天佑故居博物馆**（洞庭街65号，**步行约 2 分钟**）：1912年由詹天佑亲自设计建造的西式二层楼房（PDF第21页）。\n• **宋庆龄汉口旧居纪念馆**（沿江大道162号，**步行约 4 分钟**）：1896年建，原华俄道胜银行，免费开放，周一或维护日以馆方公告为准（PDF第93页）。\n• **武汉新天地**（卢沟桥路68号，打车约8分钟或1号线黄浦路站）：老建筑改造的高端时尚餐饮与买手店街区（PDF第79、183页）。\n• **古德寺**（打车约12分钟）：以欧亚混搭建筑奇观闻名，手册参考票价 13 元（出发前建议核实当日开放时间，PDF第183页）。",
+      "answerEn": "Several more cultural gems and lifestyle quarters sit within easy reach:\n• **Zhan Tianyou Former Residence Museum** (No. 65 Dongting St, **2-min walk**): A well-preserved 1912 two-story house designed by China's pioneering railway engineer himself (PDF p. 21).\n• **Soong Ching Ling Hankou Former Residence** (No. 162 Yanjiang Ave, **4-min walk**): An 1896 heritage building along the riverfront, free admission (PDF p. 93).\n• **Wuhan Xintiandi** (No. 68 Lugouqiao Rd, ~8 min by taxi or Metro Line 1 to Huangpu Rd): Upscale heritage dining, cafés, and designer boutiques (PDF pp. 79, 183).\n• **Gude Temple** (~12 min by taxi): Celebrated for its eclectic architectural fusion; handbook reference admission RMB 13 (PDF p. 183)."
+    },
+    {
+      "id": "nearby_citywalk_route",
+      "category": "nearby",
+      "titleZh": "老汉口开埠风貌半日/一日漫游（Citywalk）路线推荐",
+      "titleEn": "Recommended Old-Hankou Heritage Citywalk Itinerary",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第183页、第201–202页",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, PDF pp. 183, 201–202",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "好玩",
+        "citywalk",
+        "漫游",
+        "一日游",
+        "半日游",
+        "游玩攻略",
+        "怎么逛",
+        "景点推荐"
+      ],
+      "aliasesZh": [
+        "附近有什么景点",
+        "步行路线",
+        "老汉口逛街路线",
+        "周边游览推荐"
+      ],
+      "keywordsEn": [
+        "citywalk",
+        "walking tour",
+        "nearby attractions",
+        "things to do",
+        "what to see nearby",
+        "sightseeing",
+        "itinerary",
+        "half day tour"
+      ],
+      "aliasesEn": [
+        "places to visit around hotel",
+        "explore hankou",
+        "walking route"
+      ],
+      "answerZh": "为您推荐《武汉旅游产品手册2026》核准的**巴公房子起点·老汉口精华漫游线**（全程步行串联，平缓好走）：\n1. **上午**：在**巴公房子**街角拍“红砖航船”外观 & 参观馆内**万里茶道展览馆** → 漫步门前**黎黄陂路步行街** → 顺访**八七会议会址 / 中共中央机关旧址**；\n2. **午间**：到**吉庆街**品尝老通城豆皮、四季美汤包，或在黎黄陂路/同兴里精品咖啡馆小憩；\n3. **下午**：穿行**同兴里 / 泰兴里** → 打卡**平和打包厂**（青岛路10号，SAIG主会场）与**咸安坊** → 步行至**江汉关博物馆**听整点钟声；\n4. **傍晚与夜间**：过马路步入**汉口江滩**赏江景，或乘 **1.5元武汉关轮渡 / 两江夜游 / 《知音号》** 沉浸式夜赏江城。",
+      "answerEn": "Here is our curated **Old-Hankou Heritage Citywalk** right from our front door (based on *Wuhan Tourism Product Handbook 2026*, PDF pp. 183, 201–202):\n1. **Morning**: Admire **Bagong House's** ship-prow corner & **Great Tea Road Exhibition** → stroll **Lihuangpi Road** → visit the **August 7th Meeting Memorial**;\n2. **Midday**: Savor local *Doupi* and soup dumplings on **Jiqing Street**, or relax at an indie café in **Tongxingli**;\n3. **Afternoon**: Wander through **Taixingli**, **Pinghe Packing Plant** (10 Qingdao Rd, SAIG main venue), and **Xian'anfang** → continue to **Jianghanguan Museum** for its hourly chimes;\n4. **Evening**: Unwind along **Hankou Riverbeach**, take the **RMB 1.5 Wuhanguan Ferry**, or enjoy the **Yangtze Light Show / *Zhiyinhao* evening cruise**."
+    },
+    {
+      "id": "nearby_yellow_crane_donghu_museum",
+      "category": "nearby",
+      "titleZh": "前往黄鹤楼、湖北省博物馆与东湖跨江游览建议",
+      "titleEn": "Getting to Yellow Crane Tower, Hubei Provincial Museum & East Lake",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第6页、第8–9页、第16页、第158页、第200–202页",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, PDF pp. 6, 8–9, 16, 158, 200–202",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "黄鹤楼",
+        "湖北省博物馆",
+        "省博",
+        "东湖",
+        "曾侯乙编钟",
+        "越王勾践剑",
+        "户部巷",
+        "昙华林",
+        "斗级营"
+      ],
+      "aliasesZh": [
+        "怎么去黄鹤楼",
+        "怎么去省博",
+        "去东湖怎么走",
+        "省博预约"
+      ],
+      "keywordsEn": [
+        "yellow crane tower",
+        "huanghelou",
+        "hubei provincial museum",
+        "east lake",
+        "donghu",
+        "chime bells",
+        "hubu alley",
+        "tanhualin"
+      ],
+      "aliasesEn": [
+        "how to get to yellow crane tower",
+        "provincial museum booking"
+      ],
+      "answerZh": "从巴公房子跨江前往武昌三大经典名胜非常便捷：\n• **黄鹤楼 / 斗级营 / 户部巷 / 昙华林**：推荐去**武汉关码头乘 1.5 元轮渡**（20分钟直达武昌中华路码头，PDF第158页），或乘地铁至 **5号线司门口黄鹤楼站**（PDF第200、202页）。黄鹤楼五层高51.4米，晚间有《夜上黄鹤楼》（19:30开园，PDF第6、187页）。\n• **湖北省博物馆 & 东湖听涛/绿道**：由大智路站乘1号线至**黄浦路站**换乘 **8号线**，至「梨园站」游览东湖听涛与102公里东湖绿道（PDF第8–9、202页），或至「省博湖北日报站」参观省博（**免费，散客最多提前5天每日0点放票预约**，周一闭馆，必看曾侯乙编钟与越王勾践剑，PDF第16页）。",
+      "answerEn": "Crossing the Yangtze to Wuchang's iconic landmarks is straightforward:\n• **Yellow Crane Tower, Hubu Alley & Tanhualin**: Take the scenic **RMB 1.5 ferry from Wuhanguan Pier** (20 min to Zhonghualu Pier, PDF p. 158), or ride Metro to **Line 5 Simenkou Yellow Crane Tower Station** (PDF pp. 200, 202).\n• **Hubei Provincial Museum & East Lake**: Take Metro Line 1 from Dazhi Road to **Huangpu Road** and transfer to **Line 8**—alight at **Liyuan Station** for East Lake Greenway (PDF pp. 8–9, 202) or **Provincial Museum Station** (**free admission, advance online booking required up to 5 days ahead at 00:00**; closed Mondays; famous for Marquis Yi's Chime Bells and the Sword of Goujian, PDF p. 16)."
+    },
+    {
+      "id": "nearby_coffee_books",
+      "category": "nearby",
+      "titleZh": "周边精品咖啡馆、独立书店与夜生活推荐",
+      "titleEn": "Specialty Cafés, Bookstores & Evening Lounges Nearby",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第34页、第36页、第64–66页、第76页、第153页",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, PDF pp. 34, 36, 64–66, 76, 153",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "咖啡",
+        "咖啡馆",
+        "书店",
+        "茑屋",
+        "三联书店",
+        "酒吧",
+        "小酒馆",
+        "下午茶"
+      ],
+      "aliasesZh": [
+        "附近喝咖啡",
+        "看书的地方",
+        "晚上喝一杯",
+        "文艺小店"
+      ],
+      "keywordsEn": [
+        "coffee",
+        "cafe",
+        "café",
+        "bookstore",
+        "tsutaya",
+        "bar",
+        "bistro",
+        "afternoon tea",
+        "drinks"
+      ],
+      "aliasesEn": [
+        "specialty coffee nearby",
+        "where to get coffee",
+        "evening drinks"
+      ],
+      "answerZh": "巴公房子正处汉口文艺慢生活核心圈：\n• **咖啡与小酒馆**：下楼即达的**黎黄陂路**、步行3分钟的**同兴里**及步行6分钟的**咸安坊**汇聚了数十家独立精品咖啡馆、手作甜品与复古小酒馆（PDF第64–66、76页）；江滩二桥下还有**知音号咖啡**与**江遇桥墩电影咖啡**（PDF第153页）。\n• **特色书店**：步行约12分钟至江汉路可探访**茑屋书店 TSUTAYA BOOKSTORE**（江汉路18号永利银行旧址附楼，原版书超1/3，10:00–22:00，PDF第36页）及**上海三联书店**（江汉路61号，10:00–22:00，PDF第34页）。",
+      "answerEn": "You are staying in the heart of Hankou's café and literary district:\n• **Cafés & Bistros**: Step right onto **Lihuangpi Road**, **Tongxingli** (3-min walk), or **Xian'anfang** (6-min walk) for dozens of independent pour-over cafés, patisseries, and cozy wine bars (PDF pp. 64–66, 76), or enjoy river views at **Zhiyinhao Café** along Hankou Riverbeach (PDF p. 153).\n• **Bookstores**: Walk ~12 minutes to Jianghan Road for **TSUTAYA BOOKSTORE** (No. 18 Jianghan Rd, housed in a heritage bank annex, open 10:00–22:00, PDF p. 36) and **Shanghai Joint Publishing Bookstore** (No. 61 Jianghan Rd, PDF p. 34)."
+    },
+    {
+      "id": "transport_metro",
+      "category": "transport",
+      "titleZh": "周边三大地铁站指引（大智路站 / 江汉路站 / 黄浦路站）",
+      "titleEn": "Nearby Metro Stations (Dazhi Road, Jianghan Road & Huangpu Road)",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第201–202页（结合本地地铁步行指引）",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, PDF pp. 201–202 (with walking directions)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "地铁",
+        "地铁站",
+        "大智路站",
+        "江汉路站",
+        "黄浦路站",
+        "几号线",
+        "最近地铁"
+      ],
+      "aliasesZh": [
+        "坐地铁怎么走",
+        "离哪个地铁站最近",
+        "地铁1号线",
+        "地铁2号线",
+        "地铁6号线",
+        "地铁8号线"
+      ],
+      "keywordsEn": [
+        "metro",
+        "subway",
+        "underground",
+        "nearest station",
+        "metro station",
+        "dazhi road",
+        "jianghan road station",
+        "huangpu road"
+      ],
+      "aliasesEn": [
+        "line 1",
+        "line 2",
+        "line 6",
+        "line 8",
+        "how to take the subway",
+        "closest metro"
+      ],
+      "answerZh": "离酒店较近的换乘站是**大智路站**，沿黎黄陂路往京汉大道方向步行约 **8–10 分钟**，可乘 1 号线和 6 号线。要换 2 号线去汉口站或天河机场，从大智路坐 6 号线一站到江汉路即可。也可步行约 13–15 分钟直达江汉路站。",
+      "answerEn": "The nearest metro interchange is **Dazhi Road Station** on Lines 1 and 6. Walk along Lihuangpi Road toward Jinghan Avenue for **8–10 minutes**. To reach Line 2 for Hankou Railway Station or Tianhe Airport, take Line 6 one stop to Jianghan Road. You can also walk there in about 13–15 minutes."
+    },
+    {
+      "id": "transport_hankou_station",
+      "category": "transport",
+      "titleZh": "前往汉口火车站（Hankou Railway Station）路线与耗时",
+      "titleEn": "Directions & Travel Time to Hankou Railway Station",
+      "sourceType": "transport_guide",
+      "sourceZh": "本地交通出行参考指引（实时路况请预留余量）",
+      "sourceEn": "Local Concierge Transit Guide (allow extra buffer during peak traffic)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "汉口站",
+        "汉口火车站"
+      ],
+      "aliasesZh": [
+        "去汉口站要多久",
+        "怎么去汉口火车站",
+        "汉口站怎么走",
+        "汉口站打车多少钱"
+      ],
+      "keywordsEn": [
+        "hankou railway station",
+        "hankou station",
+        "hankou train station"
+      ],
+      "aliasesEn": [
+        "get to hankou station",
+        "time to hankou station"
+      ],
+      "answerZh": "去**汉口火车站**，打车通常要 **20–25 分钟**，高峰时请多留时间。\n坐地铁约 **28–35 分钟**。从大智路站乘 6 号线一站到江汉路，换乘 2 号线往天河机场方向，在汉口火车站下车。",
+      "answerEn": "**Hankou Railway Station** is about **20–25 minutes by taxi** outside rush hour.\nBy metro, allow **28–35 minutes**. Take Line 6 from Dazhi Road to Jianghan Road, one stop away. Change to Line 2 toward Tianhe Airport and get off at Hankou Railway Station."
+    },
+    {
+      "id": "transport_wuchang_station",
+      "category": "transport",
+      "titleZh": "前往武昌火车站（Wuchang Railway Station）路线与耗时",
+      "titleEn": "Directions & Travel Time to Wuchang Railway Station",
+      "sourceType": "transport_guide",
+      "sourceZh": "本地交通出行参考指引（实时路况请预留余量）",
+      "sourceEn": "Local Concierge Transit Guide (allow extra buffer during peak traffic)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "武昌站",
+        "武昌火车站"
+      ],
+      "aliasesZh": [
+        "去武昌站要多久",
+        "怎么去武昌火车站",
+        "武昌站怎么走"
+      ],
+      "keywordsEn": [
+        "wuchang railway station",
+        "wuchang station",
+        "wuchang train station"
+      ],
+      "aliasesEn": [
+        "get to wuchang station",
+        "time to wuchang station"
+      ],
+      "answerZh": "去**武昌火车站**，非高峰时打车约 **25–35 分钟**。\n地铁约 **35–45 分钟**。从大智路站乘 6 号线到钟家村，换乘 4 号线至武昌火车站。",
+      "answerEn": "**Wuchang Railway Station** is about **25–35 minutes by taxi** outside rush hour.\nBy metro, allow **35–45 minutes**. Take Line 6 from Dazhi Road to Zhongjiacun, then change to Line 4 for Wuchang Railway Station."
+    },
+    {
+      "id": "transport_wuhan_station",
+      "category": "transport",
+      "titleZh": "前往武汉站（Wuhan Railway Station · 高铁主枢纽）路线与耗时",
+      "titleEn": "Directions & Travel Time to Wuhan Railway Station (High-Speed Rail Hub)",
+      "sourceType": "transport_guide",
+      "sourceZh": "本地交通出行参考指引（实时路况请预留余量）",
+      "sourceEn": "Local Concierge Transit Guide (allow extra buffer during peak traffic)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "武汉站",
+        "武汉火车站",
+        "杨春湖"
+      ],
+      "aliasesZh": [
+        "去武汉站要多久",
+        "怎么去武汉火车站",
+        "去高铁站武汉站"
+      ],
+      "keywordsEn": [
+        "wuhan railway station",
+        "wuhan station",
+        "wuhan high-speed"
+      ],
+      "aliasesEn": [
+        "get to wuhan station",
+        "time to wuhan railway station"
+      ],
+      "answerZh": "去**武汉火车站**，路况顺畅时打车约 **30–40 分钟**。\n地铁约 **45–55 分钟**。从大智路站乘 1 号线到黄浦路，换乘 8 号线到岳家嘴，再乘 4 号线到武汉火车站。出发前请核对车票上的站名，武汉站、汉口站和武昌站是三个不同的车站。",
+      "answerEn": "**Wuhan Railway Station** is about **30–40 minutes by taxi** in light traffic.\nBy metro, allow **45–55 minutes**. Take Line 1 from Dazhi Road to Huangpu Road, change to Line 8 for Yuejiazui and then take Line 4 to Wuhan Railway Station. Check your ticket before leaving. Wuhan, Hankou and Wuchang are different stations."
+    },
+    {
+      "id": "transport_airport",
+      "category": "transport",
+      "titleZh": "前往武汉天河国际机场（WUH）路线与耗时",
+      "titleEn": "Directions & Travel Time to Wuhan Tianhe International Airport (WUH)",
+      "sourceType": "transport_guide",
+      "sourceZh": "本地交通出行参考指引（实时路况请预留余量）",
+      "sourceEn": "Local Concierge Transit Guide (allow extra buffer for flights)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "机场",
+        "天河机场",
+        "天河国际机场",
+        "赶飞机",
+        "航站楼",
+        "t3",
+        "t2"
+      ],
+      "aliasesZh": [
+        "去机场要多久",
+        "怎么去天河机场",
+        "去机场打车多少钱",
+        "地铁去机场"
+      ],
+      "keywordsEn": [
+        "airport",
+        "tianhe airport",
+        "tianhe international",
+        "wuh",
+        "flight",
+        "terminal"
+      ],
+      "aliasesEn": [
+        "how to get to the airport",
+        "time to airport",
+        "taxi to airport",
+        "metro to airport"
+      ],
+      "answerZh": "到**武汉天河国际机场**，路况顺畅时打车约 **35–45 分钟**，高峰时请多留时间。\n坐地铁约 **50–60 分钟**。从大智路站乘 6 号线一站到江汉路，换乘 2 号线往天河机场方向，到天河机场站下车。需要预约送机或叫醒服务，可联系前台。",
+      "answerEn": "A taxi to **Wuhan Tianhe International Airport** takes about **35–45 minutes** in light traffic. Allow extra time at rush hour.\nBy metro, allow **50–60 minutes**. Take Line 6 from Dazhi Road one stop to Jianghan Road. Change to Line 2 for Tianhe Airport. Reception can help arrange a car or a wake-up call."
+    },
+    {
+      "id": "transport_all_hubs_overview",
+      "category": "transport",
+      "titleZh": "武汉三大火车站与天河机场交通总览对比",
+      "titleEn": "Overview of Wuhan's Three Railway Stations & Tianhe Airport",
+      "sourceType": "transport_guide",
+      "sourceZh": "本地交通出行参考指引（实时路况请预留余量）",
+      "sourceEn": "Local Concierge Transit Guide (allow extra buffer during peak traffic)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "火车站",
+        "高铁站",
+        "三站一场",
+        "去车站要多久",
+        "哪个火车站近"
+      ],
+      "aliasesZh": [
+        "怎么去高铁站",
+        "去火车站怎么走",
+        "武汉几个火车站"
+      ],
+      "keywordsEn": [
+        "railway stations",
+        "train station",
+        "high speed rail",
+        "which train station"
+      ],
+      "aliasesEn": [
+        "how to get to train station",
+        "stations and airport"
+      ],
+      "answerZh": "**【交通参考指引 · 武汉三站一场耗时速查】**\n武汉共有三座主要火车站与一座机场，出发前请先核对车票站名：\n1. **汉口站（最近，约7.5km）**：打车 **20–25分钟**；地铁6转2号线 **28–35分钟**。\n2. **武昌站（约11km）**：打车 **25–35分钟**；地铁换乘4号线 **35–45分钟**。\n3. **武汉站（青山高铁主枢纽，约18km）**：打车 **30–40分钟**；地铁1→8→4号线 **45–55分钟**。\n4. **天河国际机场（约27km）**：打车 **35–45分钟**；江汉路乘地铁2号线直达 **50–60分钟**。",
+      "answerEn": "**[Concierge Transit Guide · Wuhan Rail & Airport Quick Reference]**\nWuhan operates three distinct major railway hubs plus Tianhe Airport—please check the exact station name on your ticket:\n1. **Hankou Station (Closest, ~7.5 km)**: **20–25 min** by taxi | **28–35 min** via Metro Lines 6 → 2.\n2. **Wuchang Station (~11 km)**: **25–35 min** by taxi | **35–45 min** via Metro Line 4.\n3. **Wuhan Station (G-Train Hub, ~18 km)**: **30–40 min** by taxi | **45–55 min** via Metro Lines 1 → 8 → 4.\n4. **Tianhe Airport (WUH, ~27 km)**: **35–45 min** by taxi | **50–60 min** direct on Metro Line 2 from Jianghan Road."
+    },
+    {
+      "id": "service_id_policy",
+      "category": "service",
+      "titleZh": "入住证件要求与住客隐私红线保护声明",
+      "titleEn": "Check-In Identification Requirements & Strict Privacy Policy",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知 & 住客隐私保护红线声明",
+      "sourceEn": "Sample Hotel Policy & Guest Privacy Protection Charter",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "带什么证件",
+        "需要身份证吗",
+        "需要护照吗",
+        "实名登记",
+        "隐私保护",
+        "收集证件吗"
+      ],
+      "aliasesZh": [
+        "外宾入住要什么",
+        "没带身份证怎么办",
+        "电子身份证"
+      ],
+      "keywordsEn": [
+        "what id do i need",
+        "need passport to check in",
+        "identification required",
+        "privacy policy",
+        "foreign guest registration"
+      ],
+      "aliasesEn": [
+        "documents needed for check-in",
+        "forgot my id"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n请携带有效身份证、通行证或护照等**证件原件**到一楼前台当面核验。如未携带，请直接咨询前台。聊天及工单均不接收证件号码或照片。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nPlease show your **original ID, travel permit or passport** at the first-floor front desk. If you don’t have it with you, ask reception about your options. Please keep document numbers and photos out of chat and service requests."
+    },
+    {
+      "id": "service_urgent_maintenance",
+      "category": "service",
+      "titleZh": "客房设施紧急报修（自动附带一键转前台人工）",
+      "titleEn": "Urgent In-Room Maintenance & Engineering Assistance",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample Hotel Policy (Please verify with 1F Front Desk)",
+      "handoffRecommended": true,
+      "handoffCategory": "maintenance",
+      "handoffReasonZh": "客房设施紧急报修（请工程与前台立即跟进）",
+      "handoffReasonEn": "Urgent in-room maintenance request for Front Desk & Engineering",
+      "keywordsZh": [
+        "报修",
+        "坏了",
+        "故障",
+        "漏水",
+        "没热水",
+        "空调不制冷",
+        "空调不制热",
+        "打不开门",
+        "房卡刷不开",
+        "断电",
+        "跳闸",
+        "马桶堵",
+        "维修"
+      ],
+      "aliasesZh": [
+        "灯不亮",
+        "电视打不开",
+        "下水道堵了",
+        "门锁坏了",
+        "没有水"
+      ],
+      "keywordsEn": [
+        "broken",
+        "maintenance",
+        "repair",
+        "not working",
+        "leaking",
+        "no hot water",
+        "air conditioning",
+        "ac broken",
+        "keycard not working",
+        "locked out",
+        "power outage"
+      ],
+      "aliasesEn": [
+        "fix the light",
+        "toilet clogged",
+        "heater not working",
+        "door lock issue"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n抱歉给您带来不便。请点击「转前台人工」，填写房号和故障现象，提交后可在这里查看回复。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nI’m sorry about the trouble. Select **Contact front desk**, add your room number and describe the problem. You’ll see the reply here."
+    },
+    {
+      "id": "service_housekeeping_request",
+      "category": "service",
+      "titleZh": "客房清扫与备品加送服务（一键转前台房务）",
+      "titleEn": "Housekeeping & Extra Room Amenities Delivery",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample Hotel Policy (Please verify with 1F Front Desk)",
+      "handoffRecommended": true,
+      "handoffCategory": "housekeeping",
+      "handoffReasonZh": "申请客房清扫 / 备品加送服务",
+      "handoffReasonEn": "Request housekeeping / extra room amenities delivery",
+      "keywordsZh": [
+        "打扫",
+        "清扫",
+        "加被子",
+        "加枕头",
+        "送水",
+        "矿泉水",
+        "毛巾",
+        "浴巾",
+        "牙刷",
+        "洗漱用品",
+        "婴儿床",
+        "房务",
+        "拖鞋"
+      ],
+      "aliasesZh": [
+        "换床单",
+        "多要一床被子",
+        "乳胶枕",
+        "荞麦枕",
+        "送两瓶水"
+      ],
+      "keywordsEn": [
+        "housekeeping",
+        "clean my room",
+        "make up room",
+        "extra pillow",
+        "extra blanket",
+        "towels",
+        "bottled water",
+        "toothbrush",
+        "toiletries",
+        "baby crib",
+        "slippers"
+      ],
+      "aliasesEn": [
+        "room cleaning",
+        "fresh towels",
+        "turn down service",
+        "more water"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n请点击「转前台人工」并说明房号，可申请客房清扫、换床单或加送毛巾、饮用水、洗漱用品、拖鞋、枕头和被子。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nFor room cleaning, fresh linen, towels, bottled water, toiletries, slippers or extra bedding, select **Contact front desk** and include your room number."
+    },
+    {
+      "id": "service_complaint_emergency",
+      "category": "service",
+      "titleZh": "噪音与投诉",
+      "titleEn": "Noise and complaints",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample Hotel Policy (Please verify with 1F Front Desk)",
+      "handoffRecommended": true,
+      "handoffCategory": "complaint",
+      "handoffReasonZh": "请前台协助协调",
+      "handoffReasonEn": "Ask the front desk for help",
+      "keywordsZh": [
+        "太吵",
+        "投诉",
+        "噪音",
+        "吵闹",
+        "不满意",
+        "经理",
+        "噪声",
+        "很吵",
+        "扰民",
+        "吵醒"
+      ],
+      "aliasesZh": [
+        "睡不着"
+      ],
+      "keywordsEn": [
+        "complaint",
+        "complain",
+        "noisy",
+        "loud",
+        "noise",
+        "manager",
+        "unhappy"
+      ],
+      "aliasesEn": [
+        "can’t sleep"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n抱歉打扰您休息了。静音时段为 **22:00–08:00**。如遇噪音或其他服务问题，请转前台说明房号和情况，请值班经理协调。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nI’m sorry you’ve been disturbed. **Quiet hours are 22:00–08:00**. For noise or other concerns, send your room number and a brief description to the front desk so the duty manager can help."
+    },
+    {
+      "id": "service_greeting_help",
+      "category": "service",
+      "titleZh": "巴公房子双语住客助手欢迎导览",
+      "titleEn": "Welcome to Bagong House Bilingual Guest Concierge",
+      "sourceType": "official",
+      "sourceZh": "《武汉旅游产品手册2026》PDF 第65页 & 双语礼宾服务指南",
+      "sourceEn": "Wuhan Tourism Product Handbook 2026, PDF p. 65 & Concierge Guide",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "你好",
+        "您好",
+        "嗨",
+        "能做什么",
+        "有什么功能",
+        "帮助",
+        "介绍一下你自己"
+      ],
+      "aliasesZh": [
+        "早上好",
+        "晚上好",
+        "使用说明"
+      ],
+      "keywordsEn": [
+        "hello",
+        "hi",
+        "good morning",
+        "good evening",
+        "what can you do",
+        "help me"
+      ],
+      "aliasesEn": [
+        "how can you help",
+        "concierge menu"
+      ],
+      "answerZh": "欢迎来到巴公房子！您可以问我入住、早餐、交通、周边去处或这栋楼的历史。需要工作人员协助时，请点击「转前台人工」。",
+      "answerEn": "Welcome to Bagong House! Ask about your stay, breakfast, getting around or the building’s history. For personal assistance, select **Contact front desk**."
+    },
+    {
+      "id": "stay_taxi_concierge",
+      "category": "transport",
+      "titleZh": "礼宾代叫出租车/网约车与上下客定位点",
+      "titleEn": "Taxi & Ride-Hailing Pick-Up Point & Concierge Booking",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample Hotel Policy (Please verify with 1F Front Desk)",
+      "handoffRecommended": true,
+      "handoffReasonZh": "请一楼礼宾协助预约出租车 / 专车出行",
+      "handoffReasonEn": "Request 1F Concierge assistance to book a taxi / car",
+      "keywordsZh": [
+        "打车",
+        "叫车",
+        "出租车",
+        "网约车",
+        "滴滴",
+        "上车点",
+        "接驾点"
+      ],
+      "aliasesZh": [
+        "帮我叫辆车",
+        "在哪里上车",
+        "打车定位哪里"
+      ],
+      "keywordsEn": [
+        "taxi",
+        "call a cab",
+        "ride-hailing",
+        "didi",
+        "uber",
+        "pick-up point",
+        "book a car"
+      ],
+      "aliasesEn": [
+        "hail a taxi",
+        "where does taxi drop off"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n打车建议将上车点设在**洞庭街一侧的巴公房子入口**，靠近黎黄陂路路口。需要代叫出租车、提前约车或中英文地址卡，请联系一楼前台。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nFor a taxi pickup, choose the **Dongting Street entrance to Bagong House**, near Lihuangpi Road. The front desk can arrange a taxi or give you the address in English and Chinese."
+    },
+    {
+      "id": "stay_weather_umbrella",
+      "category": "stay",
+      "titleZh": "雨伞免费借用与武汉季节穿衣出行贴士",
+      "titleEn": "Complimentary Umbrella Loans & Wuhan Seasonal Packing Tips",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知 & 《武汉旅游产品手册2026》旅行Tips（PDF第178、179、183页）",
+      "sourceEn": "Sample Hotel Policy & Wuhan Tourism Product Handbook 2026 Travel Tips",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "雨伞",
+        "借伞",
+        "下雨",
+        "天气",
+        "保暖",
+        "防晒"
+      ],
+      "aliasesZh": [
+        "前台有雨伞吗",
+        "武汉冬天冷吗",
+        "出门下雨怎么办"
+      ],
+      "keywordsEn": [
+        "umbrella",
+        "rain",
+        "raining",
+        "weather",
+        "borrow an umbrella"
+      ],
+      "aliasesEn": [
+        "is it cold",
+        "rainy day"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n一楼礼宾台可以**免费借雨伞**，退房前归还即可。雨天走老街，可穿防滑平底鞋。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nYou can **borrow an umbrella free of charge** at the concierge desk on the first floor. Please return it before you check out. Shoes with good grip are helpful on the old paving stones."
+    },
+    {
+      "id": "stay_children_extrabed",
+      "category": "stay",
+      "titleZh": "儿童入住、婴儿床与加床参考须知",
+      "titleEn": "Children Stay, Baby Cribs & Extra Bed Guidelines",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample Hotel Policy (Please verify with 1F Front Desk)",
+      "handoffRecommended": true,
+      "handoffReasonZh": "咨询房型加床或预约儿童洗漱用品/婴儿床",
+      "handoffReasonEn": "Inquire about extra bed eligibility or reserve baby crib / kids' amenities",
+      "keywordsZh": [
+        "加床",
+        "带小孩",
+        "亲子",
+        "儿童拖鞋",
+        "儿童牙刷"
+      ],
+      "aliasesZh": [
+        "小孩收费吗",
+        "能加一张床吗",
+        "带孩子住"
+      ],
+      "keywordsEn": [
+        "extra bed",
+        "children",
+        "kids",
+        "child policy",
+        "family stay",
+        "rollaway bed"
+      ],
+      "aliasesEn": [
+        "traveling with kids",
+        "kids breakfast"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n**部分套房可付费加床**，请向前台确认房型、费用和余量。婴儿床数量有限，可提前申请免费借用。另可索取儿童拖鞋和牙具。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\n**An extra bed is available for a fee in some suites.** Please ask reception about availability and prices for your room. Free baby cots are limited, so request one in advance. Children’s slippers and toothbrushes are available too."
+    },
+    {
+      "id": "stay_pet_policy",
+      "category": "stay",
+      "titleZh": "宠物入住与导盲犬政策",
+      "titleEn": "Pet & Service Animal Policy",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample Hotel Policy (Please verify with 1F Front Desk)",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "宠物",
+        "带狗",
+        "带猫",
+        "导盲犬",
+        "宠物友好"
+      ],
+      "aliasesZh": [
+        "能带小狗入住吗",
+        "可以带宠物吗"
+      ],
+      "keywordsEn": [
+        "pet",
+        "pets",
+        "dog",
+        "cat",
+        "service dog",
+        "guide dog",
+        "pet friendly"
+      ],
+      "aliasesEn": [
+        "can i bring my dog",
+        "are pets allowed"
+      ],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n普通客房不接待宠物，**导盲犬和工作服务犬除外**。如需了解附近的宠物寄养地点，请联系前台。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nWe can’t accommodate pets in guest rooms. **Guide dogs and working service dogs are welcome.** Reception can help you look for nearby boarding options."
+    },
+    {
+      "id": "stay_payment",
+      "category": "stay",
+      "titleZh": "支付与换汇",
+      "titleEn": "Payments and currency exchange",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample policy · Confirm with the front desk",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "支付",
+        "刷卡",
+        "外卡",
+        "信用卡",
+        "外币",
+        "换汇",
+        "银联",
+        "微信",
+        "付款"
+      ],
+      "keywordsEn": [
+        "visa",
+        "mastercard",
+        "credit card",
+        "foreign currency",
+        "currency exchange",
+        "exchange money",
+        "alipay",
+        "wechat pay",
+        "pay by card",
+        "payment"
+      ],
+      "aliasesZh": [],
+      "aliasesEn": [],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n前台支持微信、支付宝、银联以及 Visa 和 Mastercard。现金换汇可请前台指引前往附近的中国银行网点。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nYou can pay by WeChat Pay, Alipay, UnionPay, Visa or Mastercard. For currency exchange, ask reception for directions to a nearby Bank of China branch."
+    },
+    {
+      "id": "stay_parcel",
+      "category": "stay",
+      "titleZh": "快递与外卖",
+      "titleEn": "Parcels and deliveries",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample policy · Confirm with the front desk",
+      "handoffRecommended": false,
+      "keywordsZh": [
+        "快递",
+        "外卖",
+        "代收",
+        "包裹",
+        "顺丰",
+        "寄件"
+      ],
+      "keywordsEn": [
+        "parcel",
+        "package",
+        "delivery",
+        "courier",
+        "deliveries",
+        "parcels"
+      ],
+      "aliasesZh": [],
+      "aliasesEn": [],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n一楼礼宾台全天免费代收快递，可协助顺丰寄件。外卖送达后请联系前台确认取餐方式。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\nThe concierge desk can hold parcels free of charge around the clock and help you send items by SF Express. Ask reception where to collect food deliveries."
+    },
+    {
+      "id": "service_first_aid",
+      "category": "service",
+      "titleZh": "急救与紧急求助",
+      "titleEn": "First aid and emergencies",
+      "sourceType": "sample_policy",
+      "sourceZh": "示例住宿须知（供现场核对）",
+      "sourceEn": "Sample policy · Confirm with the front desk",
+      "handoffRecommended": true,
+      "handoffCategory": "emergency",
+      "keywordsZh": [
+        "急救",
+        "救护车",
+        "就医",
+        "生病",
+        "医院",
+        "药店",
+        "发烧",
+        "受伤",
+        "紧急",
+        "救命",
+        "不舒服",
+        "晕倒",
+        "医药箱",
+        "药箱",
+        "医生",
+        "呼吸困难",
+        "胸痛",
+        "流血",
+        "昏倒",
+        "急诊",
+        "医疗",
+        "创可贴"
+      ],
+      "keywordsEn": [
+        "first aid",
+        "firstaid",
+        "ambulance",
+        "emergency",
+        "medical",
+        "doctor",
+        "pharmacy",
+        "hospital",
+        "sick",
+        "unwell",
+        "injured",
+        "medicine",
+        "urgent help",
+        "chest pain",
+        "can’t breathe",
+        "fainted",
+        "bleeding",
+        "fever",
+        "unconscious",
+        "hurt"
+      ],
+      "aliasesZh": [],
+      "aliasesEn": [],
+      "answerZh": "**示例住宿须知 · 请向前台确认**\n**情况紧急请立即联系当地急救服务，并向身边工作人员求助。请勿等待线上工单回复。**\n需要急救箱或协助联络时，请直接向一楼前台求助。",
+      "answerEn": "**Sample policy · Please confirm with the front desk**\n**In an emergency, contact local emergency services immediately and alert staff nearby. Do not wait for a chat reply.**\nAsk the first-floor front desk directly for a first-aid kit or help making a call."
+    }
+  ]
+}

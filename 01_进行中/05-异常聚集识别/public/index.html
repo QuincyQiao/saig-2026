@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>平安街区 · 异常聚集识别</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="./live-synth.css">
+<script type="module" src="/app.js"></script>
+<script src="./live-synth.js" defer></script>
+</head>
+<body>
+<header class="topbar"><div class="wrap bar">
+<img class="brand codex-brand-icon" src="data:image/jpeg;base64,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" width="34" height="34" alt="">
+<div class="title"><span class="eyebrow">平安街区 · 人流监测</span><h1>异常聚集识别</h1></div>
+<div class="spacer"></div>
+<span class="offline">本机分析</span><span class="privacy">平安街区 · 公开模拟版 · 仅使用合成样例</span>
+</div></header>
+<main class="wrap">
+<div class="toolbar">
+<nav id="scenes" aria-label="样例场景">
+<div class="scene-group alert-group" role="group" aria-label="异常触发对照">
+<span class="group-tag alert">异常触发对照</span>
+<div class="group-btns"><button data-key="surge">通道突增</button><button data-key="corner">街角围聚</button></div>
+</div>
+<div class="scene-group calm-group" role="group" aria-label="白名单静默对照">
+<span class="group-tag calm">白名单静默对照</span>
+<div class="group-btns"><button data-key="queue">午市排队</button><button data-key="show">街头表演</button></div>
+</div>
+<button class="upload-tab" data-key="upload" hidden>现场图片</button>
+</nav>
+<div class="tool-actions">
+<label class="toggle">启用白名单<input type="checkbox" id="enable" role="switch"></label>
+<button id="settings" class="icon-btn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5 9 4l6 3.5L20 4v12.5L15 20l-6-3.5L4 20z"/><path d="M9 4v12.5M15 7.5V20"/></svg><span>白名单设置</span></button>
+<button class="primary icon-btn" id="import" hidden inert><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4.5 14.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg><span>导入抓拍图</span></button>
+</div>
+</div>
+<div id="sceneIssue" class="panel scene-issue" hidden role="alert"><span id="sceneMessage"></span><button id="retryScene">重新加载</button></div>
+<div class="grid" id="workspace">
+<section class="panel view" aria-label="抓拍回放">
+<div class="head"><span class="rec" aria-hidden="true"></span><h2 id="location">抓拍序列</h2><span id="sceneKind" class="chip"></span><span id="engine" class="chip muted-chip" hidden></span><span id="sourceLabel" class="chip muted-chip"></span><div class="spacer"></div><time id="time"></time></div>
+<div class="stage"><canvas width="960" height="540" id="main" aria-label="人体框和白名单区域"></canvas></div>
+<div class="player">
+<button id="play" class="round" aria-label="播放序列"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5.5v13l10.5-6.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M9 6v12M15 6v12"/></svg></button>
+<div class="timeline"><input aria-label="回放进度" id="range" type="range" min="0" max="12" value="12"><svg id="ticks" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+<span id="step"></span>
+<button id="restart" class="ghost icon-btn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></svg><span>重放</span></button>
+</div>
+<div class="stats">
+<div><span>画面人数</span><b id="total"></b></div><div><span>白名单静默</span><b id="silent"></b></div><div><span>参与分析</span><b id="count"></b></div><div><span>聚拢度</span><b id="density"></b></div>
+</div>
+<div class="legend"><span class="lg-cyan">参与分析</span><span class="lg-green">区域静默</span><div class="spacer"></div><span id="duration"></span></div>
+</section>
+<section class="panel review" aria-label="人工复核">
+<div class="head"><h2>人工复核</h2><div class="spacer"></div><select aria-label="选择提示" id="event" hidden></select><span id="status"></span></div>
+<div id="evidence">
+<div class="evidenceRow"><figure class="shot-frame"><canvas width="960" height="540" id="shot" aria-label="提示时刻带框截图"></canvas><figcaption id="shotState">带框抓拍</figcaption></figure>
+<div class="evidence-text"><h3 id="type"></h3><p id="reason"></p><button id="locate" class="link"></button></div></div>
+</div>
+<div class="actions"><p id="note"></p><div id="choices">
+<button class="primary" id="openReview">人工复核</button><div class="choice-row"><button id="whitelist">设为白名单常态</button><button id="openDismiss">解除提示</button></div></div>
+<div id="postConfirm" hidden>
+<button class="primary" id="reportBtn">生成巡查核实单</button>
+<p id="reportStatus" class="report-status" hidden></p>
+</div></div>
+<div class="block">
+<div class="chartTitle"><h3>人数与聚拢度</h3><span id="chartFocus"></span><div class="spacer"></div><span id="period"></span></div>
+<div class="series"><span>分析人数（人）</span><span>聚拢度（%）</span></div>
+<svg id="chart" viewBox="0 0 400 154" role="img" aria-label="分析人数和聚拢度随时间变化曲线"></svg>
+</div>
+<section class="ai-card info" id="aiCard" aria-label="聚集研判" aria-live="polite">
+<div class="ai-head"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/><rect x="7" y="7" width="10" height="10" rx="2.5"/><path d="M10 12h4"/></svg><h3>聚集研判</h3><span id="aiSource" class="ai-source">—</span><div class="spacer"></div><button id="aiRefresh" class="ghost mini" aria-label="重新研判"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg></button></div>
+<p id="aiVerdict" class="ai-verdict">等待研判</p>
+<div class="ai-conf"><span>置信度</span><progress id="aiConf" max="100" value="0"></progress><b id="aiConfText">—</b><span id="aiRisk" class="ai-risk"></span></div>
+<p id="aiReason" class="ai-reason"></p>
+<details class="basis"><summary>查看研判依据</summary><ul id="aiEvidence" class="ai-evidence"></ul></details>
+<p id="aiAction" class="ai-action"></p>
+<p id="aiOvLog" class="ai-log" hidden></p>
+<details id="aiOverride" class="ai-override">
+<summary><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>人工覆写建议<span class="ai-note">仅留痕 · 不自动处置</span></summary>
+<div class="ai-form">
+<select id="aiOvDecision" aria-label="覆写结论"><option>升级为优先复核</option><option>维持 AI 研判</option><option>降级为常态观察</option><option>判定为误报</option></select>
+<input id="aiOvReason" type="text" maxlength="200" placeholder="覆写依据（必填）" aria-label="覆写依据">
+<button id="aiOvSubmit" class="primary">提交覆写</button>
+</div>
+</details>
+</section>
+</section>
+</div>
+<footer><span>仅检测匿名人体框 · 不做身份比对</span><div class="spacer"></div><span>所有聚集提示均待人工复核，系统不自动处置</span></footer>
+</main>
+<dialog id="reviewDialog" aria-labelledby="reviewTitle">
+<h2 id="reviewTitle">人工复核</h2><p id="reviewSummary"></p>
+<canvas id="reviewShot" width="960" height="540" aria-label="提示时刻带框抓拍"></canvas>
+<p id="reviewEffect"></p><div class="tools"><button data-close>取消</button><div class="spacer"></div>
+<button class="primary" id="confirm">确认复核结果</button><button class="primary" id="dismiss">确认解除提示</button></div>
+</dialog>
+<dialog id="editor">
+<div class="dlg-head"><h2 id="editorTitle">白名单设置</h2><div class="spacer"></div><button data-close class="ghost mini" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<p>区域和时段同时命中才静默。点击画面添加多边形顶点，或拖动框选矩形。</p>
+<div class="tools"><select id="zone" aria-label="区域"></select><button id="add">新增区域</button><button id="remove">移除</button><div class="spacer"></div><button id="clear">重画</button><button id="undo">撤点</button></div>
+<canvas width="960" height="540" id="map" aria-label="绘制白名单多边形"></canvas>
+<div class="tools"><span class="tl">每日</span><input type="time" id="start"><span class="tl">至</span><input type="time" id="end"><div class="spacer"></div><button id="save" class="primary">保存配置</button></div>
+</dialog>
+<dialog id="uploader">
+<div class="dlg-head"><h2>导入抓拍序列</h2><div class="spacer"></div><button data-close class="ghost mini" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<p>仅使用合成或经同意的自摄图，禁止真实监控图。按文件名自然排序处理同一机位的 JPEG / PNG，同日最多 240 帧。</p>
+<p>原图只在内存中解码，复核画面只显示全图像素化底图和匿名框。建议使用 16:9，单图仅统计当前人数。</p>
+<input type="hidden" disabled multiple accept="image/png,image/jpeg" id="files">
+<div class="tools"><label>首帧 <input type="time" step="1" value="09:08:00" id="first"></label><label>间隔（秒） <input type="number" value="30" min="1" max="3600" id="interval"></label></div>
+<label class="check"><input type="checkbox" id="append"> 追加到当前现场序列</label>
+<p id="progress"></p><button class="primary wide" id="run">开始本机分析</button></dialog>
+<dialog id="slipDialog">
+<div class="dlg-head"><h2 id="slipTitle">巡查核实单 · 本机归档</h2><div class="spacer"></div><button data-close class="ghost mini" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div class="slip-outcome"><p id="slipStatus" role="status"></p></div>
+<canvas id="slipShot" width="960" height="540" aria-label="核实单抓拍画面"></canvas><div class="slip-grid">
+<div><span>核实单号</span><b id="slipId"></b></div>
+<div><span>接收看板</span><b id="slipTarget"></b></div>
+<div><span>点位与场景</span><b id="slipLocation"></b></div>
+<div><span>提示类型</span><b id="slipType"></b></div>
+<div><span>抓拍时刻</span><b id="slipTime"></b></div>
+<div><span>人数统计</span><b id="slipCounts"></b></div>
+<div><span>聚拢度 / 持续</span><b id="slipDensity"></b></div>
+<div><span>画面来源</span><b id="slipEngine"></b></div>
+<div class="slip-wide"><span>触发依据</span><p id="slipReason"></p></div>
+</div>
+<p class="slip-info">画面仅供本机复核。移交仅限合成样例的匿名统计，不含图像或身份信息。</p>
+<div class="tools"><button id="retrySlip"  hidden>重试移交</button><button id="printSlip">打印核实单</button><button id="copySlip">复制核实单摘要</button><button id="downloadSlip" class="primary">导出核实单 (.json)</button><div class="spacer"></div><button data-close>完成</button></div>
+</dialog>
+<div role="alert" id="toast" hidden></div>
+</body></html>

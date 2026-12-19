@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F6F2E9" />
+  <title>文创选样与印前签样确认 · 江岸区墨以文化</title>
+  <link rel="stylesheet" href="./proof.css" />
+  <link rel="icon" type="image/png" href="./art/brand-logo.png">
+<script src="./presentation.js"></script><script src="./mockup.js"></script></head>
+<body>
+  <main class="proof-shell">
+    <header class="proof-header">
+      <div class="proof-brand">
+        <img class="proof-seal codex-brand-icon" src="./art/brand-logo.png" alt="">
+        <div class="proof-brand-text">
+          <div class="proof-eyebrow">客户 / 印厂选样签样确认单</div>
+          <h1 id="proofTitle">正在加载文创打样方案…</h1>
+          <div class="proof-meta" id="proofMeta"></div>
+        </div>
+      </div>
+      <div class="proof-aigc-bar">
+        <span class="proof-aigc-badge" id="proofAiLabel">AI 辅助生成矢量图案标识（SAIG-AIGC）</span>
+        <span class="proof-id-chip" id="proofProjectId">—</span>
+      </div>
+    </header>
+
+    <section class="proof-status-banner is-pending" id="proofStatusBanner" aria-live="polite">
+      <div class="proof-status-dot" aria-hidden="true"></div>
+      <div class="proof-status-text">
+        <strong id="proofStatusTitle">待客户 / 印厂选样定稿</strong>
+        <span id="proofStatusSub">请点选心仪风格主图，核对三大载体打样、出血尺寸与 CMYK 色值后签样。</span>
+      </div>
+    </section>
+
+    <section class="proof-card" aria-labelledby="sec-patterns">
+      <div class="proof-card-head">
+        <h2 id="sec-patterns">1. 选定主图案风格（3 套矢量方案）</h2>
+        <span class="proof-hint">点选切换下方实物打样</span>
+      </div>
+      <div class="proof-patterns-grid" id="proofPatternsGrid"></div>
+    </section>
+
+    <section class="proof-card" aria-labelledby="sec-carriers">
+      <div class="proof-card-head">
+        <h2 id="sec-carriers">2. 三大载体打样图与印刷工艺参数</h2>
+        <span class="proof-hint" id="proofActiveStyleBadge">当前预览：—</span>
+      </div>
+      <div class="proof-carriers-list" id="proofCarriersList"></div>
+
+      <div class="proof-cmyk-box">
+        <div class="proof-cmyk-head">
+          <strong>CMYK 四色推荐值（%）</strong>
+          <span id="proofPaletteName">—</span>
+        </div>
+        <div class="proof-cmyk-list" id="proofCmykList"></div>
+        <p class="proof-cmyk-note">所有印刷位图按含出血画布 ≥ 300 DPI，正式大货请按印厂 ICC 曲线校色并核对字体转曲。</p>
+      </div>
+    </section>
+
+    <section class="proof-card" aria-labelledby="sec-provenance">
+      <div class="proof-card-head">
+        <h2 id="sec-provenance">3. SAIG-AIGC 标识与素材来源摘要</h2>
+        <span class="proof-badge-ok">合规已登记</span>
+      </div>
+      <div class="proof-prov-summary" id="proofProvSummary"></div>
+    </section>
+
+    <section class="proof-card proof-signoff-card" aria-labelledby="sec-signoff">
+      <div class="proof-card-head">
+        <h2 id="sec-signoff">4. 确认本次签样范围</h2>
+        <span class="proof-selected-tag" id="proofSignoffChoice">拟定稿：—</span>
+      </div>
+
+      <form id="proofSignoffForm" class="proof-form">
+        <div class="proof-field">
+          <label for="signoffProduct">定稿覆盖载体</label>
+          <select id="signoffProduct" class="proof-input">
+            <option value="all">全部三大载体（明信片 + 帆布袋 + 冰箱贴）</option>
+            <option value="postcard">明信片（148×100mm + 3mm出血）</option>
+            <option value="tote_bag">帆布袋（340×380mm + 5mm出血）</option>
+            <option value="fridge_magnet">冰箱贴（60×80mm + 3mm出血 R4圆角）</option>
+          </select>
+        </div>
+
+        <div class="proof-field">
+          <span class="proof-label">确认方身份</span>
+          <div class="proof-role-pills" id="signoffRolePills">
+            <button type="button" class="proof-role-pill is-active" data-role="客户方">客户方</button>
+            <button type="button" class="proof-role-pill" data-role="印厂打样">印厂打样</button>
+            <button type="button" class="proof-role-pill" data-role="联合确认">联合确认</button>
+          </div>
+        </div>
+
+        <div class="proof-field">
+          <label for="signoffSigner">签样人 / 单位（选填）</label>
+          <input id="signoffSigner" class="proof-input" maxlength="30" autocomplete="off" placeholder="如：客户李女士 / 武汉印厂王工" />
+        </div>
+
+        <div class="proof-field">
+          <label for="signoffNote">打样工艺备注（选填）</label>
+          <input id="signoffNote" class="proof-input" maxlength="120" autocomplete="off" placeholder="如：按 350g 特种白卡试印，请先核对出血线与色样" />
+        </div>
+
+        <div id="proofFormAlert" class="proof-alert hidden" role="alert"></div>
+
+        <p id="signoff-record"></p><label id="confirm-proof"><input required type="checkbox" id="confirm-signoff">本人已核对纹样、载体与出血尺寸，确认本次签样。</label>
+        <div class="proof-actions">
+          <button type="submit" id="btnSignoffSubmit" class="proof-btn proof-btn-primary">确认签样定稿</button>
+          <a id="btnProofBundle" class="proof-btn proof-btn-secondary" href="#">打印签样单</a>
+        </div>
+      </form>
+    </section>
+
+    <footer class="proof-footer">
+      <p>江岸区墨以文化 · 印前打样只读签样页 · 保留 SAIG-AIGC 标识与素材溯源</p>
+    </footer>
+  </main>
+
+  <script type="module" src="./proof.js"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>平安街区 · 指挥大屏 &amp; 街面执勤限流 双端协同演示</title>
+<link rel="stylesheet" href="/split.css">
+<script src="/qr.js" defer></script>
+<script src="/split.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>平安街区 · 大客流指挥席大屏 &amp; 街面执勤手机 双端协同（在线模拟）</h1>
+  <div class="qr-box">
+    <a class="pill" href="/">独立指挥大屏</a>
+    <a class="pill" href="/patrol.html">独立执勤手机端</a>
+    <button class="pill pill-accent" id="qrOpen" type="button">局域网扫码连执勤端</button>
+  </div>
+</header>
+<main class="stage">
+  <section class="pane">
+    <div class="pane-head"><span>指挥中心值班席（点位监测 / 人工复核 / 派岗限流）</span><span>PC 指挥大屏</span></div>
+    <iframe src="./?embed=1" title="指挥中心大屏"></iframe>
+  </section>
+  <section class="pane">
+    <div class="pane-head"><span>街面执勤限流手机端（接收指令与热力快照 / 回传进展）</span><span>390px 移动端</span></div>
+    <iframe src="/patrol.html" title="街面执勤限流手机端"></iframe>
+  </section>
+</main>
+<dialog id="qrDlg">
+  <div class="dlg-head">
+    <strong>街面执勤端局域网扫码</strong>
+    <button class="pill" id="qrClose" type="button">关闭</button>
+  </div>
+  <div id="qrCanvas" class="dlg-qr"></div>
+  <p id="qrUrl" class="dlg-url"></p>
+</dialog>
+</body>
+</html>

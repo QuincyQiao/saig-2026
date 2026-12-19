@@ -1,0 +1,144 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>企业 AI 落地诊断报告 · 光谷邻里物业服务有限公司</title><style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#153044;font-size:10pt;line-height:1.58;font-variant-numeric:tabular-nums;background:#e9eff3}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{padding-block:18px}
+main,.dl-bar{width:min(210mm,100%);margin:0 auto}
+.dl-bar{text-align:right;margin-bottom:15px}
+.dl-bar button{padding:10px 16px;background:#123651;color:white;font-weight:600;cursor:pointer;border-radius:5px;border:0}
+.sec{display:flex;flex-direction:column;background:#fff;width:100%;min-height:296mm;padding:12mm 15mm 10mm;box-shadow:0 4px 14px #0e31501a;margin:0 0 18px;overflow-wrap:anywhere}
+header,footer,.meta,.pair{display:flex;align-items:center;justify-content:space-between;gap:4mm}
+header{border-top:2.5pt solid #0d364d;padding:3mm 0 1mm;font-size:9pt;font-weight:600;color:#35536c}
+header b{color:#12354e;font-family:"Songti SC","STSong",serif;font-size:14pt;margin-right:3mm}
+header div:nth-child(2){color:#146f65}
+footer{margin-top:auto;padding-top:3mm;color:#5a7080;font-size:8.5pt;border-top:1px solid #bccdd8}
+article{padding:2mm 0 5mm}
+h1,h2,h3,h4,p{margin:0}h1,h2{font-family:"Songti SC",STSong,serif;font-weight:700;color:#102f49;letter-spacing:.01em;line-height:1.38}
+h1{font-size:23pt;margin:3mm 0}h2{font-size:21pt;margin:1.8mm 0 3mm}
+h3{color:#154c64;font-size:12pt;line-height:1.5;border-bottom:1px solid #b1c6d3;padding-bottom:1.5mm;margin:5mm 0 2mm}
+h4,.tag{font-size:9.5pt;font-weight:600;color:#137968}
+p{margin:1.25mm 0;color:#294455}
+.meta{color:#526d81;font-size:9pt}
+.lead{color:#214259;font-size:11.5pt;line-height:1.76}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);margin:4mm 0 2mm;padding:3mm 0;background:#eff5f7}
+.fact{padding-inline:3.5mm;border-left:1px solid #c9d9e1}
+.fact:first-child{border:0}.fact span{display:block;font-size:8.5pt;color:#546e7e}
+.fact b{display:block;margin-top:1mm;font-size:14pt;color:#0b3c59;letter-spacing:-.025em}
+.callout{background:#edf6f4;border-left:2pt solid #207e70;padding:2.7mm 4mm;margin:4mm 0;color:#124e48}
+.callout strong{display:block;font-size:10.5pt;margin-bottom:1mm}
+table{width:100%;border-collapse:collapse;font-size:9pt;line-height:1.46}
+td,th{padding:1.7mm 2mm;border-bottom:1px solid #d7e2e8;text-align:left;vertical-align:top;color:#2d485b}
+th{background:#163e57;font-weight:500;color:#fff;font-size:8.5pt}
+td:first-child{font-weight:550;color:#173b54}
+.num td:not(:first-child),.num th:not(:first-child){text-align:right;white-space:nowrap}
+.cost td,.cost th{padding:1.1mm 1.5mm;font-size:8.5pt}
+.cost tr:last-child td{background:#f0f5f8;font-weight:600}
+.factors td:nth-child(2){width:13mm;color:#116655;font-size:11pt;font-weight:700}
+.factors td:first-child{width:33mm}.evidence td:first-child{width:28mm}
+.pair{align-items:start}.pair>div{flex:1;min-width:0}
+.number{color:#167567;font-weight:600}
+.advice{display:grid;grid-template-columns:9mm 1fr auto;gap:3mm;padding-block:3mm;border-bottom:1px solid #d4e0e6}
+.advice p{font-size:9.5pt;line-height:1.55}.advice small{color:#52697b}
+.note{color:#4d667b;font-size:9pt}.proof{display:block;background:#f1f5f8;padding:2.5mm 3.5mm;margin-top:2.5mm}
+.tight{font-size:9.4pt;line-height:1.46}.tight h3{font-size:11pt;margin-top:3.6mm}
+.tight .facts{margin-block:3mm;padding-block:2.2mm}
+.tight .fact b{font-size:12pt}.tight p{margin-block:.9mm}
+/* 三个实施章节同页保留复核、验收及逐行计价，长表压缩垂直留白 */
+.implementation{font-size:9pt;line-height:1.36;padding:10mm 13.5mm 8mm}
+.implementation .lead{font-size:10.1pt;line-height:1.46}
+.implementation h2{font-size:17pt;margin:1mm 0 1.8mm}
+.implementation h3{font-size:10.4pt;line-height:1.3;margin:3mm 0 1mm;padding-bottom:1mm}
+.implementation .facts{padding-block:1.6mm;margin-block:2.5mm}
+.implementation .cost td,.implementation .cost th{padding:.9mm 1.4mm;font-size:8.7pt;line-height:1.30}
+.implementation .note{font-size:8.6pt}
+.implementation .proof{margin-top:1.5mm;padding:1.5mm 2mm}
+.implementation article{padding-bottom:3mm}
+.implementation p{margin-block:.65mm}
+@media screen and (max-width:740px){
+  body{padding-block:0}.dl-bar{padding:8px;margin:0}.sec{padding:14px;min-height:auto;margin-bottom:9px;box-shadow:none}
+  .facts{gap:5px}.fact{padding-inline:6px}.fact b,.tight .fact b{font-size:11pt}
+  h1,h2{font-size:18pt}.advice{grid-template-columns:26px 1fr}.advice>div:last-child{grid-column:2}
+  .pair{display:block}.num td:not(:first-child),.num th:not(:first-child){white-space:normal;min-width:0}
+  .num{table-layout:fixed}td,th,.cost td,.cost th{padding:5px 3px;font-size:8.6pt}
+  .cost th:first-child{width:29%}.cost th:nth-child(3){width:12%}
+  header,footer,.meta{gap:8px;flex-wrap:wrap}.factors td:first-child{width:23mm}.factors td:nth-child(2){width:9mm}
+}
+@page{size:A4 portrait;margin:0}
+@media print{
+  :root,body{background:white;padding:0;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  *{transition:none!important;animation:none!important}
+  .dl-bar{display:none!important}main{width:210mm}.sec{margin:0;box-shadow:none;break-after:page}
+  .sec.extended{padding:9mm 14mm 8mm}
+  .extended h1{font-size:18pt;margin-block:1.4mm}.extended h2{font-size:17pt;margin:1mm 0}
+  .extended h3{margin-top:2.5mm}.extended .lead{font-size:9.6pt;line-height:1.43}
+  .extended .proof{margin-top:1.7mm;padding-block:1.6mm}
+  .extended.implementation{font-size:8.7pt;line-height:1.32}
+  .extended.implementation h3{margin-top:2mm;padding-bottom:.9mm}
+  .extended.implementation .cost td,.extended.implementation .cost th{padding-block:.65mm}
+  .extended.implementation .note{font-size:8.5pt}.extended.implementation .proof{margin-block:.8mm}
+  .extended td,.extended th{padding-block:1.18mm}.extended .advice{padding-block:1.6mm}
+  .extended .facts,.extended .callout{margin-block:2.2mm}.extended .facts{padding-block:2mm}
+  .extended .tag,.extended footer{font-size:8.3pt}.extended footer span:last-child{white-space:nowrap}
+  .sec:last-child{break-after:auto}header,footer,tr,.advice,.facts,.callout{break-inside:avoid}
+}
+</style></head><body><div class="dl-bar"><button type="button" onclick="window.print()">打印 / 另存为 PDF</button></div><main><section class="sec"><header><div><b>知序</b> 企业诊断　·　第 1 版</div><div>虚构样例　／　诊断草稿</div></header><article><div class="tag">企业 AI 落地诊断报告　／　管理摘要</div><h1>光谷邻里物业服务有限公司</h1>
+      <div class="meta">物业 / 社区服务 · 21–100 人 · 预算 5 万元以内<span>希望在3 个月内上线</span></div>
+      <div class="facts"><div class="fact"><span>综合准备度</span><b>34 / 100</b></div><div class="fact"><span>首年整体投入</span><b>¥13.3–32 万</b></div><div class="fact"><span>首项上线窗口</span><b>2–4 周</b></div></div>
+      <h3>先规范业务流程</h3><p class="lead">光谷邻里物业服务有限公司目前处于 AI 转型起步期（综合准备度 34 分）。合规可行性相对较好，数据基础是主要短板。建议以「报修工单分派智能体」为切入点，按预算分 3 期推进。</p>
+      <h3>三项可落地的智能体建议 <span class="note">　建设工期与建设费</span></h3><div class="advice"><span class="number">01</span><div><b>报修工单分派智能体</b><p>报修消息自动变成结构化工单，按片区技能给出派单建议，超时提醒。</p><small>派单由客服或主管确认；漏水、电梯困人、燃气等紧急类型直接电话通知值班负责人</small></div><div><b>3–6 周</b><p>¥3.5–8.4 万</p></div></div><div class="advice"><span class="number">02</span><div><b>收费催缴与对账助手</b><p>流水自动匹配应收，分层生成催缴提醒，财务只看差异。</p><small>对账差异须财务人工确认后才调整账目</small></div><div><b>3–7 周</b><p>¥4–9.1 万</p></div></div><div class="advice"><span class="number">03</span><div><b>业主咨询应答智能体</b><p>只用审核过的知识作答，答不了的带摘要转人工。</p><small>知识库新增或修改必须由主管审核后发布</small></div><div><b>3–7 周</b><p>¥3.7–8.9 万</p></div></div>
+      <div class="callout"><strong>先做什么</strong>先给纸质业务单据补齐编号和日期，按原件复核录入结果。</div>
+      <p class="note">分 3 期实施，排期约 21 周。按访谈信息和人天单价假设估算，供比选与试点决策使用。实际效果以试点前后同口径实测为准，不承诺收益。</p>
+      <p class="proof">待顾问核对访谈记录、投入假设和实施条件。</p></article><footer><span>光谷邻里物业服务有限公司　·　2026-12-19</span><span>1 / 7</span></footer></section><section class="sec tight"><header><div><b>知序</b> 企业诊断　·　第 1 版</div><div>虚构样例　／　诊断草稿</div></header><article><div class="tag">访谈依据　／　光谷邻里物业服务有限公司</div><h2>现状与实施条件</h2>
+      <p class="lead">业主在 30 多个微信群里报修，经常漏单；物业费催缴靠管家挨家打电话。</p>
+      <h3>访谈记录</h3><table class="evidence"><thead><tr><th>维度</th><th>填报内容</th></tr></thead><tbody><tr><td>痛点</td><td>报修 / 服务工单派单混乱；收费催缴与对账繁琐；客户咨询重复多、回复慢</td></tr><tr><td>现有系统</td><td>企业微信 / 微信群、Excel / WPS 表格</td></tr><tr><td>数据基础</td><td>纸质单据和口头传达为主</td></tr><tr><td>人员</td><td>没有专人，老板或行政兼管</td></tr><tr><td>AI 使用</td><td>基本没用过</td></tr><tr><td>预算</td><td>5 万元以内</td></tr><tr><td>期望上线</td><td>3 个月内</td></tr><tr><td>数据合规</td><td>可以用云端，但客户姓名电话等须先脱敏</td></tr></tbody></table>
+      <h3>准备度分解 <span class="note">　综合评分 34 / 100</span></h3>
+      <table class="factors"><thead><tr><th>维度</th><th>评分</th><th>判定依据</th></tr></thead><tbody><tr><td>数据基础</td><td>20</td><td>相关数据以纸质和口头为主，需先做拍照录入与台账化，智能体才有“原料”。</td></tr><tr><td>系统基础</td><td>31</td><td>目前主要依靠 企业微信 / 微信群、Excel / WPS 表格，缺少业务系统，入口建议放在员工已熟悉的工具里。</td></tr><tr><td>人员与 AI 认知</td><td>20</td><td>没有专人，老板或行政兼管；AI 使用情况为“基本没用过”。建议采用托管方式，并指定一名业务主管作为负责人。</td></tr><tr><td>预算空间</td><td>30</td><td>预算为5 万元以内，报告按 ¥5 万 上限测算，超出部分自动分期。</td></tr><tr><td>合规可行性</td><td>70</td><td>可使用云端服务，但须在发送前脱敏客户信息，每项增加脱敏配置。</td></tr></tbody></table>
+      <div class="callout"><strong>优先补强　数据基础</strong>相关数据以纸质和口头为主，需先做拍照录入与台账化，智能体才有“原料”。</div>
+      <p class="note">先打数据和流程底子，从一个小切口验证 AI 的可用性。 评分用于比较实施准备程度，不能换算为成功概率或财务回报。</p></article><footer><span>光谷邻里物业服务有限公司　·　2026-12-19</span><span>2 / 7</span></footer></section><section class="sec tight implementation"><header><div><b>知序</b> 企业诊断　·　第 1 版</div><div>虚构样例　／　诊断草稿</div></header><article id="agent-1"><div class="tag">实施建议　／　01　·　运营执行</div><h2>报修工单分派智能体</h2><p class="lead">报修消息自动变成结构化工单，按片区技能给出派单建议，超时提醒。</p>
+    <div class="facts"><div class="fact"><span>建设工期</span><b>3–6 周</b></div><div class="fact"><span>工作量</span><b>20–34 人天</b></div><div class="fact"><span>首年运行费</span><b>¥2,433.6–7,468.8</b></div></div>
+    <div class="pair"><div><h3>输入资料</h3><p>业主通过企业微信发来的报修（文字、语音、照片）、维修人员技能、片区与排班表、微信群聊天记录（导出整理）中的历史报修与服务工单</p></div><div><h3>产出与交接</h3><p>结构化工单（位置、类型、紧急程度、照片）、派单建议（人员、预计上门时段）、超时预警与日报</p></div></div>
+    <h3>操作步骤与人工复核</h3><p><b class="number">1　人工</b>　每日把相关纸质记录拍照上传，OCR 转为结构化表格，专人抽查</p><p><b class="number">2　系统</b>　发送智能服务前自动脱敏：姓名、手机号、门牌号、金额替换为占位符</p><p><b class="number">3　人工</b>　业主在企业微信发起报修</p><p><b class="number">4　AI</b>　识别位置、问题类型与紧急程度，缺项自动追问</p><p><b class="number">5　AI</b>　按片区、技能和在手工单数生成派单建议</p><p><b class="number">6　人工</b>　客服或主管一键确认派单，维修工手机接单</p><p><b class="number">7　AI</b>　完工拍照回传后生成回访话术，超时工单提醒主管</p>
+    <p class="proof">派单由客服或主管确认；漏水、电梯困人、燃气等紧急类型直接电话通知值班负责人</p>
+    <h3>人天与建设费用 <span class="note">　单价为元 / 人天，小计为元</span></h3>
+    <table class="num cost"><thead><tr><th>工作内容</th><th>岗位</th><th>人天</th><th>假设单价</th><th>小计</th></tr></thead><tbody><tr><td>报修流程与工种梳理</td><td>咨询顾问</td><td>2–3</td><td>2,200–3,000</td><td>4,400–9,000</td></tr><tr><td>纸质资料拍照 / 扫描结构化录入</td><td>数据工程师</td><td>2–5</td><td>1,500–2,200</td><td>3,000–11,000</td></tr><tr><td>历史报修与人员技能表整理</td><td>数据工程师</td><td>2–4</td><td>1,500–2,200</td><td>3,000–8,800</td></tr><tr><td>工单识别与派单规则搭建</td><td>开发工程师</td><td>4–6</td><td>1,800–2,600</td><td>7,200–15,600</td></tr><tr><td>轻量入口搭建（企业微信应用 + 在线表格）</td><td>开发工程师</td><td>1–2</td><td>1,800–2,600</td><td>1,800–5,200</td></tr><tr><td>历史工单回测与试运行</td><td>测试实施</td><td>2–3</td><td>1,200–1,700</td><td>2,400–5,100</td></tr><tr><td>客服与维修班组培训</td><td>咨询顾问</td><td>2</td><td>2,200–3,000</td><td>4,400–6,000</td></tr><tr><td>首 3 个月运维托管（知识更新、问题排查）</td><td>运维工程师</td><td>2–4</td><td>1,500–2,200</td><td>3,000–8,800</td></tr><tr><td>脱敏规则配置与抽检</td><td>开发工程师</td><td>1–2</td><td>1,800–2,600</td><td>1,800–5,200</td></tr><tr><td>项目管理（按建设人天 10%）</td><td>咨询顾问</td><td>2–3</td><td>2,200–3,000</td><td>4,400–9,000</td></tr><tr><td>建设小计</td><td></td><td>20–34</td><td></td><td>35,400–83,700</td></tr></tbody></table>
+    <p class="note">每月运行费用　智能体平台托管 1 个 × ¥200–600 / 月，云端服务调用 700 次 × 2,000 计费单元 ≈ 1.4 百万 计费单元 × ¥2–16。月合计 ¥202.8–622.4，按 12 个月折算。</p>
+    <h3>如何验收</h3><p>100 条历史报修测试：类型与紧急程度识别正确率不低于 90%</p><p>紧急类型识别召回 100%，并触发电话通知流程</p><p>每张工单从受理到完工的状态全程可查</p>
+    <p class="note">观察指标　报修受理到派单时长、漏单与超时工单数量。维修人员需习惯手机接单，首月需主管督促</p></article><footer><span>光谷邻里物业服务有限公司　·　2026-12-19</span><span>3 / 7</span></footer></section><section class="sec tight implementation"><header><div><b>知序</b> 企业诊断　·　第 1 版</div><div>虚构样例　／　诊断草稿</div></header><article id="agent-2"><div class="tag">实施建议　／　02　·　后台事务</div><h2>收费催缴与对账助手</h2><p class="lead">流水自动匹配应收，分层生成催缴提醒，财务只看差异。</p>
+    <div class="facts"><div class="fact"><span>建设工期</span><b>3–7 周</b></div><div class="fact"><span>工作量</span><b>23–37.5 人天</b></div><div class="fact"><span>首年运行费</span><b>¥2,421.6–7,372.8</b></div></div>
+    <div class="pair"><div><h3>输入资料</h3><p>纸质或口头留存的应收与实收明细（需先拍照录入整理）、银行与支付平台流水、催缴规范与话术</p></div><div><h3>产出与交接</h3><p>自动对账结果与差异清单、分层催缴名单与提醒文案草稿、收缴进度周报</p></div></div>
+    <h3>操作步骤与人工复核</h3><p><b class="number">1　人工</b>　每日把相关纸质记录拍照上传，OCR 转为结构化表格，专人抽查</p><p><b class="number">2　系统</b>　发送智能服务前自动脱敏：姓名、手机号、门牌号、金额替换为占位符</p><p><b class="number">3　人工</b>　每周导入应收明细与银行流水</p><p><b class="number">4　AI</b>　辅助匹配实收，标出差异与疑似错账</p><p><b class="number">5　AI</b>　按欠费时长和金额分层，生成催缴名单与提醒草稿</p><p><b class="number">6　人工</b>　财务或管家审核后通过企业微信发送</p><p><b class="number">7　系统</b>　回款自动核销，异议转人工处理</p>
+    <p class="proof">对账差异须财务人工确认后才调整账目</p>
+    <h3>人天与建设费用 <span class="note">　单价为元 / 人天，小计为元</span></h3>
+    <table class="num cost"><thead><tr><th>工作内容</th><th>岗位</th><th>人天</th><th>假设单价</th><th>小计</th></tr></thead><tbody><tr><td>收费与对账流程梳理</td><td>咨询顾问</td><td>2</td><td>2,200–3,000</td><td>4,400–6,000</td></tr><tr><td>建立最小电子台账与数据口径</td><td>数据工程师</td><td>2–3</td><td>1,500–2,200</td><td>3,000–6,600</td></tr><tr><td>纸质资料拍照 / 扫描结构化录入</td><td>数据工程师</td><td>2–5</td><td>1,500–2,200</td><td>3,000–11,000</td></tr><tr><td>应收与流水数据整理</td><td>数据工程师</td><td>3–5</td><td>1,500–2,200</td><td>4,500–11,000</td></tr><tr><td>对账匹配与催缴文案搭建</td><td>开发工程师</td><td>4–6</td><td>1,800–2,600</td><td>7,200–15,600</td></tr><tr><td>轻量入口搭建（企业微信应用 + 在线表格）</td><td>开发工程师</td><td>1–2</td><td>1,800–2,600</td><td>1,800–5,200</td></tr><tr><td>历史月份回测</td><td>测试实施</td><td>2–3</td><td>1,200–1,700</td><td>2,400–5,100</td></tr><tr><td>财务与管家培训</td><td>咨询顾问</td><td>2</td><td>2,200–3,000</td><td>4,400–6,000</td></tr><tr><td>首 3 个月运维托管（知识更新、问题排查）</td><td>运维工程师</td><td>2–4</td><td>1,500–2,200</td><td>3,000–8,800</td></tr><tr><td>脱敏规则配置与抽检</td><td>开发工程师</td><td>1–2</td><td>1,800–2,600</td><td>1,800–5,200</td></tr><tr><td>项目管理（按建设人天 10%）</td><td>咨询顾问</td><td>2–3.5</td><td>2,200–3,000</td><td>4,400–10,500</td></tr><tr><td>建设小计</td><td></td><td>23–37.5</td><td></td><td>39,900–91,000</td></tr></tbody></table>
+    <p class="note">每月运行费用　智能体平台托管 1 个 × ¥200–600 / 月，云端服务调用 300 次 × 3,000 计费单元 ≈ 0.9 百万 计费单元 × ¥2–16。月合计 ¥201.8–614.4，按 12 个月折算。</p>
+    <h3>如何验收</h3><p>用 1 个月历史数据回测：自动匹配结果经财务复核无错配</p><p>差异清单覆盖全部未匹配流水</p><p>催缴文案模板经负责人或法务审核通过</p>
+    <p class="note">观察指标　月度对账耗时、催缴提醒发送及时性。银行流水摘要不规范时需人工补充匹配规则</p></article><footer><span>光谷邻里物业服务有限公司　·　2026-12-19</span><span>4 / 7</span></footer></section><section class="sec tight implementation"><header><div><b>知序</b> 企业诊断　·　第 1 版</div><div>虚构样例　／　诊断草稿</div></header><article id="agent-3"><div class="tag">实施建议　／　03　·　前台服务</div><h2>业主咨询应答智能体</h2><p class="lead">只用审核过的知识作答，答不了的带摘要转人工。</p>
+    <div class="facts"><div class="fact"><span>建设工期</span><b>3–7 周</b></div><div class="fact"><span>工作量</span><b>21–36.5 人天</b></div><div class="fact"><span>首年运行费</span><b>¥2,490–7,920</b></div></div>
+    <div class="pair"><div><h3>输入资料</h3><p>纸质或口头留存的产品 / 服务说明、价格政策与常见问题（需先拍照录入整理）、纸质或口头留存的客户与订单状态信息（需先拍照录入整理）、业主在企业微信发来的咨询</p></div><div><h3>产出与交接</h3><p>标准答复（附政策原文依据）、无法回答或涉及投诉时的转人工工单与对话摘要、每周高频问题与知识缺口清单</p></div></div>
+    <h3>操作步骤与人工复核</h3><p><b class="number">1　人工</b>　每日把相关纸质记录拍照上传，OCR 转为结构化表格，专人抽查</p><p><b class="number">2　系统</b>　发送智能服务前自动脱敏：姓名、手机号、门牌号、金额替换为占位符</p><p><b class="number">3　人工</b>　业主在企业微信提问</p><p><b class="number">4　AI</b>　识别意图，只用已审核知识库作答并标注依据</p><p><b class="number">5　AI</b>　置信度低或涉及退款、投诉、个人信息时转人工，附对话摘要</p><p><b class="number">6　人工</b>　客服处理后把新问答提交审核</p><p><b class="number">7　人工</b>　主管每周审核新增问答并发布到知识库</p>
+    <p class="proof">知识库新增或修改必须由主管审核后发布</p>
+    <h3>人天与建设费用 <span class="note">　单价为元 / 人天，小计为元</span></h3>
+    <table class="num cost"><thead><tr><th>工作内容</th><th>岗位</th><th>人天</th><th>假设单价</th><th>小计</th></tr></thead><tbody><tr><td>咨询场景与话术梳理</td><td>咨询顾问</td><td>2–3</td><td>2,200–3,000</td><td>4,400–9,000</td></tr><tr><td>建立最小电子台账与数据口径</td><td>数据工程师</td><td>2–3</td><td>1,500–2,200</td><td>3,000–6,600</td></tr><tr><td>纸质资料拍照 / 扫描结构化录入</td><td>数据工程师</td><td>2–5</td><td>1,500–2,200</td><td>3,000–11,000</td></tr><tr><td>常见问题与政策文档整理</td><td>数据工程师</td><td>2–4</td><td>1,500–2,200</td><td>3,000–8,800</td></tr><tr><td>问答智能体搭建与边界规则</td><td>开发工程师</td><td>3–5</td><td>1,800–2,600</td><td>5,400–13,000</td></tr><tr><td>轻量入口搭建（企业微信应用 + 在线表格）</td><td>开发工程师</td><td>1–2</td><td>1,800–2,600</td><td>1,800–5,200</td></tr><tr><td>100 题测试集验收</td><td>测试实施</td><td>2–3</td><td>1,200–1,700</td><td>2,400–5,100</td></tr><tr><td>客服团队培训</td><td>咨询顾问</td><td>2</td><td>2,200–3,000</td><td>4,400–6,000</td></tr><tr><td>首 3 个月运维托管（知识更新、问题排查）</td><td>运维工程师</td><td>2–4</td><td>1,500–2,200</td><td>3,000–8,800</td></tr><tr><td>脱敏规则配置与抽检</td><td>开发工程师</td><td>1–2</td><td>1,800–2,600</td><td>1,800–5,200</td></tr><tr><td>项目管理（按建设人天 10%）</td><td>咨询顾问</td><td>2–3.5</td><td>2,200–3,000</td><td>4,400–10,500</td></tr><tr><td>建设小计</td><td></td><td>21–36.5</td><td></td><td>36,600–89,200</td></tr></tbody></table>
+    <p class="note">每月运行费用　智能体平台托管 1 个 × ¥200–600 / 月，云端服务调用 1,500 次 × 2,500 计费单元 ≈ 3.75 百万 计费单元 × ¥2–16。月合计 ¥207.5–660，按 12 个月折算。</p>
+    <h3>如何验收</h3><p>准备 100 条真实历史问题测试集：可答问题答复正确率不低于 90%</p><p>超出知识库范围的问题 100% 转人工，不编造答案</p><p>转人工时摘要完整，客服无需重复询问</p>
+    <p class="note">观察指标　首次响应时长、转人工比例与原因分布。知识库需有专人维护，否则答案会过期</p></article><footer><span>光谷邻里物业服务有限公司　·　2026-12-19</span><span>5 / 7</span></footer></section><section class="sec extended tight"><header><div><b>知序</b> 企业诊断　·　第 1 版</div><div>虚构样例　／　诊断草稿</div></header><article><div class="tag">整体投资　／　费用依据</div><h2>预算与上线计划</h2>
+      <p class="lead">首年投入 ¥132,855.2–319,651.6，含建设、运行与风险预留。首年上界高于预算上限，应按阶段确定范围。</p>
+      <h3>首年预算明细 <span class="note">　金额单位为元</span></h3>
+      <table class="num cost"><thead><tr><th>费用归属</th><th>人天</th><th>建设费</th><th>运行费 / 年</th></tr></thead><tbody><tr><td>报修工单分派智能体</td><td>20–34</td><td>35,400–83,700</td><td>2,433.6–7,468.8</td></tr><tr><td>收费催缴与对账助手</td><td>23–37.5</td><td>39,900–91,000</td><td>2,421.6–7,372.8</td></tr><tr><td>业主咨询应答智能体</td><td>21–36.5</td><td>36,600–89,200</td><td>2,490–7,920</td></tr><tr><td>共用环境与部署</td><td>1–2</td><td>2,200–6,000</td><td>0</td></tr><tr><td>合计</td><td>65–110</td><td>114,100–269,900</td><td>7,345.2–22,761.6</td></tr></tbody></table>
+      <p class="proof">首年投入 = 建设费 ¥114,100–269,900 + 运行费 ¥7,345.2–22,761.6 + 风险预留 ¥11,410–26,990。</p>
+      <p>风险预留按建设费的 10% 计。建设费逐项按人天与对应单价相乘后合计，运行费按每月服务用量与单价折算。各分项显示至分。</p>
+      <h3>估算日单价 <span class="note">　用于询价比较，非供应商承诺</span></h3>
+      <table class="cost"><thead><tr><th>工作角色</th><th>咨询顾问</th><th>开发工程师</th><th>数据工程师</th><th>测试实施</th><th>运维工程师</th></tr></thead><tbody><tr><td>元 / 人天</td><td>2,200–3,000</td><td>1,800–2,600</td><td>1,500–2,200</td><td>1,200–1,700</td><td>1,500–2,200</td></tr></tbody></table>
+      <h3>分期安排 <span class="note">　总排期 21 周，含试运行</span></h3>
+      <table class=""><thead><tr><th>阶段</th><th>周次</th><th>实施内容</th><th>阶段首年投入</th></tr></thead><tbody><tr><td>第 1 期</td><td>1–6</td><td>报修工单分派智能体（小范围）</td><td>¥27,733.6–70,058.8</td></tr><tr><td>第 2 期</td><td>7–10</td><td>报修工单分派智能体</td><td>¥16,060–36,080</td></tr><tr><td>第 3 期</td><td>11–21</td><td>收费催缴与对账助手、业主咨询应答智能体</td><td>¥89,061.6–213,512.8</td></tr></tbody></table>
+      <h3>共用费用</h3><p>全员 AI 入门工作坊（含使用规范与数据安全） · 1–2 人天</p>
+      <div class="callout"><strong>执行条件</strong>先给纸质业务单据补齐编号和日期，按原件复核录入结果。</div>
+      <p class="note">以对齐需求、现场样本及供应商书面报价为准。各期可能分开采购、并行实施或缩小范围，整体投入按三项完整建设口径列示。</p></article><footer><span>光谷邻里物业服务有限公司　·　2026-12-19</span><span>6 / 7</span></footer></section><section class="sec extended"><header><div><b>知序</b> 企业诊断　·　第 1 版</div><div>虚构样例　／　诊断草稿</div></header><article><div class="tag">经营测算　／　依据与限制</div><h2>试点投入与工时价值</h2>
+      <p class="lead">报修工单分派　·　按填报参数进行情景测算</p>
+      <div class="facts"><div class="fact"><span>每月工时差</span><b>171.73 小时</b></div><div class="fact"><span>首年试点投入</span><b>¥37,660</b></div><div class="fact"><span>情景回报率</span><b>92.89%</b></div></div>
+      <h3>取数来源</h3>
+      <p>2026-10 · 报修工单分派 · 虚构样例 · 物业工单月报、派工抽查与运行费用假设</p>
+      <h3>计算过程</h3><p class="proof">每月工时差 = 3,680 件 × 80% × (5 − 1.5) 分钟 ÷ 60 = 171.73 小时</p><p class="proof">年化工时价值 = 每月工时差 × 75% × 47 元/小时 × 12 = 72,643.2 元</p><p class="proof">首年试点投入 = 29,500 元 + 680 元 × 12 = 37,660 元</p><p class="proof">首年差额 = 72,643.2 − 37,660 = 34,983.2 元</p><p class="proof">情景投资回报率 = 首年差额 ÷ 首年试点投入 × 100% = 92.89%</p><p class="proof">同一组假设下，月业务量达到 1,908 件时，年化工时价值方可覆盖首年试点投入。</p>
+      <div class="callout"><strong>口径说明</strong>按连续运行十二个月折算，按未舍入工时计算。工时价值未必形成现金流，测算仅用于比较试点假设，不承诺收益。 此处为单一环节试点，上一页是三个智能体的整体建设预算，两组金额分别填列。</div>
+      <h3>复核清单</h3><p>先给纸质业务单据补齐编号和日期，按原件复核录入结果。</p><p>预算上限低于首年整套投入上界，先单列「报修工单分派智能体」试点清单。</p><p>将报修工单分派按业务难度分组计时，对照每月 3,680 件的基准量复查可转用工时。</p>
+      <p class="note">智能体输出均设置人工审核节点，涉及对外承诺、资金、安全的决定始终由人作出。</p></article><footer><span>光谷邻里物业服务有限公司　·　2026-12-19</span><span>7 / 7</span></footer></section></main></body></html>

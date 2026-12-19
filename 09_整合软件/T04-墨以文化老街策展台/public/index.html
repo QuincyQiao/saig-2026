@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#F6F2E9">
+<title>墨以文化 · 汉口老街数字策展与文创工坊</title>
+<link rel="icon" type="image/png" href="./img/brand-logo.png">
+<link rel="stylesheet" href="./styles.css">
+<script src="./presentation.js" defer></script>
+<script src="./audit-paper.js" defer></script>
+<link rel="stylesheet" href="./audit-paper.css">
+<script src="./voice.js" defer></script>
+<script src="./qr-browser.js" defer></script>
+<script defer src="mockup.js"></script>
+<script src="./app.js" defer></script>
+<link rel="stylesheet" href="./enterprise-console.css">
+<link rel="stylesheet" href="./edition.css">
+<script defer src="./enterprise-console.js"></script>
+<link rel="stylesheet" href="./conversation.css">
+<script src="./conversation.js"></script>
+</head>
+<body class="booting">
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M2.5 4.5h6A3.5 3.5 0 0 1 12 8v12.5a2.7 2.7 0 0 0-2.7-2.7H2.5z"/><path d="M21.5 4.5h-6A3.5 3.5 0 0 0 12 8v12.5a2.7 2.7 0 0 1 2.7-2.7h6.8z"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M15 4.5l4.5 4.5L9 19.5H4.5V15z"/><path d="M12.8 6.7l4.5 4.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.6-3.4 8.3-8 9-4.6-.7-8-4.4-8-9V6z"/><path d="M8.6 12.2l2.4 2.4 4.4-4.6"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/><path d="M14.5 7.5v1.6M14.5 11.2v1.6M14.5 14.9v1.6"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.8v2.8H14zM20.5 14v.01M14 20.5h.01M17.6 20.5h2.9v-2.9"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 5v14l11-7z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/></symbol>
+  <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="3" y="14" width="4.2" height="6.5" rx="1.6"/><rect x="16.8" y="14" width="4.2" height="6.5" rx="1.6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19.5 12h-15M10.5 6l-6 6 6 6"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6.5 9.5l5.5 5.5 5.5-5.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.4 4.4L19 7.4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.5V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4.5 15.5v3a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-3"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11.5M7.5 11l4.5 4.5 4.5-4.5"/><path d="M4.5 15.5v3a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 11A7.6 7.6 0 0 0 5.8 7L4.5 8.5"/><path d="M4.5 4.5v4h4"/><path d="M4.5 13a7.6 7.6 0 0 0 13.7 4l1.3-1.5"/><path d="M19.5 19.5v-4h-4"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.8-6-6.8-11.2a6.8 6.8 0 0 1 13.6 0C18.8 15 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.3"/><path d="M3 19.5a6 6 0 0 1 12 0"/><path d="M15.8 5.4a3.3 3.3 0 0 1 0 6.3M17.6 14.3a6 6 0 0 1 3.4 5.2"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.8" width="11" height="18.4" rx="2.4"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-desk" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 9h18M9 9v10.5"/></symbol>
+  <symbol id="i-split" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="13" height="15" rx="2"/><rect x="17.5" y="6.5" width="4" height="11" rx="1.2"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M20.5 3.5L10 14"/><path d="M20.5 3.5L14 20.5l-4-6.5-6.5-4z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.8l9 15.7H3z"/><path d="M12 10v4.3M12 17.2v.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.2M12 7.8v.01"/></symbol>
+  <symbol id="i-stamp" viewBox="0 0 24 24"><path d="M9.2 3.5h5.6l-1 6h-3.6z"/><path d="M5 13a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3H5z"/><path d="M4.5 20h15"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.8" cy="9.6" r="1.7"/><path d="M21 15.5l-5.2-5.2L5.5 19.5"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3.5l8.5 4.7L12 13 3.5 8.2z"/><path d="M3.5 12.6L12 17.4l8.5-4.8"/><path d="M3.5 16.6L12 21.4l8.5-4.8"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8.5V5.5A1.5 1.5 0 0 1 5.5 4h3M15.5 4h3A1.5 1.5 0 0 1 20 5.5v3M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3M8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3"/><path d="M4 12h16"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-4.8a6 6 0 0 1 12 0V16l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 4l1.7 4.8L17.5 10.5l-4.8 1.7L11 17l-1.7-4.8L4.5 10.5l4.8-1.7z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4.5" rx="1"/><path d="M5 8.5v10A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-10M10 12.5h4"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3.5H7A1.8 1.8 0 0 0 5.2 5.3v13.4A1.8 1.8 0 0 0 7 20.5h10a1.8 1.8 0 0 0 1.8-1.8V8.3z"/><path d="M14 3.5v4.8h4.8"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.3"/><circle cx="18" cy="6" r="2.3"/><path d="M8.3 18h7.2a3 3 0 0 0 0-6h-7a3 3 0 0 1 0-6h7.2"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5a13 13 0 0 1 0 17M12 3.5a13 13 0 0 0 0 17"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.5 19.5h4l10-10-4-4-10 10z"/><path d="M13 7l4 4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+</svg>
+
+<section class="curator-access" id="curator-access" aria-labelledby="access-title" hidden>
+  <figure><img data-cover="./img/bagong.webp" alt="巴公房子红砖外墙示意"><figcaption>AI辅助生成示意 · 非实景</figcaption></figure>
+  <form id="curator-login">
+    <p class="kicker"><img src="./img/brand-logo.png" width="38" height="38" alt="">墨以文化　/　汉口老街</p>
+    <h1 id="access-title">策展工作台</h1>
+    <p class="sec-note">登录后可编辑导览、打样并管理活动。</p>
+    <label class="field"><span>员工姓名（管理员可留空）</span><input name="account" maxlength="96" autocomplete="username"></label>
+    <label class="field"><span>值守口令</span><input type="password" name="pin" required inputmode="numeric" minlength="4" maxlength="16" autocomplete="current-password"></label>
+    <p id="access-error" class="err" role="alert"></p>
+    <button type="submit" class="btn btn-primary">进入策展台</button>
+    <a href="./?role=visitor" class="btn btn-text">游客语音导览<svg class="ico"><use href="#i-arrow"/></svg></a>
+  </form>
+</section>
+<header class="topbar" id="topbar">
+  <a class="brand" id="brand" href="./" aria-label="墨以文化 · 汉口老街数字策展工坊">
+    <img class="seal codex-icon" src="./img/brand-logo.png" width="36" height="36" alt="">
+    <span class="brand-title">墨以文化<span>汉口老街策展台</span></span>
+  </a>
+
+  <nav class="steps" id="steps" aria-label="四幕工作流">
+    <button class="step" type="button" data-act="1"><span class="step-no">01</span><span class="step-label">史料导览</span><i class="step-dot" aria-hidden="true"></i></button>
+    <button class="step" type="button" data-act="2"><span class="step-no">02</span><span class="step-label">文创工坊</span><i class="step-dot" aria-hidden="true"></i></button>
+    <button class="step" type="button" data-act="3"><span class="step-no">03</span><span class="step-label">合规自查</span><i class="step-dot" aria-hidden="true"></i></button>
+    <button class="step" type="button" data-act="4"><span class="step-no">04</span><span class="step-label">活动核销</span><i class="step-dot" aria-hidden="true"></i></button>
+  </nav>
+
+  <div class="top-actions">
+    <details class="view-menu"><summary aria-label="切换视图"><svg class="ico" aria-hidden="true"><use href="#i-desk"/></svg><span>切换视图</span><svg class="ico" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+    <div class="seg view-seg" id="view-seg" role="group" aria-label="视口切换">
+      <button type="button" data-view="curator" aria-label="策展台"><svg class="ico"><use href="#i-desk"/></svg><span>策展台</span></button>
+      <button type="button" data-view="visitor" aria-label="游客端"><svg class="ico"><use href="#i-phone"/></svg><span>游客端</span></button>
+      <button type="button" data-view="split" aria-label="对照预览" class="wide-only"><svg class="ico"><use href="#i-split"/></svg><span>对照预览</span></button>
+    </div></details>
+    <button type="button" class="icon-btn" id="open-qr" aria-label="扫码访问"><svg class="ico"><use href="#i-qr"/></svg><span class="lbl">扫码访问</span></button>
+  </div>
+</header>
+
+<div class="shell" id="shell">
+<main class="curator" id="curator">
+
+  <nav class="flowline" id="flowline" aria-label="资产流转脉络">
+    <button type="button" class="flow-node" data-act="1"><span class="flow-k">选定建筑</span><span class="flow-v" id="flow-building">—</span></button>
+    <svg class="ico flow-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+    <button type="button" class="flow-node" data-act="2"><span class="flow-k">文创方案</span><span class="flow-v" id="flow-craft">待生成</span></button>
+    <svg class="ico flow-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+    <button type="button" class="flow-node" data-act="3"><span class="flow-k">标识与授权</span><span class="flow-v" id="flow-asset">待送检</span></button>
+    <svg class="ico flow-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+    <button type="button" class="flow-node" data-act="4"><span class="flow-k">绑定活动</span><span class="flow-v" id="flow-activity">待发布</span></button>
+    <label class="policy" title="仅增加审批。对外发布、授权和报名始终需要本人确认"><input type="checkbox" id="manual-review" role="switch"><span>需人工审批</span></label>
+    <span class="live" id="live" title="实时同步状态"><i></i><span id="live-text">连接中</span></span>
+  </nav>
+
+  <!-- 幕一 · 老街史料双语导览 -->
+  <section class="act" id="act-1" data-act="1" aria-labelledby="b-name">
+    <div class="atlas">
+      <aside class="b-index" aria-label="建筑志目录">
+        <div class="b-index-head">
+          <span class="kicker">江岸建筑志</span>
+          <span class="num muted" id="b-count"></span>
+        </div>
+        <div class="chips chips-tight" id="cat-filter" role="group" aria-label="分类筛选"></div>
+        <ol class="b-list" id="b-list"></ol>
+        <p class="b-meta" id="b-meta"></p>
+      </aside>
+
+      <article class="stage">
+        <header class="folio">
+          <div class="folio-text">
+            <div class="edition-head"><span class="edition-index" id="folio-index"></span><p class="kicker" id="b-eyebrow"></p></div>
+            <h1 class="folio-title" id="b-name">汉口老街</h1>
+            <p class="folio-en" id="b-name-en"></p>
+            <div class="folio-tools">
+              <div class="seg seg-sm" id="lang-seg" role="group" aria-label="语言">
+                <button type="button" data-lang="zh">中文</button>
+                <button type="button" data-lang="en">EN</button>
+              </div>
+              <button type="button" class="btn btn-text" id="cms-open"><svg class="ico"><use href="#i-edit"/></svg>编辑导览</button>
+              <div class="voicebar" id="b-voice"></div>
+            </div>
+            <div class="folio-actions">
+              <button type="button" class="btn btn-primary btn-lg" id="to-craft">提取纹样与打样<svg class="ico"><use href="#i-arrow"/></svg></button>
+              <a class="btn btn-text" href="#qa-title" id="ask-guide"><svg class="ico"><use href="#i-headphones"/></svg>问导览员</a>
+            </div>
+          </div>
+          <figure class="folio-fig">
+            <img id="b-img" src="./img/cq-customs.webp" alt="汉口街景" width="640" height="440" decoding="async">
+            <figcaption id="b-caption"></figcaption>
+          </figure>
+        </header>
+
+        <div class="essay">
+          <div class="essay-lead"><p class="essay-body" id="b-summary"></p><div id="edition-info" class="edition-info"></div></div>
+          <dl class="facts" id="b-facts"></dl>
+          <details class="sources" id="b-sources" open>
+            <summary><svg class="ico"><use href="#i-archive"/></svg><span id="b-sources-title">已核验史料出处</span><svg class="ico chev"><use href="#i-chev"/></svg></summary>
+            <ol class="source-list" id="b-source-list"></ol>
+          </details>
+        </div>
+
+        <div class="cta-row">
+
+          <div class="motif-peek" id="motif-peek"></div>
+        </div>
+
+        <section class="qa" aria-labelledby="qa-title">
+          <div class="sec-head">
+            <h2 class="sec-title" id="qa-title">史料问答</h2>
+            <span class="sec-note">仅依据已核验档案作答</span>
+          </div>
+          <form class="ask" id="qa-form" autocomplete="off">
+            <input id="qa-input" name="question" maxlength="240" required placeholder="向这栋建筑提问" aria-label="提问">
+            <button type="submit" class="btn btn-ink"><svg class="ico"><use href="#i-send"/></svg><span>提问</span></button>
+          </form>
+          <div class="chips" id="qa-chips"></div>
+          <div class="answer-slot" id="qa-answer" aria-live="polite"></div>
+          <div class="judge-slot" id="qa-judge"></div>
+        </section>
+      </article>
+    </div>
+  </section>
+
+  <!-- 幕二 · 建筑纹样文创工坊 -->
+  <section class="act" id="act-2" data-act="2" hidden aria-labelledby="act2-title">
+    <header class="act-head">
+      <span class="act-no">02</span>
+      <h2 class="act-title" id="act2-title">建筑纹样文创工坊</h2>
+      <span class="act-meta" id="craft-meta"></span>
+      <button type="button" class="btn btn-quiet" id="preflight" disabled>版权预检</button>
+    </header>
+
+    <form class="compose" id="craft-form" autocomplete="off">
+      <label class="field"><span>纹样母题建筑</span><select id="craft-building"></select></label>
+      <label class="field grow"><span>自定义主题</span><input id="craft-theme" maxlength="64" placeholder="留空则以建筑为题"></label>
+      <label class="field grow"><span>明信片背面短注</span><input id="craft-notes" maxlength="120" placeholder="选填"></label>
+      <button type="submit" class="btn btn-primary" id="craft-go"><svg class="ico"><use href="#i-spark"/></svg><span>生成 3 套建筑纹样</span></button>
+      <label class="field history"><span>历史方案</span><select id="craft-history"></select></label>
+    </form>
+
+    <div class="craft-main">
+      <section class="gallery" aria-label="三套纹样">
+        <div class="sec-head">
+          <h3 class="sec-title">纹样原画</h3>
+        </div>
+        <div class="variant-row" id="variant-gallery"></div>
+      </section>
+
+      <section class="proof" aria-labelledby="proof-title">
+        <div class="sec-head proof-head">
+          <h3 class="sec-title" id="proof-title">印前打样台</h3>
+          <div class="seg seg-sm" id="product-seg" role="group" aria-label="载体"></div>
+          <div class="seg seg-sm" id="proof-view" role="group" aria-label="打样视图">
+            <button type="button" data-view="mockup" aria-pressed="true">实物效果预览</button>
+            <button type="button" data-view="print" aria-pressed="false">印前展开稿</button>
+          </div>
+        </div>
+        <div class="proof-frame">
+          <div class="proof-stage" id="proof-stage"></div>
+          <div class="seg seg-sm" id="postcard-side" role="group" aria-label="明信片正反面" hidden>
+            <button type="button" data-side="front" aria-pressed="true">正面</button>
+            <button type="button" data-side="back" aria-pressed="false">背面</button>
+          </div>
+        </div>
+        <div class="dl-row">
+          <button type="button" class="btn btn-quiet" id="dl-mockup" disabled><svg class="ico"><use href="#i-download"/></svg>效果图 PNG</button>
+          <button type="button" class="btn btn-quiet" id="dl-svg"><svg class="ico"><use href="#i-download"/></svg>印刷 SVG</button>
+          <button type="button" class="btn btn-quiet" id="dl-pdf"><svg class="ico"><use href="#i-download"/></svg>印刷 PDF</button>
+          <button type="button" class="btn btn-quiet" id="dl-csv"><svg class="ico"><use href="#i-download"/></svg>素材来源 CSV</button>
+        </div>
+      </section>
+      <table class="spec" id="proof-spec" aria-label="印前规格"></table>
+    </div>
+
+    <div class="split-2">
+      <section aria-labelledby="prov-title">
+        <div class="sec-head"><h3 class="sec-title" id="prov-title">素材来源表</h3><span class="sec-note" id="prov-count"></span></div>
+        <div class="table-wrap"><table class="ledger" id="prov-table"></table></div>
+      </section>
+      <section aria-label="工艺可行性裁决">
+        <div class="judge-slot" id="craft-judge"></div>
+      </section>
+    </div>
+
+    <div class="cta-row cta-end">
+      <button type="button" class="btn btn-quiet btn-lg" id="to-compliance">送检此作品 · 进入 AIGC 合规自查<svg class="ico"><use href="#i-arrow"/></svg></button>
+    </div>
+  </section>
+
+  <!-- 幕三 · 原字节 AIGC 标识与版权自查 -->
+  <section class="act" id="act-3" data-act="3" hidden aria-labelledby="act3-title">
+    <header class="act-head">
+      <span class="act-no">03</span>
+      <h2 class="act-title" id="act3-title">AIGC 标识与版权自查</h2>
+      <button type="button" class="btn btn-ink" id="print-audit" disabled><svg class="ico"><use href="#i-file"/></svg>打印 A4 报告</button>
+    </header>
+    <p class="guard-strip"><svg class="ico"><use href="#i-shield"/></svg><span>遵循《人工智能生成合成内容标识办法》 · 原字节只读查验与追加补标 · 严禁去除他人标识</span></p>
+
+    <div class="bench">
+      <div class="bench-left">
+        <section class="intake" aria-label="送检入口">
+          <button type="button" class="intake-row" id="inspect-craft">
+            <span class="intake-no">①</span>
+            <span class="intake-body"><strong>查验当前打样稿</strong><span class="intake-sub" id="inspect-craft-sub">尚无文创作品</span></span>
+            <svg class="ico"><use href="#i-arrow"/></svg>
+          </button>
+          <label class="intake-row drop" id="dropzone">
+            <span class="intake-no">②</span>
+            <span class="intake-body"><strong>拖放或选择本地文件</strong><span class="intake-sub">PNG · JPEG · SVG，单件不超过 8 MiB</span></span>
+            <svg class="ico"><use href="#i-upload"/></svg>
+            <input type="file" id="file-input" accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml">
+          </label>
+          <button type="button" class="intake-row" id="run-batch">
+            <span class="intake-no">③</span>
+            <span class="intake-body"><strong>批量核验馆藏样本</strong><span class="intake-sub" id="batch-sub">24 件 · 不写入登记台账</span></span>
+            <svg class="ico"><use href="#i-layers"/></svg>
+          </button>
+        </section>
+
+        <section class="batch" id="batch" hidden aria-label="批量核验结果">
+          <div class="batch-stat" id="batch-stat"></div>
+          <div class="chips chips-tight" id="batch-filter"></div>
+          <ul class="batch-list" id="batch-list"></ul>
+        </section>
+
+        <section aria-labelledby="ledger-title">
+          <div class="sec-head">
+            <h3 class="sec-title" id="ledger-title">素材来源与版权登记台账</h3>
+            <button type="button" class="btn btn-quiet btn-sm" id="dl-ledger"><svg class="ico"><use href="#i-download"/></svg>导出台账 CSV</button>
+          </div>
+          <div class="table-wrap"><table class="ledger ledger-click" id="ledger-table"></table></div>
+        </section>
+      </div>
+
+      <div class="bench-right" id="report" aria-live="polite"></div>
+    </div>
+
+    <div class="cta-row cta-end">
+      <span class="cta-note" id="to-event-note"></span>
+      <button type="button" class="btn btn-primary btn-lg" id="to-event">带入已授权物料 · 策划老街主题活动<svg class="ico"><use href="#i-arrow"/></svg></button>
+    </div>
+  </section>
+
+  <!-- 幕四 · 老街主题活动策划与现场核销 -->
+  <section class="act" id="act-4" data-act="4" hidden aria-labelledby="act4-title">
+    <header class="act-head">
+      <span class="act-no">04</span>
+      <h2 class="act-title" id="act4-title">老街主题活动策划与现场核销</h2>
+      <div class="act-tools">
+        <label class="field inline"><span class="sr">已发布活动</span><select id="activity-select"></select></label>
+        <button type="button" class="btn btn-quiet" id="toggle-new-activity" aria-expanded="false"><svg class="ico"><use href="#i-plus"/></svg>新建主题活动</button>
+        <div class="event-jump">
+          <button class="btn btn-bronze" type="button" id="jump-ck"><svg class="ico"><use href="#i-scan"/></svg>现场核销</button>
+          <button class="btn btn-quiet" type="button" id="jump-roster">报名名单</button>
+        </div>
+      </div>
+    </header>
+
+    <form class="new-activity" id="new-activity" hidden autocomplete="off">
+      <div class="na-grid">
+        <label class="field span-2"><span>活动主题</span><input id="na-title" maxlength="48" required placeholder="如：洞庭街的红砖与拱窗"></label>
+        <label class="field"><span>时间（武汉）</span><input required id="na-date" maxlength="48" placeholder="2026-12-27 14:00"></label>
+        <label class="field"><span>集合地点</span><input id="na-location" maxlength="64" placeholder="默认首个建筑地址"></label>
+        <label class="field"><span>人数上限</span><input id="na-capacity" type="number" min="1" max="200" step="1" value="18" inputmode="numeric"></label>
+        <label class="field"><span>面向人群</span><input id="na-audience" maxlength="40" placeholder="选填"></label>
+      </div>
+      <fieldset class="pick"><legend>联动老街建筑</legend><div class="chips" id="na-buildings"></div></fieldset>
+      <fieldset class="pick"><legend>已登记活动授权的文创物料</legend><div class="chips" id="na-assets"></div></fieldset>
+      <div class="na-foot">
+        <label class="privacy"><input type="checkbox" id="publish-consent" required>本人确认活动详情和物料，可向游客发布。报名信息仅用于本场。</label>
+        <button type="button" class="btn btn-quiet" id="na-cancel">取消</button>
+        <button type="submit" class="btn btn-primary" id="na-submit">发布活动</button>
+      </div>
+    </form>
+
+    <div class="event-grid">
+      <div class="event-left">
+        <header class="masthead" id="masthead"></header>
+        <div class="tabs" role="tablist" id="event-tabs">
+          <button type="button" role="tab" data-tab="plan" aria-selected="true">执行案</button>
+          <button type="button" role="tab" data-tab="copy" aria-selected="false">宣传文案</button>
+          <button type="button" role="tab" data-tab="poster" aria-selected="false">海报</button>
+          <button type="button" role="tab" data-tab="summary" aria-selected="false">复盘</button>
+        </div>
+        <div class="tab-panel" id="event-panel"></div>
+        <div class="judge-slot" id="event-judge"></div>
+      </div>
+
+      <aside class="event-right">
+        <section class="desk-card checkin-card" aria-labelledby="ck-title">
+          <div class="sec-head"><h3 class="sec-title" id="ck-title">现场扫码核销</h3><span class="counter num" id="ck-counter"></span></div>
+          <form class="ask" id="checkin-form" autocomplete="off">
+            <input id="checkin-input" maxlength="16" placeholder="MY-XXXX" aria-label="核销码" class="mono" autocapitalize="characters" spellcheck="false">
+            <button type="submit" class="btn btn-bronze"><svg class="ico"><use href="#i-scan"/></svg><span>现场核销签到</span></button>
+          </form>
+          <button class="btn btn-text" id="scan-ticket" type="button"><svg class="ico"><use href="#i-scan"/></svg>扫码入场</button>
+          <div class="ck-result" id="checkin-result" aria-live="polite"></div>
+        </section>
+
+        <section class="desk-card qr-card" aria-labelledby="eqr-title">
+          <div class="sec-head"><h3 class="sec-title" id="eqr-title">本活动专属报名码</h3></div>
+          <div class="eqr" id="event-qr"></div>
+        </section>
+
+        <section class="desk-card" aria-labelledby="rm-title">
+          <div class="sec-head"><h3 class="sec-title" id="rm-title">行前票夹提醒</h3><span class="sec-note" id="rm-count"></span></div>
+          <div class="rm-row">
+            <button type="button" class="btn btn-quiet" data-remind="before24h"><svg class="ico"><use href="#i-bell"/></svg>提醒 · 提前 24 小时</button>
+            <button type="button" class="btn btn-quiet" data-remind="before2h"><svg class="ico"><use href="#i-bell"/></svg>提醒 · 提前 2 小时</button>
+          </div>
+          <ul class="rm-list" id="rm-list"></ul>
+        </section>
+
+        <section class="desk-card" aria-labelledby="roster-title">
+          <div class="sec-head"><h3 class="sec-title" id="roster-title">本活动报名名单</h3><button type="button" id="export-roster" class="btn btn-quiet btn-sm"><svg class="ico"><use href="#i-download"/></svg>导出本场 CSV</button></div>
+          <div class="table-wrap"><table class="ledger roster" id="roster"></table></div>
+        </section>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<!-- 游客沉浸双语导览端 -->
+<main class="visitor" id="visitor" hidden>
+  <header class="v-top">
+    <span class="v-no num" id="v-no">01</span>
+    <div class="v-title"><strong id="v-name">汉口老街</strong><span id="v-sub"></span></div>
+    <div class="seg seg-sm" id="v-lang" role="group" aria-label="Language">
+      <button type="button" data-lang="zh">中文</button>
+      <button type="button" data-lang="en">EN</button>
+    </div>
+    <a class="v-back" id="v-back" href="./" hidden><svg class="ico"><use href="#i-desk"/></svg><span>切换策展工作台</span></a>
+  </header>
+
+  <section class="v-view" id="v-guide">
+    <figure class="v-hero">
+      <img id="v-img" src="./img/cq-customs.webp" alt="汉口街景" width="780" height="520" decoding="async">
+      <figcaption id="v-caption"></figcaption>
+    </figure>
+    <div class="v-body">
+      <p class="kicker" id="v-eyebrow"></p>
+      <h1 class="v-h1" id="v-h1"></h1>
+      <p class="v-summary" id="v-summary"></p>
+      <button type="button" class="btn btn-primary btn-block" id="v-listen"><svg class="ico"><use href="#i-headphones"/></svg><span id="v-listen-text">聆听双语语音故事</span></button>
+      <div class="voicebar voicebar-v" id="v-voice"></div>
+    </div>
+    <div class="v-strip" id="v-strip" role="list"></div>
+    <div class="v-body">
+      <dl class="facts facts-v" id="v-facts"></dl>
+      <details class="sources" id="v-sources" open>
+        <summary><svg class="ico"><use href="#i-archive"/></svg><span id="v-sources-title"></span><svg class="ico chev"><use href="#i-chev"/></svg></summary>
+        <ol class="source-list" id="v-source-list"></ol>
+      </details>
+      <section class="v-ask">
+        <h2 class="sec-title" id="v-ask-title">问问这栋建筑</h2>
+        <form class="ask" id="v-ask-form" autocomplete="off">
+          <input id="v-ask-input" maxlength="240" required aria-label="提问">
+          <button type="submit" class="btn btn-ink" aria-label="提问"><svg class="ico"><use href="#i-send"/></svg></button>
+        </form>
+        <div class="chips" id="v-ask-chips"></div>
+        <div class="answer-slot" id="v-answer" aria-live="polite"></div>
+      </section>
+    </div>
+  </section>
+
+  <section class="v-view" id="v-event" hidden>
+    <div class="v-body" id="v-event-body"></div>
+  </section>
+
+  <nav class="v-tabs" id="v-tabs" role="tablist">
+    <button type="button" role="tab" data-vtab="guide" aria-selected="true"><svg class="ico"><use href="#i-headphones"/></svg><span id="v-tab-guide">老街语音导览</span></button>
+    <button type="button" role="tab" data-vtab="event" aria-selected="false"><svg class="ico"><use href="#i-ticket"/></svg><span id="v-tab-event">活动报名 · 我的核销票</span></button>
+  </nav>
+</main>
+
+<aside class="phone-dock" id="phone-dock" hidden aria-label="游客端实时画面">
+  <div class="dock-head">
+    <span class="dock-title"><i class="dot-live"></i>游客端 · 实时同步</span>
+    <button type="button" class="icon-btn sm" id="dock-qr"><svg class="ico"><use href="#i-qr"/></svg><span class="lbl">扫码</span></button>
+  </div>
+  <div class="phone"><div class="phone-notch" aria-hidden="true"></div><iframe id="phone-frame" title="游客端实时画面"></iframe></div>
+</aside>
+</div>
+
+<dialog class="sheet" id="qr-dialog" aria-labelledby="qr-title">
+  <form method="dialog" class="sheet-head">
+    <h2 id="qr-title">扫码访问</h2>
+    <button type="submit" class="icon-btn" aria-label="关闭"><svg class="ico"><use href="#i-x"/></svg></button>
+  </form>
+  <div class="seg" id="qr-seg" role="group" aria-label="二维码类型">
+    <button type="button" data-qr="guide">游客双语导览端</button>
+    <button type="button" data-qr="event">当前活动扫码报名</button>
+  </div>
+  <div class="qr-box" id="qr-box"></div>
+  <p class="qr-cap" id="qr-cap"></p>
+  <p class="qr-url mono" id="qr-url"></p>
+  <p class="qr-note" id="qr-note" hidden></p>
+  <div class="sheet-foot">
+    <button type="button" class="btn btn-quiet" id="qr-copy"><svg class="ico"><use href="#i-copy"/></svg>复制链接</button>
+  </div>
+</dialog>
+
+<dialog id="edition-dialog" class="sheet edition-dialog" aria-labelledby="edition-title">
+  <form method="dialog" class="sheet-head">
+    <h2 id="edition-title">编辑双语导览</h2>
+    <button type="submit" class="icon-btn" aria-label="关闭"><svg class="ico"><use href="#i-x"/></svg></button>
+  </form>
+  <div id="edition-body"></div>
+</dialog>
+<dialog id="review-dialog" class="sheet" aria-labelledby="review-title">
+  <form method="dialog">
+    <h2 id="review-title">人工审批</h2>
+    <p id="review-detail"></p>
+    <div class="sheet-foot"><button value="cancel" class="btn btn-quiet">暂不通过</button><button value="approve" class="btn btn-primary">确认通过并继续</button></div>
+  </form>
+</dialog>
+<article id="audit-paper" class="audit-paper"></article>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

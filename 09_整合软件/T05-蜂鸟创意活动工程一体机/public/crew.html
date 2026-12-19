@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta name="referrer" content="no-referrer">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#183d5d">
+<title>现场施工 · 点位打卡</title>
+<style>
+:root{--green:#234b6e;--muted:#586d80;--line:#d8e0e8;--orange:#9a4711;font:16px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;color:#172f46;background:#f4f6f8}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body,h1,h2,p{margin:0;overflow-wrap:anywhere}
+body{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+button,label.pick{border:0;border-radius:11px;min-height:46px;min-width:44px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;background:white;color:var(--green);font:inherit;font-weight:600;touch-action:manipulation}
+button:disabled{opacity:.55}
+button:active,label.pick:active{filter:brightness(.92)}
+input,textarea{width:100%;min-width:0;min-height:46px;border:1px solid #c7d5cf;border-radius:10px;padding:10px 12px;color:inherit;font:inherit;background:white}
+:focus-visible,.pick:focus-within{outline:3px solid #daa344;outline-offset:2px}
+svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;width:22px;height:22px}
+.wrap{max-width:680px;margin:auto;padding-inline:18px}
+header{background:#183d5d;color:white;padding:calc(20px + env(safe-area-inset-top)) 0 23px}
+.line,h2,.row{display:flex;gap:10px;align-items:center;justify-content:space-between}
+header .line{font-size:14px;color:#d5e9e0}
+#online{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+#online:before{content:"";width:7px;height:7px;background:#dbbd82;border-radius:50%}
+#online.live:before{background:#9fdfad}
+h1{font-size:26px;line-height:1.32;margin:13px 0 5px;letter-spacing:-.02em}
+#venue{color:#d5e9e0;font-size:14px}
+.spec{display:flex;gap:8px;align-items:center;margin:16px 0;padding:11px 12px;background:#245149;border-radius:10px;color:#fff8dd;font-size:14px}
+.spec svg{color:#fbcb7e}
+#progress{font-weight:650;font-size:17px;color:white}
+progress{display:block;appearance:none;border:0;border-radius:6px;width:100%;height:8px;overflow:hidden;margin-top:7px;background:#3f645d;accent-color:#b5e7ad}
+progress::-webkit-progress-bar{background:#3f645d}
+progress::-webkit-progress-value{background:#b5e7ad;border-radius:6px}
+#finder{display:flex;align-items:stretch;gap:8px;margin:18px 0}
+#finder input{flex:1;width:0}
+#finder button{padding:0 12px;border:1px solid var(--line);font-size:15px}
+#finder #scan,.primary{background:var(--green);color:white;border:0}
+h2{margin:23px 1px 9px;font-size:17px;justify-content:flex-start}
+h2 span{color:var(--muted);font-size:14px;font-weight:500}
+.group{background:white;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row{width:100%;min-height:68px;padding:12px 13px;text-align:left;color:inherit;border-radius:0;font-size:16px}
+.row+.row{border-top:1px solid var(--line)}
+.row strong{font-size:14px;min-width:49px;background:#edf1ee;color:#49615c;text-align:center;border-radius:8px;padding:7px 5px}
+.row>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.row small{display:block;color:var(--muted);font-size:13px;font-weight:400}
+.row svg{color:#81948e;width:18px}
+.repair strong,.repair small,.alert{color:var(--orange)}
+.repair strong,.alert{background:#fdf0e1}
+.done strong{color:var(--green);background:#e0f3e5}
+.row em{font-style:normal;font-size:14px;font-weight:500;color:var(--muted)}
+.empty,footer{text-align:center;color:var(--muted);font-size:14px;padding:16px}
+footer{margin-top:16px}
+dialog{border:0;border-radius:22px;padding:0;width:min(100%,520px);max-width:100%;margin:auto;max-height:94dvh;color:inherit;overscroll-behavior:contain}
+dialog::backdrop{background:rgb(6 26 23 / 55%)}
+#work{padding:0 18px calc(16px + env(safe-area-inset-bottom))}
+#work .line{position:sticky;top:0;z-index:1;background:white;min-height:65px;border-bottom:1px solid var(--line);font-size:19px}
+#work h2{margin:15px 0 6px;font-size:15px;color:var(--green)}
+#dimensions{font-size:15px}
+.alert{padding:10px 12px;border-radius:10px;margin:10px 0}
+.two,.status{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:9px 0}
+label.pick{border:1px dashed #79a194;background:#eef6f1;min-height:62px}
+.pick input,.status input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+#preview{width:100%;max-height:210px;object-fit:contain;border-radius:10px;background:#f3f5f3}
+.status{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.status label{display:grid;text-align:center;align-content:center;border-radius:10px;min-height:48px;border:1px solid var(--line);font-size:14px;cursor:pointer}
+.status label:has(:focus-visible){outline:2px solid #daa344}
+.status label:has(:checked){border-color:var(--green);color:var(--green);background:#e8f0f6;font-weight:650;box-shadow:inset 0 0 0 1px var(--green)}
+#work>label{display:block;font-size:14px;margin:10px 0}
+#work textarea,#work input[type=text]{display:block;font-size:16px;margin-top:4px}
+#submit{width:100%;min-height:52px}
+#toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:#152f2b;color:white;padding:12px 18px;border-radius:14px;width:max-content;max-width:90%}
+body .sqr-mask .sqr-btn,body .sqr-mask .sqr-input{min-height:44px;min-width:44px}
+@media(max-width:540px){dialog{margin:auto auto 0;border-radius:22px 22px 0 0}}
+@media(max-width:355px){.wrap{padding-inline:12px}#finder button{padding:0 8px}#finder input{padding-inline:8px}.row{gap:7px}}
+[hidden]{display:none!important}.brand img{border-radius:7px}
+@media print,(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media print{#digest,details,.toast,.acts,#tags,#comment{display:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="line"><b>现场施工</b><span id="online" role="status">连接中</span></div>
+  <h1 id="name">点位打卡</h1><p id="venue"></p>
+  <div class="spec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg><span id="power">用电规格待确认</span></div>
+  <div class="line"><span id="progress">正在加载点位</span><span id="percent"></span></div>
+  <progress id="bar" aria-label="安装进度" value="0" max="1"></progress>
+</div></header>
+<main class="wrap">
+  <form id="finder">
+    <button id="scan" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M2 12h20M7 7h2m6 0h2M7 17h2m6 0h2"/></svg>扫点位码</button>
+    <input id="code" placeholder="输入 P01" aria-label="点位编号" maxlength="64" autocomplete="off" autocapitalize="characters">
+    <button>定位</button>
+  </form>
+  <div id="message" class="alert" role="alert" hidden></div>
+  <div id="groups"></div>
+  <footer>现场照片仅限项目内部使用</footer>
+</main>
+<dialog id="sheet" aria-labelledby="point">
+  <form id="work">
+    <div class="line"><b id="point"></b><button id="close" type="button" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <h2>01　核对尺寸与位置</h2>
+    <p id="dimensions"></p><div id="remark" class="alert" hidden></div>
+    <h2>02　拍摄现场</h2>
+    <img id="preview" alt="待提交的现场照片" hidden>
+    <div class="two">
+      <label class="pick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></svg>拍照<input id="camera" type="file" accept="image/*" capture="environment"></label>
+      <label class="pick">从相册选图<input id="album" type="file" accept="image/*"></label>
+    </div>
+    <h2>03　确认安装情况</h2>
+    <div class="status" role="group" aria-label="现场状态">
+      <label><input type="radio" name="status" value="done" checked>已装好</label>
+      <label><input type="radio" name="status" value="missing">缺件待补</label>
+      <label><input type="radio" name="status" value="mismatch">与图不符</label>
+    </div>
+    <label>施工备注<textarea id="note" rows="2" maxlength="500" placeholder="缺哪件、改哪里（选填）"></textarea></label>
+    <label>师傅姓名<input type="text" id="operator" maxlength="60" autocomplete="name" required placeholder="填写实际打卡人"></label>
+    <div class="alert" role="alert" id="warning" hidden></div>
+    <button id="submit" class="primary" type="submit">提交打卡</button>
+  </form>
+</dialog>
+<div role="status" id="toast" hidden></div>
+<script src="./qr-scanner.js"></script>
+<script type="module" src="./crew.js"></script>
+</body>
+</html>

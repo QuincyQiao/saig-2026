@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>平安街区 · 街面救助手机端（SAIG 2026 #03）</title>
+  <link rel="stylesheet" href="./public/dual-shell.css" />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --line: #dbe3ee;
+      --ink: #0f172a;
+      --muted: #475569;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --ok: #15803d;
+      --ok-bg: #f0fdf4;
+      --blue: #1d4ed8;
+      --blue-bg: #eff6ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+      padding-bottom: 28px;
+    }
+    .p-header {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 12px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      border-bottom: 1px solid #1e293b;
+    }
+    .p-header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .p-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0;
+    }
+    .p-sub {
+      font-size: 11px;
+      color: #cbd5e1;
+      margin-top: 3px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .p-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      background: rgba(34, 197, 94, 0.2);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      white-space: nowrap;
+    }
+    .p-badge.warn {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fde68a;
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+    .p-nav-links {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    body.is-embed .p-nav-links { display: none; }
+    .p-nav-links a, .p-nav-links button {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.1);
+      color: #f8fafc;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .p-wrap {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 12px;
+      display: grid;
+      gap: 12px;
+    }
+    .p-kpi-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .p-kpi {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .p-kpi span {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .p-kpi strong {
+      font-size: 20px;
+      color: var(--ink);
+    }
+    .p-kpi.danger strong { color: var(--danger); }
+    .p-kpi.ok strong { color: var(--ok); }
+    .p-section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #1e293b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 2px 2px 0;
+    }
+    .p-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+    .p-card.is-urgent {
+      border-left: 5px solid var(--danger);
+    }
+    .p-card.is-arrived {
+      border-left: 5px solid #ea580c;
+    }
+    .p-card.is-closed {
+      border-left: 5px solid var(--ok);
+    }
+    .p-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .p-loc {
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .p-meta {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .p-chip {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .p-chip.dispatched { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca; }
+    .p-chip.arrived { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+    .p-chip.rescued_120 { background: var(--blue-bg); color: var(--blue); border: 1px solid #bfdbfe; }
+    .p-chip.verified_safe { background: var(--ok-bg); color: var(--ok); border: 1px solid #bbf7d0; }
+    .p-chip.pending { background: var(--warn-bg); color: var(--warn); border: 1px solid #fde68a; }
+
+    .p-timer-red {
+      background: var(--danger-bg);
+      border: 1px solid #fecaca;
+      border-radius: 9px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+    }
+    .p-timer-red-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: #991b1b;
+      margin-bottom: 5px;
+    }
+    .p-timer-track {
+      height: 8px;
+      background: #fee2e2;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .p-timer-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #ef4444, #b91c1c);
+    }
+    .p-snap {
+      background: #0f172a;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 8px;
+      border: 1px solid #cbd5e1;
+    }
+    .p-snap canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .p-plain {
+      background: var(--warn-bg);
+      border: 1px solid #fde68a;
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: #451a03;
+      margin-bottom: 10px;
+    }
+    .p-quick-notes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .p-quick-btn {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      color: #334155;
+      cursor: pointer;
+    }
+    .p-input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+    .p-btn-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    .p-btn-two {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .p-btn {
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .p-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .p-btn.step1 { background: #ea580c; color: #fff; }
+    .p-btn.step1.done { background: #fed7aa; color: #9a3412; }
+    .p-btn.rescue { background: #dc2626; color: #fff; }
+    .p-btn.safe { background: #15803d; color: #fff; }
+    .p-sop {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .p-sop strong { color: var(--ink); }
+    .p-sop ul { margin: 6px 0 0; padding-left: 18px; }
+    .p-sop li { margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <header class="p-header">
+    <div class="p-header-top">
+      <div>
+        <h1 class="p-title">平安街区 · 街面救助手机端</h1>
+      </div>
+      <span class="p-badge" id="patrol-sse-badge">离线局域网连接中</span>
+    </div>
+    <div class="p-sub">
+      <span>执行单元：街面救助小组-A1</span>
+      <span>·</span>
+      <span>零人脸 · 匿名轮廓</span>
+      <span>·</span>
+      <span>仅作救助协同</span>
+    </div>
+    <div class="p-nav-links">
+      <a href="/">返回指挥复核台</a>
+      <a href="/split.html">双端同屏视图</a>
+      <button type="button" id="btn-patrol-refresh">手动刷新任务</button>
+    </div>
+  </header>
+
+  <main class="p-wrap">
+    <section class="p-kpi-row">
+      <div class="p-kpi danger">
+        <span>待赶赴救助</span>
+        <strong id="pk-dispatched">0</strong>
+      </div>
+      <div class="p-kpi">
+        <span>已到场核实</span>
+        <strong id="pk-arrived">0</strong>
+      </div>
+      <div class="p-kpi ok">
+        <span>已闭环处置</span>
+        <strong id="pk-closed">0</strong>
+      </div>
+    </section>
+
+    <div class="p-section-title">
+      <span>一、指挥席实时派警任务</span>
+      <span style="font-size:11px;color:var(--muted);" id="patrol-last-sync">同步中</span>
+    </div>
+    <section id="patrol-active-list"></section>
+
+    <div class="p-section-title">
+      <span>二、待指挥席复核关注（预备提醒）</span>
+      <span style="font-size:11px;color:var(--muted);">待点击「确认派员赶赴」</span>
+    </div>
+    <section id="patrol-pending-list"></section>
+
+    <div class="p-section-title">
+      <span>三、街面核实闭环记录</span>
+    </div>
+    <section id="patrol-closed-list"></section>
+
+    <section class="p-sop">
+      <strong>街面救助闭环处置指引（平安街区离线协同）</strong>
+      <ul>
+        <li>收到指挥席派发截图、点位与倒地持续秒数后，先点击<strong>「已赶赴到场」</strong>同步至指挥大屏。</li>
+        <li>现场核实确需急救时，点击<strong>「已联系120救助」</strong>；若系居民蹲坐歇脚或系鞋带无碍，点击<strong>「实为蹲坐歇脚无碍」</strong>自动消除提醒。</li>
+        <li>全程使用匿名目标编号（如 目标 01），严禁采集人脸或个人身份信息，数据 100% 留存本地局域网。</li>
+      </ul>
+    </section>
+  </main>
+
+  <script type="module" src="./public/patrol.js"></script>
+</body>
+</html>

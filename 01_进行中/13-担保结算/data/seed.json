@@ -1,0 +1,35 @@
+{
+  "schema": "saig-tuntun-seed/v1",
+  "notice": "仅虚拟校园互助积分沙盒 · 不接真实支付；以下 20 名同学全部为虚构角色，不含任何真实学生信息。",
+  "amountUnit": "cent",
+  "amountUnitNote": "所有金额字段均为整数「分」：1.00 积分 = 100 分，避免浮点误差。available=可用余额，frozen=担保冻结中，dailyUsed=当日已下单累计。",
+  "config": {
+    "singleLimitCents": 5000,
+    "dailyLimitCents": 20000,
+    "timeoutSeconds": 180
+  },
+  "escrowAccount": { "id": "ESCROW_POOL", "name": "平台担保托管账户" },
+  "mintAccount": { "id": "MINT_ISSUER", "name": "虚拟积分发行方（沙盒）" },
+  "students": [
+    { "id": "S01", "name": "林小满", "nickname": "豚豚#01", "dorm": "虚拟竹园-1栋", "grade": "大一", "available": 32000, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S02", "name": "周一禾", "nickname": "豚豚#02", "dorm": "虚拟竹园-1栋", "grade": "大二", "available": 28000, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S03", "name": "陈可乐", "nickname": "豚豚#03", "dorm": "虚拟竹园-2栋", "grade": "大三", "available": 30000, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S04", "name": "王不二", "nickname": "豚豚#04", "dorm": "虚拟竹园-2栋", "grade": "大一", "available": 26000, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S05", "name": "赵晴川", "nickname": "豚豚#05", "dorm": "虚拟梅园-1栋", "grade": "大四", "available": 34000, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S06", "name": "孙木木", "nickname": "豚豚#06", "dorm": "虚拟梅园-1栋", "grade": "大二", "available": 30000, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S07", "name": "李半夏", "nickname": "豚豚#07", "dorm": "虚拟梅园-2栋", "grade": "研一", "available": 31000, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S08", "name": "吴小豆", "nickname": "豚豚#08", "dorm": "虚拟梅园-2栋", "grade": "大三", "available": 29000, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S09", "name": "郑知秋", "nickname": "豚豚#09", "dorm": "虚拟桂园-1栋", "grade": "大一", "available": 33000, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S10", "name": "冯星河", "nickname": "豚豚#10", "dorm": "虚拟桂园-1栋", "grade": "大二", "available": 27000, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S11", "name": "何青柠", "nickname": "豚豚#11", "dorm": "虚拟桂园-2栋", "grade": "大三", "available": 30000, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S12", "name": "许乐乐", "nickname": "豚豚#12", "dorm": "虚拟桂园-2栋", "grade": "大四", "available": 30000, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S13", "name": "宋南风", "nickname": "豚豚#13", "dorm": "虚拟枫园-1栋", "grade": "研二", "available": 25000, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S14", "name": "唐果果", "nickname": "豚豚#14", "dorm": "虚拟枫园-1栋", "grade": "大一", "available": 35000, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S15", "name": "韩暖暖", "nickname": "豚豚#15", "dorm": "虚拟枫园-2栋", "grade": "大二", "available": 30500, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S16", "name": "曹小鹿", "nickname": "豚豚#16", "dorm": "虚拟枫园-2栋", "grade": "大三", "available": 29500, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S17", "name": "彭一苇", "nickname": "豚豚#17", "dorm": "虚拟松园-1栋", "grade": "大四", "available": 31500, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S18", "name": "吕糯米", "nickname": "豚豚#18", "dorm": "虚拟松园-1栋", "grade": "大一", "available": 28500, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S19", "name": "苏晚晚", "nickname": "豚豚#19", "dorm": "虚拟松园-2栋", "grade": "大二", "available": 30000, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true },
+    { "id": "S20", "name": "蒋豆包", "nickname": "豚豚#20", "dorm": "虚拟松园-2栋", "grade": "研一", "available": 30000, "frozen": 0, "dailyUsed": 0, "dailyDate": null, "fictional": true }
+  ]
+}

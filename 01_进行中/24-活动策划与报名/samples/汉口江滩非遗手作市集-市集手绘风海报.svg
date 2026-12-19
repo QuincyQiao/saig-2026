@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 750 1050" width="750" height="1050" data-register-url="http://localhost:8824/register/act-jiangtan-heritage" data-aigc="AI生成合成" role="img" aria-label="AI生成合成的活动海报">
+  <title>AI生成合成内容 · 活动海报</title>
+  <metadata id="aigc-label">{"AIGC":{"Label":"1","ContentProducer":"江岸区墨以文化·文化活动策划和报名助手","ProduceID":"cc6eab9743105167","ReservedCode1":"","ContentPropagator":"","PropagateID":"","ReservedCode2":""}}</metadata>
+  <!-- 暖宣纸市集底色 -->
+  <rect width="750" height="1050" fill="#F7EFE2"/>
+
+  <!-- 顶部江风彩旗与波浪手绘感纹样 -->
+  <path d="M0 0 H750 V168 Q620 202 490 168 T240 168 T0 182 Z" fill="#B23A2B"/>
+  <path d="M0 154 Q130 124 260 154 T520 154 T750 144 V178 Q620 212 490 178 T240 178 T0 192 Z" fill="#D98B43" opacity="0.55"/>
+
+  <!-- 装饰圆灯笼与星星点缀 -->
+  <g fill="#FAF3E6" opacity="0.9">
+    <circle cx="92" cy="76" r="22"/><rect x="84" y="48" width="16" height="6" rx="2"/>
+    <circle cx="658" cy="84" r="22"/><rect x="650" y="56" width="16" height="6" rx="2"/>
+    <circle cx="152" cy="48" r="4"/><circle cx="598" cy="52" r="4"/>
+  </g>
+  <text x="375" y="76" text-anchor="middle" font-family="'PingFang SC',sans-serif" font-size="15" font-weight="600" fill="#FAF3E6" letter-spacing="5">江岸区墨以文化</text>
+  <text x="375" y="114" text-anchor="middle" font-family="'Songti SC','PingFang SC',serif" font-size="24" font-weight="700" fill="#FFFDF9" letter-spacing="4">江 岸 烟 火 · 文 化 雅 集 邀 请 券</text>
+
+  <!-- 复古票根主体卡片 -->
+  <g>
+    <rect x="54" y="218" width="642" height="744" rx="14" fill="#FFFDF9" stroke="#C9B79C" stroke-width="2"/>
+    <!-- 票根撕裂线左右半圆缺口 -->
+    <circle cx="54" cy="686" r="22" fill="#F7EFE2" stroke="#C9B79C" stroke-width="2"/>
+    <circle cx="696" cy="686" r="22" fill="#F7EFE2" stroke="#C9B79C" stroke-width="2"/>
+    <!-- 遮盖外框线形成真实缺口 -->
+    <rect x="30" y="660" width="24" height="52" fill="#F7EFE2"/>
+    <rect x="696" y="660" width="24" height="52" fill="#F7EFE2"/>
+    <line x1="86" y1="686" x2="664" y2="686" stroke="#C9B79C" stroke-width="2" stroke-dasharray="8 7"/>
+  </g>
+
+  <!-- 朱砂竖印章 -->
+  <g transform="translate(612, 248)">
+    <rect width="46" height="118" rx="4" fill="none" stroke="#B23A2B" stroke-width="2.5"/>
+    <text x="23" y="34" text-anchor="middle" font-family="'Songti SC',serif" font-size="20" font-weight="700" fill="#B23A2B">墨</text>
+    <text x="23" y="62" text-anchor="middle" font-family="'Songti SC',serif" font-size="20" font-weight="700" fill="#B23A2B">以</text>
+    <text x="23" y="90" text-anchor="middle" font-family="'Songti SC',serif" font-size="20" font-weight="700" fill="#B23A2B">文</text>
+    <text x="23" y="110" text-anchor="middle" font-family="'Songti SC',serif" font-size="14" font-weight="700" fill="#B23A2B">化</text>
+  </g>
+
+  <!-- 票根内主标题 -->
+  <text x="375" y="344" text-anchor="middle" font-family="'Songti SC','STSong','PingFang SC',serif" font-size="48" font-weight="700" fill="#2A211B" letter-spacing="3">汉口江滩非遗手作</text><text x="375" y="406" text-anchor="middle" font-family="'Songti SC','STSong','PingFang SC',serif" font-size="48" font-weight="700" fill="#2A211B" letter-spacing="3">市集</text>
+
+  <!-- 副标题胶囊 -->
+  <rect x="135" y="514" width="480" height="44" rx="22" fill="#F5E9D6"/>
+  <text x="375" y="542" text-anchor="middle" font-family="'PingFang SC',sans-serif" font-size="17" font-weight="500" fill="#7D4E24">江风与匠心相遇 · 汉绣/大漆/剪纸微工坊</text>
+
+  <!-- 手绘波浪装饰线 + 限额标签 -->
+  <path d="M180 598 Q228 584 276 598 T372 598 T468 598 T564 598" fill="none" stroke="#264653" stroke-width="2" opacity="0.65"/>
+  <text x="375" y="642" text-anchor="middle" font-family="'PingFang SC',sans-serif" font-size="16" font-weight="600" fill="#264653" letter-spacing="2">限额 40 席 · 预约留位 · 报满即止</text>
+
+  <!-- 票根下半副联：时间地点 + 真二维码 -->
+  <g transform="translate(94, 738)">
+    <text x="0" y="22" font-family="'PingFang SC',sans-serif" font-size="13" font-weight="700" fill="#B23A2B">活动时间</text>
+    <text x="0" y="48" font-family="'PingFang SC',sans-serif" font-size="17" font-weight="600" fill="#2A211B">2026年12月27日（周日）10:00 - 16:30</text>
+
+    <text x="0" y="88" font-family="'PingFang SC',sans-serif" font-size="13" font-weight="700" fill="#B23A2B">活动地点</text>
+    <text x="0" y="114" font-family="'PingFang SC',sans-serif" font-size="16.5" fill="#2A211B">江岸区汉口江滩三阳广场林荫步道</text>
+
+    <rect x="0" y="156" width="268" height="28" rx="14" fill="#FBEAE7" stroke="#B23A2B" stroke-width="1"/>
+    <text x="134" y="175" text-anchor="middle" font-family="'PingFang SC',sans-serif" font-size="12.5" font-weight="600" fill="#B23A2B">仅限本活动 · 报名信息不跨活动使用</text>
+  </g>
+
+  <rect x="502" y="730" width="156" height="176" rx="8" fill="#FFFFFF" stroke="#C9B79C" stroke-width="1.5"/>
+  <g transform="translate(514, 742) scale(3.5676)" shape-rendering="crispEdges"><rect width="37" height="37" fill="#FFFFFF"/><path d="M2,2h1v1h-1zM3,2h1v1h-1zM4,2h1v1h-1zM5,2h1v1h-1zM6,2h1v1h-1zM7,2h1v1h-1zM8,2h1v1h-1zM10,2h1v1h-1zM11,2h1v1h-1zM13,2h1v1h-1zM20,2h1v1h-1zM22,2h1v1h-1zM24,2h1v1h-1zM28,2h1v1h-1zM29,2h1v1h-1zM30,2h1v1h-1zM31,2h1v1h-1zM32,2h1v1h-1zM33,2h1v1h-1zM34,2h1v1h-1zM2,3h1v1h-1zM8,3h1v1h-1zM10,3h1v1h-1zM11,3h1v1h-1zM13,3h1v1h-1zM18,3h1v1h-1zM19,3h1v1h-1zM21,3h1v1h-1zM22,3h1v1h-1zM26,3h1v1h-1zM28,3h1v1h-1zM34,3h1v1h-1zM2,4h1v1h-1zM4,4h1v1h-1zM5,4h1v1h-1zM6,4h1v1h-1zM8,4h1v1h-1zM10,4h1v1h-1zM11,4h1v1h-1zM13,4h1v1h-1zM17,4h1v1h-1zM19,4h1v1h-1zM20,4h1v1h-1zM21,4h1v1h-1zM22,4h1v1h-1zM23,4h1v1h-1zM24,4h1v1h-1zM26,4h1v1h-1zM28,4h1v1h-1zM30,4h1v1h-1zM31,4h1v1h-1zM32,4h1v1h-1zM34,4h1v1h-1zM2,5h1v1h-1zM4,5h1v1h-1zM5,5h1v1h-1zM6,5h1v1h-1zM8,5h1v1h-1zM12,5h1v1h-1zM22,5h1v1h-1zM23,5h1v1h-1zM25,5h1v1h-1zM26,5h1v1h-1zM28,5h1v1h-1zM30,5h1v1h-1zM31,5h1v1h-1zM32,5h1v1h-1zM34,5h1v1h-1zM2,6h1v1h-1zM4,6h1v1h-1zM5,6h1v1h-1zM6,6h1v1h-1zM8,6h1v1h-1zM10,6h1v1h-1zM11,6h1v1h-1zM12,6h1v1h-1zM14,6h1v1h-1zM16,6h1v1h-1zM17,6h1v1h-1zM20,6h1v1h-1zM22,6h1v1h-1zM28,6h1v1h-1zM30,6h1v1h-1zM31,6h1v1h-1zM32,6h1v1h-1zM34,6h1v1h-1zM2,7h1v1h-1zM8,7h1v1h-1zM14,7h1v1h-1zM15,7h1v1h-1zM22,7h1v1h-1zM23,7h1v1h-1zM25,7h1v1h-1zM28,7h1v1h-1zM34,7h1v1h-1zM2,8h1v1h-1zM3,8h1v1h-1zM4,8h1v1h-1zM5,8h1v1h-1zM6,8h1v1h-1zM7,8h1v1h-1zM8,8h1v1h-1zM10,8h1v1h-1zM12,8h1v1h-1zM14,8h1v1h-1zM16,8h1v1h-1zM18,8h1v1h-1zM20,8h1v1h-1zM22,8h1v1h-1zM24,8h1v1h-1zM26,8h1v1h-1zM28,8h1v1h-1zM29,8h1v1h-1zM30,8h1v1h-1zM31,8h1v1h-1zM32,8h1v1h-1zM33,8h1v1h-1zM34,8h1v1h-1zM11,9h1v1h-1zM13,9h1v1h-1zM15,9h1v1h-1zM16,9h1v1h-1zM21,9h1v1h-1zM24,9h1v1h-1zM2,10h1v1h-1zM5,10h1v1h-1zM6,10h1v1h-1zM7,10h1v1h-1zM8,10h1v1h-1zM9,10h1v1h-1zM10,10h1v1h-1zM12,10h1v1h-1zM17,10h1v1h-1zM18,10h1v1h-1zM19,10h1v1h-1zM21,10h1v1h-1zM22,10h1v1h-1zM25,10h1v1h-1zM26,10h1v1h-1zM27,10h1v1h-1zM30,10h1v1h-1zM32,10h1v1h-1zM33,10h1v1h-1zM34,10h1v1h-1zM3,11h1v1h-1zM4,11h1v1h-1zM6,11h1v1h-1zM7,11h1v1h-1zM10,11h1v1h-1zM12,11h1v1h-1zM13,11h1v1h-1zM14,11h1v1h-1zM16,11h1v1h-1zM17,11h1v1h-1zM21,11h1v1h-1zM22,11h1v1h-1zM25,11h1v1h-1zM29,11h1v1h-1zM30,11h1v1h-1zM31,11h1v1h-1zM32,11h1v1h-1zM33,11h1v1h-1zM2,12h1v1h-1zM3,12h1v1h-1zM6,12h1v1h-1zM8,12h1v1h-1zM9,12h1v1h-1zM13,12h1v1h-1zM16,12h1v1h-1zM17,12h1v1h-1zM19,12h1v1h-1zM20,12h1v1h-1zM22,12h1v1h-1zM23,12h1v1h-1zM24,12h1v1h-1zM25,12h1v1h-1zM26,12h1v1h-1zM27,12h1v1h-1zM30,12h1v1h-1zM31,12h1v1h-1zM32,12h1v1h-1zM33,12h1v1h-1zM34,12h1v1h-1zM2,13h1v1h-1zM3,13h1v1h-1zM4,13h1v1h-1zM12,13h1v1h-1zM16,13h1v1h-1zM19,13h1v1h-1zM21,13h1v1h-1zM25,13h1v1h-1zM28,13h1v1h-1zM29,13h1v1h-1zM32,13h1v1h-1zM33,13h1v1h-1zM34,13h1v1h-1zM7,14h1v1h-1zM8,14h1v1h-1zM9,14h1v1h-1zM10,14h1v1h-1zM14,14h1v1h-1zM15,14h1v1h-1zM16,14h1v1h-1zM17,14h1v1h-1zM18,14h1v1h-1zM19,14h1v1h-1zM20,14h1v1h-1zM21,14h1v1h-1zM22,14h1v1h-1zM26,14h1v1h-1zM28,14h1v1h-1zM29,14h1v1h-1zM33,14h1v1h-1zM34,14h1v1h-1zM2,15h1v1h-1zM5,15h1v1h-1zM6,15h1v1h-1zM7,15h1v1h-1zM11,15h1v1h-1zM18,15h1v1h-1zM24,15h1v1h-1zM25,15h1v1h-1zM26,15h1v1h-1zM27,15h1v1h-1zM29,15h1v1h-1zM31,15h1v1h-1zM32,15h1v1h-1zM3,16h1v1h-1zM5,16h1v1h-1zM6,16h1v1h-1zM7,16h1v1h-1zM8,16h1v1h-1zM11,16h1v1h-1zM13,16h1v1h-1zM14,16h1v1h-1zM16,16h1v1h-1zM18,16h1v1h-1zM19,16h1v1h-1zM20,16h1v1h-1zM21,16h1v1h-1zM22,16h1v1h-1zM24,16h1v1h-1zM26,16h1v1h-1zM28,16h1v1h-1zM30,16h1v1h-1zM32,16h1v1h-1zM5,17h1v1h-1zM6,17h1v1h-1zM7,17h1v1h-1zM9,17h1v1h-1zM16,17h1v1h-1zM17,17h1v1h-1zM20,17h1v1h-1zM21,17h1v1h-1zM25,17h1v1h-1zM28,17h1v1h-1zM30,17h1v1h-1zM32,17h1v1h-1zM34,17h1v1h-1zM3,18h1v1h-1zM8,18h1v1h-1zM9,18h1v1h-1zM11,18h1v1h-1zM12,18h1v1h-1zM14,18h1v1h-1zM15,18h1v1h-1zM16,18h1v1h-1zM18,18h1v1h-1zM24,18h1v1h-1zM26,18h1v1h-1zM27,18h1v1h-1zM28,18h1v1h-1zM29,18h1v1h-1zM30,18h1v1h-1zM31,18h1v1h-1zM3,19h1v1h-1zM6,19h1v1h-1zM7,19h1v1h-1zM11,19h1v1h-1zM14,19h1v1h-1zM15,19h1v1h-1zM17,19h1v1h-1zM20,19h1v1h-1zM21,19h1v1h-1zM28,19h1v1h-1zM30,19h1v1h-1zM32,19h1v1h-1zM34,19h1v1h-1zM2,20h1v1h-1zM3,20h1v1h-1zM6,20h1v1h-1zM8,20h1v1h-1zM13,20h1v1h-1zM17,20h1v1h-1zM21,20h1v1h-1zM22,20h1v1h-1zM24,20h1v1h-1zM25,20h1v1h-1zM28,20h1v1h-1zM31,20h1v1h-1zM32,20h1v1h-1zM34,20h1v1h-1zM2,21h1v1h-1zM3,21h1v1h-1zM4,21h1v1h-1zM7,21h1v1h-1zM11,21h1v1h-1zM14,21h1v1h-1zM16,21h1v1h-1zM17,21h1v1h-1zM19,21h1v1h-1zM20,21h1v1h-1zM21,21h1v1h-1zM22,21h1v1h-1zM26,21h1v1h-1zM29,21h1v1h-1zM30,21h1v1h-1zM31,21h1v1h-1zM32,21h1v1h-1zM34,21h1v1h-1zM2,22h1v1h-1zM3,22h1v1h-1zM5,22h1v1h-1zM7,22h1v1h-1zM8,22h1v1h-1zM10,22h1v1h-1zM13,22h1v1h-1zM14,22h1v1h-1zM16,22h1v1h-1zM17,22h1v1h-1zM26,22h1v1h-1zM29,22h1v1h-1zM31,22h1v1h-1zM33,22h1v1h-1zM2,23h1v1h-1zM4,23h1v1h-1zM5,23h1v1h-1zM9,23h1v1h-1zM10,23h1v1h-1zM11,23h1v1h-1zM13,23h1v1h-1zM18,23h1v1h-1zM20,23h1v1h-1zM21,23h1v1h-1zM24,23h1v1h-1zM25,23h1v1h-1zM27,23h1v1h-1zM29,23h1v1h-1zM30,23h1v1h-1zM31,23h1v1h-1zM2,24h1v1h-1zM4,24h1v1h-1zM5,24h1v1h-1zM6,24h1v1h-1zM8,24h1v1h-1zM12,24h1v1h-1zM15,24h1v1h-1zM17,24h1v1h-1zM18,24h1v1h-1zM19,24h1v1h-1zM23,24h1v1h-1zM24,24h1v1h-1zM25,24h1v1h-1zM27,24h1v1h-1zM32,24h1v1h-1zM33,24h1v1h-1zM34,24h1v1h-1zM2,25h1v1h-1zM4,25h1v1h-1zM6,25h1v1h-1zM7,25h1v1h-1zM9,25h1v1h-1zM11,25h1v1h-1zM14,25h1v1h-1zM15,25h1v1h-1zM18,25h1v1h-1zM19,25h1v1h-1zM24,25h1v1h-1zM25,25h1v1h-1zM26,25h1v1h-1zM27,25h1v1h-1zM28,25h1v1h-1zM32,25h1v1h-1zM2,26h1v1h-1zM3,26h1v1h-1zM4,26h1v1h-1zM5,26h1v1h-1zM6,26h1v1h-1zM7,26h1v1h-1zM8,26h1v1h-1zM12,26h1v1h-1zM14,26h1v1h-1zM16,26h1v1h-1zM17,26h1v1h-1zM21,26h1v1h-1zM24,26h1v1h-1zM25,26h1v1h-1zM26,26h1v1h-1zM27,26h1v1h-1zM28,26h1v1h-1zM29,26h1v1h-1zM30,26h1v1h-1zM31,26h1v1h-1zM34,26h1v1h-1zM10,27h1v1h-1zM12,27h1v1h-1zM15,27h1v1h-1zM17,27h1v1h-1zM18,27h1v1h-1zM20,27h1v1h-1zM22,27h1v1h-1zM23,27h1v1h-1zM24,27h1v1h-1zM26,27h1v1h-1zM30,27h1v1h-1zM32,27h1v1h-1zM33,27h1v1h-1zM2,28h1v1h-1zM3,28h1v1h-1zM4,28h1v1h-1zM5,28h1v1h-1zM6,28h1v1h-1zM7,28h1v1h-1zM8,28h1v1h-1zM10,28h1v1h-1zM12,28h1v1h-1zM13,28h1v1h-1zM17,28h1v1h-1zM20,28h1v1h-1zM21,28h1v1h-1zM23,28h1v1h-1zM24,28h1v1h-1zM25,28h1v1h-1zM26,28h1v1h-1zM28,28h1v1h-1zM30,28h1v1h-1zM32,28h1v1h-1zM2,29h1v1h-1zM8,29h1v1h-1zM10,29h1v1h-1zM12,29h1v1h-1zM18,29h1v1h-1zM22,29h1v1h-1zM25,29h1v1h-1zM26,29h1v1h-1zM30,29h1v1h-1zM32,29h1v1h-1zM33,29h1v1h-1zM2,30h1v1h-1zM4,30h1v1h-1zM5,30h1v1h-1zM6,30h1v1h-1zM8,30h1v1h-1zM10,30h1v1h-1zM11,30h1v1h-1zM12,30h1v1h-1zM13,30h1v1h-1zM19,30h1v1h-1zM20,30h1v1h-1zM21,30h1v1h-1zM22,30h1v1h-1zM24,30h1v1h-1zM25,30h1v1h-1zM26,30h1v1h-1zM27,30h1v1h-1zM28,30h1v1h-1zM29,30h1v1h-1zM30,30h1v1h-1zM33,30h1v1h-1zM2,31h1v1h-1zM4,31h1v1h-1zM5,31h1v1h-1zM6,31h1v1h-1zM8,31h1v1h-1zM10,31h1v1h-1zM11,31h1v1h-1zM13,31h1v1h-1zM14,31h1v1h-1zM16,31h1v1h-1zM19,31h1v1h-1zM21,31h1v1h-1zM22,31h1v1h-1zM23,31h1v1h-1zM27,31h1v1h-1zM31,31h1v1h-1zM33,31h1v1h-1zM34,31h1v1h-1zM2,32h1v1h-1zM4,32h1v1h-1zM5,32h1v1h-1zM6,32h1v1h-1zM8,32h1v1h-1zM13,32h1v1h-1zM14,32h1v1h-1zM15,32h1v1h-1zM18,32h1v1h-1zM21,32h1v1h-1zM22,32h1v1h-1zM24,32h1v1h-1zM25,32h1v1h-1zM26,32h1v1h-1zM27,32h1v1h-1zM29,32h1v1h-1zM30,32h1v1h-1zM31,32h1v1h-1zM33,32h1v1h-1zM34,32h1v1h-1zM2,33h1v1h-1zM8,33h1v1h-1zM11,33h1v1h-1zM14,33h1v1h-1zM16,33h1v1h-1zM17,33h1v1h-1zM18,33h1v1h-1zM21,33h1v1h-1zM28,33h1v1h-1zM30,33h1v1h-1zM31,33h1v1h-1zM32,33h1v1h-1zM33,33h1v1h-1zM34,33h1v1h-1zM2,34h1v1h-1zM3,34h1v1h-1zM4,34h1v1h-1zM5,34h1v1h-1zM6,34h1v1h-1zM7,34h1v1h-1zM8,34h1v1h-1zM10,34h1v1h-1zM11,34h1v1h-1zM12,34h1v1h-1zM13,34h1v1h-1zM18,34h1v1h-1zM19,34h1v1h-1zM21,34h1v1h-1zM22,34h1v1h-1zM24,34h1v1h-1zM25,34h1v1h-1zM26,34h1v1h-1zM27,34h1v1h-1zM29,34h1v1h-1z" fill="#2A211B"/></g>
+  <text x="580" y="894" text-anchor="middle" font-family="'PingFang SC',sans-serif" font-size="12" font-weight="600" fill="#B23A2B">扫码领券报名</text>
+
+  <!-- 底部合规角标 -->
+  <text x="64" y="1008" font-family="'PingFang SC',sans-serif" font-size="11.5" fill="#7D7062">本海报仅用于「汉口江滩非遗手作市集」单次活动宣传</text>
+  <text x="686" y="1008" text-anchor="end" font-family="'PingFang SC',sans-serif" font-size="11.5" fill="#7D7062">AI生成合成内容 · AI辅助排版标识</text>
+
+  <!-- 显式 AIGC 标识角标（勿删） -->
+  <g id="aigc-explicit-label">
+    <rect x="636" y="4" width="108" height="24" rx="4" fill="#1E1B18" fill-opacity="0.82"/>
+    <text x="690" y="21" text-anchor="middle" font-family="'PingFang SC',sans-serif" font-size="13" font-weight="600" fill="#FFFFFF" letter-spacing="1">AI生成</text>
+  </g>
+</svg>
