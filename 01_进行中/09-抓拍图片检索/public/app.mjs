@@ -1,4 +1,5 @@
 window.addEventListener('drop',e=>{e.preventDefault();e.stopImmediatePropagation()},true);
+import {extraConditions} from './appearance.mjs'
 import {cameras,cameraId,examples,parse,describe,refusal} from './query.mjs'
 const $=id=>document.getElementById(id)
 const api=path=>'./api/'+path
@@ -94,6 +95,7 @@ function conditions(f){
   if(f.upper||f.garment)out.push(['shirt','衣着','上装 '+(f.upper||'')+(f.garment||(f.upper?'上衣':''))])
   if(f.lower||f.bottom)out.push(['shirt','衣着','下装 '+(f.lower||'')+(f.bottom||(f.lower?'下装':''))])
   for(const it of f.items||[])out.push(['bag','随身物品',(it.color||'')+it.kind])
+  for(const [label,value] of extraConditions(f))out.push(['shirt',label,value])
   if(f.count)out.push(['users','人数',f.count===1?'单人':f.count+' 人同行'])
   return out
 }
@@ -456,6 +458,7 @@ function sync(){
   for(const id of ['from','to','camera'])$(id).value=f[id]
 }
 function clearResults(){
+  $('undoFilter')?.remove()
   selected.clear();current=[];cards.clear();ranks=new Map();selection()
   $('handoffMsg').hidden=true
   $('grid').replaceChildren();$('count').textContent=0;$('duration').textContent=''
@@ -463,6 +466,25 @@ function clearResults(){
 function busy(on){
   if(on)$('results').dataset.busy=''
   else delete $('results').dataset.busy
+}
+let undoFilter=null
+function offerSearch(offer,query){
+  $('undoFilter')?.remove()
+  if(undoFilter&&query.q===undoFilter.next&&query.review===undoFilter.review){
+    const back=el('button','btn','恢复原条件')
+    back.id='undoFilter';back.type='button'
+    back.onclick=()=>{$('q').value=undoFilter.q;undoFilter=null;search()}
+    $('parsed').after(back)
+  }else undoFilter=null
+  if(!offer?.query)return
+  const pick=el('button','btn','放宽'+offer.label+'，查看 '+offer.hits+' 张')
+  pick.type='button';pick.id='applyFilter'
+  pick.onclick=()=>{
+    undoFilter={...query,next:offer.query}
+    $('q').value=offer.query;search()
+  }
+  const row=el('div')
+  row.append(pick);$('grid').firstElementChild?.append(row)
 }
 async function search(retain=false){
   clearTimeout(typing)
@@ -484,10 +506,11 @@ async function search(retain=false){
     $('count').textContent=current.length
     $('duration').textContent='图库共 '+data.total+' 张'
     $('grid').replaceChildren(...current.map(card))
-    if(!current.length)$('grid').append(el('div','grid-empty','没有同时符合全部条件的图片，可放宽时段或减少外观条件。'))
+    if(!current.length)$('grid').append(el('div','grid-empty',data.suggestion?'没有同时符合全部条件的图片。'+data.suggestion:'没有同时符合全部条件的图片，可放宽时段或减少外观条件。'))
     selection()
     setOnline(true)
     renderParsed('final')
+    offerSearch(data.offer,query)
   }catch(e){
     if(ticket!==sequence)return
     busy(false)

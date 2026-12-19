@@ -40,7 +40,7 @@ export async function callWorkAI(orderId, {
   if (!socketPath && !httpUrl) {
     return { ok: false, latencyMs: 0, reason: 'no-socket' };
   }
-  timeoutMs = Math.min(1220, Math.max(1, Math.floor(Number(timeoutMs)||1220)));
+  timeoutMs = Math.min(18000, Math.max(1, Math.floor(Number(timeoutMs)||1220)));
   const payload = JSON.stringify({
     consent: true,
     action,

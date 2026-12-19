@@ -105,7 +105,7 @@
     a.aiUse = byId(D.AI_USE, raw.aiUse) ? raw.aiUse : DEFAULTS.aiUse;
     var b = raw.budget || {};
     var custom = num(b.custom);
-    a.budget = { tier: byId(D.BUDGETS, b.tier) ? b.tier : (custom > 0 ? null : DEFAULTS.budget.tier), custom: custom > 0 ? Math.round(custom * 10) / 10 : null };
+    a.budget = { tier: byId(D.BUDGETS, b.tier) ? b.tier : (custom > 0 ? null : DEFAULTS.budget.tier), custom: custom > 0 ? Math.round(custom * 10000) / 10000 : null };
     a.timeline = byId(D.TIMELINES, raw.timeline) ? raw.timeline : DEFAULTS.timeline;
     a.compliance = byId(D.COMPLIANCE, raw.compliance) ? raw.compliance : DEFAULTS.compliance;
     return a;
@@ -117,7 +117,7 @@
   }
 
   function budgetMax(a) {
-    if (a.budget.custom) return a.budget.custom * 10000;
+    if (a.budget.custom) return Math.round(a.budget.custom * 10000);
     return byId(D.BUDGETS, a.budget.tier).max;
   }
   function budgetLabel(a) {
@@ -753,7 +753,310 @@
   var PROMISE_RE = /(提升|提高|节省|节约|降低|减少|增长|增加|增收|回报|ROI|收益)[^，。；\n<]{0,8}?\d+(\.\d+)?\s*(%|％|万|倍|元)/;
   function findPromise(text) { var m = PROMISE_RE.exec(String(text)); return m ? m[0] : null; }
 
+  /* ---------- 3. 自然语言 10 维抽取规则引擎（离线纯规则） ---------- */
+  var EXTRA_IND_KW = {
+    mfg: ['齿轮', '机加工', '注塑', '汽配', '纺织', '印刷', '化工', '铸造', '金属', '精密', '装配', '流水线', '车间'],
+    food: ['食堂', '西餐', '烧烤', '快餐', '面馆', '湘菜', '川菜', '粤菜', '饮品', '外卖', '门店堂食', '点餐'],
+    retail: ['百货', '美妆', '零食', '生鲜', '专卖店', '商超', '加盟店', '零售店'],
+    property: ['小区', '业主', '写字楼', '园区', '物业费', '保洁', '保安', '安保', '业委会'],
+    service: ['税务', '审计', '记账', '猎头', '人力外包', '广告公司', '法务', '顾问', '财税代理'],
+    logistics: ['专线', '车队', '分拣', '供应链', '干线', '干线运输', '发货', '仓库'],
+    health: ['牙医', '医美', '药房', '药店', '理疗', '护理', '住院', '门诊'],
+    edu: ['托育', '考研', '职业培训', '少儿', '研学', '托管', '招生', '教务']
+  };
+
+  var EXTRA_PAIN_KW = {
+    quote: ['算成本', '做预算单', '报价单', '核价慢', '报价靠'],
+    qc: ['品控', '良率', '抽检', '质检拍照', '不合格品'],
+    maint: ['机器坏', '检修', '维修经验', '设备维护', '修设备'],
+    cs: ['回复不过来', '咨询太多', '客服压力', '问来问去', '解答'],
+    review: ['美团', '大众点评', '差评多', '客诉', '差评回复'],
+    forecast: ['备货', '进货', '积压', '临期', '报废', '缺料'],
+    training: ['带新人', '流动性大', '标准走样', '操作不规范', '老带新'],
+    ticket: ['工单乱', '漏修', '派工', '维修单', '报事'],
+    billing: ['催费', '物业费', '收款', '未交', '账单核对'],
+    docs: ['审合同', '录单', '手抄', '单子多', '发票整理', '报销单'],
+    report: ['做周报', '做月报', '汇总数据', '出报表', '盘点表'],
+    marketing: ['写推广', '发圈', '招揽', '种草', '内容慢'],
+    schedule: ['排班表', '调班', '排课表', '班次', '轮休'],
+    knowledge: ['查手册', '翻文件', '制度不清', '找资料慢', '问行政']
+  };
+
+  var SYS_KW = [
+    { id: 'erp', kw: ['ERP', 'erp', '用友', '金蝶', 'SAP', 'sap', '进销存', '管家婆'] },
+    { id: 'pos', kw: ['收银', '点单', 'POS', 'pos', '美团收银', '客如云', '二维火'] },
+    { id: 'crm', kw: ['CRM', 'crm', '会员系统', '有赞', '客情'] },
+    { id: 'oa', kw: ['OA', 'oa', '钉钉', '飞书', '泛微', '致远'] },
+    { id: 'mes', kw: ['MES', 'mes', '设备管理', 'WMS', 'wms'] },
+    { id: 'ticket', kw: ['工单系统', '物业系统', '报修系统'] },
+    { id: 'finance', kw: ['财务软件', '会计软件', '金蝶云星辰', '账套'] },
+    { id: 'excel', kw: ['Excel', 'excel', 'EXCEL', 'WPS', 'wps', '表格', '电子表'] },
+    { id: 'wechat', kw: ['企业微信', '企微', '微信群', '微信'] },
+    { id: 'none', kw: ['没有系统', '无系统', '基本没用软件', '纯手工', '全靠纸'] }
+  ];
+
+  function cleanCompanyCandidate(raw) {
+    return String(raw || '')
+      .replace(/^[\s：:，,。、“"']+|[\s：:，,。、“"']+$/g, '')
+      .replace(/^(?:我们是|我是|本公司是|企业名称为|公司叫|叫|位于[^，。]{1,8}的)/, '')
+      .trim()
+      .slice(0, 40);
+  }
+
+  function extractCompanyName(text) {
+    var t = String(text || '').trim();
+    if (!t) return '';
+    var mLabel = /(?:企业名称|公司名称|企业简称|单位名称|公司)[：:\s]+([^\n，,。；;]{2,28})/.exec(t);
+    if (mLabel && mLabel[1]) {
+      var c0 = cleanCompanyCandidate(mLabel[1]);
+      if (c0.length >= 2) return c0;
+    }
+    var mIntro = /(?:我们是|我是|本公司叫|公司叫|帮我诊断一下|诊断)\s*([^\n，,。；;]{2,24}?)(?:[，,。；;\s]|$)/.exec(t);
+    if (mIntro && mIntro[1]) {
+      var c1 = cleanCompanyCandidate(mIntro[1]);
+      if (c1.length >= 2 && !/^(做|搞|一家|一个|目前|大概)/.test(c1)) return c1;
+    }
+    var mOrg = /([\u4e00-\u9fa5A-Za-z0-9·]{2,20}(?:有限责任公司|股份有限公司|有限公司|集团公司|集团|机械厂|加工厂|齿轮厂|包装厂|电子厂|配件厂|工厂|门店连锁|餐饮连锁|连锁|小馆|餐厅|饭店|面馆|物业服务|物业|社区服务|诊所|口腔|医院|事务所|律所|学校|培训中心|工作室))/.exec(t);
+    if (mOrg && mOrg[1]) return cleanCompanyCandidate(mOrg[1]);
+    return '';
+  }
+
+  function extractIndustry(text, companyName) {
+    var combo = String(text || '') + ' ' + String(companyName || '');
+    var best = detectIndustry(combo);
+    if (best !== 'other') return best;
+    var topId = 'other', topScore = 0;
+    Object.keys(EXTRA_IND_KW).forEach(function (id) {
+      var hit = 0;
+      EXTRA_IND_KW[id].forEach(function (k) { if (combo.indexOf(k) >= 0) hit++; });
+      if (hit > topScore) { topScore = hit; topId = id; }
+    });
+    if (topId !== 'other') return topId;
+    var rawInd = D.INDUSTRIES.find(function (x) { return x.id !== 'other' && combo.indexOf(x.label.slice(0, 2)) >= 0; });
+    return rawInd ? rawInd.id : '';
+  }
+
+  function extractSize(text) {
+    var t = String(text || '');
+    if (/20\s*人(?:以内|以下)|不到\s*20\s*人|十几个?人|几个人|小团队|夫妻店/.test(t)) return 'xs';
+    if (/301\s*人(?:以上|及以上)|300\s*(?:多|余)?人以上|上千人|几百上千|五百人|800\s*人|1000\s*人/.test(t)) return 'l';
+    var mNum = /(?<!\d)(\d{1,5})\s*(?:多|余|来|左右)?\s*(?:名员工|位员工|名同事|名职员|人)(?!民币|天|时|次|工|月)/.exec(t);
+    if (mNum) {
+      var n = Number(mNum[1]);
+      if (n > 0) {
+        if (n <= 20) return 'xs';
+        if (n <= 100) return 's';
+        if (n <= 300) return 'm';
+        return 'l';
+      }
+    }
+    if (/一两百人|上百人|百来人|两百人/.test(t)) return 'm';
+    if (/几十人|三五十人|五六十人|七八十人/.test(t)) return 's';
+    if (/几百人|三四百人|四五百人/.test(t)) return 'l';
+    return '';
+  }
+
+  function extractPains(text) {
+    var t = String(text || '').split(/[。；;，,\n]|但(?:是)?|而是/).filter(s=>!/(?:并?不是|不需要|不用|暂不|无需|不考虑|不做|不关注|已解决|没有问题|没问题)/.test(s)).join('，');
+    var scoreMap = {};
+    var orderList = [];
+    function bump(id, pts) {
+      if (!scoreMap[id]) { scoreMap[id] = 0; orderList.push(id); }
+      scoreMap[id] += pts;
+    }
+    detectPains(t).forEach(function (d) { bump(d.id, 10); });
+    D.PAINS.forEach(function (p) {
+      p.kw.forEach(function (k) {
+        if (t.indexOf(k) >= 0) bump(p.id, 4);
+      });
+    });
+    Object.keys(EXTRA_PAIN_KW).forEach(function (id) {
+      EXTRA_PAIN_KW[id].forEach(function (k) {
+        if (t.indexOf(k) >= 0) bump(id, 5);
+      });
+    });
+    var sorted = orderList.slice().sort(function (a, b) {
+      return scoreMap[b] - scoreMap[a];
+    }).slice(0, 3);
+    var note = t.replace(/\s+/g, ' ').trim().slice(0, 180);
+    return { pains: sorted, painNote: note };
+  }
+
+  function extractSystems(text) {
+    var t = String(text || '').replace(/(?:没(?:有)?(?:在用|用过|用|上)?|无|不用|未用|还没上|不再用|暂不接入)\s*(?:ERP|CRM|OA|MES|POS|WMS|Excel|微信|钉钉|表格|收银|财务软件|工单系统)(?:系统)?/gi,'');
+    var hits = [];
+    SYS_KW.forEach(function (item) {
+      for (var i = 0; i < item.kw.length; i++) {
+        if (t.indexOf(item.kw[i]) >= 0) {
+          if (hits.indexOf(item.id) < 0) hits.push(item.id);
+          break;
+        }
+      }
+    });
+    if (hits.length > 1 && hits.indexOf('none') >= 0) {
+      hits = hits.filter(function (x) { return x !== 'none'; });
+    }
+    return hits;
+  }
+
+  function extractDataLevel(text, systems) {
+    var t = String(text || '');
+    t = t.replace(/(?:没(?:有)?|无|不能|无法|不可|未)(?:开放|用)?\s*(?:接口|导出|打通|API)/gi,'');
+    if (/API|api|接口|打通|数仓|数据仓库|BI\s*看板|中台/.test(t)) return 'api';
+    if (/可导出|能导出|系统里|ERP\s*里|后台导出|系统沉淀/.test(t)) return 'system';
+    if (/纸质|手写|口头|本子上|纸上|拍照录入|记账本|未电子化|没电子化/.test(t)) return 'paper';
+    if (/散在.*表|表格|Excel|excel|聊天记录|微信群/.test(t)) return 'excel';
+    return '';
+  }
+
+  function extractTeam(text) {
+    var t = String(text || '');
+    if (/没(?:有)?\s*(?:专职|专门)?\s*(?:IT|专人|技术)|无\s*(?:专职|专门)?\s*(?:IT|技术)|没人维护/i.test(t)) return 'none';
+    if (/专职[^，。,]{0,4}(?:IT|it|信息|数字|研发|技术)|IT\s*团队|开发团队|信息部|数字化部门|研发团队|\d+\s*名?(?:开发|程序员|工程师)/.test(t)) return 'team';
+    if (/兼职\s*(?:IT|it|技术|网管)|懂电脑|懂数据|1\s*名?(?:IT|it|技术)|行政兼职做表/.test(t)) return 'part';
+    if (/没(?:有)?\s*(?:专职|专门)?\s*(?:IT|it|专人|技术)|无\s*(?:IT|it)|不懂技术|老板(?:自己)?管|没人维护/.test(t)) return 'none';
+    return '';
+  }
+
+  function extractAiUse(text) {
+    var t = String(text || '');
+    if (/(?:没有|未|从没)(?:用过|使用过|使用|开展过|尝试过)?\s*(?:AI|试点)/i.test(t)) return 'never';
+    if (/(?:已做|做过|已有|正在|有过).*试点|采购过\s*AI|买过\s*AI|部署过|接入过\s*(?:大模型|AI)/.test(t)) return 'pilot';
+    if (/自发用|自己用|个别员工|有人用\s*(?:AI|豆包|Kimi|DeepSeek|ChatGPT|大模型)|偶尔用/.test(t)) return 'personal';
+    if (/没(?:怎么)?用过\s*AI|从没用过|基本没用|刚了解|没接触过\s*AI/.test(t)) return 'never';
+    return '';
+  }
+
+  // 只使用明确属于本次投入的金额。销售额、历史报价和待定值均不参与测算。
+  function budgetNumber(raw) {
+    if (/^\d+(?:\.\d+)?$/.test(raw)) return Number(raw);
+    if (raw.includes('万')) {
+      var [high,low] = raw.split('万');
+      return budgetNumber(high)*10000 + (low ? budgetNumber(low) : 0);
+    }
+    var digits = '零一二三四五六七八九', total = 0, digit = 0;
+    var parts = raw.replace(/两/g, '二').replace(/〇/g, '零').split('点');
+    for (var c of parts[0]) {
+      var unit = {十:10, 百:100, 千:1000}[c];
+      if (unit) { total += (digit || 1) * unit; digit = 0; }
+      else if (digits.includes(c)) digit = digits.indexOf(c);
+      else return NaN;
+    }
+    var fraction = parts[1] ? Number('0.' + [...parts[1]].map(ch => digits.indexOf(ch)).join('')) : 0;
+    return total + digit + fraction;
+  }
+
+  function extractBudget(text, focused) {
+    var chunks = String(text || '').normalize('NFKC').replace(/(\d),(?=\d{3}(?:\D|$))/g,'$1').split(/[。；;，,\n]/);
+    var picked = null, inBudget = !!focused;
+    for (var part of chunks) {
+      var scope = /预算|经费|投入|准备花|打算花|想花|可花|控制在|能拿出/.exec(part);
+      var change = /(?:改成|改为|压到|降到|调到|调整为|改到|缩减到|提高到|现在是|实际是|以.+为准)/.test(part);
+      if (!scope && !(inBudget && (change || focused || /^(?:现在|实际|只|最多|[0-9一二两三四五六七八九十])/.test(part)))) continue;
+      if (!scope && /销售|营业|营收|流水|利润|报价|去年/.test(part)) { inBudget = false; continue; }
+      inBudget = true;
+      var t = scope ? part.slice(scope.index + scope[0].length) : part;
+      if (scope && !t.trim() && !/营收|销售|流水|报价|利润/.test(part)) t = part.slice(0,scope.index);
+      if (/没定|未定|没确定|未确定|不确定|暂无|待定|还没|没想好|先不定|不做预算/.test(t) && !change) { picked = null; continue; }
+      if (/不要改|别改|不改|保留原|不超过原|假设|如果|要是|先别|别动/.test(part)) continue;
+      t = t.split(/营收|销售额|利润|流水|报价|回报|年收入/)[0].replace(/\s+/g,'');
+      if (change) t = t.split(/改成|改为|压到|降到|调到|调整为|改到|缩减到|提高到|现在是|实际是/).pop();
+      if (/^(?:不是|不要|不按|不再)/.test(t)) { picked=null; continue; }
+      if (/^(?:在|大概|约|是|为)?[5五]万(?:元)?(?:以内|以下)/.test(t)) { picked={tier:'b1',custom:null}; continue; }
+      if (/^5万?[-–到~至]15万/.test(t)) { picked={tier:'b2',custom:null}; continue; }
+      if (/^15万?[-–到~至]40万/.test(t)) { picked={tier:'b3',custom:null}; continue; }
+      if (/^40万(?:元)?以上/.test(t)) { picked={tier:'b4',custom:null}; continue; }
+      t=t.replace(/(?<![\d.])([零〇一二两三四五六七八九十][零〇一二两三四五六七八九十百千万点]*)(?:元|块)/g,(_,n)=>String(budgetNumber(n))+'元');
+      var matches = [...t.matchAll(/(\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万点]+?)(万元?|千元?|元|块)/g)];
+      if (matches.length !== 1 || /以上|至少|起步|[到至~–-]\d/.test(t)) { if (scope) picked=null; continue; }
+      var m = matches[0];
+      if (/不是|并非|不按|原先|去年|此前|之前|几$|负$|[-−]$/.test(t.slice(0,m.index))) { picked=null; continue; }
+      var value = budgetNumber(m[1]) * (m[2].startsWith('万') ? 1 : m[2].startsWith('千') ? .1 : .0001);
+      picked = value>0 && value<10000 ? {tier:null,custom:Math.round(value*10000)/10000} : null;
+    }
+    return picked;
+  }
+
+  function extractTimeline(text) {
+    var t = String(text || '');
+    if (/1\s*个?月(?:内|以内)?|一个月|两三周|两周|三周|尽快|下个月|越快越好/.test(t)) return 't1';
+    if (/3\s*个?月(?:内|以内)?|三个月|一季度|季度内|两三个月/.test(t)) return 't3';
+    if (/半年|6\s*个?月|六个月|今年内|不着急/.test(t)) return 't6';
+    return '';
+  }
+
+  function extractCompliance(text) {
+    var t = String(text || '');
+    if (/私有化|本地部署|不能出公司|不出内网|内网部署|不出域|仅限本地|不(?:能|可|允许|得)?(?:传到?|使用)?(?:云端|上云)|数据不出|本地服务器/.test(t)) return 'private';
+    if (/脱敏|隐藏手机号|隐藏姓名|去掉电话|先处理隐私|客户信息.*敏感/.test(t)) return 'mask';
+    if (/云端|合规云|国产大模型|SaaS|公有云|可以直接用大模型/.test(t)) return 'cloud';
+    return '';
+  }
+
+  function parseNaturalText(text, currentAnswers, focused, typedOnly) {
+    // 附件只能作为结构化选项的依据，企业名称和补充描述必须由用户自行填写。
+    var attachment=typeof typedOnly==='string';
+    text = String(text || '').normalize('NFKC').trim();
+    var base = currentAnswers ? JSON.parse(JSON.stringify(currentAnswers)) : {};
+    var hits = {};
+    var name = extractCompanyName(attachment?typedOnly:text);
+    if (name) {
+      base.company = base.company || {};
+      base.company.name = name;
+      hits.companyName = true;
+    }
+    var ind = extractIndustry(text.replace(/(?:并?不是|不做)[^,，。；;]*(?=[,，。；;]|$)/g,''), name);
+    if(base.company?.industry&&!name&&!/行业|改为|改成/.test(text)) ind='';
+    if (ind) {
+      base.company = base.company || {};
+      base.company.industry = ind;
+      hits.industry = true;
+    }
+    var size = extractSize(text);
+    if (size) { base.size = size; hits.size = true; }
+
+    var pRes = extractPains(name?text.replace(name,''):text);
+    if (pRes.pains.length) {
+      base.pains = pRes.pains;
+      hits.pains = true;
+    }
+    if (attachment) {
+      if(typedOnly&&extractPains(typedOnly).pains.length)base.painNote=extractPains(typedOnly).painNote
+    } else if (pRes.pains.length && pRes.painNote && !base.painNote) {
+      base.painNote = pRes.painNote;
+    } else if (pRes.pains.length && text.length > 10) {
+      base.painNote = pRes.painNote;
+    }
+
+    var sys = extractSystems(text);
+    if (sys.length) {
+      base.systems = sys;
+      hits.systems = true;
+    }
+    var dl = extractDataLevel(text, base.systems || sys);
+    if (dl) { base.data = dl; hits.data = true; }
+    var tm = extractTeam(text);
+    if (tm) { base.team = tm; hits.team = true; }
+    var ai = extractAiUse(text);
+    if (ai) { base.aiUse = ai; hits.aiUse = true; }
+    var bd = extractBudget(text, focused === 'budget' || Boolean(base.budget && /^(?:改成|改为|压到|调到|调整为|降到)/.test(text)));
+    if (bd) { base.budget = bd; hits.budget = true; }
+    var tl = /首\s*\d+\s*个月.*(?:维护|运维)/.test(text) ? '' : extractTimeline(text);
+    if (tl) { base.timeline = tl; hits.timeline = true; }
+    var cp = extractCompliance(text);
+    if (cp) { base.compliance = cp; hits.compliance = true; }
+
+    var changes = [];
+    for (var q of D.QUESTIONS) {
+      if (!currentAnswers || !isAnswered(q.id,currentAnswers) || !isAnswered(q.id,base)) continue;
+      var before = answerText(q.id, currentAnswers), after = answerText(q.id, base);
+      if (before !== after) changes.push({field:q.id, before:before, after:after});
+    }
+    return { answers: base, hits: hits, changes: changes };
+  }
+
   var api = {
+    parseNaturalText: parseNaturalText,
     VERSION: VERSION,
     data: D,
     byId: byId,

@@ -153,7 +153,7 @@ function localRecord(ans, sample, idx) {
     companyName: res.company.name, industry: res.company.industry, createdAt: now, updatedAt: now,
     answers: clone(ans), result: res,
     aiVerdict: {
-      decision: dec, verdict_label: DECISIONS[dec].desc, confidence: 0.86,
+      decision: dec, verdict_label: DECISIONS[dec].desc, confidence: E.answeredCount(ans)/E.data.QUESTIONS.length,
       reasoning: '服务端暂不可用，由访谈信息按数据基础、运维人力、预算与上线周期给出初判；恢复连接后可重新研判。',
       evidence: [res.readiness.weakest.label + '为当前短板（' + res.readiness.weakest.score + ' 分）', '首年估算 ' + E.wanRange(res.totals.totalLo, res.totals.totalHi) + '，预算上限 ' + E.wan(res.budget.max) + ' 万元'],
       risk_flags: res.budget.fits ? [] : ['budget_exceeded'],
@@ -712,7 +712,7 @@ async function submitIntake(isSample) {
     let rec;
     if (st.offline) { rec = localRecord(st.intake, Boolean(isSample)); st.localRecs.unshift(rec); replaceSummary(rec); }
     else {
-      const out = await api('./api/diagnose', { method: 'POST', body: JSON.stringify({ idempotencyKey:measure.key(),answers: st.intake, opts: { sample: Boolean(isSample), elapsedSec } }) });
+      const out = await api('./api/diagnose', { method: 'POST', body: JSON.stringify({ idempotencyKey:measure.key(),answers: st.intake, opts: { sample: Boolean(isSample), thorough: !isSample, elapsedSec } }) });
       if (Array.isArray(out.records)) st.records = out.records;
       rec = out.record;
     }

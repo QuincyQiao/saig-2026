@@ -1,3 +1,4 @@
+import {normalizeQuery,parseAppearance,matchesAppearance,offerFilter} from '../public/appearance.mjs'
 import { seed, manual, inspect, keys, object, fail, deny, inWindow, one, num, round } from './core.mjs'
 export const examples = [
   '下午 3 点后穿红外套、背黑色双肩包的人',
@@ -48,6 +49,7 @@ export function parse(q = '') {
     .replaceAll('背负', '背')
     .replaceAll('身着', '穿')
     .replaceAll('携有', '带')
+  s = normalizeQuery(s)
   if (/实名|名字|名叫|身份证|姓名|身份|人脸|识别|比对|查人|叫做|手机号|证件|住址|车牌|追踪|[0-9]{5,}/.test(s))
     deny()
   const f = { from: '', to: '', camera: '', items: [], count: 0 }
@@ -76,8 +78,9 @@ export function parse(q = '') {
   function time(period, a, b) {
     let h = number(a),
       m = b === '半' ? 30 : b ? number(b.replace('分', '')) : 0
-    if (h < 12 && ['下午', '傍晚', '晚上', '夜间', '深夜'].includes(period)) h += 12
-    if (h === 12 && period === '凌晨') h = 0
+    if(h===12&&['凌晨','晚上','夜间','深夜'].includes(period))h=0
+    else if(h<12&&(['下午','傍晚'].includes(period)||['晚上','夜间','深夜'].includes(period)&&h>=5))h+=12
+    else if(period==='中午'&&h>=1&&h<=2)h+=12
     const str = pad(h) + ':' + pad(m)
     if (!validTime(str)) fail('请输入有效时间')
     return str
@@ -123,38 +126,9 @@ export function parse(q = '') {
       return ''
     },
   )
+  s = parseAppearance(s, f, deny)
   s = s.replace(
-    /(?:深|浅|藏|纯|大|天|亮|墨)?([红蓝黄白黑绿灰橙紫])色?(?:的)?(?:[款式])?(双肩背包|双肩包|背包|书包|包|拉杆箱|行李箱|旅行箱|电动车|电瓶车|电动自行车|雨伞|伞|长裙|裙子|连衣裙|牛仔裤|长裤|短裤|裤子|裤|外套|外衣|夹克|上衣|衣服|衣|短袖t恤|短袖|t恤衫?|卫衣|上装|下装)?|双肩背包|双肩包|背包|书包|拉杆箱|行李箱|旅行箱|电动车|电瓶车|电动自行车|雨伞|伞|长裙|裙子|连衣裙|外套|外衣|夹克|卫衣|短袖|t恤|上衣|牛仔裤|长裤|短裤|裤子/g,
-    (m, color, type) => {
-      type = type || (!color ? m : '上衣')
-      const kind = type.endsWith('包')
-        ? '双肩包'
-        : type.endsWith('箱')
-          ? '拉杆箱'
-          : type.endsWith('车')
-            ? '电动车'
-            : type.endsWith('伞')
-              ? '雨伞'
-              : ''
-      if (kind) f.items.push({ kind, color })
-      else if (/裙|裤|下装/.test(type)) {
-        f.lower = color
-        f.bottom = type.includes('裙') ? '长裙' : type === '下装' ? null : '裤子'
-      } else {
-        f.upper = color
-        f.garment = /外套|外衣|夹克/.test(type)
-          ? '外套'
-          : /短袖|t恤/.test(type)
-            ? 'T恤'
-            : type === '卫衣'
-              ? '卫衣'
-              : null
-      }
-      return ''
-    },
-  )
-  s = s.replace(
-    /摄像头|点位|色系|背着|拿着|穿着|推着|带着|提着|拉着|骑着|拖着|打着|携带|经过|请帮忙|请帮我|帮我|我要|我想|那个人|这个人|那位|这位|一下|找到|找出|寻找|查找|查询|检索|出现|抓拍图?|照片|图片|身穿|身上|上身|下身|行人|路人|人员|同行|结伴|一起|附近|今天|之间|时段|穿了|带有|从|[在有穿背带拿拖提拉推骑打撑的人和与、,。.?！!，找查看]/g,
+    /但是|不过|而且|同时|只要|只看|以外|之外|除外|摄像头|点位|色系|背着|拿着|穿着|推着|带着|提着|拉着|骑着|拖着|打着|携带|经过|请帮忙|请帮我|帮我|我要|我想|那个人|这个人|那位|这位|一下|找到|找出|寻找|查找|查询|检索|出现|抓拍图?|照片|图片|身穿|身上|上身|下身|行人|路人|人员|同行|结伴|一起|附近|今天|之间|时段|穿了|带有|从|[在有穿背带拿拖提拉推骑打撑的人和与、,。.?！!，找查看]/g,
     '',
   )
   if (s) deny()
@@ -209,58 +183,53 @@ export function searchCaptures(params = {}, captureIndex = seed.captures) {
   if (from !== undefined) f.from = from
   if (to !== undefined) f.to = to
   if (review && review !== 'all') f.review = one(review, reviews)
-  const within = bounds(f.from, f.to)
+  function testRow(filters) {
+    const within = bounds(filters.from, filters.to)
+    return row => {
+      if(!within(row) || (filters.camera && row.camera!==filters.camera) ||
+        (filters.count && row.peopleCount!==filters.count) || (filters.review && row.review!==filters.review))return -1
+      return row.people.findIndex(p=>matchesAppearance(p,filters) &&
+        (!filters.palette||palette[filters.palette].includes(p.upper)))
+    }
+  }
+  const indexOf=testRow(f)
   const rankedResults = []
   for (const row of captureIndex) {
-    if (
-      !within(row) ||
-      (f.camera && row.camera !== f.camera) ||
-      (f.count && row.peopleCount !== f.count) ||
-      (f.review && row.review !== f.review)
-    )
-      continue
-    const index = row.people.findIndex(
-      (p) =>
-        attr.every((k) => !f[k] || p[k] === f[k]) &&
-        (!f.palette || palette[f.palette].includes(p.upper)) &&
-        f.items.every((i) => p.items.some((a) => itemMatch(i, a))),
-    )
+    const index=indexOf(row)
     if (index < 0) continue
     const p = row.people[index]
     const chips = [row.time, row.pointName, row.peopleCount + '人', ...describe(p)]
-    const specificity =
-      attr.filter((k) => f[k]).length +
-      f.items.length +
-      Number(!!f.camera) +
-      Number(!!f.count) +
-      Number(!!(f.from || f.to))
-    const score = round(
-      Math.min(
-        1,
-        0.68 + 0.04 * specificity + 0.03 * (f.items.length === p.items.length) + 0.02 / row.peopleCount,
-      ),
-    )
-    rankedResults.push({ ...row, matchedIndex: index, score, chips, ...manual })
+    // 分数表示同一画面内符合检索条件的目标能否唯一定位，不代表身份概率。
+    const matching = row.people.filter(v=>matchesAppearance(v,f)&&(!f.palette||palette[f.palette].includes(v.upper))).length
+    const score = round(1/matching)
+    rankedResults.push({ ...row, matchedIndex: index, matching, score, chips, ...manual })
   }
   rankedResults.sort((a, b) => b.score - a.score || a.timestamp.localeCompare(b.timestamp))
   const records = rankedResults.map(
-    ({ id, timestamp, camera, pointName, score, chips, review, shotUrl }) => ({
+    ({ id, timestamp, camera, pointName, score, matching, chips, review, shotUrl }) => ({
       id,
       timestamp,
       camera,
       pointName,
       score,
+      matching,
       chips,
       review,
       shotUrl,
     }),
   )
+  const offer=records.length?null:offerFilter(f,filters=>{
+    const at = testRow(filters)
+    return captureIndex.filter(row=>at(row)>=0).length
+  },parse)
   return {
     ok: true,
     ...manual,
     parsedFilters: f,
     rankedResults,
     total: records.length,
+    offer,
+    suggestion: offer?.message||'',
     examples,
     exportData: { ...manual, parsedFilters: f, records },
   }
@@ -272,7 +241,7 @@ export function exportClues(data) {
     '',
     '仅供人工复核 · 外观近似不能确认同一目标',
     '',
-    '|时间|点位|外观与人数|匹配分|状态|合成图|',
+    '|时间|点位|外观与人数|符合目标数|状态|合成图|',
     '|---|---|---|---:|---|---|',
     ...data.records.map(
       (r) =>
@@ -281,7 +250,7 @@ export function exportClues(data) {
           r.timestamp,
           r.pointName,
           r.chips.slice(2).join(' · '),
-          r.score,
+          r.matching,
           reading(r.review),
           '[' + reading(r.id) + '](' + r.shotUrl + ')',
         ].join('|') +

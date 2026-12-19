@@ -1,10 +1,33 @@
+import './dialogue.js';
+import {setupCounter} from './counter.js'
 import {inspect,sanitize,medicalQuestion} from './compliance.mjs'
 import {illustration,street} from './art.js'
 import {splitSentences} from './split.js'
 import {stockLabels,posterSvg,imageSrc,downloadPoster} from './poster.js'
 
 const $=id=>document.getElementById(id)
+
+// 网站问答会在新会话里重建快捷提问。改写入口本身也只使用合规描述。
+function prepareMarketPrompts() {
+  const hub=$('saig-ai-hub')
+  if(!hub || !window.saigAiChat?.send)return
+  const tidy=()=>{
+    for(const button of hub.querySelectorAll('.saig-ai-prompt-chip')){
+      if(!/全网最|纯天然无害/.test(button.textContent))continue
+      const prompt='检查商品介绍，保留原价和已核实的材质，删去夸大表述'
+      const safe=button.cloneNode(false)
+      safe.textContent=prompt
+      safe.addEventListener('click',()=>window.saigAiChat.send(prompt))
+      button.replaceWith(safe)
+    }
+  }
+  tidy()
+  new MutationObserver(tidy).observe(hub,{childList:true,subtree:true})
+}
+if(document.readyState==='complete')prepareMarketPrompts()
+else window.addEventListener('load',prepareMarketPrompts,{once:true})
 const paths={
+  book:'M5 3h14v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM3 17h16M8 8h7M8 12h4',
   qr:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v3M14 21h3M21 20v1',
   paste:'M8 5H5v16h14V5h-3M9 3h6v4H9zM9 12h6M9 16h4',
   arrow:'M4 12h16m-6-6 6 6-6 6',undo:'M4 5v6h6M4 11a8 8 0 1 1 2 7',
@@ -46,7 +69,7 @@ if(isEmbed)document.body.classList.add('is-embed')
 const fields=['who','what','where'].map($)
 const shops=new Map(),drafts=new Map()
 const modal=$('modal'),body=$('content')
-let current,lan,timer,revision=0,serverRevision=0,context=null,asking=false,latestJudge=null,judgeSeq=0
+let current,lan,timer,revision=0,serverRevision=0,context=null,asking=false,latestJudge=null,judgeSeq=0,judgedText=null
 let intents=[],intentMap=new Map(),vendorReady=false
 
 const DECISION_META={
@@ -93,19 +116,34 @@ function notify(msg){
   $('toast').textContent=msg
   timer=setTimeout(()=>$('toast').hidden=true,3200)
 }
+const roomKey='market-'+new URL('./',location.href).pathname
+const randomKey=()=>Array.from(crypto.getRandomValues(new Uint8Array(20)),x=>x.toString(16).padStart(2,'0')).join('')
+let pickupKey=randomKey()
+try{pickupKey=localStorage.getItem(roomKey)||pickupKey;localStorage.setItem(roomKey,pickupKey)}catch{}
+const vendorHeaders=()=>({'X-Actor-Role':'vendor',...(vendorToken?{'X-Vendor-Session':vendorToken}:{})})
+async function download(path,name){
+  const r=await (window.SaigEnterprise?.authorizedFetch||fetch)('./api/'+path,{headers:vendorHeaders()})
+  if(!r.ok)throw Error('导出失败，请重新登录后再试')
+  const url=URL.createObjectURL(await r.blob()),a=document.createElement('a')
+  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
 async function api(url,method='GET',data,signal){
   const opts={method,headers:{},signal}
   if(customer){
     opts.headers['X-Actor-Role']='customer'
+    opts.headers['X-Pickup-Key']=pickupKey
+    opts.credentials='omit'
   }else if(vendorToken){
     opts.headers['X-Actor-Role']='vendor'
     opts.headers['X-Vendor-Session']=vendorToken
   }
   if(data!==undefined){
     opts.headers['Content-Type']='application/json'
+    opts.headers['Idempotency-Key']=randomKey()
     opts.body=JSON.stringify(data)
   }
-  const res=await fetch('./api/'+url,opts)
+  const send=customer?fetch:(window.SaigEnterprise?.authorizedFetch||fetch)
+  const res=await send('./api/'+url,opts)
   const json=await res.json()
   if(!res.ok)throw Error(json.error||'请求失败')
   return json
@@ -125,7 +163,7 @@ function customerPageUrl(slug,forQr=false){
   const url=new URL('./',location.href)
   url.search='?role=customer&shop='+encodeURIComponent(slug)
   const loopback=['localhost','127.0.0.1','[::1]','0.0.0.0']
-  if(forQr&&lan&&loopback.includes(url.hostname))url.hostname=lan
+  if(forQr&&url.pathname==='/'&&lan&&loopback.includes(url.hostname))url.hostname=lan
   return url.href
 }
 function syncUrlState(slug){
@@ -167,7 +205,17 @@ function check(el,values,count){
   if(!el)return
   const n=count??values.reduce((sum,v)=>sum+inspect(v).count,0)
   el.classList.toggle('warn',n>0)
-  el.innerHTML=icon('safe')+(n?'已自动温和化 '+n+' 处夸大表述':'合规体检通过')
+  const missing=values.some(v=>!v.trim())
+  el.innerHTML=icon('safe')+(n?'有 '+n+' 处表述待调整':missing?'请补全资料':'已检查用语')+(el.id==='check'?' · 查看明细':'')
+  if(el.id==='check'){
+    $('checkItems').innerHTML=values.map((text,i)=>{
+      const found=inspect(text).count
+      return '<div><b>'+['摊位介绍','商品与标价','时间与地点'][i]+'</b><span>'+(!text.trim()?'待补充':found?found+' 处需调整':'未发现夸大用语')+'</span></div>'
+    }).join('')+'<p>展示前会再核对品类和价格。请自行核实登记内容。</p>'
+    const dirty=!current||values.some((v,i)=>v!==current.sentences[i])
+    $('qrBtn').hidden=dirty
+    $('customer').hidden=dirty
+  }
 }
 const read=()=>fields.map(f=>f?.value||'')
 const storyDrafts=new Map()
@@ -184,14 +232,14 @@ function popup(title,html){
   $('heading').textContent=title
   $('error').textContent=''
   body.innerHTML=html
-  modal.showModal()
+  if(!modal.open)modal.showModal()
   modal.scrollTop=0
 }
 $('close').onclick=()=>modal.close()
 
 function getMyIntentIds(slug){
   try{
-    const raw=localStorage.getItem('saig30_intents_'+slug)
+    const raw=localStorage.getItem(roomKey+'_intents_'+slug)
     const arr=raw?JSON.parse(raw):[]
     return Array.isArray(arr)?arr:[]
   }catch{return []}
@@ -201,7 +249,7 @@ function saveMyIntentId(slug,id){
     const ids=getMyIntentIds(slug)
     if(!ids.includes(id)){
       ids.unshift(id)
-      localStorage.setItem('saig30_intents_'+slug,JSON.stringify(ids.slice(0,20)))
+      localStorage.setItem(roomKey+'_intents_'+slug,JSON.stringify(ids.slice(0,20)))
     }
   }catch{}
 }
@@ -211,7 +259,7 @@ function renderIntents(){
     if(!wrap)return
     const mine=new Set(current?getMyIntentIds(current.slug):[])
     const visible=intents.filter(x=>mine.has(x.id))
-    const list=visible.length?visible:intents.slice(0,4)
+    const list=visible
     if(!list.length){
       wrap.innerHTML='<div class="intent-empty">暂无预约记录。填写昵称与自提时段，摊主备好后将实时回传取货码。</div>'
       return
@@ -244,18 +292,28 @@ function renderIntents(){
         '<div class="intent-meta">取货码 <span class="intent-code">'+esc(it.pickupCode)+'</span> · 预约时段：'+esc(it.slot)+(it.note?' · 备注：'+esc(it.note):'')+'</div>'+
         '<div class="intent-ops">'+
         (it.status==='pending'?'<button type="button" class="btn-ready" data-intent-op="ready" data-intent-id="'+esc(it.id)+'">已备好待取</button>':'')+
-        (it.status==='ready'?'<button type="button" class="btn-picked" data-intent-op="picked" data-intent-id="'+esc(it.id)+'">确认已自提</button>':'')+
+        (it.status==='ready'?'<button type="button" class="btn-picked" data-intent-op="picked" data-intent-id="'+esc(it.id)+'">'+(Number.isInteger(it.unitCents)?'收款并交货':'确认已自提')+'</button>':'')+
+        (['pending','ready'].includes(it.status)?'<button type="button" class="outline" data-intent-op="cancelled" data-intent-id="'+esc(it.id)+'">取消预约</button>':'')+
         '</div></div>'
     }).join('')
     listEl.querySelectorAll('[data-intent-op]').forEach(btn=>{
       action(btn,async()=>{
         const id=btn.dataset.intentId
         const nextStatus=btn.dataset.intentOp
-        const res=await api('shops/'+current.slug+'/intents/'+id,'PATCH',{status:nextStatus})
-        serverRevision=res.revision
-        await loadIntents(false)
-        syncPhoneFrame(current.slug,false)
-        notify(nextStatus==='ready'?'已回传顾客：备好待取':'已标记顾客完成自提')
+        const it=intentMap.get(id),slug=current.slug
+        const update=async(data={})=>{
+          await api('shops/'+slug+'/intents/'+id,'PATCH',{status:nextStatus,...data})
+          if(modal.open)modal.close()
+          await refreshShop()
+          notify(nextStatus==='cancelled'?'预约已取消，已释放预留':nextStatus==='ready'?'已通知顾客到摊自提':'已完成交货')
+        }
+        if(nextStatus==='ready')return update()
+        const cancel=nextStatus==='cancelled',priced=Number.isInteger(it.unitCents),total=it.unitCents*it.quantity
+        popup(cancel?'取消本次预约':'核对取货码与收款',`<p>${esc(it.itemName)} × ${it.quantity} · ${esc(it.nickname)}</p>
+          <p class="booth-confirm">取货码　<strong>${esc(it.pickupCode)}</strong></p>
+          <p>${cancel?'取消后预留商品将恢复可售。':priced?'实收按预约时价格入账。':'到摊现选，请在库存与对账中按实记入现场销售。'}</p>
+          <button type="button" class="primary" id="confirmIntent">${cancel?'确认取消并释放预留':priced?'已收 ¥'+(total/100).toFixed(2)+' 并交货':'确认已自提'}</button>`)
+        action($('confirmIntent'),()=>update(!cancel&&priced?{received:true,paidCents:total}:{}))
       })
     })
   }
@@ -264,7 +322,9 @@ async function loadIntents(notifyChanges=false){
   if(!current)return
   try{
     const prevMap=new Map(intentMap)
-    const res=await api('shops/'+current.slug+'/intents')
+    const slug=current.slug
+    const res=await api('shops/'+slug+'/intents')
+    if(current.slug!==slug)return
     intents=res.intents||[]
     intentMap=new Map(intents.map(x=>[x.id,x]))
     if(typeof res.revision==='number')serverRevision=Math.max(serverRevision,res.revision)
@@ -292,11 +352,15 @@ async function loadIntents(notifyChanges=false){
 function updateIntentItemOptions(s){
   const sel=$('intentItem')
   if(!sel||!s)return
-  const prev=sel.value
-  const opts=s.products.map(p=>'<option value="'+esc(p.name)+'">'+esc(p.name)+'（'+(p.price?'¥'+p.price:'免费')+'）</option>').join('')+
+  const prev=sel.value,spec=sel.selectedOptions[0]?.dataset.spec
+  const opts=s.products.map(p=>'<option value="'+esc(p.name)+'" data-spec="'+esc(p.spec)+'" '+(p.stock==='soldout'?'disabled':'')+'>'+esc(p.name)+' · '+esc(p.spec)+'（'+(p.price?'¥'+p.price:'免费')+'）'+(p.stock==='soldout'?'已售罄':'')+'</option>').join('')+
     '<option value="到摊现选">到摊再现选好物</option>'
   sel.innerHTML=opts
-  if(prev&&[...sel.options].some(o=>o.value===prev))sel.value=prev
+  if(prev){
+    const same=[...sel.options].find(o=>o.value===prev&&o.dataset.spec===spec&&!o.disabled)
+    if(same)same.selected=true
+    else if(!$('intentForm').hidden){sel.selectedIndex=-1;notify('原商品或规格已下架，请重新选择')}
+  }
 }
 
 function render(s,load=true){
@@ -317,13 +381,18 @@ function render(s,load=true){
     const nav=$('shops')
     if(nav){
       nav.replaceChildren()
+      const picker=document.createElement('select')
+      picker.setAttribute('aria-label','切换市集摊位')
+      for(const t of shops.values())picker.add(new Option(t.name,t.slug,false,t.slug===s.slug))
+      picker.addEventListener('change',()=>nav.querySelectorAll('button')[picker.selectedIndex]?.click())
+      nav.append(picker)
       for(const t of shops.values()){
         const b=document.createElement('button')
         b.textContent=t.name
         b.setAttribute('aria-current',t.slug===s.slug)
         b.onclick=()=>{
           if(s.slug===t.slug)return
-          window.saigAiChat?.close()
+          window.saigAiChat?.close?.()
           storyDrafts.set(s.slug,$('shop-story').value)
           drafts.set(s.slug,read())
           render(t)
@@ -347,12 +416,13 @@ function render(s,load=true){
     const price=p.price?'<span class="cur">¥</span>'+p.price:'免费'
     return '<figure'+(switched?' class="reveal"':'')+'>'+productPhoto(s.theme,p.art,p.name)+'<figcaption><h3>'+esc(p.name)+'</h3><div class="detail">'+esc(p.spec)+' · '+esc(p.tag)+'</div>'+
       '<div class="offer">'+(customer?'<span class="price">'+price+'</span>':'<button class="price" aria-label="修改'+esc(p.name)+'价格与库存">'+price+icon('pen')+'</button>')+
-      (customer&&!p.stock?'':'<'+(customer?'span':'button')+' class="stock '+(p.stock||'')+'">'+(stockLabels[p.stock]||'设库存')+'</'+(customer?'span':'button')+'>')+'</div></figcaption></figure>'
+      (customer&&!p.stock?'':'<'+(customer?'span':'button')+' class="stock '+(p.stock||'')+'">'+(Number.isInteger(p.quantity)?(p.quantity===0?'已售罄':'余 '+p.quantity+' 件'):(stockLabels[p.stock]||'设库存'))+'</'+(customer?'span':'button')+'>')+'</div></figcaption></figure>'
   }).join('')
   if(!customer)$('products').querySelectorAll('figure').forEach((el,i)=>el.querySelectorAll('button').forEach(b=>b.onclick=()=>priceEditor(i,s)))
 
   $('quick').replaceChildren()
-  for(const {question} of s.faq){
+  for(const entry of s.faq){
+    const question=medicalQuestion(entry.question)?'库存和价格呢？':entry.question
     const b=document.createElement('button')
     b.textContent=question
     action(b,()=>ask(question))
@@ -376,11 +446,11 @@ function renderJudgement(j){
     mini.className='judge-mini '+meta.cls
     mini.textContent=j.overridden?'人工已覆写':meta.mini
   }
-  const conf=Math.round((Number(j.confidence)||0)*100)+'%'
-  const source=j.model_source==='local-reasoning-engine'?'店内规则核对':'AI 建议 · 请核对'
-  const catText=j.category?`${j.category.label}（¥${j.category.price_band[0]}–${j.category.price_band[1]}）`:''
+  const conf=j.coverage?'登记信息 '+j.coverage.known+' / '+j.coverage.total+' 项':'请核对依据'
+  const source=j.model_source==='local-reasoning-engine'?'店内核对':'在线核对'
+  const catText=j.category?`${j.category.label}（示例价带 ¥${j.category.price_band[0]}–${j.category.price_band[1]}）`:''
   const flagsHtml=(j.risk_flags||[]).length
-    ?'<div class="judge-flags">'+j.risk_flags.map(f=>'<span class="judge-flag'+(HARD_FLAGS.has(f)?'':' soft')+'">'+esc(FLAG_LABELS[f]||f)+'</span>').join('')+'</div>'
+    ?'<div class="judge-flags">'+j.risk_flags.map(f=>'<span class="judge-flag'+(HARD_FLAGS.has(f)?'':' soft')+'">'+esc(FLAG_LABELS[f]||'待复核')+'</span>').join('')+'</div>'
     :''
   const evHtml=(j.evidence||[]).length
     ?'<ul class="judge-evidence">'+j.evidence.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul>'
@@ -394,7 +464,7 @@ function renderJudgement(j){
       const priceStr=it.status==='ok'
         ?`${cur}（${range}）`
         :it.status==='suggested_add'
-          ?`推荐补全 ${sug}（${esc(it.spec||'')}）`
+          ?`选品示例，不会加入店铺 ${sug}（${esc(it.spec||'')}）`
           :`${cur} → 建议 ${sug}（${range}）`
       return '<div class="judge-item'+cls+'"><span class="judge-item-name">'+esc(it.name)+'<span class="judge-item-role">'+esc(it.role||'商品')+'</span></span><span class="judge-item-price">'+esc(priceStr)+'</span>'+(it.status!=='ok'&&it.reason?'<span class="judge-item-note">'+esc(it.reason)+'</span>':'')+'</div>'
     }).join('')+'</div>'
@@ -403,11 +473,12 @@ function renderJudgement(j){
     '<div class="judge-top"><span class="judge-badge '+meta.cls+'">'+esc(j.verdict_label||meta.text)+'</span>'+
     (j.overridden?'<span class="judge-badge human">人工已覆写</span>':'')+
     '</div>'+
-    '<div class="judge-meta"><span>编号 '+esc(j.id||'—')+'</span><span>置信度 '+conf+'</span>'+(catText?'<span>品类 '+esc(catText)+'</span>':'')+'<span>来源 '+esc(source)+'</span><span>'+(j.auto_executed?'自动执行':'待摊主确认')+'</span></div>'+
+    '<div class="judge-meta"><span>'+esc(conf)+'</span>'+(catText?'<span>品类 '+esc(catText)+'</span>':'')+'<span>来源 '+esc(source)+'</span><span>'+(j.decision==='REDLINE_BLOCKED'?'已拦截':j.needs_human_review?'待摊主确认':'已核对')+'</span></div>'+
     '<p class="judge-reason">'+esc(j.reasoning||'')+'</p>'+
     flagsHtml+evHtml+itemsHtml+
     (j.suggested_action?'<p class="judge-suggest">建议动作：'+esc(j.suggested_action)+'</p>':'')
-  const canAdopt=Array.isArray(j.adopted_sentences)&&j.adopted_sentences.length===3&&j.decision!=='SHOP_APPROVED'
+  const canAdopt=Array.isArray(j.adopted_sentences)&&j.adopted_sentences.length===3&&j.decision!=='SHOP_APPROVED'&&
+    judgedText&&j.adopted_sentences.some((v,i)=>v&&v!==judgedText[i])
   $('adoptJudge').hidden=!canAdopt
   $('overrideJudge').hidden=!j.id
 }
@@ -423,17 +494,19 @@ async function loadJudgeHistory(){
     $('judgeHistoryTitle').textContent=`裁决与覆写留痕（共 ${res.stats?.total||list.length} 条${ovCount?' · 人工覆写 '+ovCount+' 条':''}）`
     $('judgeHistoryList').innerHTML=list.map(item=>{
       const lastOv=item.overrides?.at(-1)
-      const tag=item.overridden?'[人工复核]':(item.model_source==='local-reasoning-engine'?'[店内核对]':'[AI 建议]')
+      const tag=item.overridden?'[人工覆写]':'['+(item.model_source==='local-reasoning-engine'?'店内核对':'在线核对')+']'
       const ovNote=lastOv?` · 覆写理由：${lastOv.reason}`:''
-      const decLabel=(DECISION_META[item.decision]?.mini)||item.decision
+      const decLabel=(DECISION_META[item.decision]?.mini)||'已处理'
       return '<li><b>'+esc(item.id)+'</b> '+esc(item.shop_name||'未命名摊位')+' · '+esc(decLabel)+' '+esc(tag)+esc(ovNote)+'</li>'
     }).join('')
   }catch{}
 }
 async function runJudgeNow(silent=false){
   if(customer||!$('judgeBody'))return
-  const seq=++judgeSeq
+  const seq=++judgeSeq,slug=current?.slug
   const lines=read()
+  judgedText=null
+  $('adoptJudge').hidden=true
   const hasDraft=lines.some(v=>v.trim())
   const sameAsCurrent=current&&lines.every((v,i)=>v===(current.sentences?.[i]||''))
   const payload=sameAsCurrent
@@ -443,13 +516,18 @@ async function runJudgeNow(silent=false){
       :{shopSlug:current?.slug||'',shop:current}
   if(!silent)$('judgeBody').innerHTML='<p class="judge-empty">正在评估品类结构、市集定价区间与合规红线…</p>'
   try{
-    const verdict=await api('ai/judge','POST',payload)
-    if(seq!==judgeSeq)return
+    const verdict=await api('ai/judge','POST',{...payload,previewOnly:silent})
+    if(seq!==judgeSeq||slug!==current?.slug)return
+    if(read().some((v,i)=>v!==lines[i])){
+      $('judgeBody').textContent='输入已变化，请重新核对。'
+      return
+    }
+    judgedText=lines
     renderJudgement(verdict)
     void loadJudgeHistory()
     if(!silent){
       if($('supervisorPanel'))$('supervisorPanel').open=true
-      notify('AI 裁决完成 · '+(DECISION_META[verdict.decision]?.text||verdict.decision))
+      notify('AI 裁决完成 · '+(DECISION_META[verdict.decision]?.text||'已核对'))
     }
   }catch(e){
     if(seq!==judgeSeq)return
@@ -458,21 +536,45 @@ async function runJudgeNow(silent=false){
   }
 }
 
+async function previewShop(data){
+  const before=current?.slug,source=$('shop-story'),original=source.value
+  const {shop:s,previous,previewId,count,mode}=await api('shops/generate','POST',{...data,previewOnly:true})
+  if(before!==current?.slug||!source.isConnected||source.value!==original||
+     data.sentences&&read().some((value,i)=>value!==data.sentences[i]))return notify('输入已变化，请重新预览')
+  const same=(x,y)=>x.name===y.name&&x.spec===y.spec
+  const label=p=>esc(p.name)+' · '+esc(p.spec)
+  const rows=s.products.map(p=>{
+    const old=previous?.products.find(q=>same(p,q))
+    const diff=old?(old.price===p.price?'':'<del>¥'+old.price+'</del> → '):previous?'新增 · ':''
+    return '<li><b>'+label(p)+'</b><span>'+diff+'¥'+p.price+'</span>'+(p.tag?'<small>'+esc(p.tag)+'</small>':'')+'</li>'
+  })
+  for(const old of previous?.products||[])if(!s.products.some(p=>same(old,p)))
+    rows.push('<li><del>'+label(old)+'</del><strong>将移除</strong></li>')
+  const facts=[['location','位置'],['stall','摊位'],['hours','时间'],['tip','贴士'],['custom','定制'],['care','保养'],['returns','退换']]
+    .filter(([k])=>s[k]||previous?.[k]).map(([k,l])=>'<div>'+l+' · '+(previous?.[k]&&previous[k]!==s[k]?'<del>'+esc(previous[k])+'</del> → ':'')+esc(s[k]||'待确认')+'</div>').join('')
+  popup(previous?'核对同名店铺的变更':'核对新店铺',
+    '<section class="shop-review"><h3>'+esc(s.name)+'</h3><p>'+esc(s.intro)+'</p><ul>'+rows.join('')+'</ul>'+facts+
+    '<small>'+(mode==='assisted'?'AI 辅助整理':'已按输入拆分')+(count?'，已调整 '+count+' 处夸大表述':'')+'。确认后顾客页才会更新。</small></section>'+
+    '<div class="row"><button type="button" class="plain" id="editPreview">继续修改</button><button type="button" class="primary" id="confirmPreview">确认并展示</button></div>')
+  $('editPreview').onclick=()=>{modal.close();source.focus()}
+  action($('confirmPreview'),()=>publish('shops/generate','POST',{confirmPreview:previewId},true))
+  $('editPreview').focus()
+}
+
 async function publish(url,method,data,go=false){
   const prev=current
   const saved=await api(url,method,data)
-  if(current!==prev){shops.set(saved.slug,saved);return}
+  if(current!==prev&&(!go||current?.slug!==prev?.slug)){shops.set(saved.slug,saved);return}
   if(modal.open)modal.close()
   const dirty=!go&&read().some((v,i)=>v!==prev.sentences[i])
-  drafts.delete(saved.slug)
-  storyDrafts.delete(saved.slug)
+  drafts.delete(saved.slug);storyDrafts.delete(saved.slug)
   render(saved,!dirty)
   if(dirty)check($('check'),read())
   syncUrlState(saved.slug)
   syncPhoneFrame(saved.slug,true)
   void loadIntents(false)
   if(!go&&$('history').childElementCount)$('history').insertAdjacentHTML('beforeend','<small>店铺已更新，以上为历史答复</small>')
-  notify((go?'店铺已上线 · '+(saved.mode==='assisted'?'AI 辅助':'本地解析'):'修改已上线')+(saved.count?' · 已自动温和化 '+saved.count+' 处夸大表述':''))
+  notify((go?'店铺已更新 · '+(saved.mode==='assisted'?'AI 辅助':'本地解析'):'顾客页已更新')+(saved.count?' · 已自动温和化 '+saved.count+' 处夸大表述':''))
   if(go&&innerWidth<=740)$('store').scrollIntoView({block:'start'})
 }
 function priceEditor(i,s){
@@ -481,9 +583,10 @@ function priceEditor(i,s){
   const options={'':'未登记',...stockLabels}
   popup('改价与库存','<form id="offerForm"><h3>'+esc(p.name)+' · '+esc(p.spec)+'</h3><label for="newPrice">单价（元）</label><input id="newPrice" type="number" required min="0" max="999999" step="0.01" value="'+p.price+'"><label for="newStock">当前库存</label><select id="newStock">'+Object.entries(options).map(([v,label])=>'<option value="'+v+'">'+label+'</option>').join('')+'</select><button class="primary">同步到店铺和顾客端</button></form>')
   $('newStock').value=p.stock||''
+  if(Number.isInteger(p.quantity)){$('newStock').disabled=true;$('newStock').insertAdjacentHTML('afterend','<p>按件管理中，可售 '+p.quantity+' 件。请在「库存与对账」中盘点。</p>')}
   $('newPrice').select()
   action($('offerForm'),()=>{
-    const patch={name:p.name,spec:p.spec}
+    const patch={name:p.name,spec:p.spec,expectedPrice:p.price,expectedStock:p.stock||''}
     if(Number($('newPrice').value)!==p.price)patch.price=Number($('newPrice').value)
     if($('newStock').value!==(p.stock||''))patch.stock=$('newStock').value
     return publish('shops/'+s.slug,'PATCH',patch)
@@ -553,25 +656,47 @@ function setupVendorControls(){
     story.focus()
   }
   $('reset').onclick=()=>{fill(current.sentences);$('clear').textContent='清空输入'}
+  $('scanPrice').onclick=()=>$('pricePhoto').click()
+  $('pricePhoto').onchange=async event=>{
+    const file=event.target.files[0]
+    event.target.value=''
+    if(!file)return
+    itemize.open=true
+    try{(await import('./scan/local.mjs')).scanInto($('what'),file)}
+    catch(e){notify(e.message||'请直接填写商品和标价')}
+  }
   action($('build'),()=>{
     const text=story.value.trim()
     if(!text)return story.focus()
     const lines=read()
     if(itemize.open&&lines.some(line=>!line.trim()||line.length>600)){
-      notify('请核对三项内容，每项填写 1–600 字')
+      notify('请核对三项资料，每项填写 1–600 字。')
       fields.find(node=>!node.value.trim()||node.value.length>600)?.focus()
       return
     }
-    return publish('shops/generate','POST',lines.every(line=>line.trim()&&line.length<=600)
-      ?{sentences:lines,brief:true}:{text,brief:true},true)
+    return previewShop(lines.every(line=>line.trim()&&line.length<=600)?{sentences:lines,brief:true}:{text,brief:true})
   })
   action($('runJudge'),()=>runJudgeNow(false))
   action($('adoptJudge'),async()=>{
-    if(!latestJudge?.adopted_sentences)return
-    fill(latestJudge.adopted_sentences)
-    $('clear').textContent='清空输入'
-    notify('已采纳 AI 合规与定价建议，正在重新裁决校验…')
-    await runJudgeNow(false)
+    const suggested=latestJudge?.adopted_sentences, before=judgedText, seq=judgeSeq
+    const stale=()=>seq!==judgeSeq||!before||read().some((v,i)=>v!==before[i])
+    if(!suggested||stale())return notify('已保留新输入，请重新核对。')
+    const rows=suggested.map((v,i)=>v&&v!==before[i]?
+      '<label class="draft-change"><input type="checkbox" name="pickChange" value="'+i+'"><span><strong>'+['店铺介绍','商品与参考价','出摊信息'][i]+'</strong><del>'+esc(before[i]||'未填写')+'</del><b>'+esc(v)+'</b></span></label>':'').join('')
+    if(!rows)return notify('暂无可回填内容，请按提示补充真实资料。')
+    popup('选择要更新的内容','<p>仅修改勾选的草稿。请核实商品、价格与规格，店铺暂不变更。</p>'+rows+
+      '<button type="button" class="primary" id="applyChanges" disabled>填入草稿</button>')
+    const picks=()=>[...body.querySelectorAll('[name=pickChange]:checked')].map(el=>Number(el.value))
+    body.querySelectorAll('[name=pickChange]').forEach(el=>{el.onchange=()=>$('applyChanges').disabled=!picks().length})
+    $('applyChanges').onclick=()=>{
+      const selected=picks()
+      if(!selected.length||stale()){modal.close();return notify('已保留新输入，请重新核对。')}
+      fill(before.map((v,i)=>selected.includes(i)?suggested[i]:v))
+      modal.close()
+      $('clear').textContent='清空输入'
+      notify('已更新草稿，核对后再展示。')
+      void runJudgeNow(true)
+    }
   })
   $('overrideJudge').onclick=()=>{
     if(!latestJudge?.id)return
@@ -589,7 +714,7 @@ function setupVendorControls(){
       '人工复核确认为违规内容，维持拦截不予上架'
     ]
     popup('人工一键覆写并留痕',
-      '<form id="overrideForm"><p>当前裁决 <b>'+esc(j.id)+'</b>（原结论：'+esc(j.decision)+'）。覆写将写入服务端 <code>data/judge-audit.json</code> 审计台账并重启持久保留。</p>'+
+      '<form id="overrideForm"><p>当前裁决 <b>'+esc(DECISION_META[j.decision]?.text||'待核对')+'</b>。调整理由将记入台账。</p>'+
       '<label for="ovDecision">覆写结论</label><select id="ovDecision">'+options.map(([v,l])=>'<option value="'+v+'"'+(v===defaultNext?' selected':'')+'>'+l+'</option>').join('')+'</select>'+
       '<label for="ovReason">人工覆写理由（2–160 字，严禁填写手机号/证件号）</label>'+
       '<div class="judge-presets">'+presets.map(p=>'<button type="button" data-preset="'+esc(p)+'">'+esc(p)+'</button>').join('')+'</div>'+
@@ -609,7 +734,7 @@ function setupVendorControls(){
       modal.close()
       renderJudgement(updated.judgement||updated)
       void loadJudgeHistory()
-      notify('人工覆写已落盘留痕 · '+updated.decision)
+      notify('已记录调整 · '+(DECISION_META[updated.decision]?.text||'已更新'))
     })
   }
   $('edit').onclick=()=>{
@@ -637,10 +762,40 @@ function setupVendorControls(){
   action($('qrBtn'),openQrModal)
   action($('share'),openQrModal)
   document.querySelectorAll('[data-view-mode]').forEach(btn=>{
-    btn.onclick=()=>applyViewMode(btn.dataset.viewMode)
+    btn.onclick=()=>{btn.closest('details')?.removeAttribute('open');applyViewMode(btn.dataset.viewMode)}
   })
 }
 
+let quoted=null
+function showDrafts(log,reply){
+  if(!customer||!reply.drafts?.length)return
+  const slug=current.slug
+  for(const draft of reply.drafts){
+    const button=document.createElement('button')
+    button.type='button'
+    button.className='draft-pick'
+    button.textContent='填入自提单 · '+draft.name+'（'+draft.spec+'）× '+draft.quantity
+    action(button,async()=>{
+      const latest=await api('shops/'+slug)
+      if(!button.isConnected||current.slug!==slug)return
+      const p=latest.products.find(v=>v.name===draft.name&&v.spec===draft.spec)
+      render(latest,false)
+      if(!p||p.price!==draft.price||p.stock==='soldout'||Number.isInteger(p.quantity)&&p.quantity<draft.quantity)
+        return notify('价格或库存已变更，请重新核对')
+      const sel=$('intentItem')
+      const option=[...sel.options].find(o=>o.value===draft.name&&o.dataset.spec===draft.spec&&!o.disabled)
+      if(!option)return notify('请重新选择商品和规格')
+      option.selected=true
+      $('intentQuantity').value=String(draft.quantity)
+      quoted=draft
+      $('intentForm').hidden=false
+      $('intentForm').scrollIntoView({block:'center'})
+      $('intentNickname').focus({preventScroll:true})
+      notify('请核对商品、数量和自提时段，尚未提交')
+    })
+    log.append(button)
+  }
+}
 function setupCustomerIntentControls(){
   if(!customer)return
   const form=$('intentForm')
@@ -652,6 +807,7 @@ function setupCustomerIntentControls(){
     if(!form.hidden)$('intentNickname')?.focus()
   }
   if(cancelBtn)cancelBtn.onclick=()=>{form.hidden=true}
+  $('intentItem').addEventListener('change',()=>{quoted=null})
   $('slotPills')?.querySelectorAll('[data-slot]').forEach(btn=>{
     btn.onclick=()=>{
       $('intentSlot').value=btn.dataset.slot
@@ -659,57 +815,83 @@ function setupCustomerIntentControls(){
     }
   })
   action(form,async()=>{
+    const selected=$('intentItem').selectedOptions[0]
+    if(!selected||selected.disabled)return notify('请重新选择在售商品')
+    const p=current.products.find(t=>t.name===selected.value&&t.spec===selected.dataset.spec)
+    if(quoted&&(!p||quoted.name!==p.name||quoted.spec!==p.spec||quoted.price!==p.price)){
+      quoted=null
+      return notify('原报价已变化，请核对当前商品和售价，再次提交')
+    }
     const res=await api('shops/'+current.slug+'/intents','POST',{
+      spec:p?.spec,expectedPrice:p?.price,quantity:Number($('intentQuantity').value),
       nickname:$('intentNickname').value,
       itemName:$('intentItem').value,
       slot:$('intentSlot').value,
       note:$('intentNote').value
     })
+    quoted=null
     saveMyIntentId(current.slug,res.intent.id)
     serverRevision=Math.max(serverRevision,res.revision)
     form.reset()
     form.hidden=true
     $('slotPills')?.querySelectorAll('button').forEach(b=>b.classList.remove('is-picked'))
-    await loadIntents(false)
+    await refreshShop()
     notify('自提意向已发给摊主，取货码：'+res.intent.pickupCode)
   })
 }
 
-async function ask(question,signal){
+async function ask(question,callSignal){
   const q=question.trim()
   if(!q||asking)return
   const rev=revision
   asking=true
   $('chat').setAttribute('aria-busy','true')
   try{
-    const reply=await api('shops/'+current.slug+'/ask','POST',{question:q,context},signal)
-    if(rev!==revision)return
+    const reply=await api('shops/'+current.slug+'/ask','POST',{question:q,context},callSignal)
+    if(rev!==revision||callSignal?.aborted)return
     context=reply.context
     $('topic').textContent=context?'追问 · '+context.name:'仅依据本店登记资料'
     const log=$('history')
-    const cleaned=medicalQuestion(q)?'这件商品有医疗保健功效吗？':sanitize(q)
+    const cleaned=medicalQuestion(q)?'咨询商品的使用范围':sanitize(q)
     const sources=reply.sources.map(x=>'<li>'+esc(x.label)+' · '+esc(x.value)+'</li>').join('')
-    const refs=sources?'<details><summary>依据 '+reply.sources.length+' 项登记资料'+(reply.mode==='assisted'?' · AI 润色':'')+'</summary><ul>'+sources+'</ul></details>':''
-    log.insertAdjacentHTML('beforeend','<p class="ask">'+esc(cleaned||'咨询商品功效')+'</p><p>'+esc(reply.answer)+'</p>'+refs)
+    const refs=sources?'<details><summary>依据 '+reply.sources.length+' 项登记资料'+(reply.mode==='assisted'?' · AI 选取登记资料':'')+'</summary><ul>'+sources+'</ul></details>':''
+    log.insertAdjacentHTML('beforeend','<p class="ask">'+esc(cleaned||'咨询商品')+'</p><p></p>'+refs)
+    if(callSignal||$('question').saigReadReply){
+      log.querySelector('p:last-of-type').textContent=reply.answer
+      if(!callSignal)$('question').saigReadReply?.(reply.answer)
+    }
+    else window.ShopTalk.answer('market',reply.answer,log.querySelector('p:last-of-type'))
+    showDrafts(log,reply)
     log.scrollTop=log.scrollHeight
-    if(!signal&&$('question').value.trim()===q)$('question').value=''
-    if(!signal)$('question').saigReadReply?.(reply.answer)
+    if(!callSignal&&$('question').value.trim()===q)$('question').value=''
     if(reply.revision!==serverRevision)await pollSync()
     return reply.answer
-  }finally{asking=false;$('chat').removeAttribute('aria-busy')}
+  }catch(e){window.ShopTalk.end();throw e}finally{asking=false;$('chat').removeAttribute('aria-busy')}
 }
-if($('question'))$('question').saigAnswer=ask
+$('question').saigAnswer=(text,signal)=>ask(text,signal)
+window.ShopTalk.mount('market',{field:$('question'),host:$('service'),send:()=>$('chat').requestSubmit(),busy:()=>asking})
 action($('chat'),()=>ask($('question').value))
 
+async function refreshShop(){
+  const id=current.slug
+  const latest=await api('shops/'+id)
+  if(current.slug!==id)return
+  render(latest,false)
+  await loadIntents(false)
+  syncPhoneFrame(id,false)
+}
 let refreshing=false
 async function pollSync(){
   if(refreshing||document.hidden||!current)return
   refreshing=true
   try{
     const health=await api('health')
+    if($('syncPill'))$('syncPill').hidden=true
     if(typeof health.revision!=='number'||health.revision===serverRevision)return
     serverRevision=health.revision
-    const latest=await api('shops/'+current.slug)
+    const targetSlug=current.slug
+    const latest=await api('shops/'+targetSlug)
+    if(current.slug!==targetSlug)return
     const changed=JSON.stringify(latest.products)!==JSON.stringify(current.products)||
       latest.name!==current.name||latest.hours!==current.hours||latest.tip!==current.tip
     if(changed){
@@ -719,8 +901,10 @@ async function pollSync(){
     }
     await loadIntents(true)
     const syncText=$('syncText')
-    if(syncText)syncText.textContent='已同步 rev.'+serverRevision
-  }catch{ /* 网络恢复后自动重试 */ }
+    if(syncText)$('syncPill').hidden=true
+  }catch{
+    if($('syncPill')){$('syncPill').hidden=false;$('syncText').textContent='连接中断，正在重试'}
+  }
   finally{refreshing=false}
 }
 
@@ -739,6 +923,12 @@ async function init(){
   const health=await api('health')
   lan=health.lan
   serverRevision=health.revision||0
+  if(!health.editor&&!customer&&!isEmbed&&(!slug||rawView==='split'||rawRole==='vendor')){
+    $('workspace').hidden=true;$('roleBar').hidden=true;$('qrBtn').hidden=true
+    $('workspace').insertAdjacentHTML('beforebegin','<section class="market-signin"><h1>摊主工作台</h1><p>请在企业控制台登录摊主账号后管理店铺。</p><button id="marketLogin" class="primary">登录摊主账号</button></section>')
+    $('marketLogin').onclick=()=>window.SaigEnterprise?.open('auth')
+    return
+  }
   if(!health.editor){
     customer=true
     viewMode='customer'
@@ -758,27 +948,48 @@ async function init(){
   }else{
     $('intentCard')?.remove()
     setupVendorControls()
+    setupCounter({$,api,esc,action,popup,modal,shop:()=>current,refresh:refreshShop,download})
     applyViewMode(viewMode)
     const data=await api('shops')
     data.forEach(s=>shops.set(s.slug,s))
-    render(shops.get(slug)||data[0])
+    const initial=shops.get(slug)||data[0]
+    // 首次请求期间也允许开始输入。整份草稿保留，避免混入示例店的其他资料。
+    if(read().some(v=>v.trim())||$('shop-story').value.trim()){
+      if($('shop-story').value.trim()&&!read().some(v=>v.trim())){
+        const lines=splitSentences($('shop-story').value)
+        fields.forEach((node,i)=>node.value=lines[i]||'')
+      }
+      drafts.set(initial.slug,read())
+      storyDrafts.set(initial.slug,$('shop-story').value||read().join('\n'))
+    }
+    render(initial)
     await loadIntents(false)
     setInterval(()=>{if(!asking)void pollSync()},2500)
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)void pollSync()})
   }
 }
+document.addEventListener('click',event=>{
+  if(!event.target.closest('.view-menu'))document.querySelector('.view-menu')?.removeAttribute('open')
+})
+document.addEventListener('keydown',event=>{if(event.key==='Escape')document.querySelector('.view-menu')?.removeAttribute('open')})
+window.addEventListener('enterprise-session',()=>location.reload())
 init().catch(e=>{$('store').textContent=e.message})
+window.addEventListener('load',()=>{
+  const extra=document.querySelector('#desk > .ex-ai-btn');
+  if (extra) $('build').append(extra);
+},{once:true})
 
 /* ---------- SaigEnterprise Console ---------- */
 ;(function () {
   if (typeof window === 'undefined' || typeof document === 'undefined' || typeof location === 'undefined') return;
   var sp = new URLSearchParams(location.search);
-  if (sp.get('embed') === '1') return;
+  if (sp.get('embed') === '1'||sp.get('role')==='customer'||sp.get('view')==='customer') return;
   var bootEnt = function () {
     if (!window.SaigEnterprise) return;
     window.SaigEnterprise.init({
       mountSelector: 'header .bar',
       hideFloatingTrigger: true,
+      businessHeaders:vendorHeaders(),
       csvActions: [
       { id: 'booth-ledger', label: '出摊收支流水（支持导入）', headers: ['shopSlug','type','item','amountYuan','note'], exportUrl: './api/export/booth-ledger.csv', importUrl: './api/import/booth-ledger.csv' },
       { id: 'checklist', label: '出摊物资清点表', exportUrl: './api/export/checklist.csv' }

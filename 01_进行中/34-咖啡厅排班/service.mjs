@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import {Problem, check, seed, robots, periods, lessons, approved, review, localDate, daysOf, weekOf, weekday,
   periodIndex, explanation, trained, ensure, audit, locked, add, assign, fits, startMs, endMs, midnight,
   LIMITS, VERDICTS, severity, redline, maskText, judgeSchedule, inspect} from './scheduling.mjs'
@@ -143,13 +144,30 @@ function remoteBrief(db,input,local) {
   }
 }
 
+function eligible(db,slots,s) {
+  return db.employees.filter(e=>e.id!==s.employeeId&&inspect(db,slots,e,s).issues.every(i=>i.kind==='soft'||i.kind==='advice'))
+    .map(({id,name})=>({id,name}))
+}
+// 接班人只需知道班次，无需看到申请人的具体原因、账户或工时。
+function requestsFor(db,pid) {
+  return db.leaveRequests.filter(r=>!pid||r.employeeId===pid||r.targetEmployeeId===pid).map(r=>{
+    const {reason,decidedBy,...record}=r
+    if(!pid||pid===r.employeeId)record.reason=reason
+    if(!pid)record.decidedBy=decidedBy
+    record.applicant=find(db.employees,r.employeeId).name
+    if(r.targetEmployeeId)record.target=find(db.employees,r.targetEmployeeId).name
+    record.times=ensure(db,r.shiftDate).filter(s=>r.shiftIds.includes(s.id)).map(({start,end,robot})=>({start,end,robot}))
+    return record
+  })
+}
 function submitLeave(db,body,now,partnerId) {
-  fields(body,'employeeId','shiftDate','type','reason','targetEmployeeId')
+  fields(body,'employeeId','shiftDate','type','reason','targetEmployeeId','shiftId')
   const {employeeId,shiftDate,type,targetEmployeeId}=body
   check(!partnerId||employeeId===partnerId,'仅可提交本人的申请',403)
   find(db.employees,employeeId)
   midnight(shiftDate)
   check(['leave','swap'].includes(type),'申请类型无效')
+  if(type==='swap')check(Number.isSafeInteger(targetEmployeeId),'换班须指定接班人并由其确认')
   if(targetEmployeeId!==undefined) {
     check(type==='swap'&&targetEmployeeId!==employeeId,'请选择其他接班同胞')
     find(db.employees,targetEmployeeId)
@@ -159,10 +177,13 @@ function submitLeave(db,body,now,partnerId) {
     '请填写 1–120 字的原因，请勿包含个人信息或不尊重的用语')
   check(!db.leaveRequests.some(r=>r.employeeId===employeeId&&r.shiftDate===shiftDate&&r.status==='pending'),
     '该日已有待审批申请',409)
-  const shifts=ensure(db,shiftDate).filter(s=>s.day===shiftDate&&s.employeeId===employeeId)
+  const slots=ensure(db,shiftDate)
+  const shifts=slots.filter(s=>s.day===shiftDate&&s.employeeId===employeeId&&(body.shiftId===undefined||s.id===body.shiftId))
+  if(type==='swap')check(shifts.every(s=>eligible(db,slots,s).some(c=>c.id===targetEmployeeId)),'接班人不符合排班要求，请重新选择',409)
   check(shifts.length&&shifts.every(s=>endMs(s)>now&&!locked(db,s)),'当日无可变更班次、已结束或已有签到记录',409)
   const item={id:db.next++,employeeId,shiftDate,type,reason,targetEmployeeId,
-    shiftIds:shifts.map(s=>s.id),status:'pending',createdAt:now}
+    shiftIds:shifts.map(s=>s.id),status:'pending',single:body.shiftId!==undefined,createdAt:now}
+  if(type==='swap')item.acceptance='pending'
   db.leaveRequests.unshift(item)
   return item
 }
@@ -171,11 +192,12 @@ function approveLeave(db,item,now) {
   const {shiftDate,employeeId,targetEmployeeId,shiftIds,type}=item
   const slots=ensure(db,shiftDate)
   const day=slots.filter(s=>s.day===shiftDate)
-  const shifts=day.filter(s=>s.employeeId===employeeId)
+  if(type==='swap') check(item.acceptance==='accepted'&&targetEmployeeId,'须先由接班人确认',409)
+  const shifts=day.filter(s=>s.employeeId===employeeId&&(!item.single||shiftIds.includes(s.id)))
   check(shifts.length===shiftIds.length&&shifts.every(s=>shiftIds.includes(s.id)&&endMs(s)>now&&!locked(db,s)),
     '班次已调整、已结束或已签到，请核对后驳回',409)
   // 按日申请。请假获批后，该日重排也不能把申请人排回其他岗位。
-  for(const s of type==='leave'?day:shifts) if(!s.excluded.includes(employeeId)) s.excluded.push(employeeId)
+  for(const s of type==='leave'&&!item.single?day:shifts) if(!s.excluded.includes(employeeId)) s.excluded.push(employeeId)
   for(const s of shifts) {
     delete s.confirmed
     s.employeeId=null
@@ -185,6 +207,7 @@ function approveLeave(db,item,now) {
       .sort((a,b)=>a.weekly-b.weekly||a.id-b.id)
     check(type==='leave'||candidates.length,'接班人不符合排班要求或暂无可用人选',409)
     s.employeeId=candidates[0]?.id??null
+    if(type==='swap'){s.confirmed=true;s.approvedSwap=item.id}
   }
   check(!audit(db,slots).conflicts,'班次调整冲突',409)
   item.assignments=shifts.map(s=>({shiftId:s.id,employeeId:s.employeeId}))
@@ -205,6 +228,14 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
     save(next)
     db=next
   }
+  // 幂等凭证与本次业务结果一并落盘，重复请求不再触发审批或通知。
+  function finish(copy,result,meta) {
+    if(meta.receipt) {
+      copy.receipts=[{...meta.receipt,result:structuredClone(result)},...(copy.receipts??[])].slice(0,200)
+    }
+    commit(copy)
+    return structuredClone(result)
+  }
   function pushEvent(copy,type,summary,meta={}) {
     const ev={id:'E'+String(copy.eventSeq=(copy.eventSeq??0)+1).padStart(4,'0'),at:clock(),type,summary,...meta}
     copy.events=[ev,...(copy.events??[])].slice(0,20)
@@ -224,6 +255,18 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
     const slots=ensure(copy,localDate(clock()))
     return {slots,s:find(slots,id)}
   }
+  // 预览与执行共用同一次排班算法。调用方只拿到人选与依据，不能指定未通过校验的人选。
+  function planFill(copy,day,period,now,interactive) {
+    check(period===undefined||[0,1,2].includes(period),'请选择早班、午班或晚班')
+    const slots=ensure(copy,day)
+    const targets=slots.filter(s=>s.day===day && (period===undefined||periodIndex(s)===period)
+      && s.employeeId===null && !locked(copy,s) && (!interactive||endMs(s)>now))
+    assign(copy,slots,targets)
+    const changes=targets.map(s=>({shiftId:s.id,day:s.day,start:s.start,end:s.end,robot:s.robot,employeeId:s.employeeId,
+      name:copy.employees.find(e=>e.id===s.employeeId)?.name??'',reason:explanation(copy,slots,s)}))
+    const filled=changes.filter(s=>s.employeeId).length
+    return {filled,remaining:changes.length-filled,changes,reasons:changes.map(s=>s.reason),stats:audit(copy,slots)}
+  }
   function request(method,path,body={},meta={}) {
     const url=new URL(path,'http://localhost')
     const route=url.pathname
@@ -231,6 +274,10 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
     const empParam=Number(url.searchParams.get('emp'))
     const empId=Number.isInteger(empParam)&&empParam>=1&&empParam<=db.employees.length?empParam:null
     const isPartner=role==='partner'
+    if(isPartner&&!empId&&method!=='GET')throw new Problem(403,'请先选择本人账号')
+    const personal=/^\/api\/(?:training|sessions(?:\/\d+\/(?:pause|resume|finish))?|shifts\/\d+\/confirm)$/.test(route)
+    if(meta.commercialMode&&method==='POST'&&personal&&!isPartner)
+      throw new Problem(403,'培训打卡、确认出勤与上下岗计时须由员工本人操作')
     const now=clock()
     if(method==='GET' && route==='/api/health') return {ok:true,service:'inclusive-cafe-shift',app:'cafe34-voice',
       aiSocket:Boolean(process.env.SAIG_AI_SOCKET),aiMode:process.env.SAIG_AI_OFFLINE==='1'?'offline':(process.env.SAIG_AI_SOCKET||process.env.SAIG_AI_WORK_URL)?'socket':'local',
@@ -260,13 +307,35 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
     }
     if(route==='/api/leave-requests') {
       const partnerId=isPartner?(empId??1):null
-      if(method==='GET') return {ok:true,requests:copy.leaveRequests.filter(r=>!partnerId||r.employeeId===partnerId)}
+      if(method==='GET') return {ok:true,requests:requestsFor(copy,partnerId)}
       if(method==='POST') {
+        if(meta.commercialMode)check(isPartner,'须由本人发起申请',403)
         const item=submitLeave(copy,body,now,partnerId)
         pushEvent(copy,'leave_pending',item.shiftDate+' '+(item.type==='swap'?'换班':'请假')+'申请待审批',{employeeId:item.employeeId})
-        commit(copy)
-        return structuredClone(item)
+        if(item.targetEmployeeId)pushEvent(copy,'swap_invited',item.shiftDate+' 有换班邀请，等待您确认',{employeeId:item.targetEmployeeId})
+        return finish(copy,item,meta)
       }
+    }
+    const response=route.match(/^\/api\/leave-requests\/(\d+)\/respond$/)
+    if(method==='POST'&&response) {
+      fields(body,'accept')
+      check(typeof body.accept==='boolean','请明确同意或拒绝本次接班')
+      const item=find(copy.leaveRequests,Number(response[1]))
+      check(isPartner&&item.targetEmployeeId===empId,'仅受邀接班人可答复',403)
+      check(item.status==='pending'&&item.acceptance==='pending','该邀请已处理',409)
+      if(body.accept) {
+        const slots=ensure(copy,item.shiftDate)
+        for(const id of item.shiftIds) {
+          const s=find(slots,id)
+          check(s.employeeId===item.employeeId&&!locked(copy,s)&&endMs(s)>now&&eligible(copy,slots,s).some(c=>c.id===empId),
+            '排班已变化，暂时不能接班',409)
+        }
+      }
+      item.acceptance=body.accept?'accepted':'declined'
+      item.respondedAt=now
+      if(!body.accept) Object.assign(item,{status:'rejected',decidedAt:now})
+      pushEvent(copy,'swap_answered',item.shiftDate+(body.accept?' 接班人已同意，待店长审批':' 接班人已婉拒，原班次保留'),{employeeId:item.employeeId,requestId:item.id})
+      return finish(copy,{id:item.id,status:item.status,acceptance:item.acceptance},meta)
     }
     const decision=route.match(/^\/api\/leave-requests\/(\d+)\/decide$/)
     if(method==='POST'&&decision) {
@@ -284,8 +353,7 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
       for(const a of item.assignments??[]) if(a.employeeId) {
         pushEvent(copy,'shift_assigned',item.shiftDate+' 有新的接班安排，请核对班次',a)
       }
-      commit(copy)
-      return structuredClone(item)
+      return finish(copy,item,meta)
     }
     if(method==='GET' && route==='/api/state') {
       const date=url.searchParams.get('date')??url.searchParams.get('day')??today
@@ -301,10 +369,12 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
         const myEvents=(events??[]).filter(ev=>ev.employeeId===pid||ev.toEmployeeId===pid||ev.fromEmployeeId===pid)
         return structuredClone({now,today,days:daysOf(date),slots:mySlots,
           stats:{conflicts:0,vacant:0,total:mySlots.length,confirmed:mySlots.filter(s=>s.confirmed).length},
+          requests:requestsFor(copy,pid),
+          alternatives:Object.fromEntries(mySlots.filter(s=>!locked(copy,s)&&endMs(s)>now).map(s=>[s.id,eligible(copy,slots,s)])),
           employees:myEmp,sessions:mySessions,announcement,tips,robots,periods,lessons,approved,
           verdicts:VERDICTS,judgement:null,revision,events:myEvents.slice(0,20)})
       }
-      return structuredClone({now,today,days:daysOf(date),slots,stats:audit(copy,slots),employees,sessions,
+      return structuredClone({now,today,days:daysOf(date),slots,stats:audit(copy,slots),employees,sessions,requests:requestsFor(copy,null),
         announcement,tips,robots,periods,lessons,approved,verdicts:VERDICTS,judgement:copy.judgements[0]??null,
         revision,events:(events??[]).slice(0,20)})
     }
@@ -317,7 +387,7 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
       check(!isPartner,'同胞端无权查看全局裁决详情',403)
       return structuredClone(find(copy.judgements,judged[1]))
     }
-    fields(body,...['employeeId','courseId','answer','day','scope','robot','start','end','text','shiftId','practice','period','autoFill'])
+    fields(body,...['employeeId','courseId','answer','day','scope','robot','start','end','text','shiftId','practice','period','autoFill','expected','expectedReplacement'])
     const match=route.match(/^\/api\/(employees|lessons|shifts|sessions)\/(\d+)(?:\/(note|leave|confirm|pause|resume|finish))?$/)
     const id=Number(match?.[2]), op=match?.[3], resource=match?.[1]
     if(isPartner) {
@@ -362,22 +432,21 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
       fields(body,'text')
       course(id)
       copy.tips[id]=review('lesson',body.text)
-    } else if(method==='POST' && route==='/api/fill') {
-      fields(body,'day','period')
+    } else if(method==='POST' && (route==='/api/fill'||route==='/api/fill/preview')) {
+      fields(body,'day','period','expected')
       const {day,period}=body
-      check(period===undefined||[0,1,2].includes(period),'请选择早班、午班或晚班')
-      const slots=ensure(copy,day)
-      const targets=slots.filter(s=>s.day===day && (period===undefined||periodIndex(s)===period)
-        && s.employeeId===null && !locked(copy,s))
-      assign(copy,slots,targets)
-      const filled=targets.filter(s=>s.employeeId).length, remaining=targets.filter(s=>!s.employeeId).length
-      pushEvent(copy,'fill',`AI 定向补齐 ${day} ${period!==undefined?periods[period]:''}空位：已补 ${filled} 班，待补 ${remaining} 班`)
-      result={filled,remaining,reasons:targets.map(s=>explanation(copy,slots,s)),stats:audit(copy,slots)}
+      result=planFill(copy,day,period,now,meta.interactive)
+      if(route==='/api/fill/preview')return result
+      if(body.expected!==undefined)
+        check(JSON.stringify(body.expected)===JSON.stringify(result.changes.map(s=>[s.shiftId,s.employeeId])),
+          '班表或候选已变化，请重新预览后补岗',409)
+      pushEvent(copy,'fill','已核对 '+day+' '+(period!==undefined?periods[period]:'')+'空位，已补 '+result.filled+' 班，待补 '+result.remaining+' 班')
     } else if(method==='POST' && route==='/api/schedule') {
       fields(body,'day','scope')
       check(['day','week'].includes(body.scope),'请选择周或日')
       const slots=ensure(copy,body.day)
-      const targets=slots.filter(s=>(body.scope==='week'||s.day===body.day) && !locked(copy,s))
+      const targets=slots.filter(s=>(body.scope==='week'||s.day===body.day) && !locked(copy,s) &&
+        !s.confirmed&&!copy.leaveRequests.some(r=>r.status==='pending'&&r.shiftIds.includes(s.id))&&(!meta.interactive||endMs(s)>now))
       const prev=new Map(targets.map(s=>[s.id,s.employeeId]))
       assign(copy,slots,targets)
       for(const s of targets) if(s.employeeId!==prev.get(s.id)) delete s.confirmed
@@ -386,18 +455,25 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
     } else if(method==='POST' && route==='/api/shifts') {
       fields(body,'day','start','end','robot')
       result=add(copy,ensure(copy,body.day),body)
+      check(!meta.interactive||endMs(result)>now,'该班次已结束，请选择其他时间',409)
       const e=find(copy.employees,result.employeeId)
       pushEvent(copy,'add_shift',`已新增 ${result.day} ${robots[result.robot]}班次并匹配 ${e.name}`,{shiftId:result.id,day:result.day,employeeId:e.id})
     } else if(resource==='shifts' && ((method==='DELETE'&&!op)||(method==='POST'&&['leave','confirm'].includes(op)))) {
-      if(op==='leave') fields(body,'day','employeeId','autoFill')
+      if(op==='leave') fields(body,'day','employeeId','autoFill','expectedReplacement')
       else if(op==='confirm') fields(body,'day','employeeId')
       else fields(body,'day')
       const {slots,s}=findSlot(copy,id,body.day)
       check(!locked(copy,s),'日期不符或已有签到记录',409)
+      if(meta.interactive) check(endMs(s)>now,'该班次已结束，无法修改',409)
+      if(meta.interactive) {
+        check(!copy.leaveRequests.some(r=>r.status==='pending'&&r.shiftIds.includes(id)),'请先处理待审批申请',409)
+        if(isPartner&&op==='leave')throw new Problem(403,'请先提交请假申请')
+      }
       if(op==='confirm') {
         check(s.employeeId,'当前班次待补岗，无法确认出勤',409)
         check(body.employeeId===undefined||body.employeeId===s.employeeId,'班次已调整，请刷新后核对人选',409)
         if(isPartner && empId) check(s.employeeId===empId,'只能确认本人名下的班次',403)
+        if(s.confirmed)return structuredClone(s)
         s.confirmed=true
         const emp=find(copy.employees,s.employeeId)
         pushEvent(copy,'confirm',`${emp.name} 已确认 ${s.day} ${periods[periodIndex(s)]} ${robots[s.robot]}出勤`,{shiftId:s.id,day:s.day,employeeId:s.employeeId})
@@ -411,7 +487,15 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
         delete s.confirmed
         s.excluded.push(s.employeeId)
         s.employeeId=null
-        if(body.autoFill!==false) assign(copy,slots,[s])
+        if(body.autoFill!==false&&Number.isInteger(body.expectedReplacement)){
+          check(!isPartner,'请由店长选择接班人',403)
+          const pick=copy.employees.find(e=>e.id===body.expectedReplacement)
+          check(pick&&fits(pick,s,slots)&&inspect(copy,slots,pick,s).issues.every(i=>i.kind==='soft'||i.kind==='advice'),
+            '可接班人已变化，请重新核实后再确认',409)
+          s.employeeId=pick.id
+        }else if(body.autoFill!==false) assign(copy,slots,[s])
+        if(body.expectedReplacement!==undefined)
+          check(s.employeeId===body.expectedReplacement,'可接班人已变化，请重新核实后再确认',409)
         if(s.employeeId) {
           const nextEmp=find(copy.employees,s.employeeId)
           pushEvent(copy,'leave_filled',`${prevEmp.name} 刚请假（${s.day} ${periods[periodIndex(s)]} ${robots[s.robot]}），AI 已零冲突补位为 ${nextEmp.name}`,
@@ -420,12 +504,23 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
           pushEvent(copy,'leave_vacant',`${prevEmp.name} 请假（${s.day} ${periods[periodIndex(s)]} ${robots[s.robot]}），${body.autoFill===false?'已保留空位待补岗':'暂无零冲突替补，已留空待协调'}`,
             {shiftId:s.id,day:s.day,employeeId:prevEmp.id})
         }
-        result={...s,reason:body.autoFill===false?'已保留空位，可随时用语音助手补岗。':explanation(copy,slots,s)}
+        result={...s,reason:body.autoFill===false?'已保留空位，可随时用排班助手补岗。':explanation(copy,slots,s)}
       } else slots.splice(slots.indexOf(s),1)
     } else if(route==='/api/employees'||resource==='employees') throw new Problem(422,'演示员工身份固定，不能录入个人资料')
     else throw new Problem(404,'接口不存在')
-    commit(copy)
-    return structuredClone(result)
+    return finish(copy,result,meta)
+  }
+  request.receipt=(actor,key,payload)=>{
+    if(!key)return {}
+    check(typeof key==='string'&&/^[\w.:-]{1,128}$/.test(key),'请求编号无效')
+    const hash=s=>createHash('sha256').update(JSON.stringify(s)).digest('hex')
+    const id=hash([actor,key]),digest=hash(payload)
+    const prior=db.receipts?.find(x=>x.id===id)
+    if(prior){
+      check(prior.digest===digest,'相同请求编号不能用于新的操作',409)
+      return {previous:structuredClone(prior.result)}
+    }
+    return {receipt:{id,digest}}
   }
   request.snapshot=()=>structuredClone(db)
   request.partnerId=staff=>{
@@ -446,7 +541,7 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
       input={mode:['audit','swap','absence'].includes(body.mode)?body.mode:'audit',day:typeof body.day==='string'&&/^\d{4}-\d\d-\d\d$/.test(body.day)?body.day:localDate(now)}
       const note=maskText(body.note)
       if(note)input.note=note
-      local={decision:'REDLINE_BLOCKED',verdict_label:VERDICTS.REDLINE_BLOCKED,confidence:0.98,
+      local={decision:'REDLINE_BLOCKED',verdict_label:VERDICTS.REDLINE_BLOCKED,confidence:Number(red.evidence.length>0),
         reasoning:'请求触及「不使用真实员工信息、尊重每一位残疾人同胞」红线，已拦截，未调用线上模型，原文不落盘。',
         evidence:red.evidence.slice(0,6),risk_flags:red.flags.slice(0,6),
         suggested_action:'删除个人信息或改用统一尊称「残疾人同胞」后重新提交；仅使用虚拟演示员工编号',
@@ -463,7 +558,9 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
     const final=tighter?ai.decision:local.decision
     const copy=structuredClone(db)
     let executed=false,applied=[],note=''
-    if(body.auto_execute===true&&!red.flags.length&&!tighter&&final!=='REDLINE_BLOCKED'){
+    if(input.mode==='swap'&&body.auto_execute===true){
+      note='换班评估仅供参考，须本人发起、接班人同意并经店长审批。'
+    }else if(body.auto_execute===true&&!red.flags.length&&!tighter&&final!=='REDLINE_BLOCKED'){
       if(db!==before){
         const again=judgeSchedule(db,input)
         plan=again.result.decision===local.decision?again.plan:[]
@@ -471,14 +568,15 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
       const slots=ensure(copy,input.day)
       for(const p of plan){
         const s=slots.find(t=>t.id===p.shiftId)
-        if(!s||locked(copy,s))continue
+        if(!s||locked(copy,s)||s.confirmed||copy.leaveRequests.some(r=>r.status==='pending'&&r.shiftIds.includes(s.id))||
+          (meta.interactive&&endMs(s)<=now))continue
         for(const x of p.exclude)if(!s.excluded.includes(x))s.excluded.push(x)
         if(s.employeeId===p.employeeId)continue
         delete s.confirmed
         applied.push({shiftId:s.id,from:s.employeeId,to:p.employeeId})
         s.employeeId=p.employeeId
       }
-      if(audit(copy,slots).conflicts===0)executed=applied.length>0||plan.length>0
+      if(audit(copy,slots).conflicts===0)executed=applied.length>0
       else {
         const fresh=structuredClone(db)
         ensure(fresh,input.day)
@@ -491,7 +589,7 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
       id:'J'+String(copy.judgeSeq=(copy.judgeSeq??0)+1).padStart(4,'0'),at:now,mode:input.mode,input,
       ok:true,decision:final,
       verdict_label:final===ai.decision&&remote?ai.verdict_label:VERDICTS[final],
-      confidence:final===ai.decision?ai.confidence:local.confidence,
+      confidence:final===ai.decision?ai.confidence:local.confidence,coverage:local.coverage,
       reasoning:(remote&&final===ai.decision?ai.reasoning:local.reasoning)+(remote&&ai.decision!==local.decision&&!tighter?'（线上模型结论较宽松，已按本地硬约束复核维持。）':'')+note,
       evidence:local.evidence,
       risk_flags:[...new Set([...local.risk_flags,...(remote&&!red.flags.length?ai.risk_flags:[])])].slice(0,8),
@@ -504,8 +602,7 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
     if(body.override!==undefined&&!red.flags.length)applyOverride(rec,body.override,now)
     if(executed&&applied.length) pushEvent(copy,'ai_rebalance',`AI 护栏已自动执行 ${applied.length} 项零冲突重排`)
     copy.judgements=[rec,...copy.judgements].slice(0,JUDGE_MAX)
-    commit(copy)
-    return structuredClone(rec)
+    return finish(copy,rec,meta)
   }
   // POST /api/ai/judge/override：人工一键覆写，追加留痕，原子落盘。
   request.override=function override(body,meta={}) {
@@ -515,8 +612,7 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
     const rec=find(copy.judgements,body.judgementId)
     applyOverride(rec,{decision:body.decision,reason:body.reason},clock())
     pushEvent(copy,'ai_override',`店长人工覆写裁决 ${rec.id} 为 ${rec.final_label}`)
-    commit(copy)
-    return structuredClone(rec)
+    return finish(copy,rec,meta)
   }
   // 只读快照：供共享 AI 排班口语助手读取在岗残疾人同胞能力边界、工时上限与本周排班表
   request.commandContext=function commandContext(targetDate) {
@@ -568,16 +664,17 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
     if(Number.isInteger(employeeId)) matchedEmployee=copy.employees.find(e=>e.id===employeeId)||null
     if(!matchedEmployee&&typeof employeeName==='string'&&employeeName.trim()){
       const q=employeeName.trim()
-      matchedEmployee=copy.employees.find(e=>e.name===q||e.name.includes(q)||q.includes(e.name.split('-')[1]||''))||null
+      matchedEmployee=copy.employees.find(e=>e.name===q||e.name.split('-')[1]===q||e.name.split('-')[0]===q)||null
     }
     const daySlots=slots.filter(s=>s.day===targetDay&&(period==null||periodIndex(s)===period)&&(robot==null||s.robot===robot))
     const empSlots=matchedEmployee?daySlots.filter(s=>s.employeeId===matchedEmployee.id):[]
-    const targetSlots=empSlots.length?empSlots:daySlots.filter(s=>s.employeeId===null).length?daySlots.filter(s=>s.employeeId===null):daySlots
+    const targetSlots=matchedEmployee?empSlots:daySlots.filter(s=>s.employeeId===null).length?daySlots.filter(s=>s.employeeId===null):daySlots
     const plans=targetSlots.map(s=>{
       const currentEmp=s.employeeId?copy.employees.find(e=>e.id===s.employeeId):null
       const simSlot={...s,excluded:s.employeeId?[...s.excluded,s.employeeId]:[...s.excluded]}
-      const candidates=copy.employees
-        .filter(e=>fits(e,simSlot,slots)&&weekMin(e.id)+(s.end-s.start)<=LIMITS.weekly)
+      const unavailable=locked(copy,s)||endMs(s)<=now||copy.leaveRequests.some(r=>r.status==='pending'&&r.shiftIds.includes(s.id))
+      const candidates=(unavailable?[]:copy.employees)
+        .filter(e=>fits(e,simSlot,slots)&&inspect(copy,slots,e,simSlot).issues.every(i=>i.kind==='soft'||i.kind==='advice'))
         .sort((a,b)=>weekMin(a.id)-weekMin(b.id)||a.id-b.id)
         .slice(0,4)
         .map(e=>({
@@ -599,7 +696,7 @@ export function createService({initial,save=()=>{},clock=Date.now,storage='memor
         robot:s.robot,
         robotName:robots[s.robot],
         currentEmployee:currentEmp?{id:currentEmp.id,name:currentEmp.name}:null,
-        locked:locked(copy,s),
+        locked:unavailable,start:s.start,end:s.end,
         candidates
       }
     })

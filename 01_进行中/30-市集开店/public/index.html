@@ -9,49 +9,53 @@
 <title>巷口市集 · 黎黄陂路</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="icon" type="image/png" href="./img/brand-logo.png">
-<script type="module" src="./app.js"></script>
+
 <link rel="stylesheet" href="./enterprise-console.css">
 <script defer src="./enterprise-console.js"></script>
+<script type="module" src="./app.js"></script>
 </head>
 <body>
 <header><div class="bar">
   <div class="brand"><img class="codex-brand-icon" src="./img/brand-logo.png" width="36" height="36" alt="">巷口市集</div>
   <span class="district">武汉 · 黎黄陂路</span>
   <nav id="shops" aria-label="切换店铺"></nav>
-  <button id="qrBtn" class="outline saig-qr-btn" data-do="qr"><span data-icon="qr"></span>生成摊位二维码</button>
+  <button id="qrBtn" class="outline saig-qr-btn" data-do="qr"><span data-icon="qr"></span>摊位码</button>
 </div></header>
 
 <div id="roleBar" class="saig-role-bar" role="region" aria-label="双端协同视图切换">
-  <div class="role-pills" role="tablist" aria-label="工作模式">
-    <button type="button" data-view-mode="split" class="is-active">双屏协同</button>
-    <button type="button" data-view-mode="vendor">独立摊主端</button>
-    <a id="customer" class="role-link" target="_blank" rel="noopener">新窗口顾客端<span data-icon="open"></span></a>
-  </div>
-  <span class="sync-pill" id="syncPill"><i aria-hidden="true"></i><span id="syncText">双端实时同步就绪</span></span>
+  <details class="view-menu"><summary>切换视图</summary><div class="role-pills" aria-label="工作模式">
+    <button type="button" data-view-mode="split" class="is-active">店铺与顾客预览</button>
+    <button type="button" data-view-mode="vendor">摊主工作台</button>
+    <a id="customer" class="role-link" target="_blank" rel="noopener">打开顾客页<span data-icon="open"></span></a>
+  </div></details>
+  <button type="button" id="counterOpen"><span data-icon="book"></span>库存与对账</button>
+  <span hidden class="sync-pill" id="syncPill"><i aria-hidden="true"></i><span id="syncText">连接恢复中</span></span>
 </div>
 
 <main id="workspace">
   <div id="vendorPane">
     <section id="desk">
-      <div class="row"><h1>介绍一下你的摊位</h1></div>
+      <div class="row"><h1>介绍一下你的摊位</h1><button type="button" id="scanPrice" class="plain">拍价签识别</button></div>
       <form id="build">
         <textarea id="shop-story" rows="5" maxlength="1800" required aria-label="店铺介绍、商品和价格、地点和时间" placeholder="说说店名、卖什么、多少钱，以及摆摊的时间和地点。也可以分三行粘贴。"></textarea>
         <details id="itemize">
           <summary>分项核对</summary>
         <label for="who"><b>01</b>我是谁，卖什么</label>
         <textarea id="who" maxlength="600" required placeholder="我是小乔，在汉口做手工陶器。"></textarea>
-        <label for="what"><b>02</b>招牌好物与价格</label>
+        <div class="row price-input"><label for="what"><b>02</b>招牌好物与价格</label>
+          <input id="pricePhoto" type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/avif" hidden>
+        </div>
         <textarea id="what" maxlength="600" required placeholder="陶杯 68 元、闻香皿 36 元、茶托 42 元"></textarea>
         <label for="where"><b>03</b>摊位、时间与小贴士</label>
         <textarea id="where" maxlength="600" required placeholder="黎黄陂路 A07，周六 14:00–20:00，自备布袋。"></textarea>
         </details>
-        <div id="check" class="check" role="status"></div>
-        <button class="primary" id="go">确认生成并上线<span data-icon="arrow"></span></button>
+        <details class="copy-check"><summary id="check" class="check" aria-live="polite"></summary><div id="checkItems"></div></details>
+        <button class="primary" id="go">预览店铺<span data-icon="arrow"></span></button>
         <div class="row tools"><button type="button" id="reset" class="plain"><span data-icon="undo"></span>重新填入本店</button><button type="button" class="plain" id="clear">清空输入</button></div>
       </form>
       <details id="supervisorPanel" class="supervisor-fold">
         <summary>
-          <span class="supervisor-title"><span data-icon="safe"></span>市集督导核验（AI 裁决与人工覆写）</span>
+          <span class="supervisor-title"><span data-icon="safe"></span>品类、价格与合规检查</span>
           <span id="supervisorBadge" class="judge-mini">待核验</span>
         </summary>
         <section id="aiJudge" class="judge-card" aria-live="polite">
@@ -64,7 +68,7 @@
             <p class="judge-empty">正在评估当前摊位品类、定价区间与合规红线…</p>
           </div>
           <div class="judge-actions">
-            <button type="button" id="adoptJudge" class="outline judge-btn" hidden>一键采纳建议</button>
+            <button type="button" id="adoptJudge" class="outline judge-btn" hidden>核对回填内容</button>
             <button type="button" id="overrideJudge" class="plain judge-btn" hidden>人工一键覆写并留痕</button>
           </div>
           <details id="judgeHistoryWrap" class="judge-log" hidden>
@@ -77,7 +81,7 @@
 
     <section id="store">
       <div id="viewbar" class="row">
-        <span class="live">店铺已上线</span>
+        <span class="live">当前店铺</span>
         <div class="row">
           <button id="edit" class="plain"><span data-icon="pen"></span>编辑店铺</button>
           <button id="share" class="plain"><span data-icon="qr"></span>海报与二维码</button>
@@ -108,6 +112,7 @@
           <input id="intentNickname" maxlength="20" required placeholder="例如：阿橘、小林（勿填手机号）" autocomplete="off">
           <label for="intentItem">想留哪件好物</label>
           <select id="intentItem"></select>
+          <label for="intentQuantity">预留件数</label><input id="intentQuantity" type="number" min="1" max="10" step="1" value="1" inputmode="numeric" required>
           <label for="intentSlot">预计自提时段</label>
           <div class="slot-pills" id="slotPills">
             <button type="button" data-slot="15 分钟内到摊">15 分钟内</button>
@@ -131,7 +136,7 @@
         <div id="quick"></div>
         <form id="chat"><input id="question" aria-label="向店铺客服提问" placeholder="问价格、材质或库存，也可以接着问" required maxlength="300" autocomplete="off"><button aria-label="发送"><span data-icon="send"></span></button></form>
       </section>
-      <footer>黎黄陂路市集 · 虚构摊位演示 <span>原创 SVG 插画 · AI 生成</span></footer>
+      <footer>黎黄陂路市集 · 虚构摊位演示 <span>图片含 AI 生成内容</span></footer>
     </section>
   </div>
 
@@ -144,6 +149,6 @@
   </aside>
 </main>
 
-<dialog id="modal"><div class="row"><h2 id="heading"></h2><button id="close" class="plain" aria-label="关闭"><span data-icon="close"></span></button></div><div id="content"></div><div id="error" role="alert"></div></dialog>
+<dialog id="modal" aria-labelledby="heading"><div class="row"><h2 id="heading"></h2><button id="close" class="plain" aria-label="关闭"><span data-icon="close"></span></button></div><div id="content"></div><div id="error" role="alert"></div></dialog>
 <div id="toast" role="status" hidden></div>
 </body></html>

@@ -12,6 +12,7 @@ import {cleanRecord} from './lib/compliance.mjs'
 import {runShopJudge,createJudgeStore,VERDICT_LABELS} from './lib/judge.mjs'
 import {createIntentStore} from './lib/intents.mjs'
 import {createEnterpriseKit,parseCsv,toCsv} from './lib/enterprise-kit.mjs'
+import {boothDay,receipt,replay,pickupOwner,publicIntent,stockOf,saleView,reserveProduct,movement,trades,account,reconcileRows,restoreEvents} from './lib/inventory.mjs'
 import {businessDate,ledgerEntry,ledgerSummary,ledgerHeaders,checklist,checklistHeaders} from './lib/booth.mjs'
 
 export const port=Number(process.env.PORT||8830)
@@ -19,10 +20,15 @@ const path=name=>fileURLToPath(new URL(name,import.meta.url))
 export const stripBase=p=>p.replace(/^\/saig26\/run\/[^/]+\/[^/]+(?=\/|$)/,'')||'/'
 const trustProxy=()=>Boolean(process.env.SAIG_AI_SOCKET)||process.env.SAIG_TRUST_PROXY==='1'
 const assets={
+  ...Object.fromEntries(Object.entries({'core.js':'text/javascript','core.wasm':'application/wasm',
+    'chi-sim.txt':'text/plain','LICENSE.txt':'text/plain','read.js':'text/javascript',
+    'local.css':'text/css','local.mjs':'text/javascript'}).map(([file,type])=>['/scan/'+file,['public/scan/'+file,type]])),
   '/':['public/index.html','text/html'],
   '/index.html':['public/index.html','text/html'],
   '/style.css':['public/style.css','text/css'],
+  '/dialogue.js':['public/dialogue.js','text/javascript'],
   '/app.js':['public/app.js','text/javascript'],
+  '/counter.js':['public/counter.js','text/javascript'],
   '/split.js':['public/split.js','text/javascript'],
   '/poster.js':['public/poster.js','text/javascript'],
   '/enterprise-console.js':['public/enterprise-console.js','text/javascript'],
@@ -128,11 +134,16 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
   dataDir=file?dirname(file):env.DATA_DIR||temporaryDir(),
   auditFile=join(dataDir,'judge-audit.json'),intentsFile=join(dataDir,'intents.json')}={}){
   file??=join(dataDir,'local.json')
+  const previews=new Map()
   let revision=0
   const vendorToken=randomBytes(24).toString('hex')
   const ledgerFile=join(dataDir,'booth-ledger.json')
   let db=loadShops(readJson(file,[]))
   let ledger=readJson(ledgerFile,[])
+  const movementsFile=join(dataDir,'booth-stock.json')
+  let movements=restoreEvents(readJson(movementsFile,[]),db)
+  const display=shop=>saleView(shop,movements,intentStore.listByShop(shop.slug))
+  const journal=()=>ledger.concat(trades(movements,intentStore.all()))
   let judgeStore=createJudgeStore(auditFile)
   let intentStore=createIntentStore(intentsFile)
   const enterpriseKit=createEnterpriseKit({
@@ -141,7 +152,7 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
     csvSchemas:[{id:'booth-ledger',label:'出摊收支流水',headers:ledgerHeaders,
       importUrl:'./api/import/booth-ledger.csv',exportUrl:'./api/export/booth-ledger.csv'}],
     getBackupPayload:()=>({
-      shops:[...db.values()],ledger,intents:readJson(intentsFile,[]),
+      shops:[...db.values()],ledger,movements,intents:readJson(intentsFile,[]),
       audit:readJson(auditFile,{version:1,seq:0,records:[]})
     }),
     applyRestorePayload(data){
@@ -149,28 +160,39 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
         !Array.isArray(data.audit?.records))throw Error('业务备份格式有误')
       const shops=loadShops(data.shops)
       const entries=data.ledger.map(row=>ledgerEntry(row,shops,true))
+      const events=restoreEvents(data.movements||[],shops)
       if(data.intents.some(x=>!shops.has(x?.shopSlug)||typeof x.id!=='string')||
         data.audit.records.some(x=>typeof x?.id!=='string'||!Array.isArray(x.overrides)))throw Error('业务记录有误')
       writeJson(file,[...shops.values()])
       writeJson(ledgerFile,entries)
+      writeJson(movementsFile,events)
       writeJson(intentsFile,data.intents)
       writeJson(auditFile,data.audit)
       db=shops
       ledger=entries
+      movements=events
       judgeStore=createJudgeStore(auditFile)
       intentStore=createIntentStore(intentsFile)
       revision++
     }
   })
   function save({shop,count,mode='offline',model,slogan}){
+    const prev=db.get(shop.slug)
+    if(prev) {
+      const stock=stockOf(prev,movements,intentStore.listByShop(shop.slug))
+      for(const p of stock)if((p.held||p.onHand>0)&&!shop.products.some(q=>sameProduct(p,q)))
+        throw Object.assign(Error(p.name+' 还有库存或预约，请先核对后再更换品名和规格'),{statusCode:409})
+    }
     writeJson(file,[...new Map(db).set(shop.slug,shop).values()])
     db.set(shop.slug,shop)
-    return {...present(shop,count),mode,...(model?{model}:{}),...(slogan?{slogan}:{}),revision:++revision}
+    return {...present(display(shop),count),mode,...(model?{model}:{}),...(slogan?{slogan}:{}),revision:++revision}
   }
   return async (req,res)=>{
     function send(data,status=200,mime='application/json'){
-      res.writeHead(status,{'Content-Type':mime+'; charset=utf-8','Cache-Control':'no-store',
-        'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"})
+      res.writeHead(status,{'Content-Type':mime==='application/wasm'?mime:mime+'; charset=utf-8','Cache-Control':/^\/scan\/(?:core\.(?:js|wasm)|chi-sim\.txt)$/.test(stripBase(req.url))?'private, max-age=86400':'no-store',
+        'X-Content-Type-Options':'nosniff','Content-Security-Policy':req.url.split('?')[0].endsWith('/scan/read.js')?
+          "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'":
+          "default-src 'self'; media-src 'self' blob:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"})
       res.end(mime==='application/json'?JSON.stringify(data):data)
     }
     try{
@@ -228,7 +250,7 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
         return send({
           ok:true,
           service:'xiangkou-market',
-          lan:ip||null,
+          lan:url.pathname===pathname && !req.headers['x-forwarded-proto'] && !hasProxyHeaders(req) && isLoopbackHost(req) ? ip||null : null,
           ai:!!ai,
           aiSocket:Boolean(env.SAIG_AI_SOCKET),
           aiMode:env.SAIG_AI_OFFLINE==='1'?'offline':(env.SAIG_AI_SOCKET||env.SAIG_AI_WORK_URL)?'socket':'local',
@@ -238,7 +260,19 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
           intents:intentStore.count()
         })
       }
-      if(isGet&&pathname==='/api/shops')return send([...db.values()].map(t=>present(t)))
+      if(isGet&&pathname==='/api/shops')return send([...db.values()].map(t=>present(display(t))))
+      if(isGet&&['/api/booth/day','/api/export/booth-day.csv'].includes(pathname)){
+        if(!requireVendor())return
+        const shop=db.get(searchParams.get('shopSlug'))
+        if(!shop)return send({error:'未找到店铺'},404)
+        const date=businessDate(searchParams.get('date')||boothDay())
+        const book=account(shop,date,movements,intentStore.listByShop(shop.slug),ledger)
+        if(pathname.endsWith('.csv')){
+          res.setHeader('Content-Disposition','attachment; filename="booth-day-'+date+'.csv"')
+          return send(toCsv(['日期','摊位','类型','项目','数量','金额（元）','备注'],reconcileRows(book)),200,'text/csv')
+        }
+        return send({...book,revision})
+      }
       if(isGet&&['/api/booth/ledger','/api/export/booth-ledger.csv','/api/booth/checklist','/api/export/checklist.csv'].includes(pathname)){
         if(!requireVendor())return
         const shopSlug=searchParams.get('shopSlug')??searchParams.get('shop')
@@ -249,16 +283,17 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
         }
         const csv=pathname.endsWith('.csv')
         if(pathname.includes('checklist')){
-          const items=checklist(shopSlug?[db.get(shopSlug)]:db.values())
+          const items=checklist((shopSlug?[db.get(shopSlug)]:[...db.values()]).map(display))
           return csv?download(checklistHeaders,items):send({ok:true,items})
         }
         const date=searchParams.has('date')?businessDate(searchParams.get('date')):null
-        const entries=ledger.filter(row=>(!shopSlug||row.shopSlug===shopSlug)&&(!date||row.date===date))
+        const entries=journal().filter(row=>(!shopSlug||row.shopSlug===shopSlug)&&(!date||row.date===date))
         return csv?download([...ledgerHeaders,'id','createdAt'],entries):
           send({ok:true,entries,summary:ledgerSummary(entries)})
       }
       if(isGet&&pathname==='/api/qrcode')return send(qrSvg(searchParams.get('text')||''),200,'image/svg+xml')
       if(isGet&&pathname==='/api/ai/judgements'){
+        if(!requireVendor())return
         return send({
           ok:true,
           judgements:judgeStore.listJudgements({shopSlug:searchParams.get('shop')||'',limit:searchParams.get('limit')}),
@@ -269,20 +304,43 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
       const intentListMatch=pathname.match(/^\/api\/shops\/([a-z0-9-]+)\/intents$/)
       if(isGet&&intentListMatch){
         if(!db.has(intentListMatch[1]))return send({error:'未找到店铺或页面'},404)
-        return send({ok:true,shopSlug:intentListMatch[1],revision,intents:intentStore.listByShop(intentListMatch[1])})
+        const session=enterpriseKit.getSession(req)
+        const vendor=!customer&&(session.commercialMode?session.staff?.role==='vendor':isLocal(req,vendorToken))
+        const key=pickupOwner(req)
+        const intents=intentStore.listByShop(intentListMatch[1]).filter(t=>vendor||(key&&t.customerHash===key)).map(publicIntent)
+        return send({ok:true,shopSlug:intentListMatch[1],revision,intents})
       }
       const intentItemMatch=pathname.match(/^\/api\/shops\/([a-z0-9-]+)\/intents\/([A-Za-z0-9_-]+)$/)
       const match=pathname.match(/^\/api\/shops\/([a-z0-9-]+)(\/ask)?$/)
-      if(isGet&&match&&!match[2]&&db.has(match[1]))return send({...present(db.get(match[1])),revision})
+      if(isGet&&match&&!match[2]&&db.has(match[1]))return send({...present(display(db.get(match[1]))),revision})
       // 顾客自提意向单提交与客服问答允许非摊主端发起
       if(req.method==='POST'&&intentListMatch){
         if(!db.has(intentListMatch[1]))return send({error:'未找到店铺或页面'},404)
         const data=await read(req)
-        const intent=intentStore.create(db.get(intentListMatch[1]),data)
-        revision++
-        return send({ok:true,intent,revision},201)
+        const shop=display(db.get(intentListMatch[1]))
+        const customerHash=pickupOwner(req)
+        const proof=receipt(req,data,['reserve',shop.slug,customerHash])
+        const prior=replay(intentStore.listByShop(shop.slug),proof)
+        const intent=prior||intentStore.create(shop,data,{...reserveProduct(shop,data),customerHash,...proof})
+        if(!prior)revision++
+        return send({ok:true,intent:publicIntent(intent),revision},201)
       }
       if(!isGet&&!match?.[2]&&!requireVendor())return
+      if(req.method==='POST'&&pathname==='/api/booth/stock'){
+        const data=await read(req)
+        if(!requireVendor())return
+        const shop=db.get(data.shopSlug)
+        if(!shop)return send({error:'未找到店铺'},404)
+        const proof=receipt(req,data,['stock',shop.slug])
+        if(!replay(movements,proof)){
+          const record=movement(shop,data,movements,intentStore.listByShop(shop.slug),proof)
+          const next=[record,...movements]
+          writeJson(movementsFile,next)
+          movements=next
+          revision++
+        }
+        return send({ok:true,revision})
+      }
       if(req.method==='POST'&&(pathname==='/api/booth/ledger'||pathname==='/api/import/booth-ledger.csv')){
         const importing=pathname==='/api/import/booth-ledger.csv'
         const rawCsv=/^text\/csv\b/i.test(req.headers['content-type']||'')
@@ -292,10 +350,14 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
         const rows=!batch?[data]:Array.isArray(data)?data:
           data.csv!==undefined?parseCsv(data.csv).rows:data.rows
         if(!Array.isArray(rows)||!rows.length||rows.length>5000)throw Error('请提交 1 至 5000 条流水')
+        const proof=receipt(req,data,['ledger'])
+        const prior=replay(ledger,proof)
+        if(prior)return batch?send({ok:true,imported:rows.length,revision}):send({ok:true,entry:prior,revision},201)
         const entries=rows.map((row,i)=>{
           try{return ledgerEntry(row,db)}
           catch(e){throw Error('第 '+(i+1)+' 条流水：'+e.message)}
         })
+        Object.assign(entries[0],proof)
         const updated=[...entries,...ledger]
         writeJson(ledgerFile,updated)
         ledger=updated
@@ -309,13 +371,17 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
         if(!requireVendor())return
         const intent=intentStore.updateStatus(intentItemMatch[1],intentItemMatch[2],data)
         revision++
-        return send({ok:true,intent,revision})
+        return send({ok:true,intent:publicIntent(intent),revision})
       }
       if(req.method==='POST'&&pathname==='/api/ai/judge'){
         const data=await read(req)
         const slug=typeof data.shopSlug==='string'?data.shopSlug:(typeof data.slug==='string'?data.slug:'')
         const existingShop=slug&&db.has(slug)?db.get(slug):null
-        const verdict=await runShopJudge(data,{existingShop})
+        if(!requireVendor())return
+        // 自动提示只读检查当前登记，显式复核才请求外部分析并保存审计。
+        const preview=data.previewOnly===true
+        const verdict=await runShopJudge(data,{existingShop,skipRemote:preview})
+        if(preview)return send(verdict)
         if(!requireVendor())return
         const savedRecord=judgeStore.recordJudgement(verdict,{shopSlug:slug||existingShop?.slug||''})
         return send(savedRecord)
@@ -328,6 +394,15 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
       }
       if(req.method==='POST'&&pathname==='/api/shops/generate'){
         const data=await read(req)
+        if(!requireVendor())return
+        if(data.confirmPreview){
+          const draft=previews.get(data.confirmPreview)
+          if(!draft||Date.now()>draft.expires||db.get(draft.result.shop.slug)!==draft.previous)
+            return send({error:'预览已失效或店铺资料已更新，请重新生成后核对'},409)
+          previews.delete(data.confirmPreview)
+          return send(save(draft.result))
+        }
+        const before=new Map(db)
         const input=data.sentences??data.text??data
         const result=await buildShop(input,ai,typeof input==='string'||data.brief===true)
         if(!requireVendor())return
@@ -345,6 +420,14 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
             }
           }
         }
+        if(prev!==before.get(result.shop.slug))return send({error:'店铺已变化，请重新生成后核对'},409)
+        if(data.previewOnly===true){
+          const id=randomBytes(18).toString('hex')
+          for(const [key,row] of previews)if(row.expires<Date.now())previews.delete(key)
+          if(previews.size>=24)previews.delete(previews.keys().next().value)
+          previews.set(id,{result,previous:prev,expires:Date.now()+600000})
+          return send({previewId:id,shop:result.shop,previous:prev||null,count:result.count,mode:result.mode})
+        }
         return send(save(result))
       }
       if(match&&db.has(match[1])){
@@ -354,6 +437,12 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
         if(req.method==='PATCH'&&!match[2]){
           const product=current.products.find(p=>sameProduct(p,data))
           if(!product)return send({error:'商品已变更，请刷新后再试'},409)
+          const tracked=display(current).products.find(p=>sameProduct(p,data))
+          if(Object.hasOwn(data,'expectedPrice')&&data.expectedPrice!==tracked.price)
+            return send({error:'售价已变化，请刷新后重新核对'},409)
+          if(Object.hasOwn(data,'stock')&&Object.hasOwn(data,'expectedStock')&&data.expectedStock!==(tracked.stock||''))
+            return send({error:'库存已变化，请刷新后重新核对'},409)
+          if(Number.isInteger(tracked.quantity)&&Object.hasOwn(data,'stock'))return send({error:'已按件管理，请在库存对账里盘点'},409)
           const patch={...product}
           for(const key of ['price','stock'])if(Object.hasOwn(data,key))patch[key]=data[key]
           return send(save(edit(current,{products:current.products.map(p=>p===product?patch:p)})))
@@ -361,9 +450,10 @@ export function createApp({env=process.env,ip=localIP(),ai=createAI(env),file,
         if(req.method==='PUT'&&!match[2])return send(save(edit(current,data)))
         if(req.method==='POST'&&match[2]){
           if(typeof data.question!=='string'||!data.question.trim()||data.question.length>300)throw Error('请输入 1 至 300 字的问题')
-          let reply=await polishReply(ask(current,data.question,data.context),ai,{shop:current,question:data.question})
+          const start=revision,shop=display(current)
+          let reply=await polishReply(ask(shop,data.question,data.context),ai,{shop,question:data.question,previous:data.context})
           const latest=db.get(match[1])
-          if(current!==latest)reply={...ask(latest,data.question,data.context),mode:'offline'}
+          if(current!==latest||start!==revision)reply={...ask(display(latest),data.question,data.context),mode:'offline'}
           return send({...reply,count:cleanRecord(data.question).count,revision})
         }
       }

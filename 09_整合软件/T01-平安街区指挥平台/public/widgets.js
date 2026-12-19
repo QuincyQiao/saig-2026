@@ -1,3 +1,4 @@
+import {extraConditions} from './appearance.mjs'
 // 图表、AI 裁决卡与各维专属可视化（纯 SVG / HTML 字符串，不使用内联样式）
 import {
   S,
@@ -316,6 +317,7 @@ export function filterTags(f) {
   if (f.lower || f.bottom) tags.push(['下装', (f.lower || '') + (f.bottom || '')])
   for (const it of f.items || []) tags.push(['物品', (it.color || '') + it.kind])
   if (f.count) tags.push(['人数', f.count + ' 人'])
+  tags.push(...extraConditions(f))
   if (f.palette) tags.push(['色系', f.palette + '色系'])
   if (f.review) tags.push(['复核', visibleMetric(f.review)])
   if (!tags.length) return '<div class="empty-mini">未解析出外观条件</div>'

@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync,renameSync,existsSync,mkdirSync,realpathSync,
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 import {networkInterfaces,tmpdir} from 'node:os'
-import {resolveCommand} from './assistant.mjs'
+import {resolveCommand,personalCommand} from './assistant.mjs'
 import {createService} from './service.mjs'
 import {Problem,check} from './scheduling.mjs'
 import {qrSvg} from './lib/qr.mjs'
@@ -23,6 +23,7 @@ export function persistent(dir=process.env.DATA_DIR||fileURLToPath(new URL('./da
 }
 const assets={'/':['index.html','text/html'],'/index.html':['index.html','text/html'],'/style.css':['style.css','text/css'],
   '/commands.mjs':['commands.mjs','text/javascript'],'/billing.mjs':['billing.mjs','text/javascript'],
+  '/dialogue.js':['dialogue.js','text/javascript'],
   '/app.mjs':['app.mjs','text/javascript'],'/access.mjs':['access.mjs','text/javascript'],
   '/qr.js':['qr.js','text/javascript'],
   '/enterprise-console.js':['enterprise-console.js','text/javascript'],
@@ -64,8 +65,8 @@ function memoryDirectory() {
 }
 function partnerRoute(method,path) {
   if(method==='GET') return ['/api/state','/api/export/schedule.ics','/api/leave-requests'].includes(path)
-  return method==='POST'&&(/^\/api\/(training|sessions|leave-requests)$/.test(path)||
-    /^\/api\/(sessions\/\d+\/(pause|resume|finish)|shifts\/\d+\/confirm)$/.test(path))
+  return method==='POST'&&(/^\/api\/(training|sessions|leave-requests|personal-command)$/.test(path)||
+    /^\/api\/(sessions\/\d+\/(pause|resume|finish)|shifts\/\d+\/confirm|leave-requests\/\d+\/respond)$/.test(path))
 }
 export function handler(service,{env=process.env,dataDir=service.dataDir||env.DATA_DIR||memoryDirectory()}={}) {
   const enterpriseKit=createEnterpriseKit({
@@ -108,7 +109,8 @@ export function handler(service,{env=process.env,dataDir=service.dataDir||env.DA
         const role=q.get('role')==='manager'?'manager':'partner'
         const empNum=Number(q.get('emp'))
         const emp=Number.isInteger(empNum)&&empNum>=1&&empNum<=20?empNum:1
-        const lanIp=getLanIp()
+        const relay=rawPath!==path || req.headers['x-forwarded-proto'] || req.headers['x-forwarded-host']
+        const lanIp=relay?'':getLanIp()
         const xfHost=String(req.headers['x-forwarded-host']||'').split(',')[0].trim()
         const rawBase=q.get('base')||''
         let baseUrl=''
@@ -123,6 +125,10 @@ export function handler(service,{env=process.env,dataDir=service.dataDir||env.DA
           if(xfHost && trustProxy()){
             const prefixMatch=rawPath.match(/^(\/saig26\/run\/[^/]+\/[^/]+)/)
             baseUrl=`https://${xfHost}${prefixMatch?prefixMatch[1]:''}/`
+          } else if(relay){
+            const prefix=rawPath.slice(0,-path.length)
+            const proto=req.headers['x-forwarded-proto']==='https'?'https':'http'
+            baseUrl=proto+'://'+reqHost+prefix+'/'
           } else if(isPrivateIpv4Host(reqHost)){
             baseUrl=`http://${reqHost}/`
           } else {
@@ -131,7 +137,7 @@ export function handler(service,{env=process.env,dataDir=service.dataDir||env.DA
           }
         }
         const targetUrl=baseUrl+(role==='partner'?`?role=partner&emp=${emp}`:'?role=manager')
-        const svg=qrSvg(targetUrl,{label:'扫码体验残疾人同胞端'})
+        const svg=qrSvg(targetUrl,{label:role==='manager'?'扫码打开店长端':'扫码打开个人班表'})
         if(q.get('format')==='json') return res.end(JSON.stringify({ok:true,url:targetUrl,lanIp,svg}))
         res.setHeader('Content-Type','image/svg+xml; charset=utf-8')
         return res.end(svg)
@@ -162,12 +168,23 @@ export function handler(service,{env=process.env,dataDir=service.dataDir||env.DA
       }
       const actorRole=params.get('role')||String(req.headers['x-cafe-role']||'')
       if(actorRole) params.set('role',actorRole)
+      if(path==='/api/personal-command'&&(actorRole!=='partner'||!params.get('emp')))throw new Problem(403,'请先进入本人班表')
+      if(path==='/api/command'&&actorRole==='partner') throw new Problem(403,'请使用本人班表内的口令')
       const svcUrl=path+parsedUrl.search
-      const data=req.method==='POST'&&path==='/api/command'?await resolveCommand(body,env,fetch,{service,role:actorRole})
-        :req.method==='POST'&&path==='/api/ai/judge'?await service.judge(body,{role:actorRole})
-        :req.method==='POST'&&path==='/api/ai/judge/override'?service.override(body,{role:actorRole})
-        :service(req.method,svcUrl,body,{staffId:session.staff?.id,subsidyCents:env.CAFE_SHIFT_SUBSIDY_CENTS})
-      if(health&&session.commercialMode&&session.staff?.role!=='manager') data.events=[]
+      const meta={role:actorRole,staffId:session.staff?.id,commercialMode:session.commercialMode,
+        interactive:session.commercialMode||Boolean(req.headers['idempotency-key']),subsidyCents:env.CAFE_SHIFT_SUBSIDY_CENTS}
+      if(req.method!=='GET'){
+        const replay=service.receipt([meta.staffId,actorRole,params.get('emp')],req.headers['idempotency-key'],[req.method,path,body])
+        if(replay.previous)return res.end(JSON.stringify(replay.previous))
+        meta.receipt=replay.receipt
+      }
+      const data=req.method==='POST'&&path==='/api/personal-command'?await personalCommand(body,env)
+        :req.method==='POST'&&path==='/api/command'?await resolveCommand(body,env,fetch,{service,role:actorRole,meta})
+        :req.method==='POST'&&path==='/api/ai/judge'?await service.judge(body,meta)
+        :req.method==='POST'&&path==='/api/ai/judge/override'?service.override(body,meta)
+        :service(req.method,svcUrl,body,meta)
+      if(health&&(actorRole==='partner'||(session.commercialMode&&session.staff?.role!=='manager'))) data.events=[]
+      if(path==='/api/state'&&session.commercialMode)data.signedRole=actorRole
       if(req.method==='POST'&&/^\/api\/leave-requests\/\d+\/decide$/.test(path)&&data.status==='approved'){
         const {id,type,employeeId,shiftDate,assignments}=data
         const title=type==='swap'?'换班申请已通过':'请假申请已通过'

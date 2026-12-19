@@ -421,6 +421,180 @@ figure .market-photo{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;
 .brand img.codex-brand-icon{width:36px;height:36px;border-radius:10px;box-shadow:0 2px 8px rgba(138,51,28,.24);}
 
 
+/* 产品图在摊主清单与窄屏店铺内各自按列宽排布。 */
+#store,#vendorPane,#products,#products figure,#products figcaption,.intent-panel,.role-pills{min-width:0}
+#products h3,#products .detail{overflow-wrap:anywhere}
+#products .offer{flex-wrap:wrap}
+.customer .ent-trigger{display:none!important}
+@media(max-width:740px){
+  #products figure .market-photo{width:32%;flex:0 0 32%;align-self:center;aspect-ratio:1;object-fit:cover;border-radius:10px}
+  .bar{gap:8px}
+  .bar #qrBtn{margin-left:auto}
+  .bar button,.role-pills button,.role-pills a,.plain,.role-link,#products button,#quick button{min-height:42px}
+  .role-pills button,.role-pills a,.saig-role-bar .role-pills #customer{font-size:12.5px;padding:5px 8px}
+  #roleBar{padding:5px 7px;margin-top:10px;gap:5px}
+  #roleBar .sync-pill{background:none;padding:1px 6px}
+  #roleBar .role-pills{justify-content:space-between;width:100%;gap:1px}
+  #vendorPane #desk{padding:18px 16px 14px}
+  #desk #brief{margin-top:10px}
+  #desk #build label{margin-top:10px}
+  #desk #build textarea{height:88px}
+  #desk #build textarea:first-of-type{height:105px}
+  #workspace{padding-top:14px}
+  .row{flex-wrap:wrap;min-width:0}
+  #products figure,.intent-panel,#service{max-width:100%}
+  h2,.row>*{min-width:0}
+}
+@media print{*,*::before,*::after{animation:none!important;transition:none!important;box-shadow:none!important}}
+
+
+#shops select{display:none}
+@media(max-width:760px){
+  #shops{padding:0;background:var(--paper);border:1px solid var(--line-strong)}
+  #shops button{display:none}
+  #shops:before{content:'当前摊位';color:var(--muted);font-size:13px;flex:none;padding:0 12px;border-right:1px solid var(--line)}
+  #shops select{display:block;font:inherit;color:var(--accent);background:transparent;min-height:44px;flex:1;min-width:0;border:0;padding:0 12px;font-weight:650}
+  #shops select:focus-visible{outline-offset:-3px}
+}
+
+
+/* 摊位账本 */
+[hidden]{display:none!important}
+#roleBar #counterOpen{min-height:40px;color:var(--paper);background:var(--accent-ink);font-weight:650;gap:7px}
+.market-signin{width:min(90%,420px);margin:10vh auto;padding:32px;background:var(--paper);border:1px solid var(--line);border-radius:16px}
+.market-signin p{margin:14px 0 22px}
+#modal:has(.booth-book){width:min(680px,96vw);padding:clamp(14px,3vw,26px)}
+.booth-book{margin-top:18px;display:grid;gap:15px;font-variant-numeric:tabular-nums;min-width:0}
+.booth-book *{min-width:0;overflow-wrap:anywhere}
+.booth-book :is(p,small){color:var(--muted);font-size:13px;line-height:1.55}
+.booth-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:13px;background:var(--sunken);border:1px solid var(--line);padding:16px 0}
+.booth-stats div{padding:0 14px;border-left:1px solid var(--line)}
+.booth-stats div:first-child{border:0}
+.booth-stats strong{display:block;margin-top:3px;font-size:clamp(16px,3.4vw,23px);color:var(--text)}
+.booth-stats div:last-child strong,.wares .avail strong{color:var(--pine)}
+.booth-period,.booth-btns,.booth-tabs{display:flex;gap:8px;align-items:center}
+.booth-period label{margin:0!important;min-width:50px}
+.booth-period input{width:auto;flex:1}
+.booth-tabs{background:var(--sunken);border:1px solid var(--line);padding:4px;gap:4px;border-radius:12px}
+.booth-tabs button{background:none;flex:1;min-height:42px;border-radius:9px;color:var(--muted);font-size:14px}
+.booth-tabs [aria-pressed=true]{background:var(--paper);box-shadow:0 0 0 1px var(--line),var(--shadow);color:var(--accent-ink);font-weight:650}
+.wares,.booth-line{display:grid;grid-template-columns:1fr minmax(120px,.7fr) auto;align-items:center;gap:10px;padding:14px 0;border-bottom:1px solid var(--line);text-align:left}
+.wares small,.booth-line small{display:block;margin-top:4px}
+.wares strong{font-size:15px}
+.booth-line{grid-template-columns:52px 1fr auto;font-size:14px}
+.booth-line>span{color:var(--muted)}
+.booth-btns button{height:42px;flex:1;min-width:64px;padding:0 10px;border-radius:9px}
+.booth-btns .sell{color:#fff;background:#1e5b53}
+.booth-btns button:disabled{opacity:.48}
+.booth-book details{margin-top:16px}
+.booth-book summary{cursor:pointer;color:var(--pine);padding:8px 0}
+.booth-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end;padding:14px;background:var(--sunken);border-radius:12px;margin:12px 0}
+.booth-form label{margin:0!important;font-size:14px}
+.booth-form :is(input,select){display:block;min-height:46px;padding:10px;width:100%}
+#content .booth-form .primary{margin:0}
+.booth-balance{margin-top:10px;display:grid;grid-template-columns:1fr auto;gap:6px;background:var(--tint);color:var(--pine);padding:14px;border-radius:10px}
+.booth-balance small{color:inherit}
+.booth-empty{text-align:center;padding:24px 10px;font-size:14px;color:var(--muted)}
+.booth-confirm{padding:16px;background:var(--tint);color:var(--pine);border-radius:10px}
+.booth-confirm strong{font-size:23px;letter-spacing:.12em}
+#modal:has(.booth-book) #error:not(:empty){position:sticky;bottom:0;background:var(--paper);padding-block:10px}
+.intent-ops{flex-wrap:wrap}
+@media(max-width:760px){
+ #roleBar #counterOpen{flex:1}
+ .booth-stats div{padding:0 7px}
+ .booth-tabs button{padding:5px 3px;font-size:13px}
+ .wares{grid-template-columns:1fr auto}
+ .wares .avail{text-align:right}
+ .wares .booth-btns{grid-column:1/-1}
+ .booth-form{padding:10px}
+}
+@media print{
+ @page{size:A4;margin:14mm}
+ body:has(.booth-book) > :not(#modal),.booth-book button,.booth-tabs,.booth-form,dialog::backdrop,#close{display:none!important}
+ body:has(.booth-book),#modal:has(.booth-book){position:static;width:100%;height:auto;max-height:none;overflow:visible;margin:0;padding:0;border:0;color:#201a16;background:white;box-shadow:none}
+ #modal:has(.booth-book) .booth-line{break-inside:avoid}
+}
+
+
+
+#roleBar{position:relative;justify-content:space-between;background:transparent;border:0;box-shadow:none;padding:0;margin:14px auto 0}
+#roleBar button,#roleBar a.role-link{font-size:14px;min-height:42px}
+#roleBar .view-menu{position:relative;z-index:6}
+.view-menu summary{cursor:pointer;padding:9px 14px;border:1px solid var(--line-strong);border-radius:10px;display:flex;align-items:center;gap:12px;background:var(--paper);min-height:42px;font-weight:550;font-size:14px}
+.view-menu summary:after{content:'';width:6px;height:6px;transform:rotate(45deg);border-right:1.5px solid;border-bottom:1.5px solid;margin-top:-3px}
+.view-menu summary::-webkit-details-marker{display:none}
+#roleBar .role-pills{width:190px;display:grid;grid-template-columns:1fr;background:var(--paper);position:absolute;top:calc(100% + 6px);left:0;box-shadow:0 12px 34px #44250e22;padding:6px}
+#roleBar .role-pills>*{justify-content:flex-start}
+#roleBar .role-pills .is-active{background:var(--warm)}
+#roleBar #counterOpen{flex:0 1 auto;margin-left:auto;padding-inline:18px}
+#desk #brief{background:none;border:0;font-size:14px;gap:5px;padding:0;margin:5px 0 0;justify-content:flex-start;color:var(--muted);min-height:38px;height:auto}
+#desk #brief #engine{color:var(--pine);font-size:14px;font-weight:650;background:none;padding:0;border:0;text-decoration:underline;text-underline-offset:4px}
+#desk .copy-check{margin:8px 0}
+#desk .copy-check #check{margin:0;cursor:pointer;min-height:38px;display:flex}
+#checkItems{background:var(--tint);color:var(--pine);border-radius:10px;font-size:13px;padding:12px}
+#checkItems div{display:flex;justify-content:space-between;padding-bottom:5px;gap:8px}
+#checkItems p{line-height:1.6}
+@media(max-width:760px){
+  .bar{gap:8px;justify-content:space-between}
+  .bar .brand{margin-right:auto;font-size:18px}
+  .bar #qrBtn{padding-inline:9px;font-size:13px}
+  .bar .ent-trigger .ent-trigger-label{display:inline}
+  .bar .ent-trigger{margin:0}
+  #roleBar{gap:8px;margin-top:10px}
+  #roleBar .sync-pill:not([hidden]){order:3;min-width:100%}
+  #workspace{padding-top:12px}
+  #desk{padding:22px 14px 12px;overflow:clip}
+  #desk #go{position:sticky;z-index:2;bottom:calc(10px + env(safe-area-inset-bottom));margin-top:0;box-shadow:0 0 0 5px var(--paper),0 8px 18px #6e3c2816}
+  #desk textarea{height:96px;line-height:1.52;padding:9px 11px;font-size:16px}
+  #desk #build label{margin:11px 0 6px}
+  #desk> .row h1{font-size:22px}
+}
+
+
+/* Input-area controls share the current conversation, validation and permissions. */
+.talk-tools{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-top:7px;max-width:100%;font-weight:500;min-width:0}
+.talk-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:6px;max-width:100%}
+.talk-tools .talk-buttons button,.talk-tools .talk-buttons button:hover{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:40px;min-width:40px;padding:5px 10px;font:inherit;font-size:13px;line-height:1.25;border:1px solid #b7987b;border-radius:10px;background:#fffaf1;color:#603929;box-shadow:none;cursor:pointer}
+.talk-tools .talk-buttons button:hover{border-color:#823626;background:#f7ead9}
+.talk-tools .talk-buttons button[aria-pressed=true][data-talk=call],button.talk-active{background:#8b2717!important;color:white!important;border-color:#752011!important}
+.talk-buttons svg{height:17px;width:17px;flex-shrink:0}
+.talk-tools button:focus-visible{outline:3px solid #92402b;outline-offset:3px}
+[data-talk=mic]{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.talk-tip{font-size:13px;line-height:1.4;color:#75391a;max-width:100%}
+.talk-tip:empty,.talk-answer:empty{display:none}
+.talk-answer{line-height:1.7;font-size:15px;color:#482f23;background:#fbf4e9;border-left:3px solid #a64525;padding:9px 14px;margin:.45em 0;border-radius:2px 10px 10px 2px}
+@media (max-width:620px){
+ .talk-tools .talk-buttons button{font-size:13px;min-height:44px;padding:6px 9px}.talk-tools{gap:6px}
+}
+@media print{.talk-tools,.talk-answer{display:none!important}}
+
+
+@media print{#saig-ai-hub,.ex-ai-btn,#ex-ai-sheet{display:none!important}}
+
+.shop-review{display:grid;gap:6px;overflow-wrap:anywhere;font-size:14px}
+.shop-review p,.shop-review small{color:var(--muted);line-height:1.65}
+.shop-review ul{margin:6px 0;list-style:none;padding:4px 12px;background:var(--sunken);border-radius:12px}
+.shop-review li{display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:space-between;padding:9px 0}
+.shop-review li+li{border-top:1px solid var(--line)}
+.shop-review li small{width:100%}
+.shop-review li span,.shop-review strong{color:var(--accent);font-weight:650}
+.shop-review del{color:var(--muted)}
+#history .draft-pick{display:block;max-width:100%;padding:8px 12px;border-radius:12px;border:1px solid var(--line-strong);font-size:13px;min-height:42px;color:var(--accent);margin:5px 0 0;overflow-wrap:anywhere;text-align:left}
+#history .draft-pick:hover{background:var(--warm)}
+
+#build .price-input{display:flex;align-items:center;flex-wrap:wrap;gap:0 12px;justify-content:space-between;margin:6px 0}
+#build .price-input label{margin:0}
+#scanPrice{font-weight:600;color:var(--accent);font-size:13px;min-height:40px;padding:0 6px;white-space:nowrap}
+#pricePhoto{display:none}
+
+#service:has(.saig-field #question) .talk-buttons :is([data-talk=mic],[data-talk=call]){display:none}
+#service:has(.saig-field #question) .talk-buttons{justify-content:flex-end}
+
+.draft-change{display:flex;gap:12px;align-items:flex-start;margin:12px 0;padding:15px;border:1px solid #d5d1c5;border-radius:14px;cursor:pointer}
+.draft-change input{flex:none;width:22px;height:22px;accent-color:#166354}
+.draft-change span{display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}
+.draft-change del{color:#755b55}.draft-change b{color:#165949}
+
 #desk h1{font-size:clamp(20px,4vw,23px)}
 #build #shop-story{width:100%;min-height:144px;resize:vertical;font-size:16px;line-height:1.62}
 #build{display:flex;flex-direction:column;gap:13px;margin-top:16px}
@@ -440,4 +614,15 @@ figure .market-photo{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;
  #products .offer{align-items:center;gap:5px}
  #products .price{white-space:nowrap}
  #products .stock{max-width:100%;white-space:normal}
+}
+
+#desk #scanPrice{margin-left:auto;min-height:42px;white-space:nowrap}
+#itemize summary{list-style:revert;display:list-item}
+#build #shop-story{field-sizing:content;max-height:38vh}
+/* 保留分项输入的工具区高度。移出输入框时，下方的核对和预览按钮不能跟着手指上移。 */
+@media screen {
+  html[data-saig-id="30"] #build #itemize .saig-field {padding:7px}
+  html[data-saig-id="30"] #build #itemize .saig-field:not([data-mode])>.saig-tools{display:flex}
+  html[data-saig-id="30"] #build #itemize .saig-field:not([data-mode],:focus-within,:hover)>.saig-tools{visibility:hidden}
+  html[data-saig-id="30"] #build #itemize .saig-field>textarea{min-height:70px;height:76px;resize:vertical}
 }

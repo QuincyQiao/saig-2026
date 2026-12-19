@@ -67,8 +67,8 @@ function zhNumToNumber(text){
 function extractAllowedPrices(rawText){
   const norm=String(rawText||'').normalize('NFKC')
   const nums=new Set()
-  for(const m of norm.matchAll(/\d+(?:\.\d+)?/g)){
-    const n=Number(m[0])
+  for(const m of norm.matchAll(/(?:^|[^\d.])(\d+(?:\.\d{1,2})?)\s*(?:元|块钱?|人民币)/g)){
+    const n=Number(m[1])
     if(Number.isFinite(n)&&n>=0)nums.add(n)
   }
   for(const m of norm.matchAll(/([零〇一二两三四五六七八九十百千]+)(?=\s*(?:元|块钱?|块))/g)){
@@ -93,15 +93,19 @@ function nameGroundedInText(name,rawText){
   const normText=String(rawText||'').normalize('NFKC').toLowerCase()
   const normName=String(name||'').normalize('NFKC').toLowerCase().trim()
   if(!normName)return false
-  if(normText.includes(normName))return true
-  const chars=[...normName].filter(c=>/[\p{L}\p{N}]/u.test(c))
-  if(chars.length<2)return false
-  let hit=0
-  for(const c of chars)if(normText.includes(c))hit++
-  return hit>=Math.ceil(chars.length*0.7)
+  return normText.replace(/\s/g,'').includes(normName.replace(/\s/g,''))
 }
 
-function mergeAiProductsWithLocal(localProducts,aiProducts){
+// 改写只用于陈列文案。数值、折扣和服务承诺回到摊主的明确登记。
+function copyText(value,maxLen,rawText){
+  const clean=cleanSafeText(value,maxLen)
+  if(!clean||privateText(clean)||medicalQuestion(clean))return ''
+  if(rawText.includes(clean))return clean
+  if(/[\d￥¥%％]|[零一二三四五六七八九十百千万两]+(?:元|块|折|点|年|天|毫升|克|厘米)|免费|包邮|立减|半价|退换|赔付|承诺|现货|无添加|认证|包退|限时|保质|保修|不过敏|无酒精|不含|纯天然|优惠/.test(clean))return ''
+  return clean
+}
+
+function mergeAiProductsWithLocal(localProducts,aiProducts,rawText){
   if(!Array.isArray(aiProducts)||aiProducts.length!==localProducts.length)return null
   // 严格校验：绝不改价、绝不凭空增删商品。先按名称匹配，再按原序校验价格一致。
   const used=new Set()
@@ -109,12 +113,9 @@ function mergeAiProductsWithLocal(localProducts,aiProducts){
   for(let i=0;i<localProducts.length;i++){
     const lp=localProducts[i]
     let idx=aiProducts.findIndex((ap,j)=>!used.has(j)&&ap&&String(ap.name||'').trim()===lp.name&&Number(ap.price)===lp.price)
-    if(idx<0&&!used.has(i)&&aiProducts[i]&&Number(aiProducts[i].price)===lp.price){
-      idx=i
-    }
     if(idx<0)return null
     used.add(idx)
-    const tag=cleanSafeText(aiProducts[idx]?.tag,24)
+    const tag=copyText(aiProducts[idx]?.tag,24,rawText)
     if(tag&&!medicalQuestion(tag))matchedTags[i]=tag
   }
   return localProducts.map((lp,i)=>({
@@ -133,26 +134,26 @@ function buildShopFromWorkData(aiData,rawText,localResult,brief){
     let enriched=false
 
     const aiProducts=Array.isArray(aiData.products)?aiData.products:[]
-    const mergedProducts=mergeAiProductsWithLocal(baseShop.products,aiProducts)
+    const mergedProducts=mergeAiProductsWithLocal(baseShop.products,aiProducts,rawText)
     if(mergedProducts){
       baseShop.products=mergedProducts
       if(mergedProducts.some((p,i)=>p.tag!==localResult.shop.products[i].tag))enriched=true
     }
 
-    const aiSubtitle=cleanSafeText(aiData.subtitle,50)
+    const aiSubtitle=copyText(aiData.subtitle,50,rawText)
     if(aiSubtitle&&!medicalQuestion(aiSubtitle)&&aiSubtitle!==baseShop.subtitle){
       baseShop.subtitle=aiSubtitle
       enriched=true
     }
 
-    const aiIntro=cleanSafeText(aiData.intro,240)
+    const aiIntro=copyText(aiData.intro,240,rawText)
     if(aiIntro&&aiIntro.length>=8&&!medicalQuestion(aiIntro)&&!CONTACT_OR_LINK_RE.test(aiIntro)){
       baseShop.intro=aiIntro
       enriched=true
     }
 
     const aiTip=cleanSafeText(aiData.tip,200)
-    if(aiTip&&!medicalQuestion(aiTip)&&(!baseShop.tip||aiTip.length>=baseShop.tip.length)){
+    if(aiTip&&rawText.includes(aiTip)&&!medicalQuestion(aiTip)&&!baseShop.tip){
       baseShop.tip=aiTip
       enriched=true
     }
@@ -163,7 +164,7 @@ function buildShopFromWorkData(aiData,rawText,localResult,brief){
       enriched=true
     }
 
-    const slogan=cleanSafeText(aiData.slogan,40)
+    const slogan=copyText(aiData.slogan,40,rawText)
     if(slogan&&!medicalQuestion(slogan))enriched=true
 
     if(!enriched)return null
@@ -178,7 +179,7 @@ function buildShopFromWorkData(aiData,rawText,localResult,brief){
   // 本地死板断句无法解析的自由口语输入 -> 采纳 AI 提取的结构化店铺，但服务端强校验商品原价、地点与合规性！
   const allowedPrices=extractAllowedPrices(rawText)
   const rawName=cleanSafeText(aiData.name,30)
-  if(!rawName)return null
+  if(!rawName||!rawText.includes(rawName))return null
   const rawProducts=Array.isArray(aiData.products)?aiData.products:[]
   if(!rawProducts.length||rawProducts.length>6)return null
   if(!brief&&rawProducts.length<3)return null
@@ -192,15 +193,22 @@ function buildShopFromWorkData(aiData,rawText,localResult,brief){
     const price=Number(rp.price)
     if(!pname||!nameGroundedInText(pname,rawText))return null
     if(!Number.isFinite(price)||price<0||price>999999||!Number.isInteger(Number((price*100).toFixed(8))))return null
-    if(!allowedPrices.has(price))return null
+    const premise=clauses(rawText).find(c=>c.includes(pname))
+    if(!allowedPrices.has(price)||!premise)return null
+    // 价签必须与该商品直接相邻，不能拿摊位号、规格、他款价格或折扣凑数。
+    const tail=premise.slice(premise.indexOf(pname)+pname.length)
+    const stop=rawProducts.map(p=>p?.name&&p.name!==pname?tail.indexOf(p.name):-1).filter(n=>n>=0)
+    const localPrices=extractAllowedPrices(tail.slice(0,Math.min(...stop,tail.length)))
+    if(localPrices.size!==1||!localPrices.has(price))return null
     if(price===0&&!/免费|0\s*元/.test(rawText))return null
-    const spec=cleanSafeText(rp.spec,32)||'一份'
-    const tag=cleanSafeText(rp.tag,24)||'市集好物'
+    const statedSpec=cleanSafeText(rp.spec,32)
+    const spec=statedSpec&&premise.includes(statedSpec)?statedSpec:'一份'
+    const tag=copyText(rp.tag,24,rawText)||'市集好物'
     const prodInput={name:pname,price,spec,tag:medicalQuestion(tag)?'市集好物':tag}
-    if(typeof rp.stock==='string'&&Object.hasOwn(stockLabels,rp.stock))prodInput.stock=rp.stock
+    if(typeof rp.stock==='string'&&Object.hasOwn(stockLabels,rp.stock)&&premise.includes(stockLabels[rp.stock]))prodInput.stock=rp.stock
     for(const k of Object.keys(facts)){
       const v=cleanSafeText(rp[k],160)
-      if(v&&!medicalQuestion(v))prodInput[k]=v
+      if(v&&!medicalQuestion(v)&&premise.includes(v))prodInput[k]=v
     }
     products.push(decorate(prodInput,i,base))
   }
@@ -208,9 +216,13 @@ function buildShopFromWorkData(aiData,rawText,localResult,brief){
   const location=cleanSafeText(aiData.location,80)
   if(!location||!nameGroundedInText(location,rawText))return null
   const stall=cleanSafeText(aiData.stall,20).toUpperCase()
-  const hours=cleanSafeText(aiData.hours,60)
-  const subtitle=cleanSafeText(aiData.subtitle,50)||base?.subtitle||'市集小摊'
-  const intro=cleanSafeText(aiData.intro,240)||cleanSafeText(rawText,240)
+  if(stall&&!rawText.toUpperCase().replace(/\s/g,'').includes(stall))return null
+  const givenHours=cleanSafeText(aiData.hours,60)
+  const originalHours=clauses(rawText).filter(c=>/[点时](?:钟|半|到|至|开|收|出摊|打烊|$)|\d{1,2}[:：]\d{2}/.test(c)&&!/(?:元|块钱|￥|折扣)/.test(c)).join('，')
+  const hours=givenHours&&nameGroundedInText(givenHours,rawText)?givenHours:
+    cleanSafeText(originalHours,60)
+  const subtitle=copyText(aiData.subtitle,50,rawText)||base?.subtitle||'市集小摊'
+  const intro=copyText(aiData.intro,240,rawText)||cleanSafeText(rawText,240)
   if(!intro||medicalQuestion(intro))return null
   const tip=cleanSafeText(aiData.tip,200)
   const theme=ALLOWED_THEMES.has(aiData.theme)?aiData.theme:(base?.theme||themes.find(([re])=>re.test(rawText))?.[1]||'market')
@@ -225,17 +237,17 @@ function buildShopFromWorkData(aiData,rawText,localResult,brief){
     location,
     stall,
     hours,
-    tip:medicalQuestion(tip)?'':tip
+    tip:medicalQuestion(tip)||!rawText.includes(tip)?'':tip
   }
   for(const key of Object.keys(fields)){
     const v=cleanSafeText(aiData[key],240)
-    if(v&&!medicalQuestion(v))shop[key]=v
+    if(v&&!medicalQuestion(v)&&rawText.includes(v))shop[key]=v
     else if(['custom','care','returns','craft'].includes(key))shop[key]=base?.[key]||''
   }
 
   const checked=validate(shop)
   const rawClean=cleanRecord(rawText)
-  const slogan=cleanSafeText(aiData.slogan,40)
+  const slogan=copyText(aiData.slogan,40,rawText)
   return {
     shop:checked.shop,
     count:rawClean.count+checked.count,
@@ -244,12 +256,16 @@ function buildShopFromWorkData(aiData,rawText,localResult,brief){
 }
 
 export async function buildShop(input,ai,brief=typeof input==='string'){
-  if(!ai)return {...generate(input,{brief}),mode:'offline'}
   const text=typeof input==='string'?input:Array.isArray(input)&&input.every(x=>typeof x==='string')?input.join('\n'):''
   if(!text.trim()||text.length>1802)throw Error('请填写店铺资料，每段限 600 字')
   let result,failure
   try{result=generate(input,{brief})}catch(e){failure=e}
   const clean=cleanRecord(text).value
+  if(privateText(text))throw Error('请删去联系方式与个人号码后再试')
+  if(!ai){
+    if(result)return {...result,mode:'offline'}
+    throw failure
+  }
 
   // 1) 共享 AI 网关通道（POST /work/30 -> deepseek-flash）
   if(ai.kind==='work-ai'){
@@ -270,7 +286,8 @@ export async function buildShop(input,ai,brief=typeof input==='string'){
           redlines:[
             '绝不修改任何商品原价，绝不凭空增删商品',
             '过滤极限词/夸大词/医疗功效词后语句必须自然通顺，绝不出现残字',
-            '不编造手机号、微信号、网址或摊主未提及的服务承诺'
+            '不编造手机号、微信号、网址或摊主未提及的服务承诺',
+            '位置、摊位号、商品名、规格、营业时段、服务和提示均须逐字引用原文，未提及留空。简介和标签不添加新材料、工艺、承诺或数字'
           ]
         },
         schema:'{"name":"店名(<=20字)","subtitle":"品类与定位短语(<=24字)","theme":"clay|coffee|print|dye|leather|market","intro":"富有市集烟火气的自然摊位故事与特色卖点(30-160字，忠于原话、无夸大词无残字)","products":[{"name":"商品名","price":原封不动原价数字,"spec":"规格","tag":"不超过12字的合规特色卖点"}],"location":"摆摊地点","stall":"摊位号或空串","hours":"营业时段","tip":"温馨提示","custom":"定制说明(仅提及)","care":"保养说明(仅提及)","returns":"退换说明(仅提及)","craft":"工艺说明(仅提及)","slogan":"海报短句(<=24字)"}'
@@ -315,111 +332,75 @@ export async function buildShop(input,ai,brief=typeof input==='string'){
   return {...result,mode:used?'assisted':'offline'}
 }
 
-function extractNumericTokens(text){
+function privateText(text){
+  return CONTACT_OR_LINK_RE.test(text)||/(?:\d[\s.-]?){9,}|[\w.+-]+@[\w-]+\.[\w.-]+|身份证|护照|证件号|密钥/i.test(text)
+}
+
+// 模型可以从店内登记内容中选择答案和附加说明，价格、库存及服务条款始终由服务器读取。
+function shopSources(shop){
   const out=[]
-  for(const m of String(text||'').normalize('NFKC').matchAll(/\d+(?:\.\d+)?/g)){
-    out.push(Number(m[0]))
+  const add=(field,label,value,index)=>{
+    if(typeof value!=='string'||!value.trim()||privateText(label)||privateText(value)||inspect(value).count||medicalQuestion(value))return
+    out.push({field,label,value,index})
   }
+  for(const [key,label] of Object.entries({intro:'摊主简介',location:'位置',stall:'摊位号',hours:'营业时间',tip:'摊位贴士',...fields}))
+    add(key,label,shop[key],null)
+  shop.products.forEach((p,i)=>{
+    const data={price:p.price?p.price+' 元':'免费',spec:p.spec,tag:p.tag,
+      stock:Number.isInteger(p.quantity)?'可售 '+p.quantity+' 件':stockLabels[p.stock],...Object.fromEntries(Object.keys(facts).map(k=>[k,p[k]]))}
+    for(const [key,label] of Object.entries({price:'价格',spec:'规格',tag:'特点',stock:'库存',...facts}))
+      add('products.'+i+'.'+key,p.name+' · '+label,data[key],i)
+  })
   return out
 }
-
-function preservesCoreFacts(baseAnswer,candidateText,shop){
-  if(!candidateText||candidateText.length<4||candidateText.length>220)return false
-  if(CONTACT_OR_LINK_RE.test(candidateText)||BROKEN_RESIDUE_RE.test(candidateText))return false
-  if(inspect(candidateText).count>0||medicalQuestion(candidateText))return false
-
-  // 1) 原答复中的所有数字（如价格、规格、时间、摊位数字）必须在润色回复中全部保留
-  const baseNums=extractNumericTokens(baseAnswer)
-  const candNums=new Set(extractNumericTokens(candidateText))
-  for(const n of baseNums){
-    if(!candNums.has(n))return false
-  }
-  // 2) 不允许编造原答复和店铺数据中不存在的新价格数字
-  const shopAllowed=new Set([...baseNums])
-  if(shop){
-    for(const p of shop.products||[])shopAllowed.add(Number(p.price))
-    for(const n of extractNumericTokens([shop.hours,shop.stall,shop.tip,shop.custom,shop.care,shop.returns,shop.craft,...(shop.products||[]).map(p=>p.spec)].filter(Boolean).join(' '))){
-      shopAllowed.add(n)
-    }
-  }
-  for(const m of candidateText.normalize('NFKC').matchAll(/(\d+(?:\.\d+)?)\s*(?:元|块)/g)){
-    const price=Number(m[1])
-    if(!shopAllowed.has(price))return false
-  }
-  // 3) 关键否定/库存状态词不能被篡改丢失
-  const guards=['不含酒精','无酒精','不支持','不可','不退','已售罄','余量不多','免费']
-  for(const g of guards){
-    if(baseAnswer.includes(g)&&!candidateText.includes(g))return false
-  }
-  return true
+function fromSource(shop,entry,question,previous){
+  if(!entry)return
+  const {field,label,value,index}=entry
+  const product=shop.products[index]
+  const subject=product?product.name+'（'+product.spec+'）':''
+  const intent=field.split('.').at(-1)
+  const context=product?{slug:shop.slug,name:product.name,spec:product.spec,intent}:null
+  if(product&&previous&&previous.slug===shop.slug&&/这款|那个|这个|刚才/.test(question)&&
+    (previous.name!==product.name||previous.spec!==product.spec))return
+  const answer=(product?'如果你指的是'+subject+'，':'')+label.split(' · ').at(-1)+'为'+value+'。'
+  return {answer,context,sources:[{field,label,value}]}
 }
-
-function shopGroundContext(shop){
-  if(!shop)return {}
-  const ctx={
-    name:shop.name,
-    subtitle:shop.subtitle,
-    intro:shop.intro,
-    location:shop.location,
-    stall:shop.stall,
-    hours:shop.hours,
-    tip:shop.tip,
-    products:(shop.products||[]).map(p=>({
-      name:p.name,
-      price:p.price,
-      spec:p.spec,
-      tag:p.tag,
-      ...(p.stock?{stock:stockLabels[p.stock]}:{}),
-      ...Object.fromEntries(Object.keys(facts).filter(k=>p[k]).map(k=>[k,p[k]]))
-    }))
-  }
-  for(const k of Object.keys(fields))if(shop[k])ctx[k]=shop[k]
-  return ctx
-}
-
-export async function polishReply(reply,ai,{shop=null,question=''}={}){
+export async function polishReply(reply,ai,{shop=null,question='',previous=null}={}){
   const local={...reply,mode:'offline'}
-  if(!ai)return local
+  if(!ai||reply.calculated||privateText(question)||reply.sources.some(s=>privateText(s.value)||privateText(s.label)))return local
   // 医疗功效拒答、夸大拒答绝不外发模型
   if(reply.answer===disclaimer||reply.answer===refusal)return local
 
-  // 1) 共享 AI 网关通道（POST /work/30 -> deepseek-flash）
   if(ai.kind==='work-ai'){
-    // 1a) 本地已命中摊主登记事实 -> 让大模型结合事实生成温暖自然的市集客服回答，并强校验价格/事实/合规
-    if(reply.sources.length>0&&!reply.answer.includes(fallback)){
-      try{
-        const aiRes=await ai('customer_qa',{
-          input:{question:String(question||'').slice(0,300),baseAnswer:reply.answer,sources:reply.sources},
-          context:shopGroundContext(shop),
-          schema:'{"answer":"温暖自然、有烟火气的市集摊主口吻中文回复(<=140字)，必须完整保留 baseAnswer 中全部价格数字、否定词与核心事实，不编造未登记信息，绝无极限词/功效词/联系方式"}'
-        })
-        const text=typeof aiRes?.data?.answer==='string'?aiRes.data.answer.trim():''
-        if(aiRes?.ok&&preservesCoreFacts(reply.answer,text,shop)){
-          return {...reply,answer:text,mode:'assisted',model:aiRes.model||'deepseek-flash'}
-        }
-      }catch{}
-      return local
-    }
-
-    // 1b) 顾客用极自由口语询问店铺已登记内容但本地正则未命中 -> 仅对非敏感、非库外禁问尝试严格有据问答
-    const qClean=String(question||'').trim()
-    if(reply.answer===fallback&&shop&&qClean&&!medicalQuestion(qClean)&&!FREE_QA_BLOCK_RE.test(qClean)&&inspect(qClean).count===0){
-      try{
-        const aiRes=await ai('customer_qa_free',{
-          input:{question:qClean.slice(0,300)},
-          context:shopGroundContext(shop),
-          schema:'{"grounded":布尔,"matchedField":"intro|products|location|hours|tip|custom|care|returns|craft|none","answer":"严格只用 context 中已登记事实自然回答(<=140字)；若 context 未登记则 grounded 必须为 false 且 answer 返回空字符串"}'
-        })
-        const grounded=aiRes?.ok&&aiRes.data?.grounded===true
-        const text=grounded&&typeof aiRes.data.answer==='string'?aiRes.data.answer.trim():''
-        const field=typeof aiRes?.data?.matchedField==='string'?aiRes.data.matchedField:''
-        const allowedFields=new Set(['intro','products','location','hours','tip','custom','care','returns','craft'])
-        if(grounded&&text&&allowedFields.has(field)&&preservesCoreFacts('',text,shop)){
-          const sources=[{field,label:fields[field]||({intro:'摊主简介',products:'商品清单',location:'位置',hours:'营业时间',tip:'摊位贴士'}[field]||field),value:field==='products'?shop.products.map(p=>`${p.name} ${p.price}元`).join('、'):String(shop[field]||shop.intro)}]
-          return {...reply,answer:text,sources,mode:'assisted',model:aiRes.model||'deepseek-flash'}
-        }
-      }catch{}
-    }
+    if(!shop||FREE_QA_BLOCK_RE.test(question)||inspect(question).count)return local
+    const catalog=shopSources(shop)
+    const known=reply.sources.length&&!reply.answer.includes(fallback)
+    if(!known&&reply.answer!==fallback)return local
+    const selected=shop.products.findIndex(p=>p.name===reply.context?.name&&p.spec===reply.context?.spec)
+    const previousIndex=previous?.slug===shop.slug?shop.products.findIndex(p=>p.name===previous.name&&p.spec===previous.spec):-1
+    const candidates=known?catalog.filter(s=>s.index===selected&&s.field.endsWith('.tag')):catalog
+    if(!candidates.length)return local
+    try{
+      const aiRes=await ai(known?'customer_qa':'customer_qa_free',{
+        input:{question:String(question).slice(0,300),previousIndex,selected},
+        context:{sources:candidates,rule:known?'已查到价格，如有合适的补充商品特点则选该字段，不写价格或服务承诺。':
+          '根据问题与上次选中的商品，仅选一个可直接回答问题的已登记字段。遇到否定、语义不清、不同产品或未登记信息则留空。'},
+        schema:{grounded:'布尔值',field:'sources 中的完整 field',evidence:'该字段的原文 value',phrase:'对应的连续提问原文'}
+      })
+      if(!aiRes?.ok)return local
+      const d=aiRes.data
+      const hit=candidates.find(v=>v.field===d?.field&&v.value===d?.evidence)
+      const grounded=hit&&d?.grounded===true&&typeof d.phrase==='string'&&d.phrase.length>=2&&question.includes(d.phrase)
+      if(known){
+        // 兼容只返回文本的旧网关。最多借其选择本商品标签，模型自由文案不进入答复。
+        const entry=grounded?hit:candidates.find(v=>v.value.length>=3&&typeof d?.answer==='string'&&d.answer.includes(v.value.slice(0,3)))
+        if(!entry||!reply.context||reply.context.intent!=='price'||reply.answer.includes(entry.value))return local
+        const {field,label,value}=entry
+        return {...reply,answer:reply.answer+'摊主介绍，'+value+'。',sources:[...reply.sources,{field,label,value}],mode:'assisted'}
+      }
+      const result=grounded&&fromSource(shop,hit,question,previous)
+      if(result)return {...result,mode:'assisted'}
+    }catch{}
     return local
   }
 

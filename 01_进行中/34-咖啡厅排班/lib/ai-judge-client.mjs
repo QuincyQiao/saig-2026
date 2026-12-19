@@ -9,7 +9,7 @@ function normalizeDecision(raw, fallback) {
   return {
     decision: typeof src.decision === 'string' && src.decision.trim() ? src.decision.trim() : (fb.decision || 'AUTO_DECIDED'),
     verdict_label: typeof src.verdict_label === 'string' && src.verdict_label.trim() ? src.verdict_label.trim() : (fb.verdict_label || 'AI 已自动完成裁决'),
-    confidence: Number.isFinite(conf) ? Math.max(0, Math.min(1, Number(conf.toFixed(2)))) : (fb.confidence ?? 0.85),
+    confidence: Number.isFinite(conf) ? Math.max(0, Math.min(1, Number(conf.toFixed(2)))) : (fb.confidence ?? 0),
     reasoning: typeof src.reasoning === 'string' && src.reasoning.trim() ? src.reasoning.trim() : (fb.reasoning || ''),
     evidence: Array.isArray(src.evidence) && src.evidence.length ? src.evidence.map(String).slice(0, 6) : (fb.evidence || []),
     risk_flags: Array.isArray(src.risk_flags) ? src.risk_flags.map(String).slice(0, 6) : (fb.risk_flags || []),
@@ -21,11 +21,13 @@ function normalizeDecision(raw, fallback) {
 }
 
 function postJsonOverUnixSocket(socketPath, reqPath, payload, timeoutMs) {
+  timeoutMs = Math.max(1, Math.min(8500, Math.trunc(Number(timeoutMs)) || 8500));
   return new Promise((resolve, reject) => {
     const body = Buffer.from(JSON.stringify(payload), 'utf8');
     const req = http.request(
       {
         socketPath,
+        signal: AbortSignal.timeout(timeoutMs),
         path: reqPath,
         method: 'POST',
         headers: {
@@ -59,6 +61,7 @@ function postJsonOverUnixSocket(socketPath, reqPath, payload, timeoutMs) {
 }
 
 async function postJsonOverHttp(urlString, payload, timeoutMs) {
+  timeoutMs = Math.max(1, Math.min(8500, Math.trunc(Number(timeoutMs)) || 8500));
   const res = await fetch(urlString, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

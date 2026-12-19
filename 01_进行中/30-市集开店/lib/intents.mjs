@@ -64,7 +64,13 @@ export function createIntentStore(file = null) {
     renameSync(file + '.tmp', file);
   }
 
+  function save(next) {
+    const before=list;
+    list=next;
+    try{persist()}catch(error){list=before;throw error}
+  }
   return {
+    all(){return list.slice()},
     listByShop(shopSlug) {
       return list
         .filter((x) => x.shopSlug === shopSlug)
@@ -76,7 +82,7 @@ export function createIntentStore(file = null) {
       return list.length;
     },
 
-    create(shop, input = {}) {
+    create(shop, input = {}, facts = {}) {
       const nickname = cleanField(input.nickname, 20, '顾客昵称', true);
       const slot = cleanField(input.slot, 40, '预计自提时段', true);
       const itemNameRaw = cleanField(input.itemName, 40, '意向商品', false);
@@ -103,14 +109,12 @@ export function createIntentStore(file = null) {
         quantity: qtyNum,
         note,
         pickupCode: makePickupCode(),
-        status: 'pending',
+        status: 'pending', ...facts,
         vendorNote: '',
         createdAt: now,
         updatedAt: now,
       };
-      list.unshift(record);
-      if (list.length > 300) list = list.slice(0, 300);
-      persist();
+      save([record,...list]);
       return record;
     },
 
@@ -127,6 +131,15 @@ export function createIntentStore(file = null) {
         err.statusCode = 400;
         throw err;
       }
+      const prior=list[idx];
+      if(nextStatus===prior.status)return prior;
+      if(!({pending:['ready','cancelled'],ready:['picked','cancelled']})[prior.status]?.includes(nextStatus)){
+        throw Object.assign(Error('该预约已处理，不能重复交货或撤回'),{statusCode:409})
+      }
+      if(nextStatus==='picked'&&Number.isInteger(prior.unitCents)&&prior.unitCents>0&&
+        (input.received!==true||input.paidCents!==prior.unitCents*prior.quantity)){
+        throw Object.assign(Error('请核对取货码与实收金额后再交货'),{statusCode:409})
+      }
       const vendorNote = Object.hasOwn(input, 'vendorNote')
         ? cleanField(input.vendorNote, 60, '摊主回传说明', false)
         : list[idx].vendorNote;
@@ -136,8 +149,11 @@ export function createIntentStore(file = null) {
         vendorNote,
         updatedAt: new Date().toISOString(),
       };
-      list[idx] = updated;
-      persist();
+      if(nextStatus==='picked'){
+        updated.pickedAt=updated.updatedAt;
+        if(Number.isInteger(prior.unitCents))updated.paidCents=prior.unitCents*prior.quantity;
+      }
+      save(list.map((row,i)=>i===idx?updated:row));
       return updated;
     },
   };

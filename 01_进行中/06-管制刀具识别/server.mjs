@@ -70,25 +70,16 @@ export function application(dir=join(root,'data')){
     }
     return cache.get(ref)
   }
-  const boardPayload=(eventType,info)=>({
-    sourceOrder:'#06',
-    sourceName:'管制刀具类物品识别',
-    eventType,
-    alertId:info.id||info.ref,
-    pointId:info.ref,
-    pointName:info.point||pointForSample(info.ref),
-    level:info.confidence>=85?'red':'orange',
-    levelText:info.confidence>=85?'高置信疑似涉械':'疑似涉械提示',
-    status:info.status||'pending',
-    statusText:info.statusText||NOTICE,
-    fieldStatus:info.fieldStatus||null,
-    fieldStatusText:info.fieldStatusText||null,
-    summary:(info.point||pointForSample(info.ref))+' · '+(info.label||'现场目标')+'（置信度 '+info.confidence+'%）',
-    confidence:info.confidence,
-    threshold:info.threshold,
-    updatedAt:new Date().toISOString(),
-    label:NOTICE
-  })
+  const boardPayload=(eventType,info)=>{
+    const meta=samples.find(s=>s.id===info.ref)
+    if(!meta||!info.id)return null
+    return {
+      syntheticOnly:true, sourceOrder:'#06', sourceModule:'疑似器物核查', categoryCode:'#06',
+      externalId:info.id, eventType, pointName:meta.point||pointForSample(info.ref),
+      severity:info.confidence>=85?'high':'medium', confidence:info.confidence,
+      summary:`疑似刀具轮廓，检测参考值 ${info.confidence}%，提示线 ${info.threshold}%。请结合局部画面排除伞柄等相似物。`
+    }
+  }
   return async function handle(req,res){
     const {method,url,headers}=req
     const reqUrl=new URL(url||'/','http://127.0.0.1/')
@@ -176,21 +167,14 @@ export function application(dir=join(root,'data')){
            confidence<threshold||!verbs.includes(decision))throw Error()
         entry={ref,confidence,threshold,decision,time:Date.now()}
       }catch{return send(400,{error:'仅可复核本次服务已出具的提示'})}
+      const prior=history.findLast(row=>row.ref===entry.ref)
+      if(prior && prior.decision===entry.decision && prior.threshold===entry.threshold)return send(201,prior)
+      if(dispatches.findLatestByRef(entry.ref)?.status==='dispatched')return send(409,{error:'已派发，请等待现场回传'})
       try{
         mkdirSync(dir,{recursive:true})
         appendFileSync(ledger,JSON.stringify(entry)+'\n',{mode:0o600})
       }catch{return send(500,{error:'无法保存，请检查 data 目录权限'})}
       history.push(entry)
-      const sampleMeta=samples.find(s=>s.id===entry.ref)
-      void pushToBoard10(boardPayload('review_'+entry.decision,{
-        ref:entry.ref,
-        label:sampleMeta?.label||'现场换图目标',
-        point:sampleMeta?.point||pointForSample(entry.ref),
-        confidence:entry.confidence,
-        threshold:entry.threshold,
-        status:entry.decision==='check'?'confirmed':entry.decision==='false'?'false_positive':'resolved',
-        statusText:entry.decision==='check'?'已确认提示核查':entry.decision==='false'?'已标注常见长条物误报':'已解除提示'
-      }))
       return send(201,entry)
     }
     if(method==='POST'&&pathname==='/api/dispatch'){
@@ -199,7 +183,7 @@ export function application(dir=join(root,'data')){
         if(headers['content-type']!=='application/json')throw Error('bad-type')
         input=JSON.parse(await body(req,4500000))
       }catch{return send(400,{error:'派单请求格式错误'})}
-      if(input?.auto===true)return send(403,{error:'红线拦截：系统不自动派单核查，须值班席人工确认下发'})
+      if(input?.auto===true||input?.humanConfirmed===false)return send(403,{error:'红线拦截：系统不自动派单核查，须值班席人工确认下发'})
       const ref=String(input?.ref||'')
       if(!/^(s\d\d|upload-[0-9a-f-]{36})$/.test(ref))return send(400,{error:'无效的目标编号'})
       const result=ref.startsWith('s')?ensureSample(ref):cache.get(ref)
@@ -208,6 +192,10 @@ export function application(dir=join(root,'data')){
         return send(400,{error:'仅可下发达到当前阈值的已分析提示'})
       }
       const sampleMeta=samples.find(s=>s.id===ref)
+      const review=history.findLast(x=>x.ref===ref)
+      if(review&&review.decision!=='check')return send(409,{error:'该提示已被排除或解除，请先重新人工复核'})
+      if(dispatches.findLatestByRef(ref)?.status==='dispatched')
+        return send(409,{error:'该提示已派发，待一线核查回传'})
       let item
       try{
         item=dispatches.add({
@@ -220,7 +208,7 @@ export function application(dir=join(root,'data')){
           notice:NOTICE,
           note:input.note||'',
           operator:input.operator||'指挥席-01',
-          sceneDataUrl:input.sceneDataUrl||null
+          sceneDataUrl:sampleMeta?null:input.sceneDataUrl||null
         })
       }catch{return send(500,{error:'无法保存派单记录，请检查 data 目录权限'})}
       const board10=await pushToBoard10(boardPayload('dispatch_patrol',{
@@ -268,7 +256,7 @@ export function application(dir=join(root,'data')){
   }
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const p=port()
+  const p=process.env.PORT==='0'?0:port()
   const bindHost=process.env.HOST==='127.0.0.1'?'127.0.0.1':(process.env.HOST||'0.0.0.0')
   if(bindHost==='127.0.0.1')createServer(application()).listen(p,'127.0.0.1',()=>console.log('平安街区 · http://127.0.0.1:'+p+'/'))
   else createServer(application()).listen(p,bindHost,()=>console.log('平安街区 · http://127.0.0.1:'+p+'/'))

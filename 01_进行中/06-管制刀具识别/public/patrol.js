@@ -40,7 +40,11 @@ function drawBox(d){
   g.strokeRect(x-pad,y-pad,w+pad*2,h+pad*2)
 }
 
+function sceneUrl(src){
+  return String(src||'').startsWith('/'+'samples/')?'./'+src.slice(1):src
+}
 function renderActive(){
+  if(!$('#readError').hidden)return
   const d=dispatches.find(x=>x.id===selectedId)||dispatches[0]||null
   if(!d){
     $('#emptyState').hidden=false
@@ -80,8 +84,8 @@ function renderActive(){
     row.append(b,' · '+rp.unit+' · '+new Date(rp.time).toLocaleTimeString('zh-CN')+(rp.note?' · '+rp.note:''))
     reps.append(row)
   }
-  $('#btnStabilized').disabled=submitting
-  $('#btnFalse').disabled=submitting
+  $('#btnStabilized').disabled=submitting||d.status!=='dispatched'
+  $('#btnFalse').disabled=submitting||d.status!=='dispatched'
 }
 
 function renderList(){
@@ -124,10 +128,15 @@ function renderList(){
   }
 }
 
+let revision=0
 async function refresh(){
+  const current=++revision
   try{
     const res=await call('/api/dispatches')
-    dispatches=res.dispatches||[]
+    if(current!==revision)return
+    if(!Array.isArray(res.dispatches))throw Error()
+    $('#readError').hidden=true
+    dispatches=res.dispatches
     if(!dispatches.some(d=>d.id===selectedId)){
       const firstPending=dispatches.find(d=>d.status==='dispatched')
       selectedId=(firstPending||dispatches[0])?.id||null
@@ -136,7 +145,12 @@ async function refresh(){
     renderList()
     $('#syncState').textContent='实时同步'
   }catch{
+    if(current!==revision)return
     $('#syncState').textContent='重连中'
+    $('#activeCard').hidden=$('#emptyState').hidden=true
+    $('#readError').hidden=false
+    $('#pendingNum').textContent=$('#doneNum').textContent=$('#listCount').textContent='—'
+    $('#dispatchList').replaceChildren()
   }
 }
 
@@ -156,10 +170,10 @@ async function submitOutcome(outcome){
       })
     })
     $('#pNote').value=''
-    toast('已回传：'+res.report.outcomeText+'（已同步指挥席与 #10）')
+    toast('已回传至指挥席 · '+res.report.outcomeText)
     await refresh()
   }catch(e){
-    toast(e.message)
+    toast('回传未确认，请先刷新队列核对。')
   }finally{
     submitting=false
     renderActive()
@@ -171,7 +185,7 @@ for(const chip of document.querySelectorAll('#quickTags .chip')){
 }
 $('#btnStabilized').onclick=()=>submitOutcome('stabilized')
 $('#btnFalse').onclick=()=>submitOutcome('false_alarm')
-$('#refreshBtn').onclick=()=>refresh()
+$('#reloadTasks').onclick=$('#refreshBtn').onclick=()=>refresh()
 
 refresh()
 setInterval(()=>{if(!document.hidden)void refresh()},1500)
@@ -187,5 +201,3 @@ if (typeof window !== 'undefined' && window.self === window.top &&
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });
   else mountExhibitGuide();
 }
-
-function sceneUrl(src){return String(src||'').startsWith('/'+'samples/')?'./'+src.slice(1):src}

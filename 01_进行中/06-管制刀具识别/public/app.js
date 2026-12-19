@@ -117,7 +117,7 @@ function renderTuningModal(){
   $('#level').value=threshold+'%'
   const done=samples.filter(s=>results.has(s.id))
   const complete=done.length===samples.length
-  $('#progress').textContent=complete?'合成自测 · 日常图不计入误报分母':'计算合成图 '+done.length+' / '+samples.length
+  $('#progress').textContent=complete?'样例统计 · 日常图不计入误报分母':'计算合成图 '+done.length+' / '+samples.length
   for(const [key,sel,sub] of [['prop','#recall','#rc'],['long','#falseRate','#fc']]){
     const rows=samples.filter(s=>s.group===key)
     const hits=rows.filter(s=>results.get(s.id)?.confidence>=threshold).length
@@ -164,6 +164,7 @@ function load(ref){
 }
 
 async function select(ref,source){
+  reviewMetrics(null)
   current=ref
   currentUploadDataUrl=source||null
   $('.frames').removeAttribute('data-loaded')
@@ -188,13 +189,20 @@ async function select(ref,source){
     $('#source').textContent=(source?'导师现场换图 · 仅在本机处理':rowName(ref))+'　/　管制刀具类物品识别'
     $('#pointTag').textContent='点位：'+pointOf(ref)
     $('#zoom').textContent='局部放大　'+r.detail.zoom+'×'
-    $('#engine').textContent=r.engine==='Node'?'本机视觉引擎 · 轮廓研判':'本机视觉引擎 · 姿态联合'
-    $('#latency').textContent='用时 '+r.ms+' ms'
+    $('#engine').textContent=source?'现场单图':'合成样例'
+    $('#latency').textContent='提示线 '+threshold+'%'
     $('#resolution').textContent='画面 '+r.width+' × '+r.height
     $('#context').textContent=[r.wrist?'靠近人员手部位置':'',r.salient?'画面重点显著目标':''].filter(Boolean).join(' · ')||'街区画面轮廓检出'
     $('.frames').dataset.loaded=ref
     render()
-  }catch(e){message(e.message);$('#headline').textContent='图片读取失败'}
+  }catch{
+    if(current!==ref)return
+    $('#headline').textContent='图片未能载入'
+    const retry=element('button','重试')
+    retry.type='button'
+    retry.onclick=()=>select(ref,source)
+    $('#reason').replaceChildren(retry)
+  }
 }
 
 function draw(r,alert){
@@ -256,12 +264,16 @@ function render(){
   if(!r||$('.frames').dataset.loaded!==current)return
   const alert=r.confidence>=threshold
   $('#headline').textContent=alert?notice:'未达提示阈值 · 可人工查看'
+  $('#latency').textContent='提示线 '+threshold+'%'
   $('#score').textContent=r.confidence+'%'
   $('#scoreblock').classList.toggle('alert',alert)
   $('#headline').classList.toggle('alert',alert)
   $('#frameLabel').textContent=alert?'原图 · 提示定位框':r.features?'原图 · 最高分候选':'原图'
   draw(r,alert)
   evidence(r)
+  reviewMetrics(/^s\d+$/.test(current) && r.features ? {
+    confidence:r.confidence/100, aspectRatio:r.features.ratio, bladeScore:Math.max(r.features.wide,r.features.tip)/100
+  } : null)
   const last=history.findLast(row=>row.ref===current)
   $('#state').textContent=last?'最近人工操作 · '+verbs[last.decision]:alert?'等待值班人员复核':'当前无提示'
   $('#notice').textContent=alert?notice:'仅供人工查看，低分不代表排除风险'
@@ -278,7 +290,10 @@ function render(){
     ps.hidden=true
     ps.textContent=''
   }
-  for(const b of all('[data-action]'))b.disabled=!alert||saving
+  for(const b of all('[data-action]')){
+    b.disabled=!alert||saving||!!d||last?.decision===b.dataset.action && b.dataset.action!=='check'
+    if(b.dataset.action==='check') b.textContent=d?'已下发核查':last?.decision==='check'?'继续下发核查':'复核并下发核查'
+  }
 }
 
 function update(){
@@ -297,29 +312,29 @@ for(const tab of all('[data-group]'))tab.onclick=()=>{
 }
 
 for(const b of all('[data-action]'))b.onclick=async()=>{
+  if (saving || b.disabled) return
+  const action=b.dataset.action, ref=current, limit=threshold, scene=currentUploadDataUrl
+  if(action==='check' && !confirm(rowName(ref)+' · '+pointOf(ref)+'\n已核对定位框和局部放大图，确认下发街面核查？'))return
   saving=true;render()
-  const action=b.dataset.action
+  let reviewed=false
   try{
-    const entry=await call('/api/review',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({ref:current,decision:action,threshold})})
-    history.push(entry);$('#count').textContent=history.length
+    const entry=await call('/api/review',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({ref,decision:action,threshold:limit})})
+    reviewed=true
+    if(!history.some(x=>x.time===entry.time&&x.ref===ref))history.push(entry)
+    $('#count').textContent=history.length
     if(action==='check'){
       const dp=await call('/api/dispatch',{
-        method:'POST',
-        headers:{'content-type':'application/json'},
-        body:JSON.stringify({
-          ref:current,
-          threshold,
-          point:pointOf(current),
-          sceneDataUrl:currentUploadDataUrl
-        })
+        method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({ref,threshold:limit,point:pointOf(ref),sceneDataUrl:scene,humanConfirmed:true})
       })
       if(dp?.dispatch)dispatches=[dp.dispatch,...dispatches.filter(x=>x.id!==dp.dispatch.id)]
-      message('已确认提示核查，并下发手机核查端与上报 #10')
-    }else{
-      message('已保存 · '+verbs[entry.decision])
-    }
+      message(dp.board10?.ok?'核查单已派发，统一看板已收摘要':'核查单已派发，统一看板未回执')
+    }else message('已保存 · '+verbs[entry.decision])
     stats()
-  }catch(e){message(e.message)}finally{saving=false;render()}
+  }catch{
+    await syncDispatches()
+    message(dispatchFor(ref)?'该画面已有派单，请查看街面回传':reviewed?'复核已保存，派发未确认。请核对后继续下发。':'尚未确认保存，请检查连接后重试。')
+  }finally{saving=false;render()}
 }
 
 for(const b of all('[data-close]'))b.onclick=()=>b.closest('dialog').close()
@@ -328,10 +343,14 @@ $('#qrBtn').onclick=async()=>{
   let base=new URL('./',location.href).href
   try{
     const h=await call('/api/health')
-    if(h?.lanUrl)base=h.lanUrl
+    if(new URL('./',location.href).pathname === '/' && ['127.0.0.1','localhost'].includes(location.hostname) && h?.lanUrl)base=h.lanUrl
   }catch{}
   const target=new URL('patrol.html',base).href
-  $('#qrUrl').textContent=target
+  const mobilePage = document.createElement('a');
+    mobilePage.href = target;
+    mobilePage.textContent='在本机打开街面端';
+    mobilePage.target='_blank'; mobilePage.rel='noopener';
+    $('#qrUrl').replaceChildren(mobilePage);
   if(window.SAIG_QR_SVG){
     $('#qrCanvas').innerHTML=window.SAIG_QR_SVG(target,{border:2,label:'街面核查手机端'})
   }
@@ -428,17 +447,57 @@ async function start(){
   $('#threshold').value=threshold;$('#count').textContent=history.length
   stats()
   await select(samples[0].id)
-  for(const s of samples)await load(s.id)
+  for(const s of samples)await load(s.id).catch(()=>null)
   setInterval(()=>{if(!document.hidden)void syncDispatches()},1800)
 }
-start().catch(e=>message('本机加载失败 · '+e.message))
+start().catch(()=>{
+  $('#headline').textContent='暂未取得核查清单'
+  const retry=element('button','重新加载')
+  retry.type='button'
+  retry.onclick=()=>location.reload()
+  $('#reason').replaceChildren(retry)
+})
 
-// 在没有主站语音服务的独立视图，使用同站展览资料和设备语音。
+// 只将内置合成样例的统计量用于研判。状态、派遣和处置完全由原有人工操作写入。
+async function reviewMetrics(input) {
+  const box = document.getElementById('reviewGuide');
+  if (!box) return;
+  const payload = input && JSON.stringify({syntheticOnly:true,metrics:input});
+  if (payload && box.requestBody === payload) return;
+  box.requestBody = payload;
+  box.hidden = !payload;
+  box.replaceChildren();
+  if (!payload) return;
+  const marker = document.createElement('span');
+  marker.textContent = '正在核对观测数据…';
+  box.append(marker);
+  try {
+    const res = await fetch('./api/ai/judge', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:payload, signal:AbortSignal.timeout(1500)});
+    const advice = await res.json();
+    if (!res.ok || !advice.needs_human_review || advice.auto_executed !== false || !advice.syntheticOnly) throw Error();
+    if (!box.contains(marker)) return;
+    const label = document.createElement('b');
+    label.textContent = '复核提示　';
+    box.replaceChildren(label,document.createTextNode([advice.reasoning,advice.suggested_action].filter(Boolean).join(' ')));
+  } catch {
+    if (!box.contains(marker)) return;
+    box.requestBody = null;
+    marker.textContent = '研判暂不可用，可直接查看原始统计。';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.textContent = '重试';
+    retry.onclick = () => reviewMetrics(input);
+    box.append(retry);
+  }
+}
+
+// 仅在展厅未注入对话时加载同站作品导览，分屏里的子页面共用外层入口。
 if (typeof window !== 'undefined' && window.self === window.top &&
     window.location?.pathname?.startsWith('/saig26/') &&
     new URLSearchParams(window.location.search).get('embed') !== '1') {
   const mountExhibitGuide = () => {
-    if (window.__SAIG_AI_CHAT_MOUNTED__ || window.SAIG_CHAT_PROFILES) return;
+    if (document.querySelector('script[src*="/saig26/ai-chat.js"]')) return;
     import('../../../ai-chat-profiles.js?v=20261219i').then(() => window.SAIG_CHAT_PROFILES.installGuide()).catch(() => {});
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountExhibitGuide, { once: true });

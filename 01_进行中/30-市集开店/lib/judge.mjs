@@ -667,11 +667,11 @@ export function evaluateShopLocal(payload, existingShop = null) {
   }
   if (!draft.location) {
     riskFlags.push('missing_location');
-    menuGaps.push('缺少摆摊地点（建议注明如 黎黄陂路 A08）');
+    menuGaps.push('缺少摆摊地点，请填写实际位置');
   }
   if (!draft.hours) {
     riskFlags.push('missing_hours');
-    menuGaps.push('缺少出摊营业时段（如 周六、周日 14:00–20:00）');
+    menuGaps.push('缺少出摊营业时段，请填写实际时间');
   }
 
   // 若商品少于 3 件，按品类推荐可一键采纳补全的商品
@@ -693,7 +693,12 @@ export function evaluateShopLocal(payload, existingShop = null) {
 
   // 4. 综合多因子决策归因
   let decision = 'SHOP_APPROVED';
-  let confidence = 0.94;
+  // 登记完整性与整改意见分开。示例、推测和缺省值不算作摊主提供的资料。
+  const checks=[Boolean(draft.who||draft.shopName),Boolean(draft.products.length),
+    draft.products.length>0 && draft.products.every(x=>Number.isFinite(x.price)&&x.price>=0),
+    hasAnySpecificSpec, Boolean(draft.location), Boolean(draft.hours)];
+  const coverage={known:checks.filter(Boolean).length, total:checks.length};
+  const confidence=coverage.known/coverage.total;
   let reasoning = '';
   let suggestedAction = '';
   let autoExecuted = true;
@@ -701,7 +706,6 @@ export function evaluateShopLocal(payload, existingShop = null) {
 
   if (redlineTriggered) {
     decision = 'REDLINE_BLOCKED';
-    confidence = hasPrivacy || hasProhibited ? 0.98 : 0.95;
     autoExecuted = true;
     needsHumanReview = true;
     const parts = [];
@@ -713,58 +717,46 @@ export function evaluateShopLocal(payload, existingShop = null) {
       ? '请删除个人手机号、证件号、银行卡或私下收款码后重新提交；顾客互动请统一使用店铺问答与扫码分享。'
       : hasProhibited
         ? '请下架违禁/烟酒药/三无相关商品，仅保留合法合规的市集手作或风味好物后重新提交。'
-        : '请移除广告法极限词及医疗功效表述，点击「一键采纳建议」可直接使用净化后的合规文案。';
+        : '请移除广告法极限词及医疗功效表述，点击「核对回填内容」可查看修改前后的文案。';
   } else if (hasPriceAnomaly) {
     decision = 'PRICE_ADJUST_NEEDED';
-    confidence = 0.91;
     autoExecuted = false;
     needsHumanReview = true;
-    evidence.push(`识别品类：${category.label}（市集参考价带 ¥${category.priceBand[0]}–${category.priceBand[1]}）`);
+    evidence.push(`识别品类：${category.label}（示例价带 ¥${category.priceBand[0]}–${category.priceBand[1]}）`);
     evidence.push(...pricingIssues.slice(0, 4));
     reasoning = `识别为「${category.label}」，但检测到 ${pricingIssues.length} 处异常定价或缺失单位问题，建议采纳市集合理区间后再上线。`;
-    suggestedAction = '点击「一键采纳建议」自动回填市集合理参考价与清晰规格单位，核对无误后即可上线。';
+    suggestedAction = '点击「核对回填内容」核对价格和规格，勾选后填入草稿，核对无误后即可上线。';
   } else if (menuGaps.length > 0) {
     decision = 'MENU_COMPLETION_SUGGESTED';
-    confidence = 0.87;
     autoExecuted = false;
     needsHumanReview = true;
-    evidence.push(`识别品类：${category.label}（市集参考价带 ¥${category.priceBand[0]}–${category.priceBand[1]}）`);
+    evidence.push(`识别品类：${category.label}（示例价带 ¥${category.priceBand[0]}–${category.priceBand[1]}）`);
     evidence.push(...menuGaps.slice(0, 4));
     reasoning = `识别为「${category.label}」，合规与价格正常，但菜单结构或出摊信息尚可补全以提升逛摊转化。`;
-    suggestedAction = '点击「一键采纳建议」补齐主推/副品/套餐组合及出摊规格，或直接人工覆写按当前方案上线。';
+    suggestedAction = '点击「核对回填内容」检查现有商品，缺少的商品、地点和时段须自行补充。';
   } else {
     decision = 'SHOP_APPROVED';
-    confidence = 0.94;
     autoExecuted = true;
     needsHumanReview = false;
     const prices = draft.products.map((p) => p.price).filter((n) => Number.isFinite(n));
     const minP = Math.min(...prices);
     const maxP = Math.max(...prices);
     evidence.push(`识别品类：${category.label}，共 ${draft.products.length} 件商品，结构完整`);
-    evidence.push(`价格分布 ¥${minP}–¥${maxP}，落于黎黄陂路市集合理区间（¥${category.priceBand[0]}–${category.priceBand[1]}）`);
+    evidence.push(`价格分布 ¥${minP}–¥${maxP}，落于本店示例价带（¥${category.priceBand[0]}–${category.priceBand[1]}）`);
     evidence.push('未命中广告法极限词、医疗功效宣称、违禁品及隐私红线');
     reasoning = `识别为「${category.label}」，${draft.products.length} 件商品规格清晰、价格梯度合理且全部通过合规校验，可直接上线开摊。`;
     suggestedAction = '当前摊位信息已达上线标准，可直接点击「一键生成上线」并导出扫码分享海报。';
   }
 
-  // 生成可供前端「一键采纳建议」使用的安全推荐三句话
-  const sanitizedWho = redactSensitive(inspect(draft.who || `我是摊主，店名叫「${draft.shopName}」，主打${category.label}`).text)
-    .replace(/\[已脱敏[^\]]+\]/g, '')
-    .trim() || `「${draft.shopName}」${category.label}`;
+  // 生成可供前端「核对回填内容」使用的安全推荐三句话
+  // 可回填的仅为已登记商品。陈列示例、推测的地址和时段不进入草稿。
+  const sanitizedWho = redactSensitive(inspect(draft.who || '').text).replace(/\[已脱敏[^\]]+\]/g, '').trim();
   const adoptedItems = suggestedItems
-    .filter((x) => x.name && Number.isFinite(x.suggested_price))
-    .slice(0, 6)
-    .map((x) => `${x.name}（${x.spec || category.defaultUnit}）${x.suggested_price}元`);
-  const sanitizedPlace = redactSensitive(inspect(draft.placeLine || `${draft.location || '黎黄陂路 A08'}，${draft.hours || '周六、周日 14:00–20:00'}`).text)
-    .replace(/\[已脱敏[^\]]+\]/g, '')
-    .trim();
-  const safePlaceWithDefaults = [
-    draft.location ? '' : '黎黄陂路 A08',
-    sanitizedPlace,
-    draft.hours ? '' : '周六、周日 14:00–20:00',
-  ].filter(Boolean).join('，');
+    .filter(x => x.status !== 'suggested_add' && x.name && Number.isFinite(x.suggested_price))
+    .map(x => x.name + (x.spec ? '（'+x.spec+'）' : '') + x.suggested_price+'元');
+  const sanitizedPlace = redactSensitive(inspect(draft.placeLine || [draft.location,draft.hours].filter(Boolean).join('，')).text)
+    .replace(/\[已脱敏[^\]]+\]/g, '').trim();
 
-  // 严格脱敏摘要：触及隐私或红线时不落盘敏感原文
   const inputSummary = hasPrivacy
     ? `检测到隐私敏感信息（已脱敏拦截，未保存原文 · 品类：${category.label}）`
     : redlineTriggered
@@ -774,7 +766,7 @@ export function evaluateShopLocal(payload, existingShop = null) {
   return {
     decision,
     verdict_label: VERDICT_LABELS[decision],
-    confidence,
+    confidence, coverage,
     reasoning: redactSensitive(reasoning),
     evidence: evidence.slice(0, 6).map(redactSensitive),
     risk_flags: dedupFlags.slice(0, 8),
@@ -791,8 +783,8 @@ export function evaluateShopLocal(payload, existingShop = null) {
       ? null
       : [
           sanitizedWho,
-          adoptedItems.join('，') || category.recommendations.map((r) => `${r.name}（${r.spec}）${r.suggested_price}元`).join('，'),
-          safePlaceWithDefaults,
+          adoptedItems.length===draft.products.length ? adoptedItems.join('，') : redactSensitive(inspect(draft.itemsLine || '').text),
+          sanitizedPlace,
         ],
     shop_name: redactSensitive(inspect(draft.shopName).text || draft.shopName).slice(0, 30),
     input_summary: inputSummary,
@@ -893,7 +885,7 @@ export async function runShopJudge(payload, { existingShop = null, skipRemote = 
     ok: true,
     decision: finalDecision,
     verdict_label: finalVerdictLabel,
-    confidence: Number(finalConfidence.toFixed(2)),
+    confidence: Number(finalConfidence.toFixed(2)), coverage: local.coverage,
     reasoning: finalReasoning,
     evidence: finalEvidence,
     risk_flags: finalRiskFlags,
@@ -948,7 +940,7 @@ export function createJudgeStore(auditFile = null) {
       decision: verdict.decision,
       ai_decision: verdict.decision,
       verdict_label: verdict.verdict_label,
-      confidence: verdict.confidence,
+      confidence: verdict.confidence, coverage: verdict.coverage,
       reasoning: verdict.reasoning,
       evidence: verdict.evidence,
       risk_flags: verdict.risk_flags,

@@ -13,7 +13,7 @@
   平安街区 <span>物品复核台</span></div>
   <div class="tools">
     <span class="offline">在线模拟</span>
-    <button id="openTuning" type="button">阈值与自测面板</button>
+    <button id="openTuning" type="button" aria-label="打开阈值与自测面板">阈值与样例</button>
     <button id="qrBtn" type="button">手机核查扫码</button>
     <a class="btn-link" href="/split.html">双端分屏</a>
     <button id="log" type="button">复核记录 <b id="count">0</b></button>
@@ -47,6 +47,7 @@
       <div class="row"><h2>图像研判依据</h2><span class="small" id="geometry"></span></div>
       <div id="features"></div>
       <div class="summary" id="reason"></div>
+      <div id="reviewGuide" class="review-guide" role="status" hidden></div>
     </section>
     <section class="panel actions">
       <div>
@@ -55,7 +56,7 @@
         <div class="patrol-status" id="patrolStatus" hidden></div>
       </div>
       <div class="buttons">
-        <button class="primary" data-action="check" type="button">✓ 确认提示核查</button>
+        <button class="primary" data-action="check" type="button">确认提示核查并下发</button>
         <button data-action="false" type="button">✕ 标注常见长条物误报</button>
         <button data-action="clear" type="button">解除提示</button>
       </div>
@@ -65,7 +66,7 @@
 </div>
 
 <dialog id="tuningDialog">
-  <div class="row"><h2>阈值与自测面板</h2><button data-close aria-label="关闭" type="button">✕</button></div>
+  <div class="row"><h2>阈值与样例</h2><button data-close aria-label="关闭" type="button">✕</button></div>
   <div class="tuning">
     <div class="row"><h3>触发提示置信度阈值</h3><output id="level" for="threshold">75%</output></div>
     <input type="range" min="20" max="99" value="75" id="threshold" aria-label="置信度阈值">
@@ -77,7 +78,7 @@
     <div class="small" id="progress">合成样本计算中</div>
   </div>
   <div class="library">
-    <div class="row"><h3>模拟抓拍分组自测</h3><span id="total" class="small"></span></div>
+    <div class="row"><h3>分组核对</h3><span id="total" class="small"></span></div>
     <div class="tabs">
       <button data-group="all" class="active" type="button">全部</button>
       <button data-group="prop" type="button">道具</button>

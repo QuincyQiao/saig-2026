@@ -19,7 +19,8 @@ const aliases=[
   [/茶席/,'茶席|席布|茶垫|桌旗|茶桌布'],[/卡包/,'卡包|卡套|卡夹|卡袋|名片夹|装卡的'],
   [/钥匙/,'钥匙|钥匙链|钥匙圈|钥匙挂件|锁匙扣'],[/刻字母/,'刻字服务|刻字母服务|压印服务']
 ]
-function matchProducts(shop,q) {
+const segmenter=new Intl.Segmenter('zh',{granularity:'word'})
+function mentions(shop,q) {
   const hits=[]
   for(const p of shop.products){
     const name=compact(p.name)
@@ -27,17 +28,29 @@ function matchProducts(shop,q) {
     // 新店可省去“手工”等修饰词，保留品名，避免任意两个同字串导致串货。
     const short=name.replace(/^(?:手工|手作|自制|招牌|现做|现磨|现烤|经典|原味|手绘|自家)+/,'')
     if(short.length>=2)terms.push(short)
-    for(const type of ['拿铁','奶茶','果茶','绿茶','茶杯','茶壶','耳环','耳钉','耳饰','发簪','手链','手串','书签','贴纸','冰粉','柠檬水','饼干','蛋糕','香薰','蜡烛','钥匙扣','咖啡豆','茶托','挂件','冰箱贴']){
-      if(name.endsWith(type))terms.push(type)
+    // 从摊主自己的品名取词。新摊位不必预先登记特定商品类别。
+    const words=[...segmenter.segment(short)].filter(s=>s.isWordLike)
+    let tail=''
+    for(const part of words.reverse()){
+      tail=part.segment+tail
+      if(tail.length>=2&&short.endsWith(tail)){terms.push(tail);break}
     }
     for(const word of new Set(terms)){
       if(!word)continue
-      const at=q.indexOf(word)
-      if(at>=0)hits.push({p,word,at})
+      for(let at=q.indexOf(word);at>=0;at=q.indexOf(word,at+word.length))hits.push({p,word,at})
     }
   }
   const exact=hits.filter(a=>!hits.some(b=>b.word.length>a.word.length&&b.at<=a.at&&b.at+b.word.length>=a.at+a.word.length))
-  const found=[...new Set(exact.sort((a,b)=>a.at-b.at).map(h=>h.p))]
+  const joined=[]
+  for(const hit of exact.sort((a,b)=>a.at-b.at)){
+    const prev=joined.at(-1)
+    if(prev&&prev.p===hit.p&&prev.at+prev.word.length===hit.at)prev.word+=hit.word
+    else joined.push(hit)
+  }
+  return joined
+}
+function matchProducts(shop,q) {
+  const found=[...new Set(mentions(shop,q).map(h=>h.p))]
   return found.filter(p=>!found.some(other=>p.name===other.name&&q.includes(compact(other.spec))&&!q.includes(compact(p.spec))))
 }
 
@@ -67,11 +80,123 @@ function bare(question,re){
 function response(answer,context=null,sources=[]){
   return {answer,context,sources}
 }
+function amountNumber(value) {
+  if(/^\d+(\.\d{1,2})?$/.test(value))return Number(value)
+  let n=0,digit=0
+  for(const v of value.replace(/两/g,'二')){
+    const unit={十:10,百:100,千:1000}[v]
+    if(unit){n+=(digit||1)*unit;digit=0}
+    else if('零一二三四五六七八九'.includes(v))digit='零一二三四五六七八九'.indexOf(v)
+    else return NaN
+  }
+  return n+digit
+}
+const currency=c=>Number((c/100).toFixed(2))+' 元'
+const pack=(p,n)=>({name:p.name,spec:p.spec,quantity:n})
+const stockOk=(p,n)=>p.stock!=='soldout'&&(!Number.isInteger(p.quantity)||p.quantity>=n)
+function priceRequest(shop,question,previous,last) {
+  const text=question.normalize('NFKC').toLowerCase().replace(/\s+/g,'')
+  if(alcohol.test(text)||/过敏|酒精|甜度|糖|配料|成分|咖啡因|发票|折扣|配送|邮寄|快递|运费|退换|保修|保养|定制|含奶|加工|加价|退款|地址|几点收|材质/.test(text))return null
+  const budget=text.match(/(?:预算|不超过|不超|最多|我只有|我有|只有|手里有|带了|不多于)(\d+(?:\.\d{1,2})?|[一二两三四五六七八九十百千零]+)(?:块钱?|元)?(?![\d一二两三四五六七八九十百千零杯个件份])|(\d+(?:\.\d{1,2})?|[一二两三四五六七八九十百千零]+)(?:块钱?|元)(?:之?以内|以下|能买|可以买|预算|够吗|够不够)/)
+  const cap=budget?Math.round(100*amountNumber(budget[1]||budget[2])):null
+  if(cap!==null&&(!Number.isSafeInteger(cap)||cap<0))return response('请核对预算金额。')
+  const amount=/(\d+|[零一二两三四五六七八九十百]+)(?:个|件|杯|只|份|张|条|瓶|套|对|包|盒|碗|枚)/g
+  const qtys=[...text.matchAll(amount)]
+  const pickup=/(?:预约|预留|留(?:给我|一|两|\d)|自提|到摊取|帮我留)/.test(text)
+  const total=/(?:一共|合计|加起来|总共|总价|价钱|总计|算一下|合起来|合算|算算)/.test(text)
+  const correction=/不是|不要|不用|不想要|不想买|没打算买|不买|不算|不带|去掉|改成|改为|换成|取消|只要|再加|再来|还要|再要/.test(text)
+  const items=mentions(shop,text)
+  if(/不要(?:提交|预留|下单|预约)|取消(?:自提|预约)|别(?:下单|提交|预留|预约)/.test(text))
+    return {...response('尚未提交新预约。已有预约请在自提记录中核对，或联系摊主处理。'),calculated:true}
+  if(items.length>1&&/(?:和|跟|以及|、|还要)/.test(text)&&!qtys.length&&!pickup&&!cap&&!total&&!correction)return null
+  const requested=/几杯|几份|几件|几个|几只|几张|多少[杯份个件]/.test(text)
+  const exercise=pickup||total||cap!==null||correction&&items.length||qtys.length&&/(?:想要|我要|给我|来|买|点|多少|钱|够|需要|还要|再加|改为|改成|换成)/.test(text)
+  if(!exercise||!items.length&&!last&&cap===null)return null
+  if(unsupported.test(text.replace(/预订|预定|留货|预留|预约/g,'')))return null
+  const no=()=>response('请告诉我具体的商品、规格和件数，我会按本店当前标价重新算。',last?{slug:shop.slug,name:last.name,spec:last.spec}:null)
+  const picked=new Map(),ignored=new Set(),consumed=new Set()
+  const old=previous?.slug===shop.slug&&Array.isArray(previous.basket)?previous.basket:[]
+  if((correction||(!items.length&&total))&&!/只要|不是|改买|换成/.test(text))for(const item of old.slice(0,shop.products.length)){
+    const p=item&&shop.products.find(x=>sameProduct(x,item))
+    if(p&&Number.isInteger(item.quantity)&&item.quantity>0&&item.quantity<=999)picked.set(p,item.quantity)
+  }
+  if(!items.length&&last&&(!picked.size||qtys.length)&&cap===null&&/它|这[个款杯件]|刚才|那[个款杯件]|改为|改成|再来|再加|再要|预留|预约|就要|换成|来[零一二两三四五六七八九十\d]/.test(text))
+    items.push({at:0,word:'',p:last})
+  if(total&&text.split(/以及|和|跟|、/).some(part=>part&&!mentions(shop,part).length&&part.replace(/一共|算一下|合计|价格|多少钱|总价|[?,。!]/g,'')))return no()
+  const positions=[...new Set(items.map(it=>it.at))]
+  let end=0
+  const targets=[]
+  for(let i=0;i<positions.length;i++){
+    const at=positions[i], next=positions[i+1]??text.length
+    const options=items.filter(it=>it.at===at)
+    const selected=options.length===1?options:options.filter(it=>text.includes(compact(it.p.spec)))
+    const one=selected.length===1?selected[0]:null
+    if(!one)return {...response('请选好规格再试算，'+options.map(o=>o.p.name+'（'+o.p.spec+'）').join('、')+'。'),calculated:true}
+    const {p,word}=one
+    const before=text.slice(end,at)
+    end=at+word.length
+    if(i>0&&targets.at(-1)===p&&before===''&&word)continue
+    const after=text.slice(end,next)
+    if(/(?:不是|不要|不用|不想要|不想买|没打算买|不买|不算|去掉|取消|除了|不选)[^,。;但和再]*$/.test(before)||/^(?:就)?(?:不要了|不买了|去掉|取消)/.test(after)){
+      ignored.add(p);picked.delete(p)
+      for(const v of qtys)if(v.index>=at-before.length&&v.index<at)consumed.add(v.index)
+      continue
+    }
+    const left=qtys.filter(v=>!consumed.has(v.index)&&v.index>=at-before.length&&v.index<at).at(-1)
+    const right=qtys.filter(v=>v.index>=end&&v.index<next&&(v.index===end||/改为|改成|换成|只要|各要|各来|要|留/.test(text.slice(end,v.index))||!word)).at(-1)
+    const v=right&&/改为|改成|换成|只要/.test(after)?right:left||right
+    if(v)consumed.add(v.index)
+    const n=v?amountNumber(v[1]):1
+    if(!Number.isInteger(n)||n<1||n>999)return no()
+    if(/各(?:要|买|来)?$/.test(before+after.slice(0, Math.max(0,(v?.index??end)-end)))&&v)
+      for(const t of targets)picked.set(t,n)
+    if(targets.includes(p)&&!correction)continue
+    targets.push(p);ignored.delete(p)
+    picked.set(p,/(?:还要|再加|再来|再要)/.test(before||text)&&picked.has(p)?picked.get(p)+n:n)
+  }
+  if(!items.length&&cap!==null&&/(?:它|这款|这个|刚才的)/.test(text)&&last)picked.set(last,1)
+  const optionsOnly=cap!==null&&!picked.size
+  if(optionsOnly)for(const p of shop.products)if(!ignored.has(p)&&stockOk(p,1)&&Math.round(p.price*100)<=cap)picked.set(p,1)
+  if(!picked.size&&ignored.size)return {...response('已从本次试算中去掉该商品，未改动已提交的预约。'),calculated:true}
+  if(!picked.size)return cap!==null?response('预算 '+currency(cap)+' 内暂无符合条件的在售商品。'):no()
+  if(qtys.some(v=>!consumed.has(v.index))&&!/改为|改成|换成/.test(text))return no()
+  if(/或者|或是|任选/.test(text)&&picked.size>1)return no()
+  const sources=[],lines=[],drafts=[]
+  let sum=0
+  for(const [p,n] of picked){
+    const unit=Math.round(p.price*100),subtotal=n*unit
+    sum+=subtotal
+    const k='products.'+shop.products.indexOf(p)+'.'
+    sources.push({field:k+'price',label:p.name+' · '+p.spec,value:money(p)})
+    const counted=Number.isInteger(p.quantity)
+    const available=counted?'可售 '+p.quantity+' 件':p.stock==='soldout'?'已售罄':'余量待摊主确认'
+    if(counted||p.stock)sources.push({field:k+(counted?'quantity':'stock'),label:p.name+' · 现货',value:counted?available:stockLabels[p.stock]})
+    let details=money(p)+(n>1?' × '+n+' = '+currency(subtotal):'')
+    if(cap!==null&&requested&&unit){
+      const max=Math.floor(cap/unit)
+      details+='，按预算可买 '+Math.min(max,counted?p.quantity:p.stock==='soldout'?0:max)+' 件'
+    }
+    if(!stockOk(p,n))details+='，数量不足'
+    lines.push(p.name+'（'+p.spec+'）'+details+'，'+available)
+    if(n<=10&&stockOk(p,n)&&(cap===null||subtotal<=cap))drafts.push({...pack(p,n),price:p.price})
+  }
+  if(!optionsOnly&&cap!==null&&sum>cap)drafts.length=0
+  const extra=cap===null?'':sum>cap?'，超预算 '+currency(sum-cap):'，还余 '+currency(cap-sum)
+  if(!optionsOnly)lines.push('标价合计 '+currency(sum)+extra)
+  if(pickup)lines.push('尚未预留，提交自提表单后才会通知摊主')
+  const item=targets.at(-1)||picked.keys().next().value
+  return {answer:lines.join('。')+'。',sources,drafts,calculated:true,
+    context:{slug:shop.slug,name:item.name,spec:item.spec,intent:'price',
+      basket:optionsOnly?[]:[...picked].map(([p,n])=>pack(p,n))}}
+}
+
 export function ask(shop,question,previous=null) {
   const q=compact(question).replace(/带(?:我|自个|自己|自己家)?的?杯子/g,'带杯')
   if(medicalQuestion(q)||/改善|缓解|驱赶蚊|防蚊|治好|减压|祛痘|助消化|通便|抗敏|能瘦|瘦下来|疗法|疗养|睡得香/.test(q))return response(disclaimer)
   if(forbidden.test(q)||inspect(q.replace(/第[一1](?:款|个|件|杯|张)|最便宜|最贵|最快(?=多久|几天)|最晚(?=几点)|最多(?=能|刻|几个|装)|包(?=退|好[洗清用看])/g,'')).count)return response(refusal)
   const last=previous?.slug===shop.slug?shop.products.find(p=>sameProduct(p,previous)):null
+  const shopping=priceRequest(shop,question,previous,last)
+  if(shopping)return shopping
   let found=matchProducts(shop,q)
   if(!found.length&&!/自备|自带|带杯|刻字服务|压印服务/.test(q)&&templates.some(t=>t.slug!==shop.slug&&matchProducts(t,q).length))return response(fallback)
   const index=q.match(/第([一二三四五六123456])(?:款|个|件|杯|张)/)?.[1]
@@ -84,6 +209,31 @@ export function ask(shop,question,previous=null) {
   const contextFor=(p,intent)=>p?{slug:shop.slug,name:p.name,spec:p.spec,intent}:null
   const active=found[0]||last
   const unknown=()=>response(fallback,contextFor(active,''))
+  // Counted inventory is physical stock minus reservations. Never read a qualitative
+  // stock badge as an exact count, including when a customer asks both questions at once.
+  const inventoryPrice=price.test(q)&&/库存|余量|可售|还剩|还有多少|剩几(?:件|个|杯|张)/.test(q)
+  if(inventoryPrice&&!unsupported.test(q)&&!/(酒精|咖啡因|糖|脂肪|保质期|容量|折扣|批发|运费|定制费|刻字费)/.test(q)){
+    const list=explicit?found:last&&!/每款|都|全部|所有|各自|分别/.test(q)?[last]:shop.products
+    if(!list.length)return unknown()
+    const sources=[]
+    const lines=list.map(p=>{
+      const key='products.'+shop.products.indexOf(p)+'.'
+      const counted=Number.isInteger(p.quantity)
+      const stock=counted?(p.quantity>0?'可售 '+p.quantity+' 件':'已售罄')
+        :p.stock==='soldout'?'已售罄':'尚未盘点，余量请向摊主确认'
+      sources.push({field:key+'price',label:p.name+' · 价格',value:money(p)})
+      if(counted||p.stock==='soldout')sources.push({field:key+(counted?'quantity':'stock'),label:p.name+' · 当前可售',value:stock})
+      return p.name+'（'+p.spec+'）'+money(p)+'，'+stock+'。'
+    })
+    return response(lines.join(''),list.length===1?contextFor(list[0],'stock'):null,sources)
+  }
+  if(active&&Number.isInteger(active.quantity)&&found.length<=1&&!unsupported.test(q)&&
+     /^(?:[^?？]{0,50})?(?:库存(?:还)?(?:有)?多少|剩几|剩多少|还有几|还有多少)(?:件|个|杯|份|只|张)?[了呢吗？?]*$/.test(q)&&!/(酒精|咖啡因|糖|脂肪|保质期|钱|价格|容量|折扣)/.test(q)){
+    const value=active.quantity===0?'已售罄':'可售 '+active.quantity+' 件'
+    return response(active.name+'（'+active.spec+'）'+value+'。',contextFor(active,'stock'),[
+      {field:'products.'+shop.products.indexOf(active)+'.quantity',label:active.name+' · 当前可售',value}
+    ])
+  }
   if(!q||unsupported.test(q)||/库存.*(?:多少|几)|剩几|剩多少|还有几|还有多少(?:件|个|杯|份)|(?:酒精|咖啡因|糖|脂肪).*多少/.test(q))return unknown()
   const shelf=/保质期|能放(?!几张|多少张|多少卡)|放多久|放几天|保鲜期|存多久|有效期|保存多久/.test(q)
   if(shelf&&!shop.shelfLife&&!active?.shelfLife)return unknown()

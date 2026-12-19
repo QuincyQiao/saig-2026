@@ -150,7 +150,12 @@ function notice(kind, msg) {
   n.className = 'notice notice-' + kind
   n.innerHTML = ic(kind === 'block' ? 'lock' : 'alert') + `<div><b>${kind === 'block' ? '合规拦截' : '条件有误'}</b><span>${esc(msg)}</span></div>`
 }
-let searchVersion = 0
+let searchVersion = 0, originalSearch = null
+function applySearch({q,camera,from,to}){
+  $('#searchInput').value=q
+  for(const [name,value] of Object.entries({sfCamera:camera,sfFrom:from,sfTo:to}))$('#'+name).value=value||''
+  search()
+}
 function clearSearch() {
   ++searchVersion
   T.search = T.conditions = null
@@ -164,6 +169,8 @@ async function search() {
   clearSearch()
   const version = searchVersion
   const conditions = searchBody()
+  if(originalSearch&&(conditions.q!==originalSearch.next||conditions.review!==originalSearch.review||
+     conditions.from||conditions.to||conditions.camera))originalSearch=null
   const btn = $('#btnSearch')
   setBusy(btn, true)
   try {
@@ -196,7 +203,7 @@ function renderSearch() {
         const live = S.state.captures.find((x) => x.id === c.id)
         const rv = live?.review || c.review
         return `<article class="scard">
-        <figure><img ${window.DutyNet.attr()}="${esc(url(c.shotUrl))}" alt="${esc(showId(c.id))}" loading="lazy" decoding="async"><figcaption><b class="num">${fix(c.score)}</b></figcaption></figure>
+        <figure><img ${window.DutyNet.attr()}="${esc(url(c.shotUrl))}" alt="${esc(showId(c.id))}" loading="lazy" decoding="async"><figcaption><b class="num">${c.matching} 个目标符合</b></figcaption></figure>
         <div class="scard-body">
           <div class="cand-l1"><b class="mono">${esc(showId(c.id))}</b>${badge(REVIEW[rv] || rv, REV_TONE[rv] || 'muted')}</div>
           <div class="chips">${(c.chips || []).map((t) => `<span class="chip chip-ev">${esc(t)}</span>`).join('')}</div>
@@ -204,7 +211,24 @@ function renderSearch() {
         </div>
       </article>`
       })
-      .join('') || `<div class="empty">${ic('search')}<span>没有符合条件的合成抓拍</span></div>`
+      .join('') || `<div class="empty">${ic('search')}<span>没有符合条件的合成抓拍。${esc(r.suggestion||"")}</span></div>`
+  if (r.offer?.query){
+    const btn=document.createElement('button')
+    btn.className='btn btn-sm';btn.type='button';btn.id='applyFilter'
+    btn.textContent='放宽'+r.offer.label+'，查看 '+r.offer.hits+' 张'
+    btn.onclick=()=>{
+      originalSearch={...T.conditions,next:r.offer.query}
+      applySearch({q:r.offer.query})
+    }
+    $('#searchGrid .empty')?.append(btn)
+  }
+  if(originalSearch){
+    const btn=document.createElement('button')
+    btn.className='btn btn-sm';btn.type='button';btn.id='undoFilter'
+    btn.textContent='恢复原条件'
+    btn.onclick=()=>{const prior=originalSearch;originalSearch=null;applySearch(prior)}
+    $('#searchParsed .parsed-in').append(btn)
+  }
 }
 async function review(btn) {
   const current = S.state.captures.find(x => x.id === btn.dataset.cap)

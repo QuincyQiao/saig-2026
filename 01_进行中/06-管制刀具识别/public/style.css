@@ -148,5 +148,69 @@ output{font-size:22px;font-weight:750;color:var(--green)}
 .codex-brand-icon::after, img.codex-icon::after { display: none !important; }
 .brand img.codex-brand-icon{width:36px;height:36px;border-radius:10px;}
 
+.review-guide{font-size:12.5px;line-height:1.65;letter-spacing:0;white-space:normal;overflow-wrap:anywhere;margin:8px 0 0;padding:8px 11px;background:#f0f6ff;border:1px solid #d7e4f5;border-radius:8px;color:#244262}
+.review-guide b{font-weight:650;color:#1d4eb8}
+.review-guide button{margin-left:8px;border:1px solid currentColor;border-radius:6px;min-height:34px;background:transparent;color:inherit}
+.review-guide[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce),print{*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media print{.review-guide button{display:none!important}.review-guide{break-inside:avoid}}
+
+#ls-root{margin:10px 20px}
+@media(max-width:720px){
+ header{gap:6px}
+ .tools{display:grid;grid-template-columns:repeat(4,auto);gap:4px;width:100%}
+ .tools button{min-height:44px;font-size:12px;padding:6px 4px}
+ #ls-root{margin:8px 12px}
+ #reviewGuide{font-size:14px}
+}
+@media print{body,main,.workspace,.detail{background:#fff;overflow:visible;height:auto} header,.tools,aside,.buttons,#message,dialog{display:none!important}.frames{break-inside:avoid}}
+
+/* 融合语音入口跟随工作台标题栏，不遮挡值班操作或打印记录。 */
+@supports (anchor-name: --voice-entry) {
+  @media screen {
+    :root { --entry-size: 98px }
+    body:has(#saig-ai-hub) header .brand::after {
+      content:""; display:block; flex:0 0 var(--entry-size); width:var(--entry-size); height:44px; anchor-name:--voice-entry;
+    }
+    body #saig-ai-hub .saig-ai-dock {
+      position:fixed; position-anchor:--voice-entry; position-visibility:anchors-visible;
+      inset:auto; left:anchor(center); top:anchor(center); translate:-50% -50%;
+      padding:0; border:0; background:none; box-shadow:none; backdrop-filter:none;
+    }
+    body #saig-ai-hub .saig-ai-dock:not(.is-collapsed) .saig-ai-dock-toggle,
+    body #saig-ai-hub .saig-ai-dock-main :is(.saig-ai-dock-app,.saig-ai-online-dot){display:none}
+    body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main,
+    body #saig-ai-hub .saig-ai-dock.is-collapsed .saig-ai-dock-toggle {
+      width:var(--entry-size); min-height:40px; justify-content:center; padding:0 5px; gap:5px;
+      color:#174f9f; background:#eaf2ff; border:1px solid #cbdffa; border-radius:10px;
+      box-shadow:none; font-size:13px; letter-spacing:0; white-space:nowrap
+    }
+    body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main:hover{background:#dbeaff;color:#163c85}
+  }
+  @media screen and (max-width:1340px) {
+    :root { --entry-size: 48px }
+    body #saig-ai-hub .saig-ai-dock .saig-ai-dock-main {
+      min-height:44px; flex-direction:column; font-size:11px; border:0; padding:0 2px; gap:2px
+    }
+  }
+}
+@media print{body #saig-ai-hub{display:none!important}}
+
+@media screen and (max-width:1340px){
+ body:has(#saig-ai-hub) header .brand{min-height:44px}
+}
+@supports (anchor-name:--voice-entry) {
+ body:has(#saig-ai-hub) header .brand{position:relative;box-sizing:border-box;padding-right:calc(var(--entry-size) + 10px);min-height:44px}
+ body:has(#saig-ai-hub) header .brand::after{position:absolute;right:0;top:calc(50% - 22px)}
+ @media screen and (max-width:767px){
+  body:has(#saig-ai-hub) header .brand{width:100%}
+ }
+}
+
+@media screen and (max-width:380px){
+ header .tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+ header .tools>*{min-width:0}
+ header .tools #open{grid-column:1/-1}
+}
 
 [inert][hidden],#dropzone[hidden]{display:none!important}

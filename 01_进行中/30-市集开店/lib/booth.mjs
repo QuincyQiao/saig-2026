@@ -15,7 +15,7 @@ export function businessDate(date){
 export function ledgerEntry(row,shops,restore=false){
   const {shopSlug,type,item,amountYuan,note=''}=row
   if(!shops.has(shopSlug))throw Error('未找到店铺')
-  if(type!=='income'&&type!=='expense')throw Error('收支类型须为 income 或 expense')
+  if(type!=='income'&&type!=='expense')throw Error('收支类型须为收入或支出')
   if(typeof item!=='string'||!item.trim()||item.length>100)throw Error('收支项目须为 1 至 100 字')
   if(typeof note!=='string'||note.length>500)throw Error('备注限 500 字')
   if(!['number','string'].includes(typeof amountYuan)||!/^\d{1,10}(?:\.\d{1,2})?$/.test(amountYuan)||Number(amountYuan)<=0)
@@ -43,7 +43,7 @@ export function checklist(shops){
   for(const {slug:shopSlug,products} of shops){
     for(const product of products){
       items.push({shopSlug,category:'商品',item:product.name,spec:product.spec,
-        stock:stockLabels[product.stock]||'待确认',quantity:'',checked:false})
+        stock:stockLabels[product.stock]||'待确认',quantity:product.quantity??'',checked:false})
     }
     for(const item of ['摊位桌椅','桌布','商品价签','店铺二维码','包装袋','移动电源','垃圾袋']){
       items.push({shopSlug,category:'物资',item,spec:'',stock:'',quantity:'',checked:false})

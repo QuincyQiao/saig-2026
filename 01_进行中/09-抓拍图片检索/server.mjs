@@ -4,6 +4,7 @@ import {readFileSync as read,writeFileSync,existsSync,mkdirSync,renameSync} from
 import {join,dirname,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {analyze,built} from './vision/features.mjs'
+import {offerFilter} from './public/appearance.mjs'
 import {match,parse,validTime,notice,refusal,cameraId,cameras,describe} from './public/query.mjs'
 import {zip} from './archive.mjs'
 import {runLiveSynth as runLiveSynth09} from './lib/live-synth.mjs'
@@ -12,7 +13,7 @@ import {judgeSearchQuery} from './lib/ai-judge.mjs'
 const root=dirname(fileURLToPath(import.meta.url))
 const allowed=cameras.map((_,i)=>cameraId(i))
 const statuses=['待人工复核','确认线索','排除']
-const assets=new Map([['/','index.html'],['/app.mjs','app.mjs'],['/query.mjs','query.mjs'],['/app.css','app.css'],['/live-synth.js','live-synth.js'],['/live-synth.css','live-synth.css']])
+const assets=new Map([['/','index.html'],['/app.mjs','app.mjs'],['/query.mjs','query.mjs'],['/appearance.mjs','appearance.mjs'],['/app.css','app.css'],['/live-synth.js','live-synth.js'],['/live-synth.css','live-synth.css']])
 function requireInput(ok,msg='参数无效',status=400){
   if(!ok)throw Object.assign(Error(msg),{status})
 }
@@ -89,7 +90,10 @@ export function createApp(dir=join(root,'data'),{pushBoard=pushLocalBoard}={}){
     if(body.review)requireInput(statuses.includes(body.review))
     const results=rows.filter(r=>(!body.review||r.review===body.review)&&match(r,filters))
     const {description,...structured}=filters
-    return {notice,filters:structured,total:rows.length,results,ms:+(performance.now()-start).toFixed(3)}
+    const offer=results.length?null:offerFilter(filters,f=>rows.filter(r=>
+      (!body.review||r.review===body.review)&&match(r,f)).length,parse)
+    const suggestion=offer?.message||''
+    return {notice,filters:structured,total:rows.length,results,suggestion,offer,ms:+(performance.now()-start).toFixed(3)}
   }
   async function api(method,path,body={}){
     const key=method+' '+path
@@ -101,7 +105,7 @@ export function createApp(dir=join(root,'data'),{pushBoard=pushLocalBoard}={}){
     if(key==='POST /api/search')return [search(body)]
     if(key==='POST /api/ai/judge'){
       const found=search(body)
-      const verdict=await judgeSearchQuery({q:body.q||'',filters:found.filters,results:found.results,total:found.total})
+      const verdict=await judgeSearchQuery({q:body.q||'',filters:found.filters,results:found.results,total:found.total,suggestion:found.suggestion})
       const ovFile=join(dir,'overrides.json')
       const overrides=existsSync(ovFile)?JSON.parse(read(ovFile,'utf8')):[]
       const contextId=createHash('sha256').update(JSON.stringify([found.filters,body.review||''])).digest('hex')

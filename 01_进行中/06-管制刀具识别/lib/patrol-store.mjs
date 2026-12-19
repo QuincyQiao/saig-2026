@@ -88,13 +88,16 @@ export function normalizeOutcome(raw) {
 export async function pushToBoard10(payload) {
   const targetUrl = process.env.BOARD10_INGEST_URL || BOARD10_INGEST_URL
   try {
+    if (!payload || !/^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\//.test(targetUrl)) return {ok:false, skipped:true}
     const res = await fetch(targetUrl, {
+      redirect:'error',
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(500),
     })
-    return { ok: res.ok, status: res.status }
+    const data = await res.json().catch(()=>null)
+    return { ok: res.ok && data?.ok === true, status: res.status,boardAlertId:data?.alert?.id||null }
   } catch {
     return { ok: false, skipped: true }
   }
@@ -191,6 +194,7 @@ export function createDispatchStore(dir) {
     if (!norm) return { error: '无效核查结果，仅支持「实为长柄伞/自拍杆误报」或「已核查稳控」', statusCode: 400 }
     const d = byId.get(dispatchId)
     if (!d) return { error: '未找到对应的核查下发单', statusCode: 404 }
+    if (d.status !== 'dispatched') return {error:'该派单已回传，不能重复提交',statusCode:409}
     const report = {
       id: 'R-' + randomUUID().slice(0, 8),
       code: norm.code,

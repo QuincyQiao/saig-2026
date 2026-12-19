@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {matchesAppearance,extraConditions} from '../public/appearance.mjs';
 import { cameras, describe } from '../public/query.mjs';
 
 function callUnixJudge(socketPath, payload, timeoutMs = Math.min(1250, Math.max(50, Math.trunc(Number(process.env.SAIG_AI_TIMEOUT_MS)) || 1200))) {
@@ -41,45 +42,23 @@ function callUnixJudge(socketPath, payload, timeoutMs = Math.min(1250, Math.max(
 }
 
 function scoreMatch(row, filters) {
-  let score = 0;
   const matchedTags = [];
-  if (filters.camera && row.camera === filters.camera) {
-    score += 12;
-    const idx = Number(row.camera.slice(-1)) - 1;
-    matchedTags.push(`点位:${cameras[idx] || row.camera}`);
-  }
-  if (filters.from || filters.to) {
-    score += 10;
-    matchedTags.push(`时段:${row.time}`);
-  }
-  if (filters.count && row.people.length === filters.count) {
-    score += 8;
-    matchedTags.push(`同行人数:${row.people.length}人`);
-  }
-  let bestPersonBonus = 0;
-  let bestPersonTags = [];
-  for (const p of row.people || []) {
-    let b = 0;
-    const tags = [];
-    if (filters.upper && p.upper === filters.upper) { b += 12; tags.push(`上装色:${p.upper}`); }
-    if (filters.garment && p.garment === filters.garment) { b += 6; tags.push(`上装款:${p.garment}`); }
-    if (filters.lower && p.lower === filters.lower) { b += 10; tags.push(`下装色:${p.lower}`); }
-    if (filters.bottom && p.bottom === filters.bottom) { b += 5; tags.push(`下装款:${p.bottom}`); }
-    for (const reqItem of filters.items || []) {
-      const hit = (p.items || []).find((a) => a.kind === reqItem.kind && (!reqItem.color || a.color === reqItem.color));
-      if (hit) {
-        b += reqItem.color ? 14 : 9;
-        tags.push(`随身物品:${hit.color}${hit.kind}`);
-      }
+  if (filters.camera) matchedTags.push('点位:'+(cameras[Number(filters.camera.slice(-1))-1]||row.camera))
+  if (filters.from||filters.to) matchedTags.push('时段:'+row.time)
+  if (filters.count) matchedTags.push('同行人数:'+row.people.length+'人')
+  const matching = row.people.filter(p=>matchesAppearance(p,filters));
+  const person = matching[0];
+  if (person) {
+    if (filters.upper||filters.garment) matchedTags.push('上装:'+person.upper+person.garment)
+    if (filters.lower||filters.bottom) matchedTags.push('下装:'+person.lower+person.bottom)
+    for(const item of filters.items) {
+      const actual=person.items.find(v=>v.kind===item.kind&&(!item.color||item.color===v.color))
+      matchedTags.push('物品:'+actual.color+actual.kind)
     }
-    if (b > bestPersonBonus) {
-      bestPersonBonus = b;
-      bestPersonTags = tags;
-    }
+    matchedTags.push(...extraConditions(filters).map(v=>v.join(':')))
   }
-  const specificity = score + bestPersonBonus;
-  const contextBonus = row.review === '确认线索' ? 8 : row.review === '排除' ? -30 : 0;
-  score = specificity ? Math.max(0,Math.min(100, Math.round(100 * specificity / (specificity + 16)) + contextBonus)) : 0;
+  // 同一画面内满足全部条件的目标数越少，越便于人工定位。
+  const score = matching.length ? Math.round(100/matching.length) : 0
   return {
     id: row.id,
     time: row.time,
@@ -87,13 +66,15 @@ function scoreMatch(row, filters) {
     cameraName: cameras[Number(row.camera.slice(-1)) - 1] || row.camera,
     review: row.review,
     matchScore: score,
-    matchedTags: [...matchedTags, ...bestPersonTags].slice(0, 6),
+    matchedTags: matchedTags.slice(0, 8),
+    matching:matching.length,
     summary: (row.people || []).map(describe).join(' ｜ '),
   };
 }
 
-function localSearchJudge({ q = '', filters = {}, results = [], total = 0 }) {
-  const ranked = results.map((r) => scoreMatch(r, filters)).sort((a, b) => b.matchScore - a.matchScore || a.time.localeCompare(b.time));
+function localSearchJudge({ q = '', filters = {}, results = [], total = 0, suggestion = '' }) {
+  const priority = value => value==='排除'?2:value==='确认线索'?0:1
+  const ranked = results.map((r) => scoreMatch(r, filters)).sort((a,b) => priority(a.review)-priority(b.review) || b.matchScore-a.matchScore || a.time.localeCompare(b.time));
   const condList = [];
   if (filters.from || filters.to) condList.push(`时段 ${filters.from || '00:00'}–${filters.to || '23:59'}`);
   if (filters.camera) {
@@ -105,6 +86,7 @@ function localSearchJudge({ q = '', filters = {}, results = [], total = 0 }) {
   if (filters.lower || filters.bottom) condList.push(`下装 ${(filters.lower || '') + (filters.bottom || '')}`);
   for (const it of filters.items || []) condList.push(`随身物品 ${(it.color || '') + it.kind}`);
 
+  condList.push(...extraConditions(filters).map(v=>v.join(' ')))
   const condCount = condList.length;
   const hitCount = ranked.length;
   const top = ranked[0];
@@ -121,6 +103,7 @@ function localSearchJudge({ q = '', filters = {}, results = [], total = 0 }) {
     suggested_action = filters.camera ? '试着移除点位限制，保留其他条件。' :
       filters.from||filters.to ? '扩大抓拍时段，再核对是否跨夜。' :
       filters.items?.length ? '可先按物品类别筛选，再核对颜色。' : '请减少一个外观条件后重试。';
+    if(suggestion)suggested_action=suggestion
     risk_flags.push('zero_hit_narrow_query');
   } else if (hitCount <= 5 && condCount >= 2) {
     decision = 'HIGH_PRECISION_CANDIDATES';
@@ -139,7 +122,7 @@ function localSearchJudge({ q = '', filters = {}, results = [], total = 0 }) {
     ...((filters.items?.length&&filters.upper)||filters.lower ? ['同一画面的衣着与物品须出现在同一目标上'] : [])
   ];
   const reasoning = hitCount ?
-    `按复核状态和匹配条件排序。条件相同的画面按抓拍时刻排列。` :
+    `先看复核状态，再按画面内符合条件的目标数从少到多排列，同等条件下按时间顺序核对。` :
     `没有一张画面能同时满足所选的时间、点位与外观条件。`;
 
   return {
@@ -179,7 +162,7 @@ export async function judgeSearchQuery(ctx) {
       const suggestion = advisory(remote);
       return {
         ...local,
-        suggested_action: suggestion,
+        suggested_action: ctx.suggestion || suggestion,
         ok: true,
         model_source: remote.model || 'deepseek-flash',
         latency_ms: Date.now() - started,

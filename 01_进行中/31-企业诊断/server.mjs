@@ -56,7 +56,9 @@ const MIME_TYPES = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
-  '.ico': 'image/x-icon'
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+  '.wasm': 'application/wasm'
 };
 
 function sendJson(res, status, data) {
@@ -100,7 +102,8 @@ function serveStatic(res, reqPath) {
   const ext = path.extname(resolved).toLowerCase();
   res.writeHead(200, {
     'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-    'Cache-Control': 'no-store'
+    ...(cleanRel==='scan/read.js'?{'Content-Security-Policy':"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"}:{}),
+    'Cache-Control': /^scan\/(?:core\.(?:js|wasm)|chi-sim\.txt)$/.test(cleanRel)?'private, max-age=86400':'no-store'
   });
   fs.createReadStream(resolved).pipe(res);
 }

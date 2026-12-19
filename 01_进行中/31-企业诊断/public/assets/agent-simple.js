@@ -80,265 +80,7 @@
     }
   ];
 
-  /* ---------- 3. 自然语言 10 维抽取规则引擎（离线纯规则） ---------- */
-  var EXTRA_IND_KW = {
-    mfg: ['齿轮', '机加工', '注塑', '汽配', '纺织', '印刷', '化工', '铸造', '金属', '精密', '装配', '流水线', '车间'],
-    food: ['食堂', '西餐', '烧烤', '快餐', '面馆', '湘菜', '川菜', '粤菜', '饮品', '外卖', '门店堂食', '点餐'],
-    retail: ['百货', '美妆', '零食', '生鲜', '专卖店', '商超', '加盟店', '零售店'],
-    property: ['小区', '业主', '写字楼', '园区', '物业费', '保洁', '保安', '安保', '业委会'],
-    service: ['税务', '审计', '记账', '猎头', '人力外包', '广告公司', '法务', '顾问', '财税代理'],
-    logistics: ['专线', '车队', '分拣', '供应链', '干线', '干线运输', '发货', '仓库'],
-    health: ['牙医', '医美', '药房', '药店', '理疗', '护理', '住院', '门诊'],
-    edu: ['托育', '考研', '职业培训', '少儿', '研学', '托管', '招生', '教务']
-  };
-
-  var EXTRA_PAIN_KW = {
-    quote: ['算成本', '做预算单', '报价单', '核价慢', '报价靠'],
-    qc: ['品控', '良率', '抽检', '质检拍照', '不合格品'],
-    maint: ['机器坏', '检修', '维修经验', '设备维护', '修设备'],
-    cs: ['回复不过来', '咨询太多', '客服压力', '问来问去', '解答'],
-    review: ['美团', '大众点评', '差评多', '客诉', '差评回复'],
-    forecast: ['备货', '进货', '积压', '临期', '报废', '缺料'],
-    training: ['带新人', '流动性大', '标准走样', '操作不规范', '老带新'],
-    ticket: ['工单乱', '漏修', '派工', '维修单', '报事'],
-    billing: ['催费', '物业费', '收款', '未交', '账单核对'],
-    docs: ['审合同', '录单', '手抄', '单子多', '发票整理', '报销单'],
-    report: ['做周报', '做月报', '汇总数据', '出报表', '盘点表'],
-    marketing: ['写推广', '发圈', '招揽', '种草', '内容慢'],
-    schedule: ['排班表', '调班', '排课表', '班次', '轮休'],
-    knowledge: ['查手册', '翻文件', '制度不清', '找资料慢', '问行政']
-  };
-
-  var SYS_KW = [
-    { id: 'erp', kw: ['ERP', 'erp', '用友', '金蝶', 'SAP', 'sap', '进销存', '管家婆'] },
-    { id: 'pos', kw: ['收银', '点单', 'POS', 'pos', '美团收银', '客如云', '二维火'] },
-    { id: 'crm', kw: ['CRM', 'crm', '会员系统', '有赞', '客情'] },
-    { id: 'oa', kw: ['OA', 'oa', '钉钉', '飞书', '泛微', '致远'] },
-    { id: 'mes', kw: ['MES', 'mes', '设备管理', 'WMS', 'wms'] },
-    { id: 'ticket', kw: ['工单系统', '物业系统', '报修系统'] },
-    { id: 'finance', kw: ['财务软件', '会计软件', '金蝶云星辰', '账套'] },
-    { id: 'excel', kw: ['Excel', 'excel', 'EXCEL', 'WPS', 'wps', '表格', '电子表'] },
-    { id: 'wechat', kw: ['企业微信', '企微', '微信群', '微信'] },
-    { id: 'none', kw: ['没有系统', '无系统', '基本没用软件', '纯手工', '全靠纸'] }
-  ];
-
-  function cleanCompanyCandidate(raw) {
-    return String(raw || '')
-      .replace(/^[\s：:，,。、“"']+|[\s：:，,。、“"']+$/g, '')
-      .replace(/^(?:我们是|我是|本公司是|企业名称为|公司叫|叫|位于[^，。]{1,8}的)/, '')
-      .trim()
-      .slice(0, 40);
-  }
-
-  function extractCompanyName(text) {
-    var t = String(text || '').trim();
-    if (!t) return '';
-    var mLabel = /(?:企业名称|公司名称|企业简称|单位名称|公司)[：:\s]+([^\n，,。；;]{2,28})/.exec(t);
-    if (mLabel && mLabel[1]) {
-      var c0 = cleanCompanyCandidate(mLabel[1]);
-      if (c0.length >= 2) return c0;
-    }
-    var mIntro = /(?:我们是|我是|本公司叫|公司叫|帮我诊断一下|诊断)\s*([^\n，,。；;]{2,24}?)(?:[，,。；;\s]|$)/.exec(t);
-    if (mIntro && mIntro[1]) {
-      var c1 = cleanCompanyCandidate(mIntro[1]);
-      if (c1.length >= 2 && !/^(做|搞|一家|一个|目前|大概)/.test(c1)) return c1;
-    }
-    var mOrg = /([\u4e00-\u9fa5A-Za-z0-9·]{2,20}(?:有限责任公司|股份有限公司|有限公司|集团公司|集团|机械厂|加工厂|齿轮厂|包装厂|电子厂|配件厂|工厂|门店连锁|餐饮连锁|连锁|小馆|餐厅|饭店|面馆|物业服务|物业|社区服务|诊所|口腔|医院|事务所|律所|学校|培训中心|工作室))/.exec(t);
-    if (mOrg && mOrg[1]) return cleanCompanyCandidate(mOrg[1]);
-    return '';
-  }
-
-  function extractIndustry(text, companyName) {
-    var combo = String(text || '') + ' ' + String(companyName || '');
-    var best = E.detectIndustry(combo);
-    if (best !== 'other') return best;
-    var topId = 'other', topScore = 0;
-    Object.keys(EXTRA_IND_KW).forEach(function (id) {
-      var hit = 0;
-      EXTRA_IND_KW[id].forEach(function (k) { if (combo.indexOf(k) >= 0) hit++; });
-      if (hit > topScore) { topScore = hit; topId = id; }
-    });
-    if (topId !== 'other') return topId;
-    var rawInd = D.INDUSTRIES.find(function (x) { return x.id !== 'other' && combo.indexOf(x.label.slice(0, 2)) >= 0; });
-    return rawInd ? rawInd.id : '';
-  }
-
-  function extractSize(text) {
-    var t = String(text || '');
-    if (/20\s*人(?:以内|以下)|不到\s*20\s*人|十几个?人|几个人|小团队|夫妻店/.test(t)) return 'xs';
-    if (/301\s*人(?:以上|及以上)|300\s*(?:多|余)?人以上|上千人|几百上千|五百人|800\s*人|1000\s*人/.test(t)) return 'l';
-    var mNum = /(?<!\d)(\d{1,5})\s*(?:多|余|来|左右)?\s*(?:名员工|位员工|名同事|名职员|人)(?!民币|天|时|次|工|月)/.exec(t);
-    if (mNum) {
-      var n = Number(mNum[1]);
-      if (n > 0) {
-        if (n <= 20) return 'xs';
-        if (n <= 100) return 's';
-        if (n <= 300) return 'm';
-        return 'l';
-      }
-    }
-    if (/一两百人|上百人|百来人|两百人/.test(t)) return 'm';
-    if (/几十人|三五十人|五六十人|七八十人/.test(t)) return 's';
-    if (/几百人|三四百人|四五百人/.test(t)) return 'l';
-    return '';
-  }
-
-  function extractPains(text) {
-    var t = String(text || '');
-    var scoreMap = {};
-    var orderList = [];
-    function bump(id, pts) {
-      if (!scoreMap[id]) { scoreMap[id] = 0; orderList.push(id); }
-      scoreMap[id] += pts;
-    }
-    E.detectPains(t).forEach(function (d) { bump(d.id, 10); });
-    D.PAINS.forEach(function (p) {
-      p.kw.forEach(function (k) {
-        if (t.indexOf(k) >= 0) bump(p.id, 4);
-      });
-    });
-    Object.keys(EXTRA_PAIN_KW).forEach(function (id) {
-      EXTRA_PAIN_KW[id].forEach(function (k) {
-        if (t.indexOf(k) >= 0) bump(id, 5);
-      });
-    });
-    var sorted = orderList.slice().sort(function (a, b) {
-      return scoreMap[b] - scoreMap[a];
-    }).slice(0, 3);
-    var note = t.replace(/\s+/g, ' ').trim().slice(0, 180);
-    return { pains: sorted, painNote: note };
-  }
-
-  function extractSystems(text) {
-    var t = String(text || '');
-    var hits = [];
-    SYS_KW.forEach(function (item) {
-      for (var i = 0; i < item.kw.length; i++) {
-        if (t.indexOf(item.kw[i]) >= 0) {
-          if (hits.indexOf(item.id) < 0) hits.push(item.id);
-          break;
-        }
-      }
-    });
-    if (hits.length > 1 && hits.indexOf('none') >= 0) {
-      hits = hits.filter(function (x) { return x !== 'none'; });
-    }
-    return hits;
-  }
-
-  function extractDataLevel(text, systems) {
-    var t = String(text || '');
-    if (/没有接口|无接口|不能导出|无法导出|不可导出|没有打通|未打通|无\s*API/i.test(t)) return '';
-    if (/API|api|接口|打通|数仓|数据仓库|BI\s*看板|中台/.test(t)) return 'api';
-    if (/可导出|能导出|系统里|ERP\s*里|后台导出|系统沉淀/.test(t)) return 'system';
-    if (/纸质|手写|口头|本子上|纸上|拍照录入|记账本/.test(t)) return 'paper';
-    if (/散在.*表|表格|Excel|excel|聊天记录|微信群/.test(t)) return 'excel';
-    return '';
-  }
-
-  function extractTeam(text) {
-    var t = String(text || '');
-    if (/没(?:有)?\s*(?:专职|专门)?\s*(?:IT|专人|技术)|无\s*(?:专职|专门)?\s*(?:IT|技术)|没人维护/i.test(t)) return 'none';
-    if (/专职.*(?:IT|it|信息|数字|研发|技术)|信息部|数字化部门|研发团队|\d+\s*名?(?:开发|程序员|工程师)/.test(t)) return 'team';
-    if (/兼职\s*(?:IT|it|技术|网管)|懂电脑|懂数据|1\s*名?(?:IT|it|技术)|行政兼职做表/.test(t)) return 'part';
-    if (/没(?:有)?\s*(?:专职|专门)?\s*(?:IT|it|专人|技术)|无\s*(?:IT|it)|不懂技术|老板(?:自己)?管|没人维护/.test(t)) return 'none';
-    return '';
-  }
-
-  function extractAiUse(text) {
-    var t = String(text || '');
-    if (/(?:没有|未|从没)(?:用过|使用过|使用|开展过|尝试过)?\s*(?:AI|试点)/i.test(t)) return 'never';
-    if (/(?:已做|做过|已有|正在|有过).*试点|采购过\s*AI|买过\s*AI|部署过|接入过\s*(?:大模型|AI)/.test(t)) return 'pilot';
-    if (/自发用|自己用|个别员工|有人用\s*(?:AI|豆包|Kimi|DeepSeek|ChatGPT|大模型)|偶尔用/.test(t)) return 'personal';
-    if (/没(?:怎么)?用过\s*AI|从没用过|基本没用|刚了解|没接触过\s*AI/.test(t)) return 'never';
-    return '';
-  }
-
-  function extractBudget(text) {
-    var t = String(text || '');
-    var parts=t.split(/[。；;，,\n]/).filter(chunk=>/预算|经费|投入|准备花|控制在|可花|打算花/.test(chunk));
-    if(!parts.length)return null;
-    t=parts.join('，').replace(/^.*?(?=预算|经费|投入|准备花|控制在|可花|打算花)/,'');
-    if (/(?<![\d.])5\s*万(?:元)?(?:以内|以下)|不到\s*5\s*万|五万以内/.test(t)) return { tier: 'b1', custom: null };
-    if (/5\s*[-–到~至]\s*15\s*万/.test(t)) return { tier: 'b2', custom: null };
-    if (/15\s*[-–到~至]\s*40\s*万/.test(t)) return { tier: 'b3', custom: null };
-    if (/40\s*万(?:元)?以上|50\s*万以上/.test(t)) return { tier: 'b4', custom: null };
-    var mVal = /(?:预算|投入|经费|控制在|准备花|大概|约)[^\d\n]{0,8}(\d+(?:\.\d+)?)\s*万/.exec(t) || /(\d+(?:\.\d+)?)\s*万(?:元)?(?:左右|预算|上下)?/.exec(t);
-    if (mVal) {
-      var val = Number(mVal[1]);
-      if (isFinite(val) && val > 0 && val < 10000) {
-        return { tier: null, custom: Math.round(val * 10) / 10 };
-      }
-    }
-    return null;
-  }
-
-  function extractTimeline(text) {
-    var t = String(text || '');
-    if (/1\s*个?月(?:内|以内)?|一个月|两三周|两周|三周|尽快|下个月|越快越好/.test(t)) return 't1';
-    if (/3\s*个?月(?:内|以内)?|三个月|一季度|季度内|两三个月/.test(t)) return 't3';
-    if (/半年|6\s*个?月|六个月|今年内|不着急/.test(t)) return 't6';
-    return '';
-  }
-
-  function extractCompliance(text) {
-    var t = String(text || '');
-    if (/私有化|本地部署|不能出公司|不出内网|内网部署|不(?:能|可|允许)?(?:传到?|使用)?(?:云端|上云)|数据不出|本地服务器/.test(t)) return 'private';
-    if (/脱敏|隐藏手机号|隐藏姓名|去掉电话|先处理隐私|客户信息.*敏感/.test(t)) return 'mask';
-    if (/云端|合规云|国产大模型|SaaS|公有云|可以直接用大模型/.test(t)) return 'cloud';
-    return '';
-  }
-
-  function parseNaturalText(text, currentAnswers) {
-    var base = currentAnswers ? JSON.parse(JSON.stringify(currentAnswers)) : {};
-    var hits = {};
-    var name = extractCompanyName(text);
-    if (name) {
-      base.company = base.company || {};
-      base.company.name = name;
-      hits.companyName = true;
-    }
-    var ind = extractIndustry(text, name);
-    if(base.company?.industry&&!name&&!/行业|改为|改成/.test(text)) ind='';
-    if (ind) {
-      base.company = base.company || {};
-      base.company.industry = ind;
-      hits.industry = true;
-    }
-    var size = extractSize(text);
-    if (size) { base.size = size; hits.size = true; }
-
-    var pRes = extractPains(name?text.replace(name,''):text);
-    if (pRes.pains.length) {
-      base.pains = pRes.pains;
-      hits.pains = true;
-    }
-    if (pRes.pains.length && pRes.painNote && !base.painNote) {
-      base.painNote = pRes.painNote;
-    } else if (pRes.pains.length && text.length > 10) {
-      base.painNote = pRes.painNote;
-    }
-
-    var sys = extractSystems(text);
-    if (sys.length) {
-      base.systems = sys;
-      hits.systems = true;
-    }
-    var dl = extractDataLevel(text, base.systems || sys);
-    if (dl) { base.data = dl; hits.data = true; }
-    var tm = extractTeam(text);
-    if (tm) { base.team = tm; hits.team = true; }
-    var ai = extractAiUse(text);
-    if (ai) { base.aiUse = ai; hits.aiUse = true; }
-    var bd = extractBudget(text);
-    if (bd) { base.budget = bd; hits.budget = true; }
-    var tl = extractTimeline(text);
-    if (tl) { base.timeline = tl; hits.timeline = true; }
-    var cp = extractCompliance(text);
-    if (cp) { base.compliance = cp; hits.compliance = true; }
-
-    return { answers: base, hits: hits };
-  }
+  var parseNaturalText = E.parseNaturalText;
 
   function tryParseStructuredFile(fileName, content) {
     var lower = String(fileName || '').toLowerCase();
@@ -420,7 +162,7 @@
     isSample: false,
     sampleIdx: -1,
     guided: false,
-    attachments: [],
+    attachments: [],localOnly:false,
     startedAt: Date.now(),
     recognizing: false,
     recognition: null
@@ -688,12 +430,12 @@
     var fileInput = document.createElement('input');
     fileInput.type = 'file';
     fileInput.className = 'saig-file-input';
-    fileInput.accept = '.txt,.md,.csv,.json';
+    fileInput.accept = '.txt,.md,.csv,.json,image/jpeg,image/png,image/webp,image/avif,image/heic';
     fileInput.multiple = true;
     fileInput.tabIndex = -1;
     fileInput.setAttribute('aria-hidden', 'true');
     var fileBtn = btn('saig-tool-btn', 'clip', '上传资料');
-    fileBtn.title = '读取 .txt / .md / .csv / .json，仅在本机解析';
+    fileBtn.title = '读取照片、文本、CSV 或 JSON，仅在本机解析';
     var voiceBtn = btn('saig-tool-btn', 'mic', '语音');
     var metricBtn=btn('saig-tool-btn','list','经营指标')
     metricBtn.id='inputMetrics'
@@ -847,9 +589,20 @@
   function readLocalFiles(fileList) {
     var files = Array.from(fileList || []);
     if (!files.length) return;
+    var photos=files.filter(function(f){return f.type.startsWith('image/')})
+    if(photos.length>1){showNotice('请一次选择一张图片，便于逐张核对。');return}
+    if(photos.length){
+      import('../scan/local.mjs').then(function(reader){
+        reader.scanLocal(photos[0],{mode:'document',limit:3000,apply:function(text){
+          if(state.busy)return '请等待本次访谈处理完毕。'
+          state.attachments.push({name:'已核对的图片文字',text:text})
+          renderAttachments()
+        }})
+      }).catch(function(e){showNotice(e.message||'请粘贴材料中的文字。')})
+    }
     var allowed = /\.(txt|md|csv|json)$/i;
     var validFiles = files.filter(function (f) { return allowed.test(f.name) && f.size < 2 * 1024 * 1024; });
-    if (!validFiles.length) { showNotice('支持 .txt、.md、.csv、.json 文本资料（单个 2 MB 以内）。'); return; }
+    if (!validFiles.length) { if(!photos.length)showNotice('可选择照片或 .txt、.md、.csv、.json 文本资料（文本不超过 2 MB）。'); return; }
     showNotice('');
     validFiles.forEach(function (f) {
       var reader = new FileReader();
@@ -994,7 +747,7 @@
     setBusy(true);
     speakStart('正在核对本次报告的依据。')
     return apiPost('./api/chat/followup', {
-      question: questionText,
+      question: questionText,skipRemote:state.localOnly,
       answers: state.answers,
       result: state.result,
       recordId: state.recordId
@@ -1173,7 +926,7 @@
     askNext(E.ack(q.id, state.answers));
   }
 
-  function appendQuestionCard(idx, ackText) {
+  function appendQuestionCard(idx, ackText, suggestion) {
     closeOpenQuestionCards();
     var q = D.QUESTIONS[idx];
     var m = msgWrap('agent');
@@ -1181,7 +934,7 @@
     card.classList.add('zx-qcard');
     card.setAttribute('data-qid', q.id);
     if (ackText) card.appendChild(el('p', 'zx-ack', ackText));
-    card.appendChild(el('div', 'zx-qmeta', '第 ' + String(idx + 1).padStart(2, '0') + ' / 10 问 · ' + TOPICS[idx]));
+    card.appendChild(el('div', 'zx-qmeta', '已填 ' + E.answeredCount(state.answers) + ' / ' + D.QUESTIONS.length + ' 项 · ' + TOPICS[idx]));
     card.appendChild(el('p', 'zx-qtitle', E.questionTitle(q, state.answers)));
     speakStart(ackText?ackText.replace(/[。！？]+$/,'')+'。':'')
     speakFinish(E.questionTitle(q,state.answers))
@@ -1191,6 +944,19 @@
     var row = el('div', 'saig-choice-row');
     var confirm = null;
     var a = state.answers;
+
+    if (suggestion && suggestion.field === q.id && q.options && E.byId(D[q.options], suggestion.id)) {
+      ctl.appendChild(el('p','zx-ack','根据“'+suggestion.source+'”，你说的可能是这一项。'));
+      const take = btn('saig-primary-btn zx-qconfirm',null,'采用「'+suggestion.label+'」');
+      take.setAttribute('data-suggestion',q.id);
+      take.addEventListener('click',function () {
+        if (card.classList.contains('is-answered') || E.isAnswered(q.id,state.answers)) return;
+        state.answers[q.id] = q.type==='multi' ? [suggestion.id] : suggestion.id;
+        if(q.id==='pains') state.answers.painNote = suggestion.source;
+        commitAnswer(card,q);
+      });
+      ctl.appendChild(take);
+    }
 
     function mkConfirm(label) {
       confirm = btn('saig-primary-btn zx-qconfirm', null, label || '确定', 'arrow');
@@ -1208,6 +974,9 @@
       nameInput.setAttribute('aria-label', '企业名称');
       nameInput.setAttribute('data-qinput', 'company');
       ctl.appendChild(nameInput);
+      var anonymous = btn('zx-link-btn',null,'用企业代称');
+      anonymous.addEventListener('click', function () { nameInput.value='受访企业'; sync(); });
+      ctl.appendChild(anonymous);
       D.INDUSTRIES.forEach(function (ind) {
         row.appendChild(choice(ind.label, draft.industry === ind.id, function (ev) {
           draft.industry = ind.id;
@@ -1303,31 +1072,22 @@
       ctl.appendChild(row);
     }
 
-    if (idx >= 2) {
-      var skip = btn('zx-link-btn', 'spark', '其余按行业稳健默认值补齐，直接出报告');
-      skip.addEventListener('click', function () {
-        if (state.busy) return;
-        closeOpenQuestionCards();
-        state.guided = false;
-        runDiagnosisAndRender(true);
-      });
-      ctl.appendChild(skip);
-    }
     card.appendChild(ctl);
     reveal(m.wrap);
     var focusable = ctl.querySelector('input, button');
     if (focusable && window.matchMedia && window.matchMedia('(min-width: 901px)').matches) focusable.focus({ preventScroll: true });
   }
 
-  function askNext(ackText) {
+  function askNext(ackText, analysis) {
     dom.welcome.hidden=true
-    var idx = E.firstUnanswered(state.answers);
+    var idx = D.QUESTIONS.findIndex(q=>q.id===analysis?.nextField&&!E.isAnswered(q.id,state.answers));
+    if (idx<0) idx = E.firstUnanswered(state.answers);
     if (idx < 0) {
       state.guided = false;
       if (ackText) { var m = msgWrap('agent'); m.bubble.appendChild(el('p', 'zx-ack', ackText)); }
       return runDiagnosisAndRender(false);
     }
-    appendQuestionCard(idx, ackText);
+    appendQuestionCard(idx, ackText, analysis?.suggestion);
   }
 
   function startGuided() {
@@ -1459,6 +1219,7 @@
 
   function adoptRecord(rec, usedDefaults, pendingBubble) {
     state.answers = clone(rec.answers || state.answers);
+    state.localOnly = !!rec.localOnly;
     state.metrics=rec.result.metrics;state.isSample=!!rec.sample;state.strict=!!rec.strict
     dom.welcome.hidden=true
     state.result = rec.result;
@@ -1485,15 +1246,15 @@
       state.guided=true;setBusy(false);return askNext()
     }
     updateProgress();
-    const values=state.metrics?.values||{},content=JSON.stringify([state.answers,values,state.isSample])
+    const values=state.metrics?.values||{},content=JSON.stringify([state.answers,values,state.isSample,state.localOnly])
     if(content!==draftContent||!draftKey){draftContent=content;draftKey=measure.key()}
     speakStart('访谈信息已齐，正在核算实施范围和成本。')
     var elapsed = Math.round((Date.now() - state.startedAt) / 1000);
     var pending = existingPending || createPendingBubble('AI 顾问裁决并生成诊断报告…');
     setBusy(true);
     return apiPost('./api/diagnose', {
-      answers: state.answers,metrics:values,idempotencyKey:draftKey,
-      opts: { sample: state.isSample, elapsedSec: elapsed }
+      answers: state.answers,metrics:values,idempotencyKey:draftKey,skipRemote:state.localOnly,
+      opts: { sample: state.isSample, thorough: !state.isSample, elapsedSec: elapsed }
     }).then(function (serverRes) {
       var res = serverRes.result || E.diagnose(state.answers, { sample: state.isSample, elapsedSec: elapsed });
       state.result = res;state.metrics=res.metrics;state.strict=!!res.review?.strict
@@ -1579,44 +1340,73 @@
     }
 
     dom.welcome.hidden=true
-    appendUserBubble(text || '（已上传企业资料）', fileNames);
+    appendUserBubble(text || '（已在本机读取资料）', fileNames);
 
     if (state.result && !isPreset && !files.length && /为什么|怎么验收|验收|审核|红线|风险|如何落地|工期怎么|预算怎么|怎么分期|凭什么|依据|roi|回报|盈亏|工时|能省|现金流/i.test(text) && !/(?:改成|改为|调整为|换成|重新诊断|预算\s*\d|私有化|人数|我们是)/.test(text)) {
       return appendAdvisorQaBubble(text);
     }
 
-    var parsed = parseNaturalText(combined, state.answers);
+    var focus = dom.feed.querySelector('.zx-qcard:not(.is-answered)[data-qid]')?.dataset.qid;
+    closeOpenQuestionCards();
+    var parsed = parseNaturalText(combined, state.answers, focus, files.length?text:undefined);
+    if (parsed.changes.length && !isPreset) {
+      var question = msgWrap('agent'), card = question.bubble;
+      card.classList.add('zx-qcard');
+      card.appendChild(el('p','zx-qtitle','要更新已填的内容吗？'));
+      parsed.changes.forEach(change=>{
+        var title = TOPICS[D.QUESTIONS.findIndex(q=>q.id===change.field)];
+        card.appendChild(el('p','zx-ack',title+'　'+change.before+' → '+change.after));
+      });
+      var row = el('div','zx-qctl saig-choice-row');
+      var apply = btn('saig-primary-btn',null,'确认更新'), keep = btn('zx-link-btn',null,'保留原值');
+      apply.addEventListener('click',()=>{
+        if (card.classList.contains('is-answered') || state.busy) return;
+        closeOpenQuestionCards();
+        continueInterview(parsed,combined,text,files);
+      });
+      keep.addEventListener('click',()=>{
+        if (card.classList.contains('is-answered') || state.busy) return;
+        closeOpenQuestionCards();
+        if(!state.result) askNext('已保留原值。');
+        else card.appendChild(el('p','zx-ack','已保留原值。'));
+      });
+      row.append(apply,keep);card.appendChild(row);reveal(question.wrap);
+      speakStart('有 '+parsed.changes.length+' 项和上次填写的内容不同。');
+      speakFinish('请核对后再更新。');
+      return;
+    }
+    return continueInterview(parsed,combined,text,files);
+  }
+
+  function continueInterview(parsed,combined,text,files) {
+    if(files.length)state.localOnly = true
     state.answers = parsed.answers;
     updateProgress();
-
-    if (state.guided && !state.result) {
-      var count = E.answeredCount(state.answers);
-      return askNext(Object.keys(parsed.hits).length ? '已完成 '+count+' 问，接下来补齐剩余信息。' : '请用下方选项补充这一项。');
-    }
-
     var miss = getMissingFollowups(state.answers);
     if (!miss.length&&(!state.result||Object.keys(parsed.hits).length>0)) return runDiagnosisAndRender(false)
     if (state.result) {
       return appendAdvisorQaBubble(text);
     }
 
-    var pending = createPendingBubble('AI 顾问分析您的描述…');
+    var pending = createPendingBubble(state.localOnly?'正在本机整理材料…':'AI 顾问分析您的描述…');
     setBusy(true);
     var hitCount = E.answeredCount(state.answers);
     speakStart('正在整理访谈信息。')
-    return apiPost('./api/chat/analyze', {
-      text: combined,
+    return (state.localOnly?Promise.resolve({}):apiPost('./api/chat/analyze', {
+      text: text,
       currentAnswers: state.answers,
       missingDims: miss,
       hitCount: hitCount
-    }).then(function (analyzeRes) {
+    })).then(function (analyzeRes) {
       // 仅把原话中明确识别的事实写入问卷，补问直接沿用十个维度。
       pending.bubble.replaceChildren()
       var facts=dimensionList(state.answers).filter(d=>d.val&&d.key!=='企业').slice(0,3).map(d=>d.key+'为'+d.val).join('，')
       var summary=el('p','zx-ack',hitCount||facts?((facts?facts+'。':'')+'已完成 '+hitCount+' 问，待补 '+miss.length+' 问。'):'请描述企业正在处理的业务，或从第一问开始。')
       pending.bubble.append(summary)
+      if(files.length)pending.bubble.append(el('p','zx-ack','原资料留在本机。生成报告时只保存问卷选项与您填写的内容，本次访谈不调用外部分析模型。'))
       if(hitCount)pending.bubble.append(createDimsBox(state.answers))
-      state.guided=true;setBusy(false);return askNext(summary.textContent)
+      state.guided=true;setBusy(false);
+      return askNext(analyzeRes.suggestion?'请核对原话对应的选项。':'',analyzeRes)
     }).catch(function(error) {
       pending.bubble.textContent=error.status?error.message:'已保留本次输入，请补充未填信息。'
       state.guided=true;setBusy(false);return askNext()
@@ -1651,6 +1441,7 @@
     talk?.stop();state.metrics=null;draftKey='';draftContent=''
     dom.welcome.hidden=false
     state.answers = {};
+    state.localOnly = false;
     state.result = null;
     state.aiVerdict = null;
     state.signOff = null;

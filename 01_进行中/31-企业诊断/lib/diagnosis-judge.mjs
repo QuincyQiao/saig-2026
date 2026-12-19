@@ -91,7 +91,7 @@ const DEEP_DIAGNOSIS_SCHEMA = {
   ],
   decision: 'RECOMMEND_AI_PILOT|FIX_SOP_FIRST|HYBRID_LOW_CODE',
   verdict_label: '不超过28字的中文裁决结论',
-  confidence: 0.9,
+  confidence: '对当前结论的把握程度，0 到 1 的数值，证据不足时省略',
   reasoning: '不超过140字的核心判断依据',
   evidence: ['3至5条直指该企业现状的具体依据'],
   risk_flags: ['风险短标签'],
@@ -102,12 +102,14 @@ const DEEP_DIAGNOSIS_SCHEMA = {
 const CHAT_ANALYZE_SCHEMA = {
   decision: 'NEED_ENTERPRISE_INFO|RECOMMEND_AI_PILOT|FIX_SOP_FIRST|HYBRID_LOW_CODE',
   verdict_label: '不超过28字的中文结论',
-  confidence: 0.9,
+  confidence: '对当前结论的把握程度，0 到 1 的数值，证据不足时省略',
   reasoning: '不超过140字的针对性业务分析（严禁出现收益百分比或回报金额数字）',
   evidence: ['2至4条基于用户描述的判断依据'],
   risk_flags: ['风险标记数组'],
   suggested_action: '不超过70字的下一步引导或建议',
   painHighlights: ['1至3条从用户口述中提炼的业务痛点'],
+  nextField: '从 missingDims 选一个最能影响方案的未填维度',
+  suggestion: { field:'候选 options 的维度键', id:'该维度下的枚举键', source:'来自 text 的连续原文片段，无明确证据时留空' },
   followupQuestions: ['1至2个精准追问问题（针对缺失维度）'],
   needs_human_review: false
 };
@@ -118,7 +120,7 @@ const CHAT_FOLLOWUP_SCHEMA = {
   evidence: ['3至5条可执行实操要点、岗位分工或复核依据'],
   risk_flags: ['0至3条实施风险提醒'],
   suggested_action: '不超过70字的下一步动作建议',
-  confidence: 0.91
+  confidence: '有依据才提供 0 到 1 的数值'
 };
 
 export function sanitizeNoPromise(text) {
@@ -144,85 +146,23 @@ export function sanitizeVerdict(verdict) {
 }
 
 export function inferAnswersFromOralText(rawText) {
-  const text = String(rawText || '').trim();
-  const ind = E.detectIndustry(text);
-  const pains = E.detectPains(text).map((p) => p.id);
-  const pickedPains = pains.length ? pains.slice(0, 3) : ['cs', 'docs'];
+  return E.parseNaturalText(rawText).answers;
+}
 
-  let size = 's';
-  const numStaff = /(\d{1,5})\s*(?:多|余|来|左右)?\s*(?:名员工|位员工|名同事|位|名|人)/.exec(text);
-  if (numStaff) {
-    const n = Number(numStaff[1]);
-    if (n <= 20) size = 'xs';
-    else if (n <= 100) size = 's';
-    else if (n <= 300) size = 'm';
-    else size = 'l';
-  } else if (/301\s*人(?:以上|及以上)|300\s*(?:多|余)?人以上|上千人|几百人|大型/.test(text)) {
-    size = 'l';
-  } else if (/一两百人|上百人|两百人/.test(text)) {
-    size = 'm';
-  } else if (/20\s*人(?:以内|以下)|不到\s*20\s*人|小厂|小店|几个人|夫妻/.test(text)) {
-    size = 'xs';
-  } else if (/几十人|中型/.test(text)) {
-    size = 's';
-  }
+// 服务器仅允许模型给缺失的非金额字段提候选。原话需可回查，采用权留给填写人。
+function interviewOptions(missing, answers) {
+  return Object.fromEntries(D.QUESTIONS
+    .filter(q => missing.includes(q.id) && !E.isAnswered(q.id, answers) && q.options && !['budget','compliance'].includes(q.id))
+    .map(q => [q.id,Object.fromEntries(D[q.options].map(o=>[o.id,o.label]))]));
+}
 
-  const systems = [];
-  if (/ERP|erp|用友|金蝶|进销存/.test(text)) systems.push('erp');
-  if (/收银|POS|pos|点单/.test(text)) systems.push('pos');
-  if (/CRM|crm|会员系统/.test(text)) systems.push('crm');
-  if (/OA|oa|钉钉|飞书/.test(text)) systems.push('oa');
-  if (/MES|mes|设备管理/.test(text)) systems.push('mes');
-  if (/工单系统|物业系统/.test(text)) systems.push('ticket');
-  if (/财务软件/.test(text)) systems.push('finance');
-  if (/Excel|excel|WPS|wps|表格/.test(text)) systems.push('excel');
-  if (/企微|企业微信|微信/.test(text)) systems.push('wechat');
-  if (!systems.length) systems.push('none');
-
-  let data = 'excel';
-  if (/API|api|接口|数仓|数据仓库|中台/.test(text)) data = 'api';
-  else if (/纸质|手写|没电子化|未电子化|口头|拍照录入/.test(text)) data = 'paper';
-  else if (/可导出|系统里|ERP|erp|POS|pos|CRM|crm|MES|mes/i.test(text)) data = 'system';
-
-  let team = 'part';
-  if (/没有.*it|无.*it|无专职|没人懂|不会写代码|没有技术|专职\s*0/i.test(text) || /12\s*人|小厂/.test(text)) team = 'none';
-  else if (/专职.*(?:IT|it|信息|数字|研发)|开发团队|研发部|IT\s*团队/.test(text)) team = 'team';
-
-  let budget = { tier: 'b2', custom: null };
-  const wanMatch = /(\d+(?:\.\d+)?)\s*万/.exec(text);
-  if (wanMatch) {
-    budget = { tier: null, custom: Math.max(0.5, Math.min(500, Number(wanMatch[1]))) };
-  } else if (/5\s*万(?:元)?以内|没钱|几千|低成本|预算很少/.test(text)) {
-    budget = { tier: 'b1', custom: null };
-  } else if (/40\s*万以上|50\s*万/.test(text)) {
-    budget = { tier: 'b4', custom: null };
-  }
-
-  let compliance = 'mask';
-  if (/私有|本地部署|内网|不出域|不能出公司/.test(text)) compliance = 'private';
-  else if (/云端|公有云|合规云/.test(text)) compliance = 'cloud';
-
-  let timeline = 't3';
-  if (/1\s*个?月|一个月|马上|尽快|两周|三周/.test(text)) timeline = 't1';
-  else if (/半年|6\s*个?月|六个月/.test(text)) timeline = 't6';
-
-  let aiUse = 'personal';
-  if (/没(?:怎么)?用过|从没|从未|刚了解/.test(text)) aiUse = 'never';
-  else if (/试点|采购过|部署过/.test(text)) aiUse = 'pilot';
-
-  return {
-    company: { name: '口述待诊企业（虚构样例）', industry: ind || 'mfg' },
-    size,
-    pains: pickedPains,
-    painNote: text.slice(0, 180),
-    systems,
-    data,
-    team,
-    aiUse,
-    budget,
-    timeline,
-    compliance
-  };
+export function groundedSuggestion(data, options, text) {
+  const s = data?.suggestion;
+  if (!s || !Object.hasOwn(options,s.field) || !Object.hasOwn(options[s.field],s.id)) return null;
+  const source = typeof s.source === 'string' ? s.source.trim() : '';
+  if (source.length < 2 || source.length > 60 || !text.includes(source) ||
+      /隐去|受访企业|没有|并非|并不是|已解决|不需要|没问题|不用/.test(source)) return null;
+  return {field:s.field, id:s.id, label:options[s.field][s.id], source};
 }
 
 export function localDiagnosisReasoner({ input, context = {} }) {
@@ -230,10 +170,14 @@ export function localDiagnosisReasoner({ input, context = {} }) {
   const answers = (typeof input === 'object' && input?.answers) ? input.answers : (context.answers || inferAnswersFromOralText(oralText));
   const diag = context.diagResult || E.diagnose(answers);
 
-  const isPaper = answers.data === 'paper' || /纸质|未电子化|没电子化|手工/.test(oralText);
-  const noIt = answers.team === 'none' || /没有.*it|无专职/i.test(oralText);
-  const smallFirmBigSpend = (answers.size === 'xs' || answers.size === 's20' || /12\s*人|小厂|小微/.test(oralText)) && (diag.budget.max >= 150000 || /大模型|数字员工|20\s*万/.test(oralText));
-  const tightBudget = !diag.budget.fits;
+  const isPaper = answers.data === 'paper';
+  const noIt = answers.team === 'none';
+  const hasBudget = E.isAnswered('budget', answers);
+  const missing = D.QUESTIONS.filter(q=>!E.isAnswered(q.id,answers)).map(q=>q.id);
+  // 本地只统计做出该项判断所需的资料是否齐备，不用固定分数代表模型判断。
+  const coverage = fields => fields.filter(id => E.isAnswered(id,answers)).length / fields.length;
+  const smallFirmBigSpend = answers.size === 'xs' && hasBudget && diag.budget.max >= 150000 && answers.team !== 'team';
+  const tightBudget = hasBudget && !diag.budget.fits;
 
   const evidence = [];
   const riskFlags = [];
@@ -241,7 +185,7 @@ export function localDiagnosisReasoner({ input, context = {} }) {
   if (isPaper) {
     evidence.push('基础数据与工单仍以纸质/零散手工记录为主');
     riskFlags.push('data_not_digitized');
-  } else {
+  } else if (E.isAnswered('data',answers)) {
     evidence.push(`当前数据基础处于「${E.answerText('data', answers)}」阶段`);
   }
 
@@ -255,7 +199,11 @@ export function localDiagnosisReasoner({ input, context = {} }) {
     riskFlags.push('over_investment_risk');
   }
 
-  if (tightBudget) {
+  if (!hasBudget) {
+    evidence.push('尚未提供首年预算，暂不判断方案是否超支');
+  } else if (missing.length) {
+    evidence.push('访谈尚未完成，需补齐实施条件后再核算价格');
+  } else if (tightBudget) {
     evidence.push(`首年估算区间上限（${E.wan(diag.totals.totalHi)} 万）超出当前预算（${E.wan(diag.budget.max)} 万）`);
     riskFlags.push('budget_exceeded');
   } else {
@@ -267,7 +215,7 @@ export function localDiagnosisReasoner({ input, context = {} }) {
     return sanitizeVerdict({
       decision: 'FIX_SOP_FIRST',
       verdict_label: '先补 SOP 与基础电子化，暂缓重资产上大模型',
-      confidence: 0.91,
+      confidence: coverage(isPaper&&noIt ? ['team','data'] : ['size','team','budget']),
       reasoning: '当前核心瓶颈在于流程未标准化与基础台账未电子化，直接重金引入大模型数字员工试错成本过高。建议先用轻量表单把关键单据电子化，再做单点小步试点。',
       evidence,
       risk_flags: riskFlags,
@@ -278,11 +226,22 @@ export function localDiagnosisReasoner({ input, context = {} }) {
     });
   }
 
+  if (missing.length) {
+    return sanitizeVerdict({
+      decision:'HYBRID_LOW_CODE', verdict_label:'信息待补，先定位一个高频环节',
+      confidence:E.answeredCount(answers)/D.QUESTIONS.length,
+      reasoning:'仅按已提供的业务现状初步判断。未填写的条件仍需核实，暂不据此推算成本和工期。',
+      evidence, risk_flags:[...riskFlags,'incomplete_interview'],
+      suggested_action:E.questionTitle(D.QUESTIONS[E.firstUnanswered(answers)],answers),
+      needs_human_review:true, auto_executed:false
+    });
+  }
+
   if (tightBudget || noIt || answers.timeline === 't1' || answers.timeline === '1m') {
     return sanitizeVerdict({
       decision: 'HYBRID_LOW_CODE',
       verdict_label: '分期轻量试点：先上 1 个高频低代码智能体',
-      confidence: 0.87,
+      confidence: coverage(['budget','team','timeline','data']),
       reasoning: '企业具备明确业务痛点，但受限于预算上限、运维人力或上线周期要求，不建议三项齐上，应优先切入单一高频入口并按阶段验收后再扩展。',
       evidence,
       risk_flags: riskFlags,
@@ -296,7 +255,7 @@ export function localDiagnosisReasoner({ input, context = {} }) {
   return sanitizeVerdict({
     decision: 'RECOMMEND_AI_PILOT',
     verdict_label: diag.plan.phases.length>1?'具备试点条件，建议分期实施':'预算可覆盖三项建议，先验证首个场景',
-    confidence: 0.92,
+    confidence: coverage(D.QUESTIONS.map(q=>q.id)),
     reasoning: `企业流程与预算条件匹配，三项推荐智能体（${diag.agents.map((a) => a.name).join('、')}）工期与人天口径清晰，可按立项节奏稳步试点推进。`,
     evidence,
     risk_flags: riskFlags,
@@ -442,7 +401,7 @@ export class DiagnosisStore {
       if(old)return {ok:true,duplicate:true,record:old,result:old.result,aiVerdict:old.aiVerdict,records:this.listRecords(),aiStats:this.state.aiStats}
       if(queued)return {...await queued.promise,duplicate:true}
     }
-    const promise=this.generate({answers,opts:{sample,elapsedSec:opts.elapsedSec},skipRemote:skipRemote||answers.compliance==='private',ownerId,
+    const promise=this.generate({answers,opts:{sample,elapsedSec:opts.elapsedSec,thorough:opts.thorough===true},skipRemote:Boolean(skipRemote||parent?.localOnly||answers.compliance==='private'),ownerId,
       metrics:values,requestKey,bodyHash,parent,beforeSave})
     if(requestKey)this.pending.set(requestKey,{bodyHash,promise})
     try{return await promise}finally{if(requestKey)this.pending.delete(requestKey)}
@@ -490,7 +449,7 @@ export class DiagnosisStore {
 
     if (!skipRemote && isWorkAiAvailable()) {
       const workRes = await callWorkAI('31', {
-        timeoutMs:Math.max(1,1220-(Date.now()-started)),
+        timeoutMs:Math.max(1,(opts.thorough ? 17500 : 1220)-(Date.now()-started)),
         action: 'deep_diagnosis',
         input: compactInput,
         context: {
@@ -592,7 +551,7 @@ export class DiagnosisStore {
         rawVerdict = {
           decision: aiDecision,
           verdict_label: typeof d.verdict_label === 'string' && d.verdict_label.trim() ? d.verdict_label.trim() : localBaseline.verdict_label,
-          confidence: Number.isFinite(conf) ? Math.max(0.5, Math.min(0.99, Number((conf > 1 ? conf / 100 : conf).toFixed(2)))) : localBaseline.confidence,
+          confidence: Number.isFinite(conf) ? Math.max(0, Math.min(1, Number((conf > 1 ? conf / 100 : conf).toFixed(2)))) : localBaseline.confidence,
           reasoning: typeof d.reasoning === 'string' && d.reasoning.trim() ? d.reasoning.trim() : localBaseline.reasoning,
           evidence: Array.isArray(d.evidence) && d.evidence.length > 0 ? d.evidence.map(String).slice(0, 6) : localBaseline.evidence,
           risk_flags: Array.isArray(d.risk_flags) ? [...new Set([...localBaseline.risk_flags, ...d.risk_flags.map(String)])].slice(0, 6) : localBaseline.risk_flags,
@@ -651,7 +610,7 @@ export class DiagnosisStore {
     const now = new Date().toISOString();
     const record = {
       id: `diag-${this.state.seq}`,
-      requestKey,bodyHash,strict:!!this.state.strict,parentId:parent?.id||null,version:(parent?.version||0)+1,
+      requestKey,bodyHash,localOnly:skipRemote,strict:!!this.state.strict,parentId:parent?.id||null,version:(parent?.version||0)+1,
       sha256:hash([answers,metrics.values,result.totals,result.readiness]),
       ownerId,
       sample: Boolean(opts.sample),
@@ -694,13 +653,13 @@ export class DiagnosisStore {
     const rawVerdict = await judgeWithAI({
       orderId: '31',
       scenario: '企业口述需求快速判断是否该上 AI（严禁承诺收益数字）',
-      input: safeForWorkAi(cleanText),
+      input: safeForWorkAi(answers.company?.name ? cleanText.replaceAll(answers.company.name,'受访企业') : cleanText),
       context: {
-        industry: answers.company.industry,
+        industry: answers.company?.industry,
         data: answers.data,
         team: answers.team,
-        budgetMaxWan: E.wan(result.budget.max),
-        budgetFits: result.budget.fits
+        budgetMaxWan: answers.budget ? E.wan(result.budget.max) : null,
+        budgetFits: E.firstUnanswered(answers) < 0 ? result.budget.fits : null
       },
       skipRemote,
       fallbackJudge: () => localDiagnosisReasoner({ input: cleanText, context: { answers, diagResult: result } })
@@ -729,7 +688,7 @@ export class DiagnosisStore {
     else this.state.aiStats.localFallbackCalls += 1;
 
     this._save();
-    return { ok: true, ...aiVerdict, inferredAnswers: answers, diagResult: result, aiStats: this.state.aiStats };
+    return { ok: true, ...aiVerdict, inferredAnswers: answers, diagResult: E.firstUnanswered(answers) < 0 ? result : null, missingDims: D.QUESTIONS.filter(q=>!E.isAnswered(q.id,answers)).map(q=>q.id), aiStats: this.state.aiStats };
   }
 
   async analyzeChat({ text, currentAnswers = {}, missingDims = [], hitCount = 0, skipRemote = false }) {
@@ -749,7 +708,12 @@ export class DiagnosisStore {
 
     const isIrrelevantInput = urlOnly || (!hasEnterpriseSignal && cleanText.length < 28);
     // 防止连续数字或长链接触发上游敏感词正则拦截
-    const company=String(currentAnswers?.company?.name||'')
+    const company=String(currentAnswers?.company?.name||inferred.company?.name||'')
+    const known = {...inferred,...currentAnswers,company:{...inferred.company,...currentAnswers.company}};
+    missingDims = D.QUESTIONS.filter(q=>!E.isAnswered(q.id,known)).map(q=>q.id);
+    hitCount = E.answeredCount(known);
+    const options = interviewOptions(missingDims, known);
+    let nextField = missingDims[0] || '', suggestion = null;
     const modelSafeInput = urlOnly
       ? '只收到网页链接，未提供业务现状'
       : safeForWorkAi(company?cleanText.replaceAll(company,'受访企业'):cleanText,500);
@@ -777,7 +741,7 @@ export class DiagnosisStore {
         return sanitizeVerdict({
           decision: 'NEED_ENTERPRISE_INFO',
           verdict_label: urlOnly ? '收到链接，但缺少企业现状描述，暂无法启动诊断' : '企业信息尚不完整，请补充关键现状后为您测算',
-          confidence: 0.94,
+          confidence: E.answeredCount(known)/D.QUESTIONS.length,
           reasoning: urlOnly
             ? '您输入的是网页链接，本诊断顾问需要了解贵公司的实际业务场景，才能为您匹配 3 个可落地智能体与预算工期区间。'
             : '目前尚未识别到所属行业、人员规模、核心痛点或预算范围，请用一两句话描述贵公司情况或直接点选下方选项补齐。',
@@ -803,19 +767,20 @@ export class DiagnosisStore {
 
     if (!skipRemote && isWorkAiAvailable()) {
       const workRes = await callWorkAI('31', {
-        timeoutMs:Math.max(1,1220-(Date.now()-started)),
+        timeoutMs:Math.max(1,(7800)-(Date.now()-started)),
         action: 'chat_analyze',
         input: {
           text: modelSafeInput,
           isUrlOnly: urlOnly,
           hasEnterpriseSignal,
           hitCount,
-          missingDims,
+          missingDims, options,
           extractedSummary
         },
         context: {
           choices: ['NEED_ENTERPRISE_INFO', 'RECOMMEND_AI_PILOT', 'FIX_SOP_FIRST', 'HYBRID_LOW_CODE'],
           rules: [
+            '仅对原话中明确但未归类的意思提出一个候选，引用足以核对语义的原文，否定、假设、意向与经历不可混淆。不要推测预算及数据授权。',
             '若输入仅为网址、寒暄或不含企业业务信息，decision 必须选 NEED_ENTERPRISE_INFO 并清晰引导补充行业、规模、痛点与预算',
             '若有企业业务描述，切中要害提炼核心痛点并给出客观的转型路径初诊与针对性追问',
             '严禁承诺收益百分比或回报金额数字'
@@ -827,6 +792,10 @@ export class DiagnosisStore {
       if (workRes.ok && workRes.data && typeof workRes.data === 'object') {
         const d = workRes.data;
         const fb = localChatFallback();
+        if (!isIrrelevantInput) {
+          suggestion = groundedSuggestion(d, options, modelSafeInput);
+          nextField = suggestion?.field || (missingDims.includes(d.nextField) ? d.nextField : nextField);
+        }
         const decision = urlOnly
           ? 'NEED_ENTERPRISE_INFO'
           : (VALID_CHAT_DECISIONS.has(d.decision) ? d.decision : fb.decision);
@@ -840,7 +809,7 @@ export class DiagnosisStore {
         rawVerdict = {
           decision,
           verdict_label: typeof d.verdict_label === 'string' && d.verdict_label.trim() ? d.verdict_label.trim() : fb.verdict_label,
-          confidence: Number.isFinite(conf) ? Math.max(0.5, Math.min(0.99, Number((conf > 1 ? conf / 100 : conf).toFixed(2)))) : fb.confidence,
+          confidence: Number.isFinite(conf) ? Math.max(0, Math.min(1, Number((conf > 1 ? conf / 100 : conf).toFixed(2)))) : fb.confidence,
           reasoning: typeof d.reasoning === 'string' && d.reasoning.trim() ? d.reasoning.trim() : fb.reasoning,
           evidence: Array.isArray(d.evidence) && d.evidence.length > 0 ? d.evidence.map(String).slice(0, 6) : fb.evidence,
           risk_flags: Array.isArray(d.risk_flags) ? d.risk_flags.map(String).slice(0, 6) : fb.risk_flags,
@@ -900,6 +869,7 @@ export class DiagnosisStore {
       ok: true,
       ...aiVerdict,
       painHighlights,
+      nextField, suggestion,
       followupQuestions,
       isIrrelevant: aiVerdict.decision === 'NEED_ENTERPRISE_INFO' || isIrrelevantInput,
       inferredAnswers: isIrrelevantInput ? null : inferred,
@@ -911,7 +881,7 @@ export class DiagnosisStore {
     const started = Date.now();
     const cleanQuestion = sanitizeNoPromise(String(question || '').trim().slice(0, 400));
     const rec = recordId ? this.getRecord(recordId) : null;
-    skipRemote=skipRemote||(rec?.answers||answers)?.compliance==='private'
+    skipRemote=skipRemote||rec?.localOnly||(rec?.answers||answers)?.compliance==='private'
     const diagResult = rec?.result || result || E.diagnose(answers || {}, { weights: this.getWeights() });
     const localQa = R.answerFollowup(diagResult, cleanQuestion) || {
       title: '诊断报告依据说明',
@@ -945,7 +915,7 @@ export class DiagnosisStore {
     let rawVerdict = null;
     if (!skipRemote && isWorkAiAvailable()) {
       const workRes = await callWorkAI('31', {
-        timeoutMs:Math.max(1,1220-(Date.now()-started)),
+        timeoutMs:Math.max(1,(12000)-(Date.now()-started)),
         action: 'chat_followup',
         input: {
           question: safeForWorkAi(cleanQuestion, 360),
@@ -968,7 +938,7 @@ export class DiagnosisStore {
         rawVerdict = {
           decision: 'ANSWER_ADVISOR_QA',
           verdict_label: typeof d.verdict_label === 'string' && d.verdict_label.trim() ? d.verdict_label.trim() : localQa.title,
-          confidence: Number.isFinite(conf) ? Math.max(0.5, Math.min(0.99, Number((conf > 1 ? conf / 100 : conf).toFixed(2)))) : 0.91,
+          confidence: Number.isFinite(conf) ? Math.max(0, Math.min(1, Number((conf > 1 ? conf / 100 : conf).toFixed(2)))) : E.answeredCount(rec?.answers||answers)/D.QUESTIONS.length,
           reasoning: typeof d.reasoning === 'string' && d.reasoning.trim() ? d.reasoning.trim() : (localQa.items[0] || localQa.title),
           evidence: Array.isArray(d.evidence) && d.evidence.length > 0 ? d.evidence.map(String).slice(0, 6) : localQa.items.slice(1, 5),
           risk_flags: Array.isArray(d.risk_flags) ? d.risk_flags.map(String).slice(0, 4) : [],
@@ -1000,7 +970,7 @@ export class DiagnosisStore {
         fallbackJudge: () => sanitizeVerdict({
           decision: 'ANSWER_ADVISOR_QA',
           verdict_label: localQa.title,
-          confidence: 0.9,
+          confidence: E.answeredCount(rec?.answers||answers)/D.QUESTIONS.length,
           reasoning: localQa.items[0] || localQa.title,
           evidence: localQa.items.slice(1, 5),
           risk_flags: [],

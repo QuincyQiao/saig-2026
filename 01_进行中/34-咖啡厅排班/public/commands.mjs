@@ -22,19 +22,15 @@ const aliases=[
 ]
 const dayPattern=/(?:本|这|下)?(?:周|星期|礼拜)[一二三四五六日天1-7]|今天|今日|明天|明日|后天/g
 const periodPattern=/早班|上午班?|早上|午班|中班|下午班?|中午|晚班|晚上|夜班/g
-export function parseCommand(words) {
+// 保留口述中明确给出的日期和班段，模型只需解析剩余语义。
+export function explicitWindow(words) {
   const text=clean(words)
-  if(blocked(text)||(/吗/.test(text)&&!text.endsWith('有班吗')))return null
-  const value=text.replace(/^(?:(?:你好|麻烦|帮忙|请(?!假)|帮我|给我|替我|能帮我|我想|我要))+/, '').replace(/(?:谢谢|一下吧|吧|一下|啦)$/,'')
-  if(Object.hasOwn(commands,value)&&!['mine','fill','leave'].includes(commands[value]))return {op:commands[value]}
-  for(const [op,pattern] of aliases)if(pattern.test(value))return {op}
-  const days=value.match(dayPattern)??[],periods=value.match(periodPattern)??[]
-  if(days.length>1||periods.length>1)return null
-  const day=days[0], p=periods[0]
-  const when={}
+  const days=text.match(dayPattern)??[],parts=text.match(periodPattern)??[]
+  if(days.length>1||parts.length>1)return null
+  const day=days[0], p=parts[0], when={}
   if(day){
     if(/今|明|后/.test(day))when.offset='今明后'.indexOf(day[0])
-    else {
+    else{
       const n=day.at(-1).replace('天','日')
       when.weekday=Number(n)-1
       if(!Number.isInteger(when.weekday))when.weekday='一二三四五六日'.indexOf(n)
@@ -42,6 +38,17 @@ export function parseCommand(words) {
     }
   }
   if(p)when.period=/早|上午/.test(p)?0:/晚|夜/.test(p)?2:1
+  return when
+}
+export function parseCommand(words) {
+  const text=clean(words)
+  if(blocked(text)||(/吗/.test(text)&&!text.endsWith('有班吗')))return null
+  const value=text.replace(/^(?:(?:你好|麻烦|帮忙|请(?!假)|帮我|给我|替我|能帮我|我想|我要))+/, '').replace(/(?:谢谢|一下吧|吧|一下|啦)$/,'')
+  if(Object.hasOwn(commands,value)&&!['mine','fill','leave'].includes(commands[value]))return {op:commands[value]}
+  for(const [op,pattern] of aliases)if(pattern.test(value))return {op}
+  const when=explicitWindow(value)
+  if(!when)return null
+  const day=when.offset!==undefined||when.weekday!==undefined,p=when.period!==undefined
   const rest=value.replace(dayPattern,'').replace(periodPattern,'').replace(/的|一下|把|将|给|个|帮我|帮忙/g,'')
   if(/^(?:播报|朗读|读出|读|查看|查询|看看|查查|告诉我|说说)?(?:我|本人)?(?:班次|排班|班表|上班时间|工作安排|几点上班|有什么班|有什么安排|有班吗|有没有班|有班么)$/.test(rest))
     return {op:'mine',...when}

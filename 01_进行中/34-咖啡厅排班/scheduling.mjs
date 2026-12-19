@@ -61,14 +61,14 @@ export function seed(now) {
 export function validSlot(s) {
   midnight(s.day)
   return [s.robot,s.start,s.end].every(Number.isInteger) && s.robot>=0 && s.robot<3 &&
-    s.start>=480 && s.end<=1260 && s.end>s.start && s.end-s.start<=180
+    s.start>=480 && s.end<=1260 && s.end>s.start && s.end-s.start<=LIMITS.shift
 }
 const overlap = (a,b,gap=0) => a.day===b.day && a.start<b.end+gap && b.start<a.end+gap
 export function fits(e,s,others) {
   return trained(e) && !s.excluded.includes(e.id) && e.skills.includes(s.robot)
     && e.windows.some(w=>w.days.includes(weekday(s.day)) && w.start<=s.start && s.end<=w.end)
-    && !others.some(t=> t!==s && t.employeeId===e.id && overlap(t,s,60))
-    && others.reduce((sum,t)=>sum+(t!==s && t.employeeId===e.id && t.day===s.day?t.end-t.start:0),0)+s.end-s.start<=360
+    && !others.some(t=> t!==s && t.employeeId===e.id && overlap(t,s,LIMITS.gap))
+    && others.reduce((sum,t)=>sum+(t!==s && t.employeeId===e.id && t.day===s.day?t.end-t.start:0),0)+s.end-s.start<=LIMITS.daily
 }
 export function audit(db,slots) {
   let conflicts=0
@@ -96,7 +96,8 @@ export function assign(db,slots,targets) {
         return count===group.length
       }
       const s=group[k]
-      const choices=db.employees.filter(e=>fits(e,s,slots)).sort((a,b)=>load(a.id)-load(b.id)||a.id-b.id)
+      const choices=db.employees.filter(e=>fits(e,s,slots) && load(e.id)+s.end-s.start<=LIMITS.weekly &&
+        streakOf(db,e,s,slots)<LIMITS.streakHard).sort((a,b)=>load(a.id)-load(b.id)||a.id-b.id)
       for(const e of choices){
         s.employeeId=e.id
         if(match(k+1,count+1)) return true
@@ -189,8 +190,9 @@ export function redline(value) {
   return {flags:[...flags], evidence}
 }
 
-function streakOf(db,e,s) {
+function streakOf(db,e,s,slots=[]) {
   const days = new Set([s.day])
+  for(const t of slots) if(t!==s&&t.employeeId===e.id)days.add(t.day)
   for (const list of Object.values(db.weeks)) for (const t of list) if (t!==s && t.employeeId===e.id) days.add(t.day)
   let n = 1
   for (const dir of [-1,1]) for (let d=midnight(s.day)+dir*DAY; days.has(localDate(d)); d+=dir*DAY) n++
@@ -220,7 +222,7 @@ export function inspect(db,slots,e,s) {
   if (daily>LIMITS.daily) add('DAILY_HOURS_EXCEEDED','fatigue',e.name+' '+slotLabel(s).split(' ')[0]+' 累计 '+hours(daily)+' 小时，超过单日 6 小时上限')
   if (weekly>LIMITS.weekly) add('WEEKLY_HOURS_EXCEEDED','fatigue',e.name+' 本周累计 '+hours(weekly)+' 小时，超过单周 20 小时上限')
   else if (weekly>LIMITS.weeklySoft) add('WEEKLY_NEAR_CAP','soft',e.name+' 本周累计 '+hours(weekly)+' 小时，已逼近 20 小时上限')
-  const streak = streakOf(db,e,s)
+  const streak = streakOf(db,e,s,slots)
   if (streak>=LIMITS.streakHard) add('NO_REST_DAY','fatigue',e.name+' 将连续上岗 '+streak+' 天，没有完整休息日')
   else if (streak>=LIMITS.streak) add('CONSECUTIVE_DAYS','soft',e.name+' 将连续上岗 '+streak+' 天，建议安排轮休')
   if (e.preference.includes('低强度') && daily>len) add('PREF_LOW_INTENSITY','advice',e.name+' 偏好低强度班次，当天已有其他班次')
@@ -353,11 +355,11 @@ export function judgeSchedule(source,req) {
   }[level]
   const suggested_action = level==='SCHEDULE_APPROVED' ? (plan.length ? '一键执行调班并通知接班同胞' : '保持当前排班，按时提醒同胞休息')
     : best ? '一键采纳重排：'+best+(unresolved?'；另有 '+unresolved+' 个班次需人工协调':'') : '暂无零冲突人选，请店长人工协调或保留空位'
-  const confidence = level==='SCHEDULE_APPROVED' ? Math.max(0.86, 0.96-advice.length*0.01)
-    : level==='FATIGUE_GUARD_BLOCKED' ? (unresolved?0.82:0.94) : (unresolved?0.74:0.9)
+  // 排班建议只统计可执行性，按实际需要替班的岗位计算人选覆盖。
+  const confidence = swaps.length ? (swaps.length-unresolved)/swaps.length : Number(zero)
   return {
     result:{
-      decision:level, verdict_label:VERDICTS[level], confidence:Number(confidence.toFixed(2)), reasoning,
+      decision:level, verdict_label:VERDICTS[level], confidence:Number(confidence.toFixed(2)), coverage:{checked,targets:swaps.length,unresolved}, reasoning,
       evidence:[summary,...[...new Set(evidence)]].slice(0,6), risk_flags:[...flags].slice(0,6), suggested_action,
       recommended_swaps:swaps.map(({exclude,...x})=>x), advisories:advice.slice(0,4),
       needs_human_review:unresolved>0 || !zero, auto_executed:false
