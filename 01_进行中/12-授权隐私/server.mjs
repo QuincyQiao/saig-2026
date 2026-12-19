@@ -222,7 +222,7 @@ export function createAppServer({ dataDir = path.join(__dirname, 'data'), requir
       if (pathname === '/api/health' && method === 'GET') {
         return sendJson(res, 200, {
           ok: true,
-          service: 'saig12-privacy-guard',
+          storage: 'sqlite', service: 'saig12-privacy-guard',
           mode: 'node',
           port: Number(process.env.PORT || 8812),
           sseClients: sseClients.size,

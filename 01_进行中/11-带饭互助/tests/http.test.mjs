@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
@@ -62,7 +63,7 @@ test('HTTP 200、红线、私有视图、协议检查器、落盘恢复与重置
  assert.deepEqual((await call('/api/state')).data,s)
  assert.equal((await call('/api/state',null,draft.requesterKey)).data.task.destination,'桂园4栋')
  assert.equal((await call('/api/reset',{revision:s.revision})).data.stage,'idle')
- assert.doesNotMatch(readFileSync(join(dir,'order.json'),'utf8'),/桂园|北苑|学号/)
+ assert.doesNotMatch(JSON.stringify(new SqlState(join(dir,'order.json')).read()),/桂园|北苑|学号/)
 })
 
 import vm from 'node:vm'

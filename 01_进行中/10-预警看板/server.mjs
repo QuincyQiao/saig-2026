@@ -197,7 +197,7 @@ export function createAppServer({ store = createStore(), publicDir = PUBLIC_DIR 
           200,
           {
             ok: true,
-            service: 'SAIG-2026-10-Unified-Alert-Board',
+            storage: 'sqlite', service: 'SAIG-2026-10-Unified-Alert-Board',
             mode: '100%-local-offline',
             aiSocket: Boolean(process.env.SAIG_AI_SOCKET),
             alertsCount: state.alerts.length,

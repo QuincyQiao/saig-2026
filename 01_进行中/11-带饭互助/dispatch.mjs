@@ -2,13 +2,13 @@
 import {notifier,subscription} from './notify.mjs'
 import {authorize,preferences,startTalk,desk,protect,visibleMessages} from './negotiation.mjs'
 import {createHash,randomUUID} from 'node:crypto'
-import {existsSync,readFileSync} from 'node:fs'
+import {SqlState} from './sqlite-store.mjs'
 import {check,fields,students,comments,parseTask} from './campus.mjs'
 import {fresh,transition,record,stats,terminal} from './order.mjs'
 import {emit,report,validate} from './protocol.mjs'
 
-export function createDispatch(file,write,{suggest,eligible},now=Date.now,transport){
- const db=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):{devices:[],jobs:[]}
+export function createDispatch(file,write,{suggest,eligible},now=Date.now,transport,store=new SqlState(file)){
+ const db=store.read({devices:[],jobs:[]})
  const {devices,jobs}=db, listeners=new Set()
  const notifications=notifier(file+'.vapid',transport)
  const armed=d=>!!d?.subscription
@@ -49,7 +49,12 @@ export function createDispatch(file,write,{suggest,eligible},now=Date.now,transp
    if(j){j.order=next;save()}
  },now)
  function save(){
-  write(file,db)
+  try{write(file,db)}catch(e){
+   const current=store.read({devices:[],jobs:[]})
+   devices.splice(0,devices.length,...current.devices)
+   jobs.splice(0,jobs.length,...current.jobs)
+   throw e
+  }
   schedule();coordinator.wake()
   for(const wake of [...listeners])wake()
  }

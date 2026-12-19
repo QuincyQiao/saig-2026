@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import profile from './profile.cjs';
@@ -194,6 +195,7 @@ export class PrivacyGuardStore {
     this.dataDir = dataDir;
     this.stateFile = path.join(dataDir, 'state.json');
     fs.mkdirSync(dataDir, { recursive: true });
+    this.db = new SqlState(this.stateFile);
     this.state = this._loadOrInit();
     this.inflight=new Map();
   }
@@ -231,15 +233,10 @@ export class PrivacyGuardStore {
   }
 
   _loadOrInit() {
-    if (fs.existsSync(this.stateFile)) {
-      try {
-        const parsed = JSON.parse(fs.readFileSync(this.stateFile, 'utf8'));
-        if (parsed && typeof parsed === 'object' && parsed.peers && parsed.prefs) {
-          return parsed;
-        }
-      } catch {
-        // Re-initialize on corrupt state file
-      }
+    const parsed = this.db.read();
+    if (parsed !== undefined) {
+      if (parsed?.peers && parsed.prefs) return parsed;
+      throw new Error('授权数据无法核验，已保留原始记录。');
     }
     const init = this._createSeedState();
     this._seedInitialMessages(init);
@@ -294,9 +291,11 @@ export class PrivacyGuardStore {
   }
 
   _save(target = this.state) {
-    const tmp = `${this.stateFile}.tmp.${process.pid}`;
-    fs.writeFileSync(tmp, JSON.stringify(target, null, 2), {encoding:'utf8',mode:0o600});
-    fs.renameSync(tmp, this.stateFile);
+    try { this.db.write(target); }
+    catch (error) {
+      if (this.db.revision) this.state = this.db.read();
+      throw error;
+    }
   }
 
   _ensurePeer(who) {

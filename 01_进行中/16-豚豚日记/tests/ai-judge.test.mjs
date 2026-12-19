@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
@@ -141,7 +142,7 @@ test('虚构数字 / 对话 / 地点人物、真实隐私与支付 → FACT_DRIF
  assert.ok(red.data.risk_flags.includes('real_payment')&&red.data.risk_flags.includes('real_privacy'))
  assert.equal(red.data.needs_human_review,true)
  assert.match(red.data.reasoning,/触发红线/)
- const saved=readFileSync(join(folder,'ai-judgements.json'),'utf8')
+ const saved=JSON.stringify(new SqlState(join(folder,'ai-judgements.json')).read())
  assert.doesNotMatch(saved,/13800001111/)
  assert.match(saved,/13\*{9}/)
  // 引擎生成的日记在全部性格、事项、语气与结局下都不应被误判为漂移。
@@ -178,7 +179,7 @@ test('人工一键覆写留痕写入 data/，重启后裁决与覆写记录不�
  const inline=await req('/api/ai/judge','POST',{diaryId:'sample-1',override:{decision:'FACT_DRIFT_BLOCKED',note:'导师抽查要求暂缓分享'}})
  assert.equal(inline.data.final_decision,'FACT_DRIFT_BLOCKED')
  assert.equal(inline.data.overrides[0].to,'FACT_DRIFT_BLOCKED')
- assert.ok(existsSync(join(folder,'ai-judgements.json')))
+ assert.ok(new SqlState(join(folder,'ai-judgements.json')).read().judgements.length>0)
  // 「重启」：重新从磁盘装载日记与裁决台账。
  const reload=client(disk(dir))
  const again=await reload(base+'api/ai/judgements/'+j.data.id)

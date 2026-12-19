@@ -1,8 +1,9 @@
+import { SqlState } from './sqlite-store.mjs';
 import {relay} from './lib/relay.mjs'
 import {createServer} from 'node:http'
 import {networkInterfaces} from 'node:os'
 import {fileURLToPath,pathToFileURL} from 'node:url'
-import {readFileSync, writeFileSync, mkdirSync, existsSync, renameSync, realpathSync} from 'node:fs'
+import {readFileSync, existsSync, realpathSync} from 'node:fs'
 import {createHash, randomUUID} from 'node:crypto'
 import {requireValid,revision,seed,operate,advanceAutomatic,verdicts,verdictRank,turnLabels,recordFromDiary,recordFromLog,diaryText,judgeRecord,maskPrivate} from './engine.mjs'
 import {judgeWithAI} from './lib/ai-judge-client.mjs'
@@ -32,24 +33,22 @@ function lanUrls(port){
  return out
 }
 export function disk(dir=new URL('./data/',import.meta.url)){
- const file=new URL('diaries.json',dir), tmp=new URL('diaries.tmp',dir)
- mkdirSync(dir,{recursive:true})
- const save=state=>{writeFileSync(tmp,JSON.stringify(state,null,2),{flush:true});renameSync(tmp,file)}
- if(!existsSync(file))save(seed())
- return {state:JSON.parse(readFileSync(file,'utf8')),save,dir}
+ const db=new SqlState(new URL('diaries.json',dir))
+ const state=db.read()??db.write(seed())
+ const store={state,dir,save(next){
+  try{db.write(next)}catch(e){store.state=db.read();throw e}
+ }}
+ return store
 }
-// AI 裁决台账：每次裁决与人工覆写都原子写入 data/ai-judgements.json，重启不丢。
+// 日记和 AI 裁决台账分开保留，人工覆写重启可查。
 const LEDGER_MAX=500
 export function ledger(dir){
  let state={version:1,judgements:[]}
  let save=()=>{}
  if(dir){
-  const file=new URL('ai-judgements.json',dir),tmp=new URL('ai-judgements.tmp',dir)
-  mkdirSync(dir,{recursive:true})
-  if(existsSync(file)){
-   try{state=JSON.parse(readFileSync(file,'utf8'))}catch{renameSync(file,new URL('ai-judgements.corrupt-'+Date.now()+'.json',dir))}
-  }
-  save=()=>{writeFileSync(tmp,JSON.stringify(state,null,1),{flush:true});renameSync(tmp,file)}
+  const db=new SqlState(new URL('ai-judgements.json',dir))
+  state=db.read(state)
+  save=()=>{try{db.write(state)}catch(e){state=db.read({version:1,judgements:[]});throw e}}
  }
  return {
   list:()=>state.judgements,
@@ -233,7 +232,7 @@ export function handler(store=disk(),book=ledger(store.dir),{requireDevice=false
    const hasBody=Number(req.headers['content-length'])>0||req.headers['transfer-encoding']
    requireValid(!exporting||(!req.url.includes('?')&&!hasBody&&method==='GET'),403,notice+'。禁止商用授权、商业用途及去水印。')
    if(method==='GET'&&assets.has(path))return send(200,...assets.get(path))
-   if(path==='/api/health'&&method==='GET')return send(200,{ok:true,service:'tuntun-diary',aiSocket:Boolean(process.env.SAIG_AI_SOCKET),
+   if(path==='/api/health'&&method==='GET')return send(200,{ok:true,storage: store.dir?'sqlite':'memory', service:'tuntun-diary',aiSocket:Boolean(process.env.SAIG_AI_SOCKET),
     aiWorkReady:isWorkAiAvailable(),
     aiMode:process.env.SAIG_AI_OFFLINE==='1'?'offline':process.env.SAIG_AI_SOCKET?'socket':'local',judge:'./api/ai/judge',
     verdicts:Object.keys(verdicts),judgements:book.list().length,diaries:store.state.diaries.length,sseClients:clients.size,notice,ai})

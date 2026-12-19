@@ -1,3 +1,4 @@
+import { SqlState } from '../sqlite-store.mjs';
 import { eventNo, sceneLabel } from '../public/labels.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -241,28 +242,14 @@ export function createStore({ seedPath = DEFAULT_SEED_PATH, statePath = DEFAULT_
     };
   };
 
-  const persist = (state) => {
-    const dir = path.dirname(statePath);
-    fs.mkdirSync(dir, { recursive: true });
-    const tmpPath = `${statePath}.tmp.${process.pid}.${Date.now()}`;
-    try {
-      fs.writeFileSync(tmpPath, JSON.stringify(state, null, 2), { encoding: 'utf8', mode: 0o600 });
-      fs.renameSync(tmpPath, statePath);
-    } catch (err) {
-      fs.rmSync(tmpPath, { force: true });
-      throw err;
-    }
-  };
-
+  const db = new SqlState(statePath);
+  const persist = state => db.write(state);
   const loadOrInit = () => {
-    if (fs.existsSync(statePath)) {
-      try {
-        const raw = fs.readFileSync(statePath, 'utf8');
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.alerts) && Array.isArray(parsed.points) && Array.isArray(parsed.categories)) {
-          return parsed;
-        }
-      } catch { /* 不能用默认数据覆盖打不开的值班记录 */ }
+    let parsed;
+    try { parsed = db.read(); }
+    catch (cause) { throw new Error('当前值班记录无法读取，已保留原件，请检查数据文件后重试',{cause}); }
+    if (parsed !== undefined) {
+      if (Array.isArray(parsed?.alerts) && Array.isArray(parsed.points) && Array.isArray(parsed.categories)) return parsed;
       throw new Error('当前值班记录无法读取，已保留原件，请检查数据文件后重试');
     }
     const initial = readSeed();
@@ -281,8 +268,9 @@ export function createStore({ seedPath = DEFAULT_SEED_PATH, statePath = DEFAULT_
 
   const save = () => {
     try { persist(state); }
-    catch {
+    catch (error) {
       reloadFromDisk();
+      if (error.code==='STORE_CONFLICT') throw error;
       throw Object.assign(new Error('值班记录未能写入，已恢复原状态，请检查磁盘后重试'), { statusCode: 503 });
     }
   };

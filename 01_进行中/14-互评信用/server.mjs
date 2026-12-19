@@ -173,7 +173,7 @@ export function createAppServer({ dataDir = path.join(__dirname, 'data'), requir
         const s = store.getPublicState();
         return sendJson(res, 200, {
           ok: true,
-          service: 'saig14-credit-governance',
+          storage: 'sqlite', service: 'saig14-credit-governance',
           mode: 'node',
           port: Number(process.env.PORT || 8814),
           aiSocket: Boolean(process.env.SAIG_AI_SOCKET),
